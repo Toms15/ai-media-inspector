@@ -47,8 +47,26 @@ final class DetectionResultTest extends TestCase {
 		$this->assertSame( DetectionResult::MAX_ERROR_LENGTH, strlen( (string) $result->error ) );
 	}
 
-	public function test_keeps_a_remote_manifest_reference(): void {
-		$uri    = 'https://cai-manifests.example.com/manifests/urn-c2pa-1234';
+	/**
+	 * Each case: a Remote manifest URI that must be kept.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function remote_references(): array {
+		return array(
+			'adobe manifest'    => array( 'https://cai-manifests.adobe.com/manifests/urn-c2pa-0d3f5e2a-6b1c-4f7e-9a8d-2c4b6e8f0a1b-adobe' ),
+			'exactly 255 bytes' => array( 'https://example.com/' . str_repeat( 'a', 235 ) ),
+		);
+	}
+
+	/**
+	 * A real Adobe reference and one of exactly the maximum length are kept.
+	 *
+	 * @dataProvider remote_references
+	 *
+	 * @param string $uri Remote manifest URI.
+	 */
+	public function test_keeps_a_remote_manifest_reference( string $uri ): void {
 		$result = new DetectionResult( Status::NoMarker, array(), null, null, C2paPresence::RemoteReference, SignatureState::NotVerified, '1.0.0', null, true, $uri );
 
 		$this->assertSame( C2paPresence::RemoteReference, $result->c2pa_presence );
@@ -64,18 +82,22 @@ final class DetectionResultTest extends TestCase {
 		$uri = 'https://example.com/m';
 
 		return array(
-			'nothing but signed'                => array( C2paPresence::None, SignatureState::Valid, true, null ),
-			'embedded but unsigned'             => array( C2paPresence::Embedded, SignatureState::Unsigned, true, null ),
-			'remote reference but unsigned'     => array( C2paPresence::RemoteReference, SignatureState::Unsigned, true, $uri ),
-			'remote reference but valid'        => array( C2paPresence::RemoteReference, SignatureState::Valid, true, $uri ),
-			'remote reference without its uri'  => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, null ),
-			'uri without a remote reference'    => array( C2paPresence::Embedded, SignatureState::NotVerified, true, $uri ),
-			'uri with nothing'                  => array( C2paPresence::None, SignatureState::Unsigned, true, $uri ),
-			'unreadable without a store'        => array( C2paPresence::None, SignatureState::Unsigned, false, null ),
-			'unreadable remote reference'       => array( C2paPresence::RemoteReference, SignatureState::NotVerified, false, $uri ),
-			'remote reference over http'        => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, 'http://example.com/m' ),
-			'remote reference over 255 bytes'   => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, 'https://example.com/' . str_repeat( 'a', 236 ) ),
-			'remote reference with a line feed' => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, $uri . "\n" ),
+			'nothing but signed'                 => array( C2paPresence::None, SignatureState::Valid, true, null ),
+			'embedded but unsigned'              => array( C2paPresence::Embedded, SignatureState::Unsigned, true, null ),
+			'remote reference but unsigned'      => array( C2paPresence::RemoteReference, SignatureState::Unsigned, true, $uri ),
+			'remote reference but valid'         => array( C2paPresence::RemoteReference, SignatureState::Valid, true, $uri ),
+			'remote reference without its uri'   => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, null ),
+			'uri without a remote reference'     => array( C2paPresence::Embedded, SignatureState::NotVerified, true, $uri ),
+			'uri with nothing'                   => array( C2paPresence::None, SignatureState::Unsigned, true, $uri ),
+			'unreadable without a store'         => array( C2paPresence::None, SignatureState::Unsigned, false, null ),
+			'unreadable remote reference'        => array( C2paPresence::RemoteReference, SignatureState::NotVerified, false, $uri ),
+			'remote reference over http'         => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, 'http://example.com/m' ),
+			'remote reference over 255 bytes'    => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, 'https://example.com/' . str_repeat( 'a', 236 ) ),
+			'remote reference with a line feed'  => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, $uri . "\n" ),
+			'remote reference to host "."'       => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, 'https://./m' ),
+			'remote reference to host "-."'      => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, 'https://-./m' ),
+			'remote reference to an empty label' => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, 'https://example..com/m' ),
+			'remote reference to a hyphen edge'  => array( C2paPresence::RemoteReference, SignatureState::NotVerified, true, 'https://-example.com/m' ),
 		);
 	}
 

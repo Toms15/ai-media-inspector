@@ -41,9 +41,11 @@ final class DetectionResult {
 	public const MAX_REMOTE_MANIFEST_URI_LENGTH = 255;
 
 	/**
-	 * An absolute `https` URI: host, optional port, then printable ASCII only.
+	 * An absolute `https` URI: a host of dot-separated DNS labels (1-63
+	 * letters, digits or inner hyphens each), optional port, then printable
+	 * ASCII only.
 	 */
-	private const REMOTE_MANIFEST_URI = '~^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?([/?#][\x21-\x7E]*)?$~iD';
+	private const REMOTE_MANIFEST_URI = '~^https://[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?([/?#][\x21-\x7E]*)?$~iD';
 
 	/**
 	 * Name of the tool that made the file, cut to MAX_TOOL_LENGTH.
