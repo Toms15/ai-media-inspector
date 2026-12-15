@@ -4,7 +4,8 @@ Research for #3 (input to the decisions in #1). Every source was accessed on 202
 
 > **Impact on decisions in #1**
 >
-> - **Decision 1** (*if c2patool says the C2PA signature is invalid, C2PA does not win and status is `review`*): **this works, with one condition.** An invalid signature does **not** change the exit code. c2patool exits 0 and writes `"validation_state": "Invalid"` in the JSON on stdout ([test](https://github.com/contentauth/c2patool/blob/v0.29.1/tests/integration.rs#L955-L966)). The plugin must parse `validation_state` and must not rely on the exit code. A missing trust list is a separate problem. By default no trust anchors are configured, so a correctly signed file comes back as `Valid` (with `signingCredential.untrusted`), not `Trusted`. Decision 1 must say whether "untrusted" counts as "invalid". Recommendation: no. Treat it as its own `untrusted` state (see §5).
+> - **Decision 1** (*if c2patool says the C2PA signature is invalid, C2PA does not win and status is `review`*): **this works, with one condition.** An invalid signature does **not** change the exit code. c2patool exits 0 and writes `"validation_state": "Invalid"` in the JSON on stdout: the default read prints the JSON and returns `Ok` whatever the state ([main.rs L1020-L1035](https://github.com/contentauth/c2patool/blob/v0.29.1/src/main.rs#L1020-L1035)). The only test that asserts this ([integration.rs L955-L966](https://github.com/contentauth/c2patool/blob/v0.29.1/tests/integration.rs#L955-L966), `external_manifest_default_read_rejects_mismatch`) uses `--external-manifest` with a mismatched sidecar, not a tampered embedded manifest; confirm the embedded case with a fixture (Open question 8). The plugin must parse `validation_state` and must not rely on the exit code. A missing trust list is a separate problem. By default no trust anchors are configured, so a correctly signed file comes back as `Valid` (with `signingCredential.untrusted`), not `Trusted`. Decision 1 must say whether "untrusted" counts as "invalid". Recommendation: no. Treat it as its own `untrusted` state (see §5). **Accepting this changes `GLOSSARY.md`**, whose Signature state today is only `not_verified` | `valid` | `invalid`.
+>   - **Ingredients can demote a sound active manifest.** `validation_state` is `Invalid` whenever any **ingredient delta** has a non-tolerated failure, even if the active manifest itself validates ([validation_results.rs L421-L488](https://github.com/contentauth/c2pa-rs/blob/c2pa-v0.92.8/sdk/src/validation_results.rs#L421-L488)). Under decision 1 a broken ingredient manifest therefore turns an otherwise valid AI marker into `review`. Option: read `validation_results.activeManifest.failure` separately from `ingredientDeltas` (Open question 9).
 > - **Decision 4** (*c2patool runs in a WP-Cron single event after upload*): **this works.** The default read is **not offline**: remote manifests are fetched by default. The plugin must pass its own `--settings` file that turns off remote fetches and network hosts (§6), apply its own process timeout, and never use `--info`, `--tree` or `--certs`, because those modes ignore `--settings`. Prebuilt Linux binaries exist only for x86_64 glibc, so the PHP fallback will often be the path that actually runs.
 
 ## 1. Version, release date, distribution
@@ -113,7 +114,7 @@ Illustrative skeleton, derived from the struct definitions above. It is **not** 
 
 | Case | Exit | Output | Source |
 |---|---|---|---|
-| Manifest read, any validation outcome (`Trusted` / `Valid` / `Invalid`) | **0** | JSON on stdout | [tests L955-966](https://github.com/contentauth/c2patool/blob/v0.29.1/tests/integration.rs#L955-L966) (`Invalid` with `.success()`); [L470-498](https://github.com/contentauth/c2patool/blob/v0.29.1/tests/integration.rs#L470-L498) (untrusted with `.success()`) |
+| Manifest read, any validation outcome (`Trusted` / `Valid` / `Invalid`) | **0** | JSON on stdout | [main.rs L1020-1035](https://github.com/contentauth/c2patool/blob/v0.29.1/src/main.rs#L1020-L1035) (default read prints JSON and returns `Ok` for any state); [tests L955-966](https://github.com/contentauth/c2patool/blob/v0.29.1/tests/integration.rs#L955-L966) (`Invalid` with `.success()`, but via `--external-manifest` with a mismatched sidecar, not a tampered embedded manifest); [L470-498](https://github.com/contentauth/c2patool/blob/v0.29.1/tests/integration.rs#L470-L498) (untrusted with `.success()`) |
 | No manifest found | non-zero | stderr has `No claim found` (from `Error::JumbfNotFound`) | [main.rs L303-305](https://github.com/contentauth/c2patool/blob/v0.29.1/src/main.rs#L303-L305); [tests L63-70](https://github.com/contentauth/c2patool/blob/v0.29.1/tests/integration.rs#L63-L70) |
 | Unsupported format | non-zero | `Unsupported file type` | [main.rs L307](https://github.com/contentauth/c2patool/blob/v0.29.1/src/main.rs#L307) |
 | Missing file | non-zero | stderr has `os error` | [tests L47-52](https://github.com/contentauth/c2patool/blob/v0.29.1/tests/integration.rs#L47-L52) |
@@ -164,15 +165,15 @@ Codes in the [success](https://spec.c2pa.org/specifications/specifications/2.5/s
 
 **Trust is off in practice by default.** `verify.verify_trust` defaults to `true` ([settings/mod.rs L760-774](https://github.com/contentauth/c2pa-rs/blob/c2pa-v0.92.8/sdk/src/settings/mod.rs#L760-L774)), but `trust.anchors` defaults to none ([L262-288](https://github.com/contentauth/c2pa-rs/blob/c2pa-v0.92.8/sdk/src/settings/mod.rs#L262-L288)). So a well-signed file without a configured trust list yields `signingCredential.untrusted` and therefore `Valid`. With a matching trust list it yields `Trusted` ([tests L470-498](https://github.com/contentauth/c2patool/blob/v0.29.1/tests/integration.rs#L470-L498); [usage.md L410-411](https://github.com/contentauth/c2patool/blob/v0.29.1/docs/usage.md#L410-L411)).
 
-**Recommended mapping for the plugin** (a proposal; it rests on the code above):
+**Recommended mapping for the plugin** (a proposal; it rests on the code above). The `untrusted` row adds a fourth value to the GLOSSARY's **Signature state** (`not_verified` | `valid` | `invalid`); adopting it means a GLOSSARY change:
 
 | c2patool result | Plugin `signature` |
 |---|---|
 | exit 0, `validation_state` = `Trusted` | `valid` |
-| exit 0, `Valid` (failures limited to `signingCredential.untrusted` and CAWG codes) | `untrusted` |
+| exit 0, `Valid` (failures limited to `signingCredential.untrusted` and CAWG codes) | `untrusted` (new; GLOSSARY change) |
 | exit 0, `Invalid` | `invalid`. This triggers decision 1: C2PA does not win, status `review`. Keep the failure codes for display. |
 | non-zero with `No claim found` | no C2PA manifest. **This is not "not AI"** (GLOSSARY ground rule). Fall through to the other detectors. |
-| non-zero with any other error, a timeout, a missing binary, a remote-only manifest not fetched, or unparseable stdout | `not verified`. Use the PHP fallback. |
+| non-zero with any other error, a timeout, a missing binary, a remote-only manifest not fetched, or unparseable stdout | `not_verified`. Use the PHP fallback. |
 
 - Key on `validation_state`, not on the presence of `validation_status`. The latter holds only errors and is omitted when there are none.
 - Treat `Valid` as "intact but signer unknown". It is not proof of who the signer is.
@@ -212,6 +213,8 @@ Defaults in c2pa 0.92.8 ([settings/mod.rs L760-774](https://github.com/contentau
 5. **`signingCredential.expired`.** It is not in spec 2.5. Is it ever emitted by 0.92.8, or does an expired certificate always show up as `claimSignature.outsideValidity`?
 6. **Output size and time bounds** for hostile files. The JSON can be large (base64 thumbnails and assertions). Decide whether to cap stdout bytes and use `--crjson` or the default format.
 7. **Licensing and distribution.** c2patool is MIT/Apache-2.0. Can the plugin bundle the binary, or should the admin provide the path? This affects WordPress.org plugin directory rules.
+8. **Tampered embedded asset exits 0.** The source path (main.rs L1020-1035) says yes, but the only test uses `--external-manifest`. Confirm with a fixture: a JPEG whose embedded manifest no longer matches the pixels.
+9. **Ingredient failures vs the active manifest.** Should a non-tolerated failure only in `ingredientDeltas` (active manifest clean) still count as `invalid` for decision 1, or should the plugin judge `validation_results.activeManifest` alone and treat ingredient failures as an ingredient signal?
 
 ## Sources (all accessed 2026-12-15)
 
