@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Tests\Unit\Detection;
 
+use AiMediaInspector\Detection\C2paParser;
+use AiMediaInspector\Detection\JumbfStore;
 use AiMediaInspector\Detection\KnownGenerators;
 use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\Confidence;
@@ -198,6 +200,45 @@ final class C2paDetectionTest extends TestCase {
 		$this->assertSame( array( 'active modelType: diffusion; humanOversightLevel: reviewed' ), self::signals( $result, SignalKind::AiDisclosure ) );
 	}
 
+	public function test_a_signal_repeated_across_the_store_is_kept_once(): void {
+		$disclosure = static fn( int $i ): string => C::assertion( 'c2pa.ai-disclosure__' . $i, array( 'modelType' => 'diffusion' ) );
+		$actions    = array_fill(
+			0,
+			C2paParser::MAX_SIGNALS + 1,
+			array(
+				'action'            => 'c2pa.created',
+				'digitalSourceType' => self::GENERATED,
+			)
+		);
+		$repeated   = array_merge( array( C::assertion( 'c2pa.actions.v2', array( 'actions' => $actions ) ) ), array_map( $disclosure, range( 0, C2paParser::MAX_SIGNALS ) ) );
+		$result     = self::detect( F::png( F::chunk( 'caBX', C::store( C::manifest( 'urn:c2pa:a', $repeated ), C::manifest( 'urn:c2pa:b', $repeated ) ) ) ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertSame( array( 'active ' . self::GENERATED, 'ingredient ' . self::GENERATED ), self::signals( $result ) );
+		$this->assertSame( array( 'active modelType: diffusion', 'ingredient modelType: diffusion' ), self::signals( $result, SignalKind::AiDisclosure ) );
+	}
+
+	public function test_a_cabx_chunk_with_a_bad_crc_is_present_unreadable_and_no_error(): void {
+		$chunk  = F::chunk( 'caBX', C::store_with( self::GENERATED ) );
+		$result = self::detect( F::png( substr( $chunk, 0, -1 ) . ( "\x00" === substr( $chunk, -1 ) ? "\x01" : "\x00" ) ) );
+
+		$this->assertSame( Status::NoMarker, $result->status );
+		$this->assertTrue( $result->c2pa_present );
+		$this->assertFalse( $result->c2pa_readable );
+		$this->assertSame( SignatureState::NotVerified, $result->signature_state );
+		$this->assertNull( $result->error );
+	}
+
+	public function test_a_compressed_ingredient_makes_the_whole_store_unreadable_but_the_active_manifest_decides(): void {
+		$store  = C::store( C::compressed( 'urn:c2pa:z' ), C::manifest( 'urn:c2pa:active', array( C::actions( self::GENERATED ), C::ingredient( 'parentOf', 'urn:c2pa:z' ) ) ) );
+		$result = self::detect( F::png( F::chunk( 'caBX', $store ) ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertTrue( $result->c2pa_present );
+		$this->assertFalse( $result->c2pa_readable );
+		$this->assertNull( $result->error );
+	}
+
 	public function test_a_known_claim_generator_alone_gives_review(): void {
 		$store  = C::store( C::manifest( 'urn:c2pa:a', array( C::actions( null ) ), array( 'claim_generator_info' => array( 'name' => 'Adobe Firefly' ) ) ) );
 		$result = self::detect( F::png( F::chunk( 'caBX', $store ) ) );
@@ -226,6 +267,14 @@ final class C2paDetectionTest extends TestCase {
 		$segments = C::jpeg_segments( $store, 100 );
 		$bad_cbor = C::store( C::manifest( 'urn:c2pa:a', array( C::superbox( 'cbor', 'c2pa.actions.v2', C::box( 'cbor', "\xBF\x61a\x01\xFF" ) ) ) ) );
 		$deep     = C::store( C::manifest( 'urn:c2pa:a', array( C::superbox( 'cbor', 'c2pa.actions.v2', C::box( 'cbor', str_repeat( "\x81", 40 ) . "\x00" ) ) ) ) );
+		$distinct = array_map(
+			static fn( int $i ): array => array(
+				'action'            => 'c2pa.created',
+				'digitalSourceType' => 'x' . $i,
+			),
+			range( 0, C2paParser::MAX_SIGNALS )
+		);
+		$many     = C::store( C::manifest( 'urn:c2pa:a', array( C::assertion( 'c2pa.actions.v2', array( 'actions' => $distinct ) ) ) ) );
 		$huge     = C::store( C::manifest( 'urn:c2pa:a', array( C::superbox( 'cbor', 'c2pa.actions.v2', C::box( 'cbor', "\x9B\x7F\xFF\xFF\xFF\xFF\xFF\xFF\xFF" ) ) ) ) );
 
 		return array(
@@ -238,7 +287,8 @@ final class C2paDetectionTest extends TestCase {
 			'indefinite-length cbor'      => array( F::png( F::chunk( 'caBX', $bad_cbor ) ) ),
 			'cbor nested past the cap'    => array( F::png( F::chunk( 'caBX', $deep ) ) ),
 			'cbor array longer than data' => array( F::png( F::chunk( 'caBX', $huge ) ) ),
-			'store over the size cap'     => array( F::png( F::chunk( 'caBX', $store . str_repeat( "\x00", 4 * 1024 * 1024 ) ) ) ),
+			'store over the size cap'     => array( F::jpeg( C::jpeg_segments( pack( 'N', JumbfStore::MAX_STORE_LENGTH + 1 ) . substr( $store, 4 ) )[0] ) ),
+			'more signals than the cap'   => array( F::png( F::chunk( 'caBX', $many ) ) ),
 		);
 	}
 

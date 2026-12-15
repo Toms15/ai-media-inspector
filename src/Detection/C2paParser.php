@@ -37,6 +37,12 @@ final class C2paParser {
 	private const MAX_CHAIN = 8;
 
 	/**
+	 * Most distinct Signals kept from one store. Going over it is damage, not
+	 * a cut: dropping a Signal could change the status.
+	 */
+	public const MAX_SIGNALS = 64;
+
+	/**
 	 * Deepest JSON nesting decoded from a JSON assertion.
 	 */
 	private const MAX_JSON_DEPTH = 32;
@@ -61,6 +67,13 @@ final class C2paParser {
 	 * @var list<Signal>
 	 */
 	private array $signals = array();
+
+	/**
+	 * Signals already kept, by kind, Scope and value.
+	 *
+	 * @var array<string, true>
+	 */
+	private array $seen = array();
 
 	/**
 	 * Builds a parser over a split store.
@@ -129,7 +142,7 @@ final class C2paParser {
 			$relation   = self::combine( $scope, $ingredient['relationship'] ?? null );
 
 			if ( isset( $ingredient['digitalSourceType'] ) && is_string( $ingredient['digitalSourceType'] ) ) {
-				$this->signals[] = self::source_type( $ingredient['digitalSourceType'], $relation );
+				$this->add( self::source_type( $ingredient['digitalSourceType'], $relation ) );
 			}
 
 			$target = $this->resolve( $ingredient['activeManifest'] ?? $ingredient['c2pa_manifest'] ?? null );
@@ -150,24 +163,41 @@ final class C2paParser {
 	 * @throws UnreadableFile When an assertion is malformed.
 	 */
 	private function own_signals( int $index, Scope $scope ): void {
-		$seen = array();
-
 		foreach ( $this->manifests[ $index ]['assertions'] as [ $label, $type, $bytes ] ) {
 			$base = self::base_label( $label );
 
 			if ( 'c2pa.actions' === $base || 'c2pa.actions.v2' === $base ) {
 				foreach ( self::action_source_types( self::decode( $type, $bytes ) ) as $value ) {
-					if ( ! isset( $seen[ $value ] ) ) {
-						$seen[ $value ]  = true;
-						$this->signals[] = self::source_type( $value, $scope );
-					}
+					$this->add( self::source_type( $value, $scope ) );
 				}
 			} elseif ( 'c2pa.ai-disclosure' === $base || 'c2pa.ai-disclosure.ingredient' === $base ) {
-				$disclosure      = self::decode( $type, $bytes );
-				$about           = 'c2pa.ai-disclosure' === $base ? $scope : Scope::Ingredient;
-				$this->signals[] = new Signal( SignalKind::AiDisclosure, self::disclosure( $disclosure ), Container::C2pa, Confidence::Low, $about );
+				$disclosure = self::decode( $type, $bytes );
+				$about      = 'c2pa.ai-disclosure' === $base ? $scope : Scope::Ingredient;
+				$this->add( new Signal( SignalKind::AiDisclosure, self::disclosure( $disclosure ), Container::C2pa, Confidence::Low, $about ) );
 			}
 		}
+	}
+
+	/**
+	 * Keeps a Signal unless the store already gave the same kind, Scope and
+	 * value.
+	 *
+	 * @param Signal $signal Signal read from the store.
+	 *
+	 * @throws UnreadableFile When the store gives more distinct Signals than MAX_SIGNALS.
+	 */
+	private function add( Signal $signal ): void {
+		$key = $signal->kind->value . "\x00" . $signal->scope->value . "\x00" . $signal->value;
+		if ( isset( $this->seen[ $key ] ) ) {
+			return;
+		}
+
+		if ( count( $this->signals ) >= self::MAX_SIGNALS ) {
+			throw new UnreadableFile( 'The C2PA manifest store has more signals than the analysis limit.' );
+		}
+
+		$this->seen[ $key ] = true;
+		$this->signals[]    = $signal;
 	}
 
 	/**
