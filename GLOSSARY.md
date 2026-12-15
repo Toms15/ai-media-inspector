@@ -9,7 +9,7 @@ Something in an image file's metadata that says the image was generated or edite
 _Avoid_: Watermark, tag, flag
 
 **Signal**:
-One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told.
+One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker may be kept as a Signal for the technical details; it never decides the status.
 _Avoid_: Hit, match, finding
 
 **Container**:
@@ -25,7 +25,7 @@ A Content Credentials record embedded in the file (JUMBF). Its presence says the
 _Avoid_: Signature (for the manifest as a whole), certificate
 
 **Signature state**:
-Whether a file's C2PA manifest was signed and checked: `unsigned` when the file carries no manifest; `not_verified` whenever `c2patool` did not validate it; otherwise `valid` (trusted issuer), `untrusted` (valid, but from an issuer that could not be verified) or `invalid`. `untrusted` is not `invalid`: C2PA still wins. Only `invalid` stops C2PA winning and gives `review`.
+Whether a file's C2PA manifest was signed and checked: `unsigned` when the file carries no manifest; `not_verified` whenever `c2patool` did not validate it; otherwise `valid` (trusted issuer), `untrusted` (valid, but from an issuer that could not be verified) or `invalid`. `untrusted` is not `invalid`: C2PA still wins. Only `invalid` stops C2PA winning and gives `review` unless a source outside C2PA gives `generated` or `edited`.
 
 **Detected status**:
 What the last Analysis concluded: `generated`, `edited`, `review`, `no_marker`, `unsupported`, `error`, or `not_scanned` when none has run.
@@ -36,7 +36,7 @@ The Analysis read the file and found no Marker. It never means the image is not 
 _Avoid_: Not AI, clean, human-made
 
 **Review** (`review`):
-A weak or ambiguous Signal a person should look at, such as a known generator name alone, or an AI Marker only in an ingredient.
+A weak or ambiguous Signal a person should look at, such as a known generator name alone, or an AI Marker only in an ingredient whose relationship to the file cannot be told.
 _Avoid_: Suspected, probable
 
 **Manual choice**:
@@ -47,7 +47,7 @@ _Avoid_: Override (in UI text)
 The Manual choice when it is not `auto`, otherwise the Detected status. Labels and counts use it.
 
 **Analysis**:
-One run of a Detector on one attachment's file, stored as post meta with the file's hash and the detector version.
+One run of a Detector on one attachment's file, stored as post meta with the file's size, mtime and hash, and the detector version.
 _Avoid_: Check, inspection
 
 **Stale analysis**:
