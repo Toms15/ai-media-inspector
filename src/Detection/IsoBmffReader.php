@@ -16,7 +16,9 @@ defined( 'ABSPATH' ) || exit;
  * finds the Exif and XMP items in `iinf` and reads their extents as `iloc`
  * locates them: by file offset (construction method 0) or inside the `meta`
  * box's `idat` (method 1). Items in other files or built by other methods
- * are skipped.
+ * are skipped. A top-level C2PA `uuid` box gives the manifest store; when an
+ * `update` box is present it holds the active manifest and is preferred to
+ * the `manifest`/`original` one (C2PA §A.5).
  */
 final class IsoBmffReader implements ContainerReader {
 
@@ -43,6 +45,17 @@ final class IsoBmffReader implements ContainerReader {
 	private const XMP_CONTENT_TYPE = 'application/rdf+xml';
 
 	/**
+	 * Extended type of the C2PA `uuid` box.
+	 */
+	private const C2PA_UUID = "\xD8\xFE\xC3\xD6\x1B\x0E\x48\x3C\x92\x97\x58\x28\x87\x7E\xC4\x81";
+
+	/**
+	 * Bytes read to identify a `uuid` box: extended type, version and flags,
+	 * and a box purpose of up to 63 bytes with its NUL.
+	 */
+	private const UUID_PROBE = 84;
+
+	/**
 	 * {@inheritDoc}
 	 *
 	 * @param BoundedReader    $file     File to walk.
@@ -53,6 +66,10 @@ final class IsoBmffReader implements ContainerReader {
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
 		$offset = 0;
 		$size   = $file->size();
+		$c2pa   = array(
+			'manifest' => array(),
+			'update'   => array(),
+		);
 
 		for ( $i = 0; $i < self::MAX_BOXES && $offset + 8 <= $size; $i++ ) {
 			$header = $file->read( $offset, min( 16, $size - $offset ) );
@@ -64,12 +81,58 @@ final class IsoBmffReader implements ContainerReader {
 				}
 				$meta = $file->read( $offset + $box['header'], $box['size'] - $box['header'] );
 				$this->meta( $file, $meta, $payloads );
+			} elseif ( 'uuid' === $box['type'] ) {
+				$this->uuid( $file, $offset + $box['header'], $box['size'] - $box['header'], $payloads, $c2pa );
 			}
 
 			$offset += $box['size'];
 		}
 
 		self::walked_all( $offset, $size );
+
+		foreach ( $c2pa['update'] ? $c2pa['update'] : $c2pa['manifest'] as [ $start, $length ] ) {
+			if ( $length > JumbfStore::MAX_STORE_LENGTH ) {
+				throw new UnreadableFile( 'The C2PA manifest store is larger than the analysis limit.' );
+			}
+			$payloads->c2pa[] = $payloads->admit( $file->read( $start, $length ) );
+		}
+	}
+
+	/**
+	 * Locates the manifest store of a C2PA `uuid` box, by purpose; it is read
+	 * once the walk ends. Other `uuid` boxes and Merkle boxes are skipped.
+	 *
+	 * @param BoundedReader                                                         $file     File.
+	 * @param int                                                                   $start    Box content start.
+	 * @param int                                                                   $length   Box content length.
+	 * @param MetadataPayloads                                                      $payloads Where presence is recorded.
+	 * @param array{manifest: list<array{int, int}>, update: list<array{int, int}>} $c2pa     Stores located so far, by purpose.
+	 *
+	 * @throws UnreadableFile When the box is truncated.
+	 */
+	private function uuid( BoundedReader $file, int $start, int $length, MetadataPayloads $payloads, array &$c2pa ): void {
+		$probe = $file->read( $start, min( self::UUID_PROBE, $length ) );
+		if ( ! str_starts_with( $probe, self::C2PA_UUID ) ) {
+			return;
+		}
+
+		$payloads->c2pa_found   = true;
+		[ $purpose, $position ] = Bytes::cstring( $probe, 20 );
+
+		if ( 'manifest' === $purpose || 'original' === $purpose ) {
+			$position += 8; // first_merkle_aux_offset, never followed.
+			$key       = 'manifest';
+		} elseif ( 'update' === $purpose ) {
+			$key = 'update';
+		} else {
+			return;
+		}
+
+		if ( $position > $length ) {
+			throw new UnreadableFile( 'The C2PA box is truncated.' );
+		}
+
+		$c2pa[ $key ][] = array( $start + $position, $length - $position );
 	}
 
 	/**

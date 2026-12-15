@@ -12,8 +12,8 @@ namespace AiMediaInspector\Detection;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Walks the RIFF chunks of a WebP file, reading only `EXIF` and `XMP `. It
- * relies on no VP8X flag: chunks are found by walking.
+ * Walks the RIFF chunks of a WebP file, reading only `EXIF`, `XMP ` and
+ * `C2PA`. It relies on no VP8X flag: chunks are found by walking.
  */
 final class WebpReader implements ContainerReader {
 
@@ -52,6 +52,12 @@ final class WebpReader implements ContainerReader {
 				$payloads->exif[] = $payloads->admit( $file->read( $offset + 8, $size ) );
 			} elseif ( 'XMP ' === $fourcc ) {
 				$payloads->xmp[] = $payloads->admit( $file->read( $offset + 8, $size ) );
+			} elseif ( 'C2PA' === $fourcc ) {
+				$payloads->c2pa_found = true;
+				if ( $size > JumbfStore::MAX_STORE_LENGTH ) {
+					throw new UnreadableFile( 'The C2PA manifest store is larger than the analysis limit.' );
+				}
+				$payloads->c2pa[] = $payloads->admit( $file->read( $offset + 8, $size ) );
 			}
 
 			$offset += 8 + $size + ( $size % 2 );
