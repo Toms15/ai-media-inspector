@@ -55,7 +55,7 @@ final class StatusDerivation {
 		}
 
 		if ( $invalid && ( null === $best || Status::Review === $best['verdict']->status ) ) {
-			return new Verdict( Status::Review, Confidence::Low );
+			return new Verdict( Status::Review, Confidence::Low, $best['verdict']->signal ?? null );
 		}
 
 		return null === $best ? new Verdict( Status::NoMarker ) : $best['verdict'];

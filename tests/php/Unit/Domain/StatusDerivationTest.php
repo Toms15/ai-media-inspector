@@ -103,6 +103,16 @@ final class StatusDerivationTest extends TestCase {
 		$this->assertNull( StatusDerivation::derive( array(), SignatureState::Unsigned )->signal );
 	}
 
+	public function test_invalid_signature_keeps_the_deciding_signal_outside_c2pa(): void {
+		$xmp     = self::xmp( self::COMPOSITE );
+		$verdict = StatusDerivation::derive( array( self::c2pa( self::GENERATED ), $xmp ), SignatureState::Invalid );
+
+		$this->assertSame( Status::Review, $verdict->status );
+		$this->assertSame( Confidence::Low, $verdict->confidence );
+		$this->assertSame( $xmp, $verdict->signal );
+		$this->assertNull( StatusDerivation::derive( array( self::c2pa( self::GENERATED ) ), SignatureState::Invalid )->signal );
+	}
+
 	/**
 	 * A DST signal in XMP.
 	 *
