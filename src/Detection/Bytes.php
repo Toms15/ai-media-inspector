@@ -73,8 +73,14 @@ final class Bytes {
 	 */
 	public static function u32( string $data, int $offset, bool $big_endian = true ): int {
 		$value = unpack( $big_endian ? 'N' : 'V', self::slice( $data, $offset, 4 ) );
+		$value = (int) ( false === $value ? 0 : $value[1] );
 
-		return (int) ( false === $value ? 0 : $value[1] );
+		// Only on 32-bit PHP, where values from 2^31 wrap around.
+		if ( $value < 0 ) {
+			throw new UnreadableFile( 'A 32-bit length is too large for this PHP build.' );
+		}
+
+		return $value;
 	}
 
 	/**
