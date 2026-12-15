@@ -296,9 +296,27 @@ final class PhpDetectorTest extends TestCase {
 			'jpeg exif ifd offset past the end' => array( F::jpeg( F::jpeg_exif( substr( $tiff, 0, 4 ) . pack( 'N', 0x7FFFFFFF ) ) ) ),
 			'jpeg exif value offset past end'   => array( F::jpeg( F::jpeg_exif( substr( $tiff, 0, 18 ) . pack( 'N', 9999 ) . substr( $tiff, 22 ) ) ) ),
 			'jpeg iptc size past the segment'   => array( F::jpeg( F::segment( 0xED, "Photoshop 3.0\x00" . '8BIM' . pack( 'n', 0x0404 ) . "\x00\x00" . pack( 'N', 5000 ) . 'abc' ) ) ),
-			'jpeg extended xmp out of range'    => array( F::jpeg( F::jpeg_extended_xmp( self::GUID, 10, 8, 'abcdef' ) ) ),
+			'jpeg extended xmp out of range'    => array( F::jpeg( F::jpeg_xmp( self::main_xmp( false ) ), F::jpeg_extended_xmp( self::GUID, 10, 8, 'abcdef' ) ) ),
 			'png chunk longer than the file'    => array( substr( $png, 0, 33 ) . pack( 'N', 0x7FFFFFF0 ) . substr( $png, 37 ) ),
 			'png truncated in a chunk'          => array( substr( $png, 0, -20 ) ),
+			'webp walk stopped by its cap'      => array( F::webp( str_repeat( F::riff_chunk( 'ANMF', '' ), 16385 ), F::riff_chunk( 'XMP ', $xmp ) ) ),
+			'heif walk stopped by its cap'      => array( F::heif( 'heic', array() ) . str_repeat( F::box( 'free', '' ), 1025 ) ),
+			'heif iloc of unknown version'      => array(
+				str_replace(
+					'iloc' . chr( 0 ),
+					'iloc' . chr( 3 ),
+					F::heif(
+						'avif',
+						array(
+							array(
+								'type' => 'mime',
+								'data' => $xmp,
+							),
+						)
+					)
+				),
+			),
+			'png zTXt truncated stream'         => array( F::png( F::chunk( 'zTXt', "Software\x00\x00" . substr( (string) gzcompress( 'Midjourney' ), 0, -6 ) ) ) ),
 			'webp chunk longer than the riff'   => array( F::webp( 'EXIF' . pack( 'V', 0x00FFFFFF ) . 'MM' ) ),
 			'heif box longer than the file'     => array( F::ftyp( 'heic', array( 'mif1' ) ) . pack( 'N', 0x00FFFFFF ) . 'meta' ),
 			'heif extent past the end'          => array(
@@ -336,6 +354,78 @@ final class PhpDetectorTest extends TestCase {
 		$this->assertSame( Status::Error, $result->status );
 		$this->assertSame( array(), $result->signals );
 		$this->assertNotNull( $result->error );
+	}
+
+	private static function main_xmp( bool $with_dst = true ): string {
+		$dst = $with_dst ? '<Iptc4xmpExt:DigitalSourceType>' . F::DST_URI . 'trainedAlgorithmicMedia</Iptc4xmpExt:DigitalSourceType>' : '';
+
+		return F::xmp_packet( 'xmlns:xmpNote="http://ns.adobe.com/xmp/note/" xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" xmpNote:HasExtendedXMP="' . self::GUID . '"', $dst );
+	}
+
+	public function test_damage_elsewhere_keeps_an_ai_signal_from_an_intact_container(): void {
+		$tiff   = F::tiff( null, '2026:11:30 09:15:00' );
+		$broken = substr( $tiff, 0, 18 ) . pack( 'N', 0x7FFFFFF0 ) . substr( $tiff, 22 );
+		$result = self::detect( F::jpeg( F::jpeg_xmp( F::xmp( 'trainedAlgorithmicMedia' ) ), F::jpeg_exif( $broken ) ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertStringStartsWith( 'Partial read', (string) $result->error );
+	}
+
+	public function test_damage_with_no_ai_signal_is_an_error_never_no_marker(): void {
+		$tiff   = F::tiff( 'GIMP' );
+		$broken = substr( $tiff, 0, 18 ) . pack( 'N', 0x7FFFFFF0 ) . substr( $tiff, 22 );
+		$result = self::detect( F::jpeg( F::jpeg_xmp( F::xmp( 'digitalCapture' ) ), F::jpeg_exif( $broken ) ) );
+
+		$this->assertSame( Status::Error, $result->status );
+		$this->assertCount( 1, $result->signals );
+	}
+
+	public function test_reads_image_resources_split_over_two_app13_segments(): void {
+		$result = self::detect( F::jpeg( F::jpeg_xmp( F::xmp( 'trainedAlgorithmicMedia' ) ), ...F::jpeg_iptc_split( F::iim( 2, 65, 'Midjourney' ) ) ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertNull( $result->error );
+		$this->assertSame( Container::Iptc, $result->signals[1]->container );
+	}
+
+	/**
+	 * Each case: file whose unused metadata is large.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function large_unused_metadata(): array {
+		$decoy = str_repeat( 'x', 4 * 1024 * 1024 - 1 );
+		$xmp   = array( F::jpeg_xmp( self::main_xmp() ) );
+		foreach ( array( 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' ) as $guid ) {
+			foreach ( str_split( $decoy, 65000 ) as $i => $chunk ) {
+				$xmp[] = F::jpeg_extended_xmp( $guid, strlen( $decoy ), 65000 * $i, $chunk );
+			}
+		}
+
+		return array(
+			'png 16 MiB Comment chunk'          => array( F::png( F::text( 'Comment', str_repeat( 'x', 16 * 1024 * 1024 ) ) ) ),
+			'jpeg Extended XMP of unused GUIDs' => array( F::jpeg( ...$xmp ) ),
+		);
+	}
+
+	/**
+	 * Metadata the detector does not use is never held in memory.
+	 *
+	 * @dataProvider large_unused_metadata
+	 *
+	 * @param string $bytes File content.
+	 */
+	public function test_peak_memory_stays_bounded( string $bytes ): void {
+		$path     = F::file( $bytes );
+		$detector = new PhpDetector( new KnownGenerators( KnownGenerators::DEFAULTS ), '1.2.3' );
+		unset( $bytes );
+		gc_collect_cycles();
+		memory_reset_peak_usage();
+		$before = memory_get_usage();
+		$result = $detector->detect( $path );
+
+		$this->assertLessThan( 2 * 1024 * 1024, memory_get_peak_usage() - $before );
+		$this->assertNotSame( Status::Error, $result->status );
 	}
 
 	public function test_a_bomb_in_generation_parameters_inflates_only_their_head(): void {

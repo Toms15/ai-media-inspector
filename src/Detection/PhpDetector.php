@@ -28,8 +28,18 @@ defined( 'ABSPATH' ) || exit;
  * containers through a BoundedReader, parses XMP, EXIF, IPTC and PNG text,
  * and draws the status with StatusDerivation. C2PA is not read here yet, so
  * the result always reports no manifest.
+ *
+ * Damage is handled per container (ADR 0008): what was read from intact
+ * containers is kept. When it holds an AI Signal the status is derived as
+ * usual and the error records a partial read; otherwise the status is
+ * `error`, never `no_marker`.
  */
 final class PhpDetector implements Detector {
+
+	/**
+	 * Prefix of the error message of a result drawn from a partial read.
+	 */
+	public const PARTIAL_READ = 'Partial read: ';
 
 	/**
 	 * Builds the detector.
@@ -61,9 +71,15 @@ final class PhpDetector implements Detector {
 			}
 
 			$payloads = new MetadataPayloads();
-			self::reader( $format )->read( $file, $payloads );
+			$damage   = null;
+			try {
+				self::reader( $format )->read( $file, $payloads );
+			} catch ( UnreadableFile $e ) {
+				// Keep what the reader collected before the damage.
+				$damage = $e->getMessage();
+			}
 
-			return $this->interpret( $payloads );
+			return $this->interpret( $payloads, $damage );
 		} catch ( UnreadableFile $e ) {
 			return $this->result( Status::Error, error: $e->getMessage() );
 		} catch ( Throwable ) {
@@ -86,31 +102,49 @@ final class PhpDetector implements Detector {
 	}
 
 	/**
-	 * Parses the payloads into Signals, tool and creation date, and draws the
-	 * status from the Signals.
+	 * Parses each payload on its own into Signals, tool and creation date,
+	 * and draws the status from the Signals of the intact ones.
 	 *
 	 * @param MetadataPayloads $payloads What the reader found.
-	 *
-	 * @throws UnreadableFile When a payload is corrupt.
+	 * @param string|null      $damage   What stopped the reader, if anything did.
 	 */
-	private function interpret( MetadataPayloads $payloads ): DetectionResult {
+	private function interpret( MetadataPayloads $payloads, ?string $damage ): DetectionResult {
 		$signals  = array();
 		$software = array();
 		$dates    = array();
 
-		foreach ( $payloads->xmp as $xmp ) {
-			$facts = XmpParser::parse( $xmp );
-			if ( null !== $facts->extended_guid && isset( $payloads->extended_xmp[ $facts->extended_guid ] ) ) {
-				$facts = self::merge( $facts, XmpParser::parse( $payloads->extended_xmp[ $facts->extended_guid ] ) );
+		$parse = static function ( callable $step ) use ( &$damage ): void {
+			try {
+				$step();
+			} catch ( UnreadableFile $e ) {
+				$damage ??= $e->getMessage();
 			}
+		};
 
-			foreach ( $facts->digital_source_types as $value ) {
-				$signals[] = new Signal( SignalKind::DigitalSourceType, $value, Container::Xmp, Confidence::High );
-			}
-			foreach ( $facts->software as $value ) {
-				$software[] = array( $value, Container::Xmp );
-			}
-			$dates[] = $facts->create_date;
+		foreach ( $payloads->xmp as $xmp ) {
+			$parse(
+				function () use ( $xmp, $payloads, $parse, &$signals, &$software, &$dates ): void {
+					$facts = array( XmpParser::parse( $xmp ) );
+					$guid  = $facts[0]->extended_guid;
+					if ( null !== $guid && isset( $payloads->extended_xmp[ $guid ] ) ) {
+						$parse(
+							function () use ( $payloads, $guid, &$facts ): void {
+								$facts[] = XmpParser::parse( $payloads->extended_xmp[ $guid ] );
+							}
+						);
+					}
+
+					foreach ( $facts as $fact ) {
+						foreach ( $fact->digital_source_types as $value ) {
+							$signals[] = new Signal( SignalKind::DigitalSourceType, $value, Container::Xmp, Confidence::High );
+						}
+						foreach ( $fact->software as $value ) {
+							$software[] = array( $value, Container::Xmp );
+						}
+						$dates[] = $fact->create_date;
+					}
+				}
+			);
 		}
 
 		foreach ( $payloads->generation_parameters as $keyword ) {
@@ -118,17 +152,25 @@ final class PhpDetector implements Detector {
 		}
 
 		foreach ( $payloads->exif as $tiff ) {
-			$exif = ExifParser::parse( $tiff );
-			if ( null !== $exif['software'] ) {
-				$software[] = array( $exif['software'], Container::Exif );
-			}
-			$dates[] = $exif['date_time_original'];
+			$parse(
+				function () use ( $tiff, &$software, &$dates ): void {
+					$exif = ExifParser::parse( $tiff );
+					if ( null !== $exif['software'] ) {
+						$software[] = array( $exif['software'], Container::Exif );
+					}
+					$dates[] = $exif['date_time_original'];
+				}
+			);
 		}
 
 		foreach ( $payloads->iptc as $iim ) {
-			foreach ( IptcParser::programs( $iim ) as $program ) {
-				$software[] = array( $program, Container::Iptc );
-			}
+			$parse(
+				function () use ( $iim, &$software ): void {
+					foreach ( IptcParser::programs( $iim ) as $program ) {
+						$software[] = array( $program, Container::Iptc );
+					}
+				}
+			);
 		}
 
 		foreach ( $payloads->png_software as $value ) {
@@ -138,9 +180,19 @@ final class PhpDetector implements Detector {
 		$signals  = array_merge( $signals, $this->generator_signals( $software ) );
 		$verdict  = StatusDerivation::derive( $signals, SignatureState::Unsigned );
 		$tool     = $software[0][0] ?? null;
+		$tool     = '' === $tool ? null : $tool;
 		$creation = self::first_date( $dates );
 
-		return $this->result( $verdict->status, $signals, '' === $tool ? null : $tool, $creation );
+		if ( null === $damage ) {
+			return $this->result( $verdict->status, $signals, $tool, $creation );
+		}
+
+		// Damage: an AI Signal from an intact container still stands; without one
+		// the file cannot be called read, so never no_marker.
+		$status = Status::NoMarker === $verdict->status ? Status::Error : $verdict->status;
+		$error  = Status::Error === $status ? $damage : self::PARTIAL_READ . $damage;
+
+		return $this->result( $status, $signals, $tool, $creation, $error );
 	}
 
 	/**
@@ -164,21 +216,6 @@ final class PhpDetector implements Detector {
 		}
 
 		return $signals;
-	}
-
-	/**
-	 * A main XMP packet completed by its Extended XMP.
-	 *
-	 * @param XmpFacts $main     Main packet.
-	 * @param XmpFacts $extended Extension.
-	 */
-	private static function merge( XmpFacts $main, XmpFacts $extended ): XmpFacts {
-		return new XmpFacts(
-			array_merge( $main->digital_source_types, $extended->digital_source_types ),
-			array_merge( $main->software, $extended->software ),
-			$main->create_date ?? $extended->create_date,
-			$main->extended_guid,
-		);
 	}
 
 	/**
