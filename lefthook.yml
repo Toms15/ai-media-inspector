@@ -1,0 +1,15 @@
+# Local git hooks, installed by `npm install` (the `prepare` script).
+# Both hooks run without Docker, so they stay fast. The WordPress checks
+# (`npm run test:wp`) run in CI and by hand before asking for review.
+# Skip them with `LEFTHOOK=0` or `--no-verify`; CI sets LEFTHOOK=0.
+
+pre-commit:
+  commands:
+    phpcs:
+      glob: "*.php"
+      run: vendor/bin/phpcs {staged_files}
+
+pre-push:
+  commands:
+    check:
+      run: composer check
