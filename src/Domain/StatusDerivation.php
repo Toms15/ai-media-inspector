@@ -73,6 +73,7 @@ final class StatusDerivation {
 			SignalKind::DigitalSourceType    => DigitalSourceType::classify( $signal->value ),
 			SignalKind::GenerationParameters => Status::Generated,
 			SignalKind::KnownGenerator       => Status::Review,
+			SignalKind::AiDisclosure         => null,
 		};
 
 		if ( null === $status ) {

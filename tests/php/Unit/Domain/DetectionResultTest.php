@@ -71,4 +71,10 @@ final class DetectionResultTest extends TestCase {
 
 		new DetectionResult( Status::NoMarker, array(), null, null, $c2pa_present, $signature, '1.0.0' );
 	}
+
+	public function test_only_a_present_manifest_can_be_unreadable(): void {
+		$this->expectException( InvalidArgumentException::class );
+
+		new DetectionResult( Status::NoMarker, array(), null, null, false, SignatureState::Unsigned, '1.0.0', null, false );
+	}
 }
