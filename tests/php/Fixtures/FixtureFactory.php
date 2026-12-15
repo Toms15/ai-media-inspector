@@ -215,6 +215,24 @@ final class FixtureFactory {
 	}
 
 	/**
+	 * Two JPEG APP13 segments with one IPTC-NAA resource split between them,
+	 * as Photoshop writes image resources too large for one segment.
+	 *
+	 * @param string $iim IIM datasets.
+	 * @return array{string, string}
+	 */
+	public static function jpeg_iptc_split( string $iim ): array {
+		$padding = strlen( $iim ) % 2 ? "\x00" : '';
+		$irb     = '8BIM' . pack( 'n', 0x0404 ) . "\x00\x00" . pack( 'N', strlen( $iim ) ) . $iim . $padding;
+		$half    = intdiv( strlen( $irb ), 2 );
+
+		return array(
+			self::segment( 0xED, "Photoshop 3.0\x00" . substr( $irb, 0, $half ) ),
+			self::segment( 0xED, "Photoshop 3.0\x00" . substr( $irb, $half ) ),
+		);
+	}
+
+	/**
 	 * One IIM dataset.
 	 *
 	 * @param int    $record  Record number.

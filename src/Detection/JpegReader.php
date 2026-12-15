@@ -12,9 +12,12 @@ namespace AiMediaInspector\Detection;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Walks JPEG marker segments up to the first scan, reading only APP1 (EXIF,
- * XMP, Extended XMP) and APP13 (IPTC) payloads; every other segment is
- * skipped by its length without being read.
+ * Walks JPEG marker segments up to the first scan. Only APP1 (EXIF, XMP,
+ * Extended XMP) and APP13 (IPTC) are read, each identified by its header
+ * before its body is read; every other segment is skipped by its length.
+ * Extended XMP is kept only for the GUID the main XMP names, and the image
+ * resources of all APP13 segments are joined before they are parsed, since
+ * Photoshop splits large ones across segments.
  */
 final class JpegReader implements ContainerReader {
 
@@ -28,17 +31,51 @@ final class JpegReader implements ContainerReader {
 	private const SOS   = 0xDA;
 	private const EOI   = 0xD9;
 
+	/**
+	 * Bytes read to identify an APP1 or APP13 segment and, for Extended XMP,
+	 * its GUID, length and offset.
+	 */
+	private const HEADER_PROBE = 75;
+
 	private const EXIF_HEADER     = "Exif\x00\x00";
 	private const XMP_HEADER      = "http://ns.adobe.com/xap/1.0/\x00";
 	private const EXTENDED_HEADER = "http://ns.adobe.com/xmp/extension/\x00";
 	private const IPTC_HEADER     = "Photoshop 3.0\x00";
 
 	/**
-	 * Extended XMP chunks by GUID, then by offset.
+	 * GUID of the Extended XMP the main XMP names, once it has been read.
 	 *
-	 * @var array<string, array{length: int, chunks: array<int, string>}>
+	 * @var string|null
 	 */
-	private array $extended = array();
+	private ?string $guid = null;
+
+	/**
+	 * Declared length of that Extended XMP.
+	 *
+	 * @var int|null
+	 */
+	private ?int $extended_length = null;
+
+	/**
+	 * Its chunks, by offset.
+	 *
+	 * @var array<int, string>
+	 */
+	private array $chunks = array();
+
+	/**
+	 * Bytes of its chunks kept so far.
+	 *
+	 * @var int
+	 */
+	private int $kept = 0;
+
+	/**
+	 * Image resources of every Photoshop APP13 segment, joined.
+	 *
+	 * @var string
+	 */
+	private string $resources = '';
 
 	/**
 	 * {@inheritDoc}
@@ -49,15 +86,19 @@ final class JpegReader implements ContainerReader {
 	 * @throws UnreadableFile When the structure is corrupt or over a cap.
 	 */
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
-		$this->extended = array();
-		$offset         = 2;
+		$this->guid            = null;
+		$this->extended_length = null;
+		$this->chunks          = array();
+		$this->kept            = 0;
+		$this->resources       = '';
+		$offset                = 2;
 
 		for ( $i = 0; $i < self::MAX_SEGMENTS; $i++ ) {
 			$marker = $this->next_marker( $file, $offset );
 			$offset = $marker['offset'];
 
 			if ( self::SOS === $marker['type'] || self::EOI === $marker['type'] ) {
-				$this->assemble_extended( $payloads );
+				$this->finish( $payloads );
 				return;
 			}
 
@@ -66,14 +107,12 @@ final class JpegReader implements ContainerReader {
 			}
 
 			$length = Bytes::u16( $file->read( $offset, 2 ), 0 );
-			if ( $length < 2 ) {
+			if ( $length < 2 || $length - 2 > $file->size() - $offset - 2 ) {
 				throw new UnreadableFile( 'A JPEG segment has a false length.' );
 			}
 
 			if ( self::APP1 === $marker['type'] || self::APP13 === $marker['type'] ) {
-				$this->segment( $marker['type'], $file->read( $offset + 2, $length - 2 ), $payloads );
-			} elseif ( $length - 2 > $file->size() - $offset - 2 ) {
-				throw new UnreadableFile( 'A JPEG segment runs past the end of the file.' );
+				$this->segment( $file, $marker['type'], $offset + 2, $length - 2, $payloads );
 			}
 
 			$offset += $length;
@@ -110,84 +149,105 @@ final class JpegReader implements ContainerReader {
 	}
 
 	/**
-	 * Files one APP1 or APP13 payload by its identifying header.
+	 * Identifies one APP1 or APP13 segment by its header and reads the body
+	 * only when it is used.
 	 *
+	 * @param BoundedReader    $file     File.
 	 * @param int              $type     Marker type.
-	 * @param string           $data     Segment payload.
+	 * @param int              $start    Payload start.
+	 * @param int              $length   Payload length.
 	 * @param MetadataPayloads $payloads Where to put it.
 	 *
 	 * @throws UnreadableFile When the payload is corrupt or over a cap.
 	 */
-	private function segment( int $type, string $data, MetadataPayloads $payloads ): void {
-		if ( self::APP13 === $type ) {
-			if ( str_starts_with( $data, self::IPTC_HEADER ) ) {
-				foreach ( IptcParser::iim_blocks( substr( $data, strlen( self::IPTC_HEADER ) ) ) as $block ) {
-					$payloads->iptc[] = $payloads->admit( $block );
-				}
-			}
-			return;
-		}
+	private function segment( BoundedReader $file, int $type, int $start, int $length, MetadataPayloads $payloads ): void {
+		$probe = $file->read( $start, min( self::HEADER_PROBE, $length ) );
+		$body  = static fn( string $header ): string => $file->read( $start + strlen( $header ), $length - strlen( $header ) );
 
-		if ( str_starts_with( $data, self::EXIF_HEADER ) ) {
-			$payloads->exif[] = $payloads->admit( substr( $data, strlen( self::EXIF_HEADER ) ) );
-		} elseif ( str_starts_with( $data, self::XMP_HEADER ) ) {
-			$payloads->xmp[] = $payloads->admit( substr( $data, strlen( self::XMP_HEADER ) ) );
-		} elseif ( str_starts_with( $data, self::EXTENDED_HEADER ) ) {
-			$this->extended_chunk( substr( $data, strlen( self::EXTENDED_HEADER ) ) );
+		if ( self::APP13 === $type ) {
+			if ( str_starts_with( $probe, self::IPTC_HEADER ) ) {
+				$this->resources .= $payloads->admit( $body( self::IPTC_HEADER ) );
+			}
+		} elseif ( str_starts_with( $probe, self::EXIF_HEADER ) ) {
+			$payloads->exif[] = $payloads->admit( $body( self::EXIF_HEADER ) );
+		} elseif ( str_starts_with( $probe, self::XMP_HEADER ) ) {
+			$xmp             = $payloads->admit( $body( self::XMP_HEADER ) );
+			$payloads->xmp[] = $xmp;
+			$this->guid    ??= self::extended_guid( $xmp );
+		} elseif ( str_starts_with( $probe, self::EXTENDED_HEADER ) ) {
+			$guid = substr( $probe, strlen( self::EXTENDED_HEADER ), 32 );
+			if ( null !== $this->guid && $guid === $this->guid ) {
+				$this->extended_chunk( substr( $probe, strlen( self::EXTENDED_HEADER ) + 32 ), $body( self::EXTENDED_HEADER . $guid . '12345678' ) );
+			}
 		}
 	}
 
 	/**
-	 * Records one Extended XMP chunk: GUID (32), full length (4), offset (4), data.
+	 * The GUID in xmpNote:HasExtendedXMP, found by pattern: the main packet is
+	 * parsed properly later, and a GUID is 32 hexadecimal digits.
 	 *
-	 * @param string $data Chunk after the namespace header.
+	 * @param string $xmp Main XMP packet.
+	 */
+	private static function extended_guid( string $xmp ): ?string {
+		return preg_match( '/HasExtendedXMP\s*(?:=\s*["\']|>)\s*([0-9A-Fa-f]{32})/', $xmp, $match ) ? $match[1] : null;
+	}
+
+	/**
+	 * Keeps one chunk of the referenced Extended XMP.
+	 *
+	 * @param string $fields Full length (4) and offset (4).
+	 * @param string $chunk  Chunk bytes.
 	 *
 	 * @throws UnreadableFile When the chunk does not fit the declared length.
 	 */
-	private function extended_chunk( string $data ): void {
-		$guid   = Bytes::slice( $data, 0, 32 );
-		$length = Bytes::u32be( $data, 32 );
-		$offset = Bytes::u32be( $data, 36 );
-		$chunk  = substr( $data, 40 );
+	private function extended_chunk( string $fields, string $chunk ): void {
+		$length = Bytes::u32be( $fields, 0 );
+		$offset = Bytes::u32be( $fields, 4 );
 
 		if ( $length > XmpParser::MAX_XMP_LENGTH ) {
 			throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
 		}
 
-		$known = $this->extended[ $guid ]['length'] ?? $length;
-		if ( $known !== $length || $offset > $length || strlen( $chunk ) > $length - $offset ) {
+		$this->kept += strlen( $chunk );
+		if ( ( $this->extended_length ?? $length ) !== $length || $offset > $length || strlen( $chunk ) > $length - $offset || $this->kept > $length ) {
 			throw new UnreadableFile( 'An Extended XMP chunk has a false length or offset.' );
 		}
 
-		$this->extended[ $guid ]['length']            = $length;
-		$this->extended[ $guid ]['chunks'][ $offset ] = $chunk;
+		$this->extended_length   = $length;
+		$this->chunks[ $offset ] = $chunk;
 	}
 
 	/**
-	 * Joins each GUID's chunks in offset order; they must cover the declared
-	 * length exactly, with no gap or overlap.
+	 * Joins the Extended XMP chunks (they must cover the declared length with
+	 * no gap) and splits the joined image resources into IIM blocks.
 	 *
-	 * @param MetadataPayloads $payloads Where to put the joined packets.
+	 * @param MetadataPayloads $payloads Where to put the results.
 	 *
-	 * @throws UnreadableFile When the chunks do not join up.
+	 * @throws UnreadableFile When the chunks do not join up or a resource is false.
 	 */
-	private function assemble_extended( MetadataPayloads $payloads ): void {
-		foreach ( $this->extended as $guid => $extension ) {
-			ksort( $extension['chunks'] );
+	private function finish( MetadataPayloads $payloads ): void {
+		if ( '' !== $this->resources ) {
+			$payloads->iptc = array_merge( $payloads->iptc, IptcParser::iim_blocks( $this->resources ) );
+		}
 
-			$joined = '';
-			foreach ( $extension['chunks'] as $offset => $chunk ) {
-				if ( strlen( $joined ) !== $offset ) {
-					throw new UnreadableFile( 'The Extended XMP chunks do not join up.' );
-				}
-				$joined .= $chunk;
-			}
+		if ( null === $this->guid || null === $this->extended_length ) {
+			return;
+		}
 
-			if ( strlen( $joined ) !== $extension['length'] ) {
+		ksort( $this->chunks );
+		$joined = '';
+		foreach ( $this->chunks as $offset => $chunk ) {
+			if ( strlen( $joined ) !== $offset ) {
 				throw new UnreadableFile( 'The Extended XMP chunks do not join up.' );
 			}
-
-			$payloads->extended_xmp[ $guid ] = $payloads->admit( $joined );
+			$joined .= $chunk;
+			unset( $this->chunks[ $offset ] );
 		}
+
+		if ( strlen( $joined ) !== $this->extended_length ) {
+			throw new UnreadableFile( 'The Extended XMP chunks do not join up.' );
+		}
+
+		$payloads->extended_xmp[ $this->guid ] = $payloads->admit( $joined );
 	}
 }
