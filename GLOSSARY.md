@@ -21,11 +21,15 @@ The IPTC controlled-vocabulary value describing how an image was made. `trainedA
 _Avoid_: Source, origin
 
 **C2PA manifest**:
-A Content Credentials record embedded in the file (JUMBF). Its presence says the file carries provenance, **not** that it is AI: cameras sign photos too. The **active manifest** (the last one in the store) describes the file itself; **ingredients** describe the files it was made from. A store can be present but **unreadable**: some manifest in it is Brotli-compressed, or the store is damaged or one of several. Presence is still reported. A compressed manifest gives no Signal, while a readable active manifest beside it still gives its own; the store as a whole is still called unreadable (ADR 0009).
+A Content Credentials record embedded in the file (JUMBF). A file's **C2PA presence** is `embedded` when it carries a manifest store, `remote_reference` when it carries only a Remote manifest reference, `none` otherwise; an embedded store always wins over a reference, even when unreadable (ADR 0010). Either says the file carries provenance, **not** that it is AI: cameras sign photos too. The **active manifest** (the last one in the store) describes the file itself; **ingredients** describe the files it was made from. A store can be present but **unreadable**: some manifest in it is Brotli-compressed, or the store is damaged or one of several. Presence is still reported. A compressed manifest gives no Signal, while a readable active manifest beside it still gives its own; the store as a whole is still called unreadable (ADR 0009).
 _Avoid_: Signature (for the manifest as a whole), certificate
 
+**Remote manifest reference**:
+An XMP `dcterms:provenance` URI pointing at a C2PA manifest stored outside the file, such as Adobe's cloud. It counts only as an absolute `https` URI of at most 255 bytes, and only when no manifest store is embedded. Information only: never fetched, never a Signal, never changes the Detected status, and shown as plain text, never as a link. Its Signature state is `not_verified` (ADR 0010).
+_Avoid_: Remote manifest (alone: the manifest itself is never retrieved), cloud manifest
+
 **Signature state**:
-Whether a file's C2PA manifest was signed and checked: `unsigned` when the file carries no manifest; `not_verified` whenever `c2patool` did not validate it; otherwise `valid` (trusted issuer), `untrusted` (valid, but from an issuer that could not be verified) or `invalid`. `untrusted` is not `invalid`: C2PA still wins. Only `invalid` stops C2PA winning and gives `review` unless a source outside C2PA gives `generated` or `edited`.
+Whether a file's C2PA manifest was signed and checked: `unsigned` exactly when C2PA presence is `none`; `not_verified` whenever `c2patool` did not validate it, and always for a Remote manifest reference; otherwise `valid` (trusted issuer), `untrusted` (valid, but from an issuer that could not be verified) or `invalid`. `untrusted` is not `invalid`: C2PA still wins. Only `invalid` stops C2PA winning and gives `review` unless a source outside C2PA gives `generated` or `edited`.
 
 **Detected status**:
 What the last Analysis concluded: `generated`, `edited`, `review`, `no_marker`, `unsupported`, `error`, or `not_scanned` when none has run.
@@ -61,7 +65,7 @@ The file as uploaded, before WordPress scaled it or an optimizer rewrote it (`wp
 The component that turns a file into a Detection result. The PHP detector reads the file itself; the optional `c2patool` detector calls the official binary and falls back to the PHP detector.
 
 **Detection result**:
-The immutable output of a Detector: Detected status, Signals, tool, creation date, C2PA presence (and whether the manifest was readable), Signature state, detector version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
+The immutable output of a Detector: Detected status, Signals, tool, creation date, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state, detector version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
 
 **Library scan**:
 A batched run of Analyses over many attachments, paged by an ID cursor, resumable, guarded by a lock.
