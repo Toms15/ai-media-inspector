@@ -1,0 +1,25 @@
+<?php
+/**
+ * Container vocabulary.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Domain;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The metadata structure inside the file a Signal was read from, whatever the
+ * image format carrying it (JPEG segment, PNG/WebP chunk, ISOBMFF item).
+ */
+enum Container: string {
+
+	case Xmp     = 'xmp';
+	case Exif    = 'exif';
+	case Iptc    = 'iptc';
+	case C2pa    = 'c2pa';
+	case PngText = 'png_text';
+}
