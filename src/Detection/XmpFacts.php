@@ -1,0 +1,33 @@
+<?php
+/**
+ * What an XMP packet says.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Detection;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The XMP properties the detector uses, as raw untrusted strings.
+ */
+final class XmpFacts {
+
+	/**
+	 * Builds XmpFacts.
+	 *
+	 * @param string[]    $digital_source_types Iptc4xmpExt:DigitalSourceType values.
+	 * @param string[]    $software             xmp:CreatorTool and tiff:Software values.
+	 * @param string|null $create_date          xmp:CreateDate, if present.
+	 * @param string|null $extended_guid        xmpNote:HasExtendedXMP, if present.
+	 */
+	public function __construct(
+		public readonly array $digital_source_types = array(),
+		public readonly array $software = array(),
+		public readonly ?string $create_date = null,
+		public readonly ?string $extended_guid = null,
+	) {}
+}

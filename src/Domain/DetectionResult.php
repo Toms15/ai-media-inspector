@@ -51,7 +51,9 @@ final class DetectionResult {
 	public readonly string $detector_version;
 
 	/**
-	 * Why the Analysis failed, cut to MAX_ERROR_LENGTH.
+	 * Why the Analysis failed, cut to MAX_ERROR_LENGTH. Set with Status::Error,
+	 * and also with Generated, Edited or Review after a partial read ("Partial
+	 * read: ..."): a container was damaged but an intact one gave an AI Signal.
 	 *
 	 * @var string|null
 	 */
@@ -67,7 +69,7 @@ final class DetectionResult {
 	 * @param bool                   $c2pa_present     Whether the file carries a C2PA manifest.
 	 * @param SignatureState         $signature_state  Unsigned exactly when no manifest is present.
 	 * @param string                 $detector_version Version of the Detector.
-	 * @param string|null            $error            Why the Analysis failed, for Status::Error.
+	 * @param string|null            $error            Why the Analysis failed (Status::Error), or what it could not read when an AI status still stands ("Partial read: ...").
 	 *
 	 * @throws InvalidArgumentException When the signature state contradicts C2PA presence.
 	 */

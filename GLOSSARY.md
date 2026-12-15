@@ -61,7 +61,7 @@ The file as uploaded, before WordPress scaled it or an optimizer rewrote it (`wp
 The component that turns a file into a Detection result. The PHP detector reads the file itself; the optional `c2patool` detector calls the official binary and falls back to the PHP detector.
 
 **Detection result**:
-The immutable output of a Detector: Detected status, Signals, tool, creation date, C2PA presence, Signature state, detector version, error.
+The immutable output of a Detector: Detected status, Signals, tool, creation date, C2PA presence, Signature state, detector version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
 
 **Library scan**:
 A batched run of Analyses over many attachments, paged by an ID cursor, resumable, guarded by a lock.
