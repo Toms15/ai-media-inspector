@@ -76,6 +76,14 @@ jobs:
           php-version: '8.2'
           tools: composer
           coverage: none
+      - name: Locate the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-8.2-
       - run: composer install --no-interaction --no-progress --prefer-dist
       - run: npm ci
       - name: Cache the Playwright browser
