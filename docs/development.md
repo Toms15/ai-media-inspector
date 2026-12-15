@@ -50,6 +50,10 @@ Skip them once with `LEFTHOOK=0` or `--no-verify`. Personal overrides go in the 
 | `ci.yml` | Pull requests, except documentation-only changes | **Checks** (PHP 8.2: `composer check`; PHP 8.5: unit suite), then **WordPress** (one wp-env start: Plugin Check, integration single site and multisite, Playwright) |
 | `compat.yml` | Weekly and on demand | Integration suite on the minimum WordPress (PHP 8.2) and on the latest WordPress with PHP 8.5 |
 
+`ci.yml` skips documentation-only changes with `paths-ignore`. If its jobs ever become required status checks on `main`, replace that with a path filter inside the jobs, or such pull requests will wait for checks that never start.
+
+Plugin Check floats on purpose (`plugin-check.latest-stable.zip` in `.wp-env.json`): WordPress.org reviews with the latest release, so a new check that fails should show up here first.
+
 ## Build
 
 | Command | What it does |
