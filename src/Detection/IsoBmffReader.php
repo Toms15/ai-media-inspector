@@ -54,7 +54,7 @@ final class IsoBmffReader implements ContainerReader {
 		$offset = 0;
 		$size   = $file->size();
 
-		for ( $i = 0; $i < self::MAX_BOXES && $offset < $size; $i++ ) {
+		for ( $i = 0; $i < self::MAX_BOXES && $offset + 8 <= $size; $i++ ) {
 			$header = $file->read( $offset, min( 16, $size - $offset ) );
 			$box    = self::box_header( $header, 0, $size - $offset );
 
@@ -67,6 +67,24 @@ final class IsoBmffReader implements ContainerReader {
 			}
 
 			$offset += $box['size'];
+		}
+
+		self::walked_all( $offset, $size );
+	}
+
+	/**
+	 * Ends a walk that a cap stopped with a box still ahead: what follows was
+	 * never read, so the file cannot be called read. Fewer than 8 bytes left
+	 * is padding.
+	 *
+	 * @param int $offset Where the walk stopped.
+	 * @param int $end    Where it should have ended.
+	 *
+	 * @throws UnreadableFile When a box was left unread.
+	 */
+	private static function walked_all( int $offset, int $end ): void {
+		if ( $offset + 8 <= $end ) {
+			throw new UnreadableFile( 'The file has more boxes than the analysis limit.' );
 		}
 	}
 
@@ -123,6 +141,8 @@ final class IsoBmffReader implements ContainerReader {
 			$children[ $box['type'] ] ??= substr( $data, $offset + $box['header'], $box['size'] - $box['header'] );
 			$offset                    += $box['size'];
 		}
+
+		self::walked_all( $offset, $length );
 
 		return $children;
 	}
@@ -206,6 +226,8 @@ final class IsoBmffReader implements ContainerReader {
 			}
 		}
 
+		self::walked_all( $offset, $length );
+
 		return $items;
 	}
 
@@ -221,7 +243,7 @@ final class IsoBmffReader implements ContainerReader {
 	private static function locations( string $iloc, array $wanted ): array {
 		$version = Bytes::u8( $iloc, 0 );
 		if ( $version > 2 ) {
-			return array();
+			throw new UnreadableFile( 'The ISOBMFF item locations use an unknown version.' );
 		}
 
 		$sizes       = Bytes::u8( $iloc, 4 );

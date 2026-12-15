@@ -20,7 +20,7 @@ final class WebpReader implements ContainerReader {
 	/**
 	 * Most chunks walked.
 	 */
-	private const MAX_CHUNKS = 4096;
+	private const MAX_CHUNKS = 16384;
 
 	/**
 	 * {@inheritDoc}
@@ -55,6 +55,11 @@ final class WebpReader implements ContainerReader {
 			}
 
 			$offset += 8 + $size + ( $size % 2 );
+		}
+
+		// Fewer than 8 bytes left is padding; more means the cap stopped the walk.
+		if ( $offset + 8 <= $end ) {
+			throw new UnreadableFile( 'The WebP file has too many chunks.' );
 		}
 	}
 }
