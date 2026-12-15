@@ -16,7 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * Extended XMP) and APP13 (IPTC) are read, each identified by its header
  * before its body is read; every other segment is skipped by its length.
  * Extended XMP chunks are located during the walk, in any order, and only
- * those of the GUID the main XMP names are read once it ends; the image
+ * those of the GUID the main XMP names (as XmpParser reads it) are read once
+ * it ends; the image
  * resources of all APP13 segments are joined before they are parsed, since
  * Photoshop splits large ones across segments.
  */
@@ -157,9 +158,7 @@ final class JpegReader implements ContainerReader {
 		} elseif ( str_starts_with( $probe, self::EXIF_HEADER ) ) {
 			$payloads->exif[] = $payloads->admit( $body( self::EXIF_HEADER ) );
 		} elseif ( str_starts_with( $probe, self::XMP_HEADER ) ) {
-			$xmp             = $payloads->admit( $body( self::XMP_HEADER ) );
-			$payloads->xmp[] = $xmp;
-			$this->guid    ??= self::extended_guid( $xmp );
+			$payloads->xmp[] = $payloads->admit( $body( self::XMP_HEADER ) );
 		} elseif ( str_starts_with( $probe, self::EXTENDED_HEADER ) ) {
 			// Located now, read later: the main packet may come after its chunks.
 			$fields = strlen( self::EXTENDED_HEADER ) + 32;
@@ -171,13 +170,23 @@ final class JpegReader implements ContainerReader {
 	}
 
 	/**
-	 * The GUID in xmpNote:HasExtendedXMP, found by pattern: the main packet is
-	 * parsed properly later, and a GUID is 32 hexadecimal digits.
+	 * The GUID the main XMP names in xmpNote:HasExtendedXMP, read by the same
+	 * parser the detector uses, so every form it accepts is found. A main
+	 * packet that does not parse names none here: the detector reports it as
+	 * damage when it parses the packet itself.
 	 *
-	 * @param string $xmp Main XMP packet.
+	 * @param string|null $xmp Main XMP packet (at most one segment, under 64 KB).
 	 */
-	private static function extended_guid( string $xmp ): ?string {
-		return preg_match( '/HasExtendedXMP\s*(?:=\s*["\']|>)\s*([0-9A-Fa-f]{32})/', $xmp, $match ) ? $match[1] : null;
+	private static function extended_guid( ?string $xmp ): ?string {
+		if ( null === $xmp ) {
+			return null;
+		}
+
+		try {
+			return XmpParser::parse( $xmp )->extended_guid;
+		} catch ( UnreadableFile ) {
+			return null;
+		}
 	}
 
 	/**
@@ -195,6 +204,7 @@ final class JpegReader implements ContainerReader {
 			$payloads->iptc = array_merge( $payloads->iptc, IptcParser::iim_blocks( $this->resources ) );
 		}
 
+		$this->guid = self::extended_guid( $payloads->xmp[0] ?? null );
 		if ( null === $this->guid ) {
 			return;
 		}

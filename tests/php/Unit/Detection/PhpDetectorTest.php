@@ -388,6 +388,17 @@ final class PhpDetectorTest extends TestCase {
 		$this->assertNull( $result->error );
 	}
 
+	public function test_finds_the_extended_xmp_guid_in_any_form_the_parser_reads(): void {
+		$main      = F::xmp_packet( 'xmlns:note="http://ns.adobe.com/xmp/note/"', '<note:HasExtendedXMP rdf:resource="' . self::GUID . '"/>' );
+		$extension = F::xmp( 'trainedAlgorithmicMedia' );
+
+		$found   = self::detect( F::jpeg( F::jpeg_xmp( $main ), F::jpeg_extended_xmp( self::GUID, strlen( $extension ), 0, $extension ) ) );
+		$missing = self::detect( F::jpeg( F::jpeg_xmp( $main ) ) );
+
+		$this->assertSame( Status::Generated, $found->status );
+		$this->assertSame( Status::Error, $missing->status );
+	}
+
 	public function test_a_declared_extended_xmp_that_is_missing_is_damage(): void {
 		$result = self::detect( F::jpeg( F::jpeg_xmp( self::main_xmp( false ) ) ) );
 
