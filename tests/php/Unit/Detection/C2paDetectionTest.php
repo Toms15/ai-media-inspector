@@ -8,6 +8,7 @@ use AiMediaInspector\Detection\C2paParser;
 use AiMediaInspector\Detection\JumbfStore;
 use AiMediaInspector\Detection\KnownGenerators;
 use AiMediaInspector\Detection\PhpDetector;
+use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\Confidence;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\DetectionResult;
@@ -30,6 +31,7 @@ final class C2paDetectionTest extends TestCase {
 	private const GENERATED = F::DST_URI . 'trainedAlgorithmicMedia';
 	private const EDITED    = F::DST_URI . 'compositeWithTrainedAlgorithmicMedia';
 	private const CAPTURE   = F::DST_URI . 'digitalCapture';
+	private const REMOTE    = 'https://cai-manifests.example.com/manifests/urn-c2pa-0b6d-adobe';
 
 	protected function tearDown(): void {
 		F::remove_files();
@@ -84,7 +86,7 @@ final class C2paDetectionTest extends TestCase {
 		$this->assertSame( array( 'active ' . self::GENERATED ), self::signals( $result ) );
 		$this->assertSame( Container::C2pa, $result->signals[0]->container );
 		$this->assertSame( Confidence::High, $result->signals[0]->confidence );
-		$this->assertTrue( $result->c2pa_present );
+		$this->assertSame( C2paPresence::Embedded, $result->c2pa_presence );
 		$this->assertTrue( $result->c2pa_readable );
 		$this->assertSame( SignatureState::NotVerified, $result->signature_state );
 		$this->assertNull( $result->error );
@@ -113,13 +115,13 @@ final class C2paDetectionTest extends TestCase {
 		$this->assertSame( 'Photo Editor 2.0', $result->tool );
 	}
 
-	public function test_a_camera_signed_manifest_without_ai_is_no_marker_with_c2pa_present(): void {
+	public function test_a_camera_signed_manifest_without_ai_is_no_marker_with_c2pa_embedded(): void {
 		$claim  = array( 'claim_generator' => 'Camera Firmware 1.4' );
 		$store  = C::store( C::manifest( 'urn:c2pa:cam', array( C::actions( self::CAPTURE ) ), $claim ) );
 		$result = self::detect( F::jpeg( ...C::jpeg_segments( $store, 60 ) ) );
 
 		$this->assertSame( Status::NoMarker, $result->status );
-		$this->assertTrue( $result->c2pa_present );
+		$this->assertSame( C2paPresence::Embedded, $result->c2pa_presence );
 		$this->assertSame( SignatureState::NotVerified, $result->signature_state );
 		$this->assertSame( array( 'active ' . self::CAPTURE ), self::signals( $result ) );
 		$this->assertSame( 'Camera Firmware 1.4', $result->tool );
@@ -179,7 +181,7 @@ final class C2paDetectionTest extends TestCase {
 		$with_xmp = self::detect( F::webp( F::riff_chunk( 'XMP ', F::xmp( 'trainedAlgorithmicMedia' ) ), F::riff_chunk( 'C2PA', C::store( C::compressed( 'urn:c2pa:z' ) ) ) ) );
 
 		$this->assertSame( Status::NoMarker, $alone->status );
-		$this->assertTrue( $alone->c2pa_present );
+		$this->assertSame( C2paPresence::Embedded, $alone->c2pa_presence );
 		$this->assertFalse( $alone->c2pa_readable );
 		$this->assertNull( $alone->error );
 		$this->assertSame( Status::Generated, $with_xmp->status );
@@ -223,7 +225,7 @@ final class C2paDetectionTest extends TestCase {
 		$result = self::detect( F::png( substr( $chunk, 0, -1 ) . ( "\x00" === substr( $chunk, -1 ) ? "\x01" : "\x00" ) ) );
 
 		$this->assertSame( Status::NoMarker, $result->status );
-		$this->assertTrue( $result->c2pa_present );
+		$this->assertSame( C2paPresence::Embedded, $result->c2pa_presence );
 		$this->assertFalse( $result->c2pa_readable );
 		$this->assertSame( SignatureState::NotVerified, $result->signature_state );
 		$this->assertNull( $result->error );
@@ -234,7 +236,7 @@ final class C2paDetectionTest extends TestCase {
 		$result = self::detect( F::png( F::chunk( 'caBX', $store ) ) );
 
 		$this->assertSame( Status::Generated, $result->status );
-		$this->assertTrue( $result->c2pa_present );
+		$this->assertSame( C2paPresence::Embedded, $result->c2pa_presence );
 		$this->assertFalse( $result->c2pa_readable );
 		$this->assertNull( $result->error );
 	}
@@ -253,7 +255,7 @@ final class C2paDetectionTest extends TestCase {
 		$result = self::detect( F::jpeg( ...C::jpeg_segments( $other, 200, 7 ) ) );
 
 		$this->assertSame( Status::NoMarker, $result->status );
-		$this->assertFalse( $result->c2pa_present );
+		$this->assertSame( C2paPresence::None, $result->c2pa_presence );
 		$this->assertSame( SignatureState::Unsigned, $result->signature_state );
 	}
 
@@ -300,11 +302,11 @@ final class C2paDetectionTest extends TestCase {
 	 *
 	 * @param string $bytes File content.
 	 */
-	public function test_a_damaged_store_is_an_error_with_c2pa_present( string $bytes ): void {
+	public function test_a_damaged_store_is_an_error_with_c2pa_embedded( string $bytes ): void {
 		$result = self::detect( $bytes );
 
 		$this->assertSame( Status::Error, $result->status );
-		$this->assertTrue( $result->c2pa_present );
+		$this->assertSame( C2paPresence::Embedded, $result->c2pa_presence );
 		$this->assertFalse( $result->c2pa_readable );
 		$this->assertSame( SignatureState::NotVerified, $result->signature_state );
 		$this->assertNotNull( $result->error );
@@ -316,6 +318,128 @@ final class C2paDetectionTest extends TestCase {
 
 		$this->assertSame( Status::Generated, $result->status );
 		$this->assertStringStartsWith( PhpDetector::PARTIAL_READ, (string) $result->error );
-		$this->assertTrue( $result->c2pa_present );
+		$this->assertSame( C2paPresence::Embedded, $result->c2pa_presence );
+	}
+
+	/**
+	 * Photoshop-style XMP: a creator tool and dcterms:provenance, as an
+	 * attribute (one value) or an rdf:Seq (several).
+	 *
+	 * @param string ...$provenance Values of dcterms:provenance.
+	 */
+	private static function provenance_xmp( string ...$provenance ): string {
+		$ns = 'xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:CreatorTool="Adobe Photoshop 26.0"';
+		if ( 1 === count( $provenance ) ) {
+			return F::xmp_packet( $ns . ' dcterms:provenance="' . htmlspecialchars( $provenance[0], ENT_XML1 | ENT_QUOTES ) . '"', '' );
+		}
+
+		$items = implode( '', array_map( static fn( string $v ): string => '<rdf:li>' . htmlspecialchars( $v, ENT_XML1 ) . '</rdf:li>', $provenance ) );
+
+		return F::xmp_packet( $ns, '<dcterms:provenance><rdf:Seq>' . $items . '</rdf:Seq></dcterms:provenance>' );
+	}
+
+	/**
+	 * Each case: a file whose XMP references a remote manifest, with no store.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function remote_references(): array {
+		$xmp = self::provenance_xmp( self::REMOTE );
+
+		return array(
+			'jpeg app1' => array( F::jpeg( F::jpeg_xmp( $xmp ) ) ),
+			'png iTXt'  => array( F::png( F::itxt( 'XML:com.adobe.xmp', $xmp, false ) ) ),
+			'webp XMP'  => array( F::webp( F::riff_chunk( 'XMP ', $xmp ) ) ),
+		);
+	}
+
+	/**
+	 * A Remote manifest reference is information only: kept, never verified,
+	 * and the status stays no_marker.
+	 *
+	 * @dataProvider remote_references
+	 *
+	 * @param string $bytes File content.
+	 */
+	public function test_a_remote_manifest_reference_is_kept_and_changes_no_status( string $bytes ): void {
+		$result = self::detect( $bytes );
+
+		$this->assertSame( Status::NoMarker, $result->status );
+		$this->assertSame( array(), self::signals( $result ) );
+		$this->assertSame( C2paPresence::RemoteReference, $result->c2pa_presence );
+		$this->assertSame( self::REMOTE, $result->remote_manifest_uri );
+		$this->assertTrue( $result->c2pa_readable );
+		$this->assertSame( SignatureState::NotVerified, $result->signature_state );
+		$this->assertNull( $result->error );
+	}
+
+	/**
+	 * Each case: store beside the reference, expected status, readable.
+	 *
+	 * @return array<string, array{string, Status, bool}>
+	 */
+	public static function stores_beside_a_reference(): array {
+		return array(
+			'intact store'     => array( C::store_with( self::GENERATED ), Status::Generated, true ),
+			'damaged store'    => array( substr( C::store_with( self::GENERATED ), 0, -30 ), Status::Error, false ),
+			'compressed store' => array( C::store( C::compressed( 'urn:c2pa:z' ) ), Status::NoMarker, false ),
+		);
+	}
+
+	/**
+	 * An embedded store always wins over a Remote manifest reference, even
+	 * when it cannot be read (C2PA §14.5.2.1).
+	 *
+	 * @dataProvider stores_beside_a_reference
+	 *
+	 * @param string $store    Manifest store bytes.
+	 * @param Status $status   Expected status.
+	 * @param bool   $readable Expected readability.
+	 */
+	public function test_an_embedded_store_wins_over_a_remote_reference( string $store, Status $status, bool $readable ): void {
+		$result = self::detect( F::png( F::itxt( 'XML:com.adobe.xmp', self::provenance_xmp( self::REMOTE ), false ), F::chunk( 'caBX', $store ) ) );
+
+		$this->assertSame( $status, $result->status );
+		$this->assertSame( C2paPresence::Embedded, $result->c2pa_presence );
+		$this->assertSame( $readable, $result->c2pa_readable );
+		$this->assertNull( $result->remote_manifest_uri );
+		$this->assertSame( SignatureState::NotVerified, $result->signature_state );
+	}
+
+	/**
+	 * Each case: a dcterms:provenance value that is not a Remote manifest reference.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function not_a_reference(): array {
+		return array(
+			'free text'        => array( 'Made by our studio' ),
+			'http'             => array( 'http://cai-manifests.example.com/manifests/urn-c2pa-1' ),
+			'https, 256 bytes' => array( 'https://example.com/' . str_repeat( 'a', 236 ) ),
+		);
+	}
+
+	/**
+	 * Anything but an absolute https URI of at most 255 bytes is ignored.
+	 *
+	 * @dataProvider not_a_reference
+	 *
+	 * @param string $value dcterms:provenance value.
+	 */
+	public function test_a_provenance_that_is_not_a_reference_is_ignored( string $value ): void {
+		$result = self::detect( F::jpeg( F::jpeg_xmp( self::provenance_xmp( $value ) ) ) );
+
+		$this->assertSame( Status::NoMarker, $result->status );
+		$this->assertSame( C2paPresence::None, $result->c2pa_presence );
+		$this->assertNull( $result->remote_manifest_uri );
+		$this->assertSame( SignatureState::Unsigned, $result->signature_state );
+	}
+
+	public function test_the_first_valid_of_several_references_is_kept(): void {
+		$second = 'https://other.example.com/manifests/2';
+		$result = self::detect( F::jpeg( F::jpeg_xmp( self::provenance_xmp( 'http://example.com/1', self::REMOTE, $second ) ) ) );
+
+		$this->assertSame( C2paPresence::RemoteReference, $result->c2pa_presence );
+		$this->assertSame( self::REMOTE, $result->remote_manifest_uri );
 	}
 }

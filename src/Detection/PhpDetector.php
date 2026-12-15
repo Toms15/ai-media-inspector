@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\Confidence;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\DetectionResult;
@@ -28,7 +29,9 @@ defined( 'ABSPATH' ) || exit;
  * containers through a BoundedReader, parses XMP, EXIF, IPTC, PNG text and
  * C2PA manifest stores, and draws the status with StatusDerivation. The C2PA
  * signature is never checked here: a manifest is always `not_verified`, and
- * its presence alone changes no status.
+ * its presence alone changes no status. Without an embedded store, an XMP
+ * `dcterms:provenance` URI is kept as a Remote manifest reference, as
+ * information only: never fetched, never a Signal (ADR 0010).
  *
  * Damage is handled per container (ADR 0008): what was read from intact
  * containers is kept. When it holds an AI Signal the status is derived as
@@ -113,6 +116,7 @@ final class PhpDetector implements Detector {
 		$signals  = array();
 		$software = array();
 		$dates    = array();
+		$remote   = array();
 		$readable = true;
 
 		$parse = static function ( callable $step ) use ( &$damage ): void {
@@ -147,7 +151,7 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->xmp as $xmp ) {
 			$parse(
-				function () use ( $xmp, $payloads, $parse, &$signals, &$software, &$dates ): void {
+				function () use ( $xmp, $payloads, $parse, &$signals, &$software, &$dates, &$remote ): void {
 					$facts = array( XmpParser::parse( $xmp ) );
 					$guid  = $facts[0]->extended_guid;
 					if ( null !== $guid && isset( $payloads->extended_xmp[ $guid ] ) ) {
@@ -166,6 +170,7 @@ final class PhpDetector implements Detector {
 							$software[] = array( $value, Container::Xmp );
 						}
 						$dates[] = $fact->create_date;
+						array_push( $remote, ...$fact->provenance );
 					}
 				}
 			);
@@ -207,10 +212,15 @@ final class PhpDetector implements Detector {
 		$tool     = '' === $tool ? null : $tool;
 		$creation = self::first_date( $dates );
 
-		$c2pa = $payloads->c2pa_found ? $readable : null;
+		$uri  = $payloads->c2pa_found ? null : self::remote_reference( $remote );
+		$c2pa = match ( true ) {
+			$payloads->c2pa_found => C2paPresence::Embedded,
+			null !== $uri         => C2paPresence::RemoteReference,
+			default               => C2paPresence::None,
+		};
 
 		if ( null === $damage ) {
-			return $this->result( $verdict->status, $signals, $tool, $creation, null, $c2pa );
+			return $this->result( $verdict->status, $signals, $tool, $creation, null, $c2pa, $readable, $uri );
 		}
 
 		// Damage: an AI Signal from an intact container still stands; without one
@@ -218,7 +228,24 @@ final class PhpDetector implements Detector {
 		$status = Status::NoMarker === $verdict->status ? Status::Error : $verdict->status;
 		$error  = Status::Error === $status ? $damage : self::PARTIAL_READ . $damage;
 
-		return $this->result( $status, $signals, $tool, $creation, $error, $c2pa );
+		return $this->result( $status, $signals, $tool, $creation, $error, $c2pa, $readable, $uri );
+	}
+
+	/**
+	 * The first `dcterms:provenance` value that is a valid Remote manifest
+	 * reference, or null; any other value is ignored as if absent. Called only
+	 * without an embedded store, which always wins (C2PA §14.5.2.1).
+	 *
+	 * @param string[] $values Raw values, in document order.
+	 */
+	private static function remote_reference( array $values ): ?string {
+		foreach ( $values as $value ) {
+			if ( DetectionResult::is_remote_manifest_uri( $value ) ) {
+				return $value;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -300,19 +327,20 @@ final class PhpDetector implements Detector {
 	}
 
 	/**
-	 * A result; a C2PA manifest, when there is one, is never verified here.
+	 * A result; C2PA provenance, when there is some, is never verified here.
 	 *
 	 * @param Status                 $status        Detected status.
 	 * @param Signal[]               $signals       Signals found.
 	 * @param string|null            $tool          Tool that made the file.
 	 * @param DateTimeImmutable|null $creation_date Creation date.
 	 * @param string|null            $error         Why the Analysis failed.
-	 * @param bool|null              $c2pa          Null without a C2PA manifest, else whether it could be read.
+	 * @param C2paPresence           $c2pa          Embedded store, Remote manifest reference, or none.
+	 * @param bool                   $readable      Whether an embedded store could be read.
+	 * @param string|null            $uri           The Remote manifest reference, with C2paPresence::RemoteReference.
 	 */
-	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, ?bool $c2pa = null ): DetectionResult {
-		$present   = null !== $c2pa;
-		$signature = $present ? SignatureState::NotVerified : SignatureState::Unsigned;
+	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, C2paPresence $c2pa = C2paPresence::None, bool $readable = true, ?string $uri = null ): DetectionResult {
+		$signature = C2paPresence::None === $c2pa ? SignatureState::Unsigned : SignatureState::NotVerified;
 
-		return new DetectionResult( $status, $signals, $tool, $creation_date, $present, $signature, $this->version, $error, $c2pa ?? true );
+		return new DetectionResult( $status, $signals, $tool, $creation_date, $c2pa, $signature, $this->version, $error, $readable, $uri );
 	}
 }

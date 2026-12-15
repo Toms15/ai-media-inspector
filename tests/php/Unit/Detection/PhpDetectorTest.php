@@ -6,6 +6,7 @@ namespace AiMediaInspector\Tests\Unit\Detection;
 
 use AiMediaInspector\Detection\KnownGenerators;
 use AiMediaInspector\Detection\PhpDetector;
+use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\Confidence;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\DetectionResult;
@@ -120,7 +121,7 @@ final class PhpDetectorTest extends TestCase {
 		$this->assertSame( SignalKind::DigitalSourceType, $result->signals[0]->kind );
 		$this->assertSame( $container, $result->signals[0]->container );
 		$this->assertSame( Confidence::High, $result->signals[0]->confidence );
-		$this->assertFalse( $result->c2pa_present );
+		$this->assertSame( C2paPresence::None, $result->c2pa_presence );
 		$this->assertSame( SignatureState::Unsigned, $result->signature_state );
 		$this->assertSame( '1.2.3', $result->detector_version );
 	}

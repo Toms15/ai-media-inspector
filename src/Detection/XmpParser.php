@@ -49,6 +49,7 @@ final class XmpParser {
 		'http://ns.adobe.com/tiff/1.0/ Software'       => 'software',
 		'http://ns.adobe.com/xap/1.0/ CreateDate'      => 'date',
 		'http://ns.adobe.com/xmp/note/ HasExtendedXMP' => 'guid',
+		'http://purl.org/dc/terms/ provenance'         => 'provenance',
 	);
 
 	/**
@@ -79,7 +80,7 @@ final class XmpParser {
 		$guid     = $values['guid'][0] ?? null;
 		$software = $values['software'] ?? array();
 
-		return new XmpFacts( $values['dst'] ?? array(), $software, $date, $guid );
+		return new XmpFacts( $values['dst'] ?? array(), $software, $date, $guid, $values['provenance'] ?? array() );
 	}
 
 	/**
