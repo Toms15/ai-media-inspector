@@ -1,0 +1,17 @@
+includes:
+	- vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+	level: 8
+	phpVersion: 80200
+	paths:
+		- ai-media-inspector.php
+		- uninstall.php
+		- src
+		- tests/php
+	scanFiles:
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
+		- vendor/php-stubs/wordpress-tests-stubs/wordpress-tests-stubs.php
+	bootstrapFiles:
+		- tests/php/phpstan-constants.php
+	treatPhpDocTypesAsCertain: false

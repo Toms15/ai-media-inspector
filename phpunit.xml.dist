@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+	Two suites, each in its own run (they boot differently, see tests/php/bootstrap.php):
+	- unit: pure PHP, no WordPress, no Docker. `composer test:unit`.
+	- integration: the WordPress test suite inside wp-env. `npm run test:integration`
+	  (single site) and `npm run test:multisite`.
+-->
+<phpunit
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+	bootstrap="tests/php/bootstrap.php"
+	defaultTestSuite="unit"
+	colors="true"
+	beStrictAboutTestsThatDoNotTestAnything="true"
+	beStrictAboutOutputDuringTests="true"
+	convertDeprecationsToExceptions="true"
+	failOnRisky="true"
+	failOnWarning="true"
+>
+	<testsuites>
+		<testsuite name="unit">
+			<directory suffix="Test.php">tests/php/unit</directory>
+		</testsuite>
+		<testsuite name="integration">
+			<directory suffix="Test.php">tests/php/integration</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>

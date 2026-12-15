@@ -1,0 +1,57 @@
+<?xml version="1.0"?>
+<ruleset name="AI Media Inspector">
+	<description>WordPress Coding Standards, adapted to PSR-4 class files.</description>
+
+	<file>.</file>
+
+	<exclude-pattern>/vendor/*</exclude-pattern>
+	<exclude-pattern>/node_modules/*</exclude-pattern>
+	<exclude-pattern>/build/*</exclude-pattern>
+	<exclude-pattern>/test-results/*</exclude-pattern>
+	<exclude-pattern>/playwright-report/*</exclude-pattern>
+
+	<arg name="extensions" value="php"/>
+	<arg name="cache" value=".phpcs-cache"/>
+	<arg name="colors"/>
+	<arg name="parallel" value="8"/>
+	<arg value="sp"/>
+
+	<config name="minimum_wp_version" value="6.6"/>
+	<config name="testVersion" value="8.2-"/>
+
+	<rule ref="WordPress"/>
+	<rule ref="PHPCompatibilityWP"/>
+
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="ai-media-inspector"/>
+			</property>
+		</properties>
+	</rule>
+
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="AiMediaInspector"/>
+				<element value="aimi"/>
+			</property>
+		</properties>
+	</rule>
+
+	<!--
+		PSR-4: one class per file, named after the class (src/Detection/PhpDetector.php),
+		instead of WordPress's class-*.php file names.
+	-->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>/src/*</exclude-pattern>
+		<exclude-pattern>/tests/*</exclude-pattern>
+	</rule>
+	<!-- Test method names describe the behaviour; a doc comment would repeat them. -->
+	<rule ref="Squiz.Commenting.FileComment.Missing">
+		<exclude-pattern>/tests/php/*Test.php</exclude-pattern>
+	</rule>
+	<rule ref="Squiz.Commenting.FunctionComment.Missing">
+		<exclude-pattern>/tests/php/*Test.php</exclude-pattern>
+	</rule>
+</ruleset>
