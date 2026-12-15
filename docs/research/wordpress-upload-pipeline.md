@@ -195,7 +195,7 @@ In `prepareItem()` ([Gutenberg private-actions.ts L772](https://github.com/WordP
 ### 4.3 Where the server does not get the original first (flag)
 
 - **HEIC/HEIF:** the browser converts to JPEG **before upload** and uploads the JPEG as the main file ([L921-L975](https://github.com/WordPress/gutenberg/blob/616b106293ce00eda335743991c001e58e8f3db3/packages/upload-media/src/store/private-actions.ts#L921-L975), [L989-L1004](https://github.com/WordPress/gutenberg/blob/616b106293ce00eda335743991c001e58e8f3db3/packages/upload-media/src/store/private-actions.ts#L989-L1004)).
-  - Metadata in the JPEG: with vips, "the source EXIF block carries over into the JPEG". With the canvas fallback, the JPEG has no metadata ([L928-L930](https://github.com/WordPress/gutenberg/blob/616b106293ce00eda335743991c001e58e8f3db3/packages/upload-media/src/store/private-actions.ts#L928-L930)).
+  - Metadata in the JPEG: with vips, "the source EXIF block carries over into the JPEG". That path needs full processing, so it applies only in Chromium 137+, which rarely decodes HEIC itself. With the canvas fallback (§4.4, the common Safari/Firefox path), the JPEG has no metadata ([L928-L930](https://github.com/WordPress/gutenberg/blob/616b106293ce00eda335743991c001e58e8f3db3/packages/upload-media/src/store/private-actions.ts#L928-L930)).
   - **XMP and C2PA (JUMBF) preservation is not stated.** Assume they are lost in the JPEG.
   - The original HEIC is sideloaded later with `image_size: 'source_original'` ([L1619-L1640](https://github.com/WordPress/gutenberg/blob/616b106293ce00eda335743991c001e58e8f3db3/packages/upload-media/src/store/private-actions.ts#L1619-L1640); server [L3022-L3028](https://github.com/WordPress/wordpress-develop/blob/7.2.0/src/wp-includes/rest-api/endpoints/class-wp-rest-attachments-controller.php#L3022-L3028)).
   - `/finalize` stores it under **`$metadata['source_image']`**, and "'original_image' keeps pointing at the web-viewable JPEG derivative" ([L3447-L3461](https://github.com/WordPress/wordpress-develop/blob/7.2.0/src/wp-includes/rest-api/endpoints/class-wp-rest-attachments-controller.php#L3447-L3461)).
@@ -308,8 +308,8 @@ In `prepareItem()` ([Gutenberg private-actions.ts L772](https://github.com/WordP
 4. **Unfinished finalize:** how often does `/finalize` fail in practice, leaving `original_image` unset with a `-scaled` attached file? Should the plugin repair the pointer from `_wp_sideloaded_file`, or only read it?
 5. **Offload plugins** that use `pre_move_uploaded_file` or remove local files: is the original reachable locally at `add_attachment`? This is out of scope for core and needs per-plugin checks.
 6. **Other replace plugins:** only Enable Media Replace and WP-CLI were verified at source level. Other replacers (for example Media Library Assistant, Phoenix Media Rename) were not checked.
-8. **`mediaFinalize` in HEIC-only mode:** does the block editor provide `mediaFinalize` when only the HEIC canvas mode is on? If not, `source_image` is never written and the HEIC original sits on disk with only `_wp_sideloaded_file` pointing at it.
 7. **Trac #20602 status:** the current status of [#20602](https://core.trac.wordpress.org/ticket/20602) could not be fetched directly (403).
+8. **`mediaFinalize` in HEIC-only mode:** does the block editor provide `mediaFinalize` when only the HEIC canvas mode is on? If not, `source_image` is never written and the HEIC original sits on disk with only `_wp_sideloaded_file` pointing at it.
 
 ## Sources (all accessed 2026-12-15)
 
