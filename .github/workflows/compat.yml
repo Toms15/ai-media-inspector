@@ -1,0 +1,61 @@
+name: Compatibility
+
+# The integration suite on the oldest WordPress and the newest PHP the plugin
+# supports. Weekly and on demand, never on every pull request.
+on:
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  LEFTHOOK: 0
+
+jobs:
+  integration:
+    name: Integration (WordPress ${{ matrix.wordpress }}, PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - wordpress: minimum
+            php: '8.2'
+          - wordpress: latest
+            php: '8.5'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.2'
+          tools: composer
+          coverage: none
+      - name: Locate the Composer cache
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-8.2-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-8.2-
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: npm ci
+      - name: Pick WordPress and PHP
+        run: |
+          echo "WP_ENV_PHP_VERSION=${{ matrix.php }}" >> "$GITHUB_ENV"
+          if [ "${{ matrix.wordpress }}" = minimum ]; then
+            version="$(sed -n 's/^ \* Requires at least: *//p' ai-media-inspector.php)"
+            echo "WP_ENV_CORE=https://wordpress.org/wordpress-${version}.zip" >> "$GITHUB_ENV"
+          fi
+      - run: npm run env:start
+      - run: npm run test:integration
+      - run: npm run test:multisite

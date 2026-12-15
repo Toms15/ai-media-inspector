@@ -25,11 +25,13 @@ Thumbs.db
 .env.*
 .claude/settings.local.json
 
-# wp-env
-/.wp-env-plugins/
-/.wp-env.override.json
-
 # Playwright
 /test-results/
 /playwright-report/
 /artifacts/
+
+# Local Git hooks overrides
+lefthook-local.yml
+
+# wp-env
+/.wp-env.override.json
