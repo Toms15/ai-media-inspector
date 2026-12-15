@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  * known generator. Only Signals that indicate AI take part; the highest source
  * among them decides, and within one source the strongest status wins
  * (generated > edited > review). A C2PA manifest with no AI Signal changes
- * nothing.
+ * nothing. The rules, and why, are in docs/adr/0007-status-derivation-rules.md.
  */
 final class StatusDerivation {
 
