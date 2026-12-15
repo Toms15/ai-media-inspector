@@ -15,8 +15,8 @@ defined( 'ABSPATH' ) || exit;
  * Walks PNG chunks to IEND. For `tEXt`, `zTXt` and `iTXt` it reads the keyword
  * first, and the body only for the keywords the detector uses: XMP and
  * `Software` in full (CRC checked), generation parameters only their head.
- * `eXIf` is read in full; every other chunk, image data included, is skipped
- * by its length without being read.
+ * `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every other chunk,
+ * image data included, is skipped by its length without being read.
  */
 final class PngReader implements ContainerReader {
 
@@ -87,6 +87,12 @@ final class PngReader implements ContainerReader {
 				$data = $this->checked_body( $file, $offset, $type, $length, self::MAX_EXIF_LENGTH );
 				if ( null !== $data ) {
 					$payloads->exif[] = $payloads->admit( $data );
+				}
+			} elseif ( 'caBX' === $type ) {
+				$payloads->c2pa_found = true;
+				$data                 = $this->checked_body( $file, $offset, $type, $length, JumbfStore::MAX_STORE_LENGTH );
+				if ( null !== $data ) {
+					$payloads->c2pa[] = $payloads->admit( $data );
 				}
 			} elseif ( in_array( $type, array( 'tEXt', 'zTXt', 'iTXt' ), true ) ) {
 				$this->text( $file, $offset, $type, $length, $payloads );

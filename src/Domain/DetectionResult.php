@@ -70,8 +70,9 @@ final class DetectionResult {
 	 * @param SignatureState         $signature_state  Unsigned exactly when no manifest is present.
 	 * @param string                 $detector_version Version of the Detector.
 	 * @param string|null            $error            Why the Analysis failed (Status::Error), or what it could not read when an AI status still stands ("Partial read: ...").
+	 * @param bool                   $c2pa_readable    False when a C2PA manifest is present but could not be read (Brotli-compressed, damaged, several stores); always true without one.
 	 *
-	 * @throws InvalidArgumentException When the signature state contradicts C2PA presence.
+	 * @throws InvalidArgumentException When the signature state or readability contradicts C2PA presence.
 	 */
 	public function __construct(
 		public readonly Status $status,
@@ -82,10 +83,15 @@ final class DetectionResult {
 		public readonly SignatureState $signature_state,
 		string $detector_version,
 		?string $error = null,
+		public readonly bool $c2pa_readable = true,
 	) {
 		$unsigned = SignatureState::Unsigned === $signature_state;
 		if ( $unsigned === $c2pa_present ) {
 			throw new InvalidArgumentException( 'The signature state must be "unsigned" exactly when no C2PA manifest is present.' );
+		}
+
+		if ( ! $c2pa_present && ! $c2pa_readable ) {
+			throw new InvalidArgumentException( 'Only a C2PA manifest that is present can be unreadable.' );
 		}
 
 		$this->tool             = null === $tool ? null : BoundedText::cut( $tool, self::MAX_TOOL_LENGTH );

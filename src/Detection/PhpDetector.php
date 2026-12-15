@@ -25,9 +25,10 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The default Detector, in pure PHP: sniffs the format, walks its metadata
- * containers through a BoundedReader, parses XMP, EXIF, IPTC and PNG text,
- * and draws the status with StatusDerivation. C2PA is not read here yet, so
- * the result always reports no manifest.
+ * containers through a BoundedReader, parses XMP, EXIF, IPTC, PNG text and
+ * C2PA manifest stores, and draws the status with StatusDerivation. The C2PA
+ * signature is never checked here: a manifest is always `not_verified`, and
+ * its presence alone changes no status.
  *
  * Damage is handled per container (ADR 0008): what was read from intact
  * containers is kept. When it holds an AI Signal the status is derived as
@@ -112,6 +113,7 @@ final class PhpDetector implements Detector {
 		$signals  = array();
 		$software = array();
 		$dates    = array();
+		$readable = true;
 
 		$parse = static function ( callable $step ) use ( &$damage ): void {
 			try {
@@ -120,6 +122,28 @@ final class PhpDetector implements Detector {
 				$damage ??= $e->getMessage();
 			}
 		};
+
+		if ( $payloads->c2pa_found ) {
+			$readable = false;
+			$parse(
+				function () use ( $payloads, &$signals, &$software, &$readable ): void {
+					if ( 1 !== count( $payloads->c2pa ) ) {
+						// None lifted out means the reader reported why; several means none counts (C2PA §14.5.2.1).
+						if ( $payloads->c2pa ) {
+							throw new UnreadableFile( 'The file has more than one C2PA manifest store.' );
+						}
+						return;
+					}
+
+					$facts    = C2paParser::parse( $payloads->c2pa[0] );
+					$signals  = $facts->signals;
+					$readable = $facts->readable;
+					if ( null !== $facts->generator ) {
+						$software[] = array( $facts->generator, Container::C2pa );
+					}
+				}
+			);
+		}
 
 		foreach ( $payloads->xmp as $xmp ) {
 			$parse(
@@ -183,8 +207,10 @@ final class PhpDetector implements Detector {
 		$tool     = '' === $tool ? null : $tool;
 		$creation = self::first_date( $dates );
 
+		$c2pa = $payloads->c2pa_found ? $readable : null;
+
 		if ( null === $damage ) {
-			return $this->result( $verdict->status, $signals, $tool, $creation );
+			return $this->result( $verdict->status, $signals, $tool, $creation, null, $c2pa );
 		}
 
 		// Damage: an AI Signal from an intact container still stands; without one
@@ -192,7 +218,7 @@ final class PhpDetector implements Detector {
 		$status = Status::NoMarker === $verdict->status ? Status::Error : $verdict->status;
 		$error  = Status::Error === $status ? $damage : self::PARTIAL_READ . $damage;
 
-		return $this->result( $status, $signals, $tool, $creation, $error );
+		return $this->result( $status, $signals, $tool, $creation, $error, $c2pa );
 	}
 
 	/**
@@ -274,15 +300,19 @@ final class PhpDetector implements Detector {
 	}
 
 	/**
-	 * A result with no C2PA manifest.
+	 * A result; a C2PA manifest, when there is one, is never verified here.
 	 *
 	 * @param Status                 $status        Detected status.
 	 * @param Signal[]               $signals       Signals found.
 	 * @param string|null            $tool          Tool that made the file.
 	 * @param DateTimeImmutable|null $creation_date Creation date.
 	 * @param string|null            $error         Why the Analysis failed.
+	 * @param bool|null              $c2pa          Null without a C2PA manifest, else whether it could be read.
 	 */
-	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null ): DetectionResult {
-		return new DetectionResult( $status, $signals, $tool, $creation_date, false, SignatureState::Unsigned, $this->version, $error );
+	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, ?bool $c2pa = null ): DetectionResult {
+		$present   = null !== $c2pa;
+		$signature = $present ? SignatureState::NotVerified : SignatureState::Unsigned;
+
+		return new DetectionResult( $status, $signals, $tool, $creation_date, $present, $signature, $this->version, $error, $c2pa ?? true );
 	}
 }

@@ -13,8 +13,11 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Walks JPEG marker segments up to the first scan. Only APP1 (EXIF, XMP,
- * Extended XMP) and APP13 (IPTC) are read, each identified by its header
- * before its body is read; every other segment is skipped by its length.
+ * Extended XMP), APP11 (JUMBF) and APP13 (IPTC) are read, each identified by
+ * its header before its body is read; every other segment is skipped by its
+ * length. APP11 segments are grouped by box instance and joined in sequence
+ * order once the walk ends, and only the group whose first segment holds a
+ * C2PA manifest store is read (docs/research/c2pa-jumbf-layout.md §2).
  * Extended XMP chunks are located during the walk, in any order, and only
  * those of the GUID the main XMP names (as XmpParser reads it) are read once
  * it ends; the image
@@ -29,6 +32,7 @@ final class JpegReader implements ContainerReader {
 	private const MAX_SEGMENTS = 1024;
 
 	private const APP1  = 0xE1;
+	private const APP11 = 0xEB;
 	private const APP13 = 0xED;
 	private const SOS   = 0xDA;
 	private const EOI   = 0xD9;
@@ -45,6 +49,17 @@ final class JpegReader implements ContainerReader {
 	private const IPTC_HEADER     = "Photoshop 3.0\x00";
 
 	/**
+	 * JUMBF segment fields before the box: common identifier "JP", box
+	 * instance number and packet sequence number.
+	 */
+	private const JUMBF_FIELDS = 8;
+
+	/**
+	 * Type UUID of a C2PA manifest store's description box.
+	 */
+	private const C2PA_UUID = "c2pa\x00\x11\x00\x10\x80\x00\x00\xAA\x00\x38\x9B\x71";
+
+	/**
 	 * GUID of the Extended XMP the main XMP names, once it has been read.
 	 *
 	 * @var string|null
@@ -58,6 +73,15 @@ final class JpegReader implements ContainerReader {
 	 * @var array<string, list<array{int, int}>>
 	 */
 	private array $chunks = array();
+
+	/**
+	 * JUMBF segments by box instance number: whether the first holds a C2PA
+	 * store, and each one's sequence number, box length repeated in it, and
+	 * where its part of the box sits in the file.
+	 *
+	 * @var array<int, array{c2pa: bool, parts: list<array{sequence: int, box: int, start: int, length: int}>}>
+	 */
+	private array $jumbf = array();
 
 	/**
 	 * Image resources of every Photoshop APP13 segment, joined.
@@ -78,6 +102,7 @@ final class JpegReader implements ContainerReader {
 		$this->guid      = null;
 		$this->chunks    = array();
 		$this->resources = '';
+		$this->jumbf     = array();
 		$offset          = 2;
 
 		for ( $i = 0; $i < self::MAX_SEGMENTS; $i++ ) {
@@ -98,7 +123,7 @@ final class JpegReader implements ContainerReader {
 				throw new UnreadableFile( 'A JPEG segment has a false length.' );
 			}
 
-			if ( self::APP1 === $marker['type'] || self::APP13 === $marker['type'] ) {
+			if ( self::APP1 === $marker['type'] || self::APP11 === $marker['type'] || self::APP13 === $marker['type'] ) {
 				$this->segment( $file, $marker['type'], $offset + 2, $length - 2, $payloads );
 			}
 
@@ -136,8 +161,8 @@ final class JpegReader implements ContainerReader {
 	}
 
 	/**
-	 * Identifies one APP1 or APP13 segment by its header and reads the body
-	 * only when it is used.
+	 * Identifies one APP1, APP11 or APP13 segment by its header and reads the
+	 * body only when it is used.
 	 *
 	 * @param BoundedReader    $file     File.
 	 * @param int              $type     Marker type.
@@ -151,7 +176,9 @@ final class JpegReader implements ContainerReader {
 		$probe = $file->read( $start, min( self::HEADER_PROBE, $length ) );
 		$body  = static fn( string $header ): string => $file->read( $start + strlen( $header ), $length - strlen( $header ) );
 
-		if ( self::APP13 === $type ) {
+		if ( self::APP11 === $type ) {
+			$this->locate_jumbf( $probe, $start, $length );
+		} elseif ( self::APP13 === $type ) {
 			if ( str_starts_with( $probe, self::IPTC_HEADER ) ) {
 				$this->resources .= $payloads->admit( $body( self::IPTC_HEADER ) );
 			}
@@ -167,6 +194,102 @@ final class JpegReader implements ContainerReader {
 				$this->chunks[ $guid ][] = array( $start + $fields, $length - $fields - 8 );
 			}
 		}
+	}
+
+	/**
+	 * Records where one APP11 JUMBF segment's part of its box sits. The box
+	 * header (length and type) is repeated in every segment; the part starts
+	 * at that header in the first segment and after it in the others.
+	 *
+	 * @param string $probe  Start of the segment payload.
+	 * @param int    $start  Payload start in the file.
+	 * @param int    $length Payload length.
+	 */
+	private function locate_jumbf( string $probe, int $start, int $length ): void {
+		if ( $length < self::JUMBF_FIELDS + 8 || ! str_starts_with( $probe, 'JP' ) ) {
+			return; // Not JUMBF: APP11 has other uses.
+		}
+
+		$instance = Bytes::u16( $probe, 2 );
+		$sequence = Bytes::u32be( $probe, 4 );
+		$box      = Bytes::u32be( $probe, 8 );
+		$first    = 1 === $sequence;
+		$skip     = $first ? self::JUMBF_FIELDS : self::JUMBF_FIELDS + 8;
+
+		if ( 'jumb' !== substr( $probe, 12, 4 ) ) {
+			return;
+		}
+
+		$this->jumbf[ $instance ] ??= array(
+			'c2pa'  => false,
+			'parts' => array(),
+		);
+		if ( $first ) {
+			// The description box follows: length, "jumd", type UUID, toggles, label.
+			$jumd                             = 1 === $box ? 24 : 16;
+			$this->jumbf[ $instance ]['c2pa'] = 'jumd' === substr( $probe, $jumd + 4, 4 ) && self::C2PA_UUID === substr( $probe, $jumd + 8, 16 ) && "c2pa\x00" === substr( $probe, $jumd + 25, 5 );
+		}
+
+		$this->jumbf[ $instance ]['parts'][] = array(
+			'sequence' => $sequence,
+			'box'      => $box,
+			'start'    => $start + $skip,
+			'length'   => $length - $skip,
+		);
+	}
+
+	/**
+	 * Joins the segments of the C2PA manifest store: one store only, its
+	 * sequence numbers 1, 2, 3... with no gap or repeat, every segment
+	 * repeating the same box length, and the parts adding up to it. A box
+	 * over 4 GiB (64-bit length) is not read: its layout across segments is
+	 * not settled.
+	 *
+	 * @param BoundedReader    $file     File.
+	 * @param MetadataPayloads $payloads Where to put the store.
+	 *
+	 * @throws UnreadableFile When there are several stores, or the store does not join up or is over a cap.
+	 */
+	private function join_c2pa( BoundedReader $file, MetadataPayloads $payloads ): void {
+		$stores = array_filter( $this->jumbf, static fn( array $group ): bool => $group['c2pa'] );
+		if ( ! $stores ) {
+			return;
+		}
+
+		$payloads->c2pa_found = true;
+		if ( count( $stores ) > 1 ) {
+			throw new UnreadableFile( 'The file has more than one C2PA manifest store.' );
+		}
+
+		$parts = current( $stores )['parts'];
+		usort( $parts, static fn( array $a, array $b ): int => $a['sequence'] <=> $b['sequence'] );
+		$box   = $parts[0]['box'];
+		$total = 0;
+
+		if ( 1 === $box ) {
+			throw new UnreadableFile( 'The C2PA manifest store uses a 64-bit length, which is not supported.' );
+		}
+		if ( $box > JumbfStore::MAX_STORE_LENGTH ) {
+			throw new UnreadableFile( 'The C2PA manifest store is larger than the analysis limit.' );
+		}
+
+		foreach ( $parts as $i => $part ) {
+			if ( $i + 1 !== $part['sequence'] || $box !== $part['box'] ) {
+				throw new UnreadableFile( 'The C2PA segments are missing, repeated or do not agree.' );
+			}
+			$total += $part['length'];
+		}
+
+		if ( $total !== $box ) {
+			throw new UnreadableFile( 'The C2PA manifest store is truncated.' );
+		}
+
+		$store = '';
+		foreach ( $parts as $part ) {
+			$store .= $file->read( $part['start'], $part['length'] );
+		}
+
+		$payloads->c2pa[] = $payloads->admit( $store );
 	}
 
 	/**
@@ -190,6 +313,31 @@ final class JpegReader implements ContainerReader {
 	}
 
 	/**
+	 * Joins the C2PA manifest store, then the image resources and the
+	 * Extended XMP.
+	 *
+	 * @param BoundedReader    $file     File.
+	 * @param MetadataPayloads $payloads Where to put the results.
+	 *
+	 * @throws UnreadableFile When a resource is false, the C2PA store does not join up, or the named extension is missing or does not join up.
+	 */
+	private function finish( BoundedReader $file, MetadataPayloads $payloads ): void {
+		// A damaged C2PA store spoils only itself: the XMP is still read.
+		$c2pa_damage = null;
+		try {
+			$this->join_c2pa( $file, $payloads );
+		} catch ( UnreadableFile $e ) {
+			$c2pa_damage = $e;
+		}
+
+		$this->finish_xmp_and_iptc( $file, $payloads );
+
+		if ( null !== $c2pa_damage ) {
+			throw $c2pa_damage;
+		}
+	}
+
+	/**
 	 * Splits the joined image resources into IIM blocks, then reads and joins
 	 * the chunks of the Extended XMP the main packet names. They must agree on
 	 * the full length and cover it with no gap or overlap.
@@ -199,7 +347,7 @@ final class JpegReader implements ContainerReader {
 	 *
 	 * @throws UnreadableFile When a resource is false, or the named extension is missing or does not join up.
 	 */
-	private function finish( BoundedReader $file, MetadataPayloads $payloads ): void {
+	private function finish_xmp_and_iptc( BoundedReader $file, MetadataPayloads $payloads ): void {
 		if ( '' !== $this->resources ) {
 			$payloads->iptc = array_merge( $payloads->iptc, IptcParser::iim_blocks( $this->resources ) );
 		}

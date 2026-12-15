@@ -13,7 +13,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What the container readers lifted out of one file, before it is parsed:
- * XMP packets, TIFF (EXIF) blocks, IPTC IIM blocks, PNG text values. Filled
+ * XMP packets, TIFF (EXIF) blocks, IPTC IIM blocks, PNG text values, C2PA
+ * manifest stores. Filled
  * by one reader during one Analysis; the total size is capped. Generation
  * parameters are kept as the keyword only: their text never leaves the reader.
  */
@@ -70,6 +71,21 @@ final class MetadataPayloads {
 	 * @var list<string>
 	 */
 	public array $generation_parameters = array();
+
+	/**
+	 * C2PA manifest stores (JUMBF), one per store found.
+	 *
+	 * @var list<string>
+	 */
+	public array $c2pa = array();
+
+	/**
+	 * Whether a C2PA manifest store was identified, even one that could not
+	 * be lifted out (damaged, over a cap).
+	 *
+	 * @var bool
+	 */
+	public bool $c2pa_found = false;
 
 	/**
 	 * Bytes kept so far.

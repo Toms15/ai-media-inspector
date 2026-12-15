@@ -9,7 +9,7 @@ Something in an image file's metadata that says the image was generated or edite
 _Avoid_: Watermark, tag, flag
 
 **Signal**:
-One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker may be kept as a Signal for the technical details; it never decides the status.
+One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, and a C2PA `c2pa.ai-disclosure` assertion, may be kept as a Signal for the technical details; they never decide the status.
 _Avoid_: Hit, match, finding
 
 **Container**:
@@ -21,7 +21,7 @@ The IPTC controlled-vocabulary value describing how an image was made. `trainedA
 _Avoid_: Source, origin
 
 **C2PA manifest**:
-A Content Credentials record embedded in the file (JUMBF). Its presence says the file carries provenance, **not** that it is AI: cameras sign photos too. The **active manifest** describes the file itself; **ingredients** describe the files it was made from.
+A Content Credentials record embedded in the file (JUMBF). Its presence says the file carries provenance, **not** that it is AI: cameras sign photos too. The **active manifest** (the last one in the store) describes the file itself; **ingredients** describe the files it was made from. A store can be present but **unreadable**: some manifest in it is Brotli-compressed, or the store is damaged or one of several. Presence is still reported. A compressed manifest gives no Signal, while a readable active manifest beside it still gives its own; the store as a whole is still called unreadable (ADR 0009).
 _Avoid_: Signature (for the manifest as a whole), certificate
 
 **Signature state**:
@@ -61,7 +61,7 @@ The file as uploaded, before WordPress scaled it or an optimizer rewrote it (`wp
 The component that turns a file into a Detection result. The PHP detector reads the file itself; the optional `c2patool` detector calls the official binary and falls back to the PHP detector.
 
 **Detection result**:
-The immutable output of a Detector: Detected status, Signals, tool, creation date, C2PA presence, Signature state, detector version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
+The immutable output of a Detector: Detected status, Signals, tool, creation date, C2PA presence (and whether the manifest was readable), Signature state, detector version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
 
 **Library scan**:
 A batched run of Analyses over many attachments, paged by an ID cursor, resumable, guarded by a lock.
