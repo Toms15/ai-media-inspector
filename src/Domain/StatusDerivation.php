@@ -1,0 +1,163 @@
+<?php
+/**
+ * Detected status derivation.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Domain;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Draws the Detected status from a file's Signals (decisions 1, 10 and 11
+ * in #1). Pure: it never drops or changes a Signal.
+ *
+ * Sources, from the highest: Digital Source Type in the C2PA active manifest,
+ * Digital Source Type in XMP/IPTC, PNG generation parameters, C2PA ingredients,
+ * known generator. Only Signals that indicate AI take part; the highest source
+ * among them decides, and within one source the strongest status wins
+ * (generated > edited > review). A C2PA manifest with no AI Signal changes
+ * nothing. The rules, and why, are in docs/adr/0007-status-derivation-rules.md.
+ */
+final class StatusDerivation {
+
+	private const SOURCE_C2PA_ACTIVE = 5;
+	private const SOURCE_METADATA    = 4;
+	private const SOURCE_PARAMETERS  = 3;
+	private const SOURCE_INGREDIENT  = 2;
+	private const SOURCE_GENERATOR   = 1;
+
+	/**
+	 * The Verdict for a file's Signals.
+	 *
+	 * @param Signal[]       $signals   Every Signal found in the file.
+	 * @param SignatureState $signature Signature state of its C2PA manifest.
+	 */
+	public static function derive( array $signals, SignatureState $signature ): Verdict {
+		$invalid = SignatureState::Invalid === $signature;
+
+		if ( $invalid ) {
+			// A verified invalid signature: C2PA does not win.
+			$signals = array_values(
+				array_filter( $signals, static fn( Signal $s ): bool => Container::C2pa !== $s->container )
+			);
+		}
+
+		$best = null;
+		foreach ( $signals as $signal ) {
+			$candidate = self::indication( $signal );
+			if ( null !== $candidate && ( null === $best || self::outranks( $candidate, $best ) ) ) {
+				$best = $candidate;
+			}
+		}
+
+		if ( $invalid && ( null === $best || Status::Review === $best['verdict']->status ) ) {
+			return new Verdict( Status::Review, Confidence::Low, $best['verdict']->signal ?? null );
+		}
+
+		return null === $best ? new Verdict( Status::NoMarker ) : $best['verdict'];
+	}
+
+	/**
+	 * What one Signal indicates on its own, with the rank of its source, or
+	 * null if it does not indicate AI.
+	 *
+	 * @param Signal $signal Signal to read.
+	 * @return array{source: int, verdict: Verdict}|null
+	 */
+	private static function indication( Signal $signal ): ?array {
+		$status = match ( $signal->kind ) {
+			SignalKind::DigitalSourceType    => DigitalSourceType::classify( $signal->value ),
+			SignalKind::GenerationParameters => Status::Generated,
+			SignalKind::KnownGenerator       => Status::Review,
+		};
+
+		if ( null === $status ) {
+			return null;
+		}
+
+		if ( Scope::Active !== $signal->scope ) {
+			return self::ingredient( $signal, $status );
+		}
+
+		[ $source, $cap ] = match ( $signal->kind ) {
+			SignalKind::DigitalSourceType    => array(
+				Container::C2pa === $signal->container ? self::SOURCE_C2PA_ACTIVE : self::SOURCE_METADATA,
+				Confidence::High,
+			),
+			SignalKind::GenerationParameters => array( self::SOURCE_PARAMETERS, Confidence::Medium ),
+			SignalKind::KnownGenerator       => array( self::SOURCE_GENERATOR, Confidence::Low ),
+		};
+
+		return array(
+			'source'  => $source,
+			'verdict' => new Verdict( $status, self::at_most( $signal->confidence, $cap ), $signal ),
+		);
+	}
+
+	/**
+	 * Decision 10: an AI Signal in a `parentOf` ingredient gives the parent's
+	 * status, in a `componentOf` ingredient `edited`, otherwise `review`.
+	 *
+	 * @param Signal $signal Ingredient Signal.
+	 * @param Status $status What the Signal indicates on its own.
+	 * @return array{source: int, verdict: Verdict}
+	 */
+	private static function ingredient( Signal $signal, Status $status ): array {
+		$definite = Status::Generated === $status || Status::Edited === $status;
+
+		[ $status, $cap ] = match ( true ) {
+			Scope::ParentOf === $signal->scope && Status::Review !== $status => array( $status, Confidence::Medium ),
+			Scope::ComponentOf === $signal->scope && $definite               => array( Status::Edited, Confidence::Medium ),
+			default                                                          => array( Status::Review, Confidence::Low ),
+		};
+
+		return array(
+			'source'  => self::SOURCE_INGREDIENT,
+			'verdict' => new Verdict( $status, self::at_most( $signal->confidence, $cap ), $signal ),
+		);
+	}
+
+	/**
+	 * Whether $candidate beats $best: a higher source, or the same source with
+	 * a stronger status. Ties keep the earlier Signal.
+	 *
+	 * @param array{source: int, verdict: Verdict} $candidate Challenger.
+	 * @param array{source: int, verdict: Verdict} $best      Current winner.
+	 */
+	private static function outranks( array $candidate, array $best ): bool {
+		if ( $candidate['source'] !== $best['source'] ) {
+			return $candidate['source'] > $best['source'];
+		}
+
+		return self::strength( $candidate['verdict']->status ) > self::strength( $best['verdict']->status );
+	}
+
+	/**
+	 * Ordering of AI statuses: review < edited < generated.
+	 *
+	 * @param Status $status Status indicated by a Signal.
+	 */
+	private static function strength( Status $status ): int {
+		return match ( $status ) {
+			Status::Generated => 3,
+			Status::Edited    => 2,
+			default           => 1,
+		};
+	}
+
+	/**
+	 * The lower of two confidences.
+	 *
+	 * @param Confidence $confidence Reported confidence.
+	 * @param Confidence $cap        Highest confidence the rule allows.
+	 */
+	private static function at_most( Confidence $confidence, Confidence $cap ): Confidence {
+		$order = array( Confidence::Low, Confidence::Medium, Confidence::High );
+
+		return array_search( $confidence, $order, true ) <= array_search( $cap, $order, true ) ? $confidence : $cap;
+	}
+}
