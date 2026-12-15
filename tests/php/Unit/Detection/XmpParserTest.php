@@ -78,11 +78,17 @@ final class XmpParserTest extends TestCase {
 		$laughs   = '<!DOCTYPE x [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;">]><x>&b;</x>';
 
 		return array(
-			'external entity'  => array( $external ),
-			'entity expansion' => array( $laughs ),
-			'not well-formed'  => array( '<x:xmpmeta><rdf:RDF>' ),
-			'over the cap'     => array( FixtureFactory::xmp_packet( '', str_repeat( ' ', XmpParser::MAX_XMP_LENGTH ) ) ),
+			'external entity'     => array( $external ),
+			'entity expansion'    => array( $laughs ),
+			'not well-formed'     => array( '<x:xmpmeta><rdf:RDF>' ),
+			'utf-16be with a dtd' => array( "\xFE\xFF" . self::utf16be( '<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><x>&e;</x>' ) ),
+			'utf-16be'            => array( "\xFE\xFF" . self::utf16be( '<x/>' ) ),
+			'over the cap'        => array( FixtureFactory::xmp_packet( '', str_repeat( ' ', XmpParser::MAX_XMP_LENGTH ) ) ),
 		);
+	}
+
+	private static function utf16be( string $ascii ): string {
+		return implode( '', array_map( static fn( string $c ): string => "\x00" . $c, str_split( $ascii ) ) );
 	}
 
 	/**
