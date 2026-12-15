@@ -380,6 +380,21 @@ final class PhpDetectorTest extends TestCase {
 		$this->assertCount( 1, $result->signals );
 	}
 
+	public function test_reads_an_extended_xmp_written_before_its_main_packet(): void {
+		$extension = F::xmp( 'trainedAlgorithmicMedia' );
+		$result    = self::detect( F::jpeg( F::jpeg_extended_xmp( self::GUID, strlen( $extension ), 0, $extension ), F::jpeg_xmp( self::main_xmp( false ) ) ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertNull( $result->error );
+	}
+
+	public function test_a_declared_extended_xmp_that_is_missing_is_damage(): void {
+		$result = self::detect( F::jpeg( F::jpeg_xmp( self::main_xmp( false ) ) ) );
+
+		$this->assertSame( Status::Error, $result->status );
+		$this->assertNotNull( $result->error );
+	}
+
 	public function test_reads_image_resources_split_over_two_app13_segments(): void {
 		$result = self::detect( F::jpeg( F::jpeg_xmp( F::xmp( 'trainedAlgorithmicMedia' ) ), ...F::jpeg_iptc_split( F::iim( 2, 65, 'Midjourney' ) ) ) );
 

@@ -15,7 +15,8 @@ defined( 'ABSPATH' ) || exit;
  * Walks JPEG marker segments up to the first scan. Only APP1 (EXIF, XMP,
  * Extended XMP) and APP13 (IPTC) are read, each identified by its header
  * before its body is read; every other segment is skipped by its length.
- * Extended XMP is kept only for the GUID the main XMP names, and the image
+ * Extended XMP chunks are located during the walk, in any order, and only
+ * those of the GUID the main XMP names are read once it ends; the image
  * resources of all APP13 segments are joined before they are parsed, since
  * Photoshop splits large ones across segments.
  */
@@ -50,25 +51,12 @@ final class JpegReader implements ContainerReader {
 	private ?string $guid = null;
 
 	/**
-	 * Declared length of that Extended XMP.
+	 * Where each Extended XMP chunk sits, by GUID: file offset of its fields
+	 * (full length and offset, 8 bytes) followed by its bytes, and its length.
 	 *
-	 * @var int|null
-	 */
-	private ?int $extended_length = null;
-
-	/**
-	 * Its chunks, by offset.
-	 *
-	 * @var array<int, string>
+	 * @var array<string, list<array{int, int}>>
 	 */
 	private array $chunks = array();
-
-	/**
-	 * Bytes of its chunks kept so far.
-	 *
-	 * @var int
-	 */
-	private int $kept = 0;
 
 	/**
 	 * Image resources of every Photoshop APP13 segment, joined.
@@ -86,19 +74,17 @@ final class JpegReader implements ContainerReader {
 	 * @throws UnreadableFile When the structure is corrupt or over a cap.
 	 */
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
-		$this->guid            = null;
-		$this->extended_length = null;
-		$this->chunks          = array();
-		$this->kept            = 0;
-		$this->resources       = '';
-		$offset                = 2;
+		$this->guid      = null;
+		$this->chunks    = array();
+		$this->resources = '';
+		$offset          = 2;
 
 		for ( $i = 0; $i < self::MAX_SEGMENTS; $i++ ) {
 			$marker = $this->next_marker( $file, $offset );
 			$offset = $marker['offset'];
 
 			if ( self::SOS === $marker['type'] || self::EOI === $marker['type'] ) {
-				$this->finish( $payloads );
+				$this->finish( $file, $payloads );
 				return;
 			}
 
@@ -175,9 +161,11 @@ final class JpegReader implements ContainerReader {
 			$payloads->xmp[] = $xmp;
 			$this->guid    ??= self::extended_guid( $xmp );
 		} elseif ( str_starts_with( $probe, self::EXTENDED_HEADER ) ) {
-			$guid = substr( $probe, strlen( self::EXTENDED_HEADER ), 32 );
-			if ( null !== $this->guid && $guid === $this->guid ) {
-				$this->extended_chunk( substr( $probe, strlen( self::EXTENDED_HEADER ) + 32 ), $body( self::EXTENDED_HEADER . $guid . '12345678' ) );
+			// Located now, read later: the main packet may come after its chunks.
+			$fields = strlen( self::EXTENDED_HEADER ) + 32;
+			if ( $length >= $fields + 8 ) {
+				$guid                    = substr( $probe, strlen( self::EXTENDED_HEADER ), 32 );
+				$this->chunks[ $guid ][] = array( $start + $fields, $length - $fields - 8 );
 			}
 		}
 	}
@@ -193,58 +181,56 @@ final class JpegReader implements ContainerReader {
 	}
 
 	/**
-	 * Keeps one chunk of the referenced Extended XMP.
+	 * Splits the joined image resources into IIM blocks, then reads and joins
+	 * the chunks of the Extended XMP the main packet names. They must agree on
+	 * the full length and cover it with no gap or overlap.
 	 *
-	 * @param string $fields Full length (4) and offset (4).
-	 * @param string $chunk  Chunk bytes.
-	 *
-	 * @throws UnreadableFile When the chunk does not fit the declared length.
-	 */
-	private function extended_chunk( string $fields, string $chunk ): void {
-		$length = Bytes::u32be( $fields, 0 );
-		$offset = Bytes::u32be( $fields, 4 );
-
-		if ( $length > XmpParser::MAX_XMP_LENGTH ) {
-			throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
-		}
-
-		$this->kept += strlen( $chunk );
-		if ( ( $this->extended_length ?? $length ) !== $length || $offset > $length || strlen( $chunk ) > $length - $offset || $this->kept > $length ) {
-			throw new UnreadableFile( 'An Extended XMP chunk has a false length or offset.' );
-		}
-
-		$this->extended_length   = $length;
-		$this->chunks[ $offset ] = $chunk;
-	}
-
-	/**
-	 * Joins the Extended XMP chunks (they must cover the declared length with
-	 * no gap) and splits the joined image resources into IIM blocks.
-	 *
+	 * @param BoundedReader    $file     File.
 	 * @param MetadataPayloads $payloads Where to put the results.
 	 *
-	 * @throws UnreadableFile When the chunks do not join up or a resource is false.
+	 * @throws UnreadableFile When a resource is false, or the named extension is missing or does not join up.
 	 */
-	private function finish( MetadataPayloads $payloads ): void {
+	private function finish( BoundedReader $file, MetadataPayloads $payloads ): void {
 		if ( '' !== $this->resources ) {
 			$payloads->iptc = array_merge( $payloads->iptc, IptcParser::iim_blocks( $this->resources ) );
 		}
 
-		if ( null === $this->guid || null === $this->extended_length ) {
+		if ( null === $this->guid ) {
 			return;
 		}
 
-		ksort( $this->chunks );
+		$chunks = $this->chunks[ $this->guid ] ?? array();
+		if ( ! $chunks ) {
+			throw new UnreadableFile( 'The Extended XMP named by the main XMP is missing.' );
+		}
+
+		$length = null;
+		$parts  = array();
+		foreach ( $chunks as [ $at, $size ] ) {
+			$fields   = $file->read( $at, 8 );
+			$length ??= Bytes::u32be( $fields, 0 );
+			$offset   = Bytes::u32be( $fields, 4 );
+
+			if ( $length > XmpParser::MAX_XMP_LENGTH ) {
+				throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
+			}
+			if ( Bytes::u32be( $fields, 0 ) !== $length || $offset > $length || $size > $length - $offset || isset( $parts[ $offset ] ) ) {
+				throw new UnreadableFile( 'An Extended XMP chunk has a false length or offset.' );
+			}
+
+			$parts[ $offset ] = array( $at + 8, $size );
+		}
+
+		ksort( $parts );
 		$joined = '';
-		foreach ( $this->chunks as $offset => $chunk ) {
+		foreach ( $parts as $offset => [ $at, $size ] ) {
 			if ( strlen( $joined ) !== $offset ) {
 				throw new UnreadableFile( 'The Extended XMP chunks do not join up.' );
 			}
-			$joined .= $chunk;
-			unset( $this->chunks[ $offset ] );
+			$joined .= $file->read( $at, $size );
 		}
 
-		if ( strlen( $joined ) !== $this->extended_length ) {
+		if ( strlen( $joined ) !== $length ) {
 			throw new UnreadableFile( 'The Extended XMP chunks do not join up.' );
 		}
 
