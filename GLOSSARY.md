@@ -9,7 +9,7 @@ Something in an image file's metadata that says the image was generated or edite
 _Avoid_: Watermark, tag, flag
 
 **Signal**:
-One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk), its Confidence, and its Scope.
+One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told.
 _Avoid_: Hit, match, finding
 
 **Container**:
@@ -25,7 +25,7 @@ A Content Credentials record embedded in the file (JUMBF). Its presence says the
 _Avoid_: Signature (for the manifest as a whole), certificate
 
 **Signature state**:
-Whether a C2PA manifest's signature was checked: `not_verified` whenever `c2patool` did not validate it, otherwise `valid` or `invalid`.
+Whether a file's C2PA manifest was signed and checked: `unsigned` when the file carries no manifest; `not_verified` whenever `c2patool` did not validate it; otherwise `valid` (trusted issuer), `untrusted` (valid, but from an issuer that could not be verified) or `invalid`. `untrusted` is not `invalid`: C2PA still wins. Only `invalid` stops C2PA winning and gives `review`.
 
 **Detected status**:
 What the last Analysis concluded: `generated`, `edited`, `review`, `no_marker`, `unsupported`, `error`, or `not_scanned` when none has run.
@@ -51,7 +51,7 @@ One run of a Detector on one attachment's file, stored as post meta with the fil
 _Avoid_: Check, inspection
 
 **Stale analysis**:
-An Analysis whose file has since changed (different path or hash) or whose detector version is older than the current one. It must be redone.
+An Analysis whose file has since changed: replaced (`update_attached_file`), or with a different size or mtime than the ones it stored (the hash is recomputed only when the file is analysed again). It must be redone. The detector version never makes an Analysis stale; after an update, a "scan all" can be run by hand.
 _Avoid_: Outdated, expired
 
 **Original file**:
