@@ -21,7 +21,7 @@ The IPTC controlled-vocabulary value describing how an image was made. `trainedA
 _Avoid_: Source, origin
 
 **C2PA manifest**:
-A Content Credentials record embedded in the file (JUMBF). Its presence says the file carries provenance, **not** that it is AI: cameras sign photos too. The **active manifest** (the last one in the store) describes the file itself; **ingredients** describe the files it was made from. A manifest can be present but **unreadable** (Brotli-compressed, damaged, several stores): presence is still reported, and an unreadable manifest gives no Signal (ADR 0009).
+A Content Credentials record embedded in the file (JUMBF). Its presence says the file carries provenance, **not** that it is AI: cameras sign photos too. The **active manifest** (the last one in the store) describes the file itself; **ingredients** describe the files it was made from. A store can be present but **unreadable**: some manifest in it is Brotli-compressed, or the store is damaged or one of several. Presence is still reported. A compressed manifest gives no Signal, while a readable active manifest beside it still gives its own; the store as a whole is still called unreadable (ADR 0009).
 _Avoid_: Signature (for the manifest as a whole), certificate
 
 **Signature state**:
