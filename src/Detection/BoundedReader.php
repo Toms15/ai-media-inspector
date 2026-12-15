@@ -24,12 +24,12 @@ final class BoundedReader {
 	/**
 	 * Longest single read, in bytes.
 	 */
-	public const MAX_READ_LENGTH = 16 * 1024 * 1024;
+	public const MAX_READ_LENGTH = 4 * 1024 * 1024;
 
 	/**
 	 * Default budget for everything read from one file, in bytes.
 	 */
-	public const MAX_TOTAL_READ = 32 * 1024 * 1024;
+	public const MAX_TOTAL_READ = 12 * 1024 * 1024;
 
 	/**
 	 * Bytes read so far.

@@ -31,7 +31,7 @@ final class Inflater {
 	 *
 	 * @param string $data zlib stream (untrusted).
 	 * @param int    $max  Output cap in bytes.
-	 * @return array{string, bool} The output, and true when it was cut at the cap.
+	 * @return array{string, bool, bool} The output; true when it was cut at the cap; true when the stream ended.
 	 *
 	 * @throws UnreadableFile When the stream is corrupt or zlib is missing.
 	 */
@@ -52,10 +52,10 @@ final class Inflater {
 			for ( $offset = 0, $length = strlen( $data ); $offset < $length; $offset += self::STEP ) {
 				$output .= (string) inflate_add( $context, substr( $data, $offset, self::STEP ), ZLIB_SYNC_FLUSH );
 				if ( strlen( $output ) > $max ) {
-					return array( substr( $output, 0, $max ), true );
+					return array( substr( $output, 0, $max ), true, false );
 				}
 				if ( ZLIB_STREAM_END === inflate_get_status( $context ) ) {
-					break;
+					return array( $output, false, true );
 				}
 			}
 		} catch ( UnreadableFile $e ) {
@@ -66,6 +66,6 @@ final class Inflater {
 			restore_error_handler();
 		}
 
-		return array( $output, false );
+		return array( $output, false, false );
 	}
 }

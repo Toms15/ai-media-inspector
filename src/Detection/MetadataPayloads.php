@@ -22,7 +22,7 @@ final class MetadataPayloads {
 	/**
 	 * Largest total of payload bytes kept from one file.
 	 */
-	public const MAX_TOTAL_LENGTH = 16 * 1024 * 1024;
+	public const MAX_TOTAL_LENGTH = 8 * 1024 * 1024;
 
 	/**
 	 * Most payloads kept from one file.
