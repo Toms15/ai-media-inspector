@@ -19,10 +19,10 @@
 >
 	<testsuites>
 		<testsuite name="unit">
-			<directory suffix="Test.php">tests/php/unit</directory>
+			<directory suffix="Test.php">tests/php/Unit</directory>
 		</testsuite>
 		<testsuite name="integration">
-			<directory suffix="Test.php">tests/php/integration</directory>
+			<directory suffix="Test.php">tests/php/Integration</directory>
 		</testsuite>
 	</testsuites>
 </phpunit>

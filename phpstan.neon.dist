@@ -12,6 +12,4 @@ parameters:
 	scanFiles:
 		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
 		- vendor/php-stubs/wordpress-tests-stubs/wordpress-tests-stubs.php
-	bootstrapFiles:
-		- tests/php/phpstan-constants.php
 	treatPhpDocTypesAsCertain: false
