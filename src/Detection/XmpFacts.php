@@ -23,11 +23,13 @@ final class XmpFacts {
 	 * @param string[]    $software             xmp:CreatorTool and tiff:Software values.
 	 * @param string|null $create_date          xmp:CreateDate, if present.
 	 * @param string|null $extended_guid        xmpNote:HasExtendedXMP, if present.
+	 * @param string[]    $provenance           dcterms:provenance values, in document order.
 	 */
 	public function __construct(
 		public readonly array $digital_source_types = array(),
 		public readonly array $software = array(),
 		public readonly ?string $create_date = null,
 		public readonly ?string $extended_guid = null,
+		public readonly array $provenance = array(),
 	) {}
 }
