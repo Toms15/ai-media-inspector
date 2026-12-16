@@ -138,6 +138,8 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->finalize( $canvas, (array) wp_get_attachment_metadata( $canvas ) );
 		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $canvas ) );
 		$this->assertTrue( $this->repository->find( $canvas )?->is_provisional(), 'The HEIC sideload failed: never a final no_marker.' );
+		$this->finalize( $vips, (array) wp_get_attachment_metadata( $vips ) );
+		$this->assertTrue( $this->repository->find( $vips )?->is_provisional(), 'vips HEIC: /finalize alone never makes it final.' );
 
 		$heic = F::heif(
 			'heic',
