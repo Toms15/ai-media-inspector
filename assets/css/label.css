@@ -44,6 +44,19 @@
 	align-self: stretch;
 }
 
+/*
+ * Core shows the zoom button on image hover: `img:hover + button` in older releases (6.6 to 6.8 checked),
+ * `:has(img:hover) button` in 7.2. The image is now inside the wrapper, so hovering the
+ * wrapper stands in for it; the Label lets the pointer through, as if it were the image.
+ */
+.wp-lightbox-container > .aimi-label-wrap > .aimi-label {
+	pointer-events: none;
+}
+
+.wp-lightbox-container > .aimi-label-wrap:hover + button {
+	opacity: 1;
+}
+
 /* Gallery: the wrapper takes the image's place in the tile, so cropping and equal heights still apply. */
 .wp-block-gallery.has-nested-images figure.wp-block-image > .aimi-label-wrap {
 	display: flex;
