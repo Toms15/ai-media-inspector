@@ -257,7 +257,7 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$this->assertSame( array( ScanState::Paused, $ids[1], 2 ), array( $after->state, $after->cursor, $after->examined ) );
 	}
 
-	public function test_a_start_that_fails_releases_the_lock(): void {
+	public function test_a_start_or_resume_that_fails_releases_the_lock(): void {
 		$this->upload( 'one.jpg' );
 		$fail = static function (): void {
 			throw new RuntimeException( 'Database gone.' );
@@ -274,6 +274,24 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		}
 
 		$this->assertFalse( $this->scanner()->held_by_other( 'tab-b' ), 'The next attempt is not kept out.' );
+
+		// The scan is cancelled elsewhere right after the resume took the lock.
+		delete_option( ScanJobStore::OPTION ); // The hook above throws once the job row is written.
+		$this->scanner()->start( ScanScope::All, 'tab-a' );
+		$this->scanner()->pause( 'tab-a' );
+		$cancel = function ( $sql ) {
+			if ( str_starts_with( (string) $sql, 'INSERT IGNORE' ) && str_contains( (string) $sql, ScanLock::OPTION ) ) {
+				$job = ( new ScanJobStore() )->get();
+				$this->assertNotNull( $job );
+				( new ScanJobStore() )->save( $job->cancel( $this->now ) );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $cancel );
+		$this->assertConflict( ScanConflict::STATE, fn() => $this->scanner()->resume( 'tab-a' ) );
+		remove_filter( 'query', $cancel );
+
+		$this->assertFalse( $this->scanner()->held_by_other( 'tab-b' ), 'A failed resume releases the lock it took.' );
 	}
 
 	public function test_one_bad_file_never_stops_the_scan(): void {

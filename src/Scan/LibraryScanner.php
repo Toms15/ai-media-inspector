@@ -149,6 +149,7 @@ final class LibraryScanner {
 	 * @param string $token New holder token.
 	 *
 	 * @throws ScanConflict When no scan is active, or another holder has the lock.
+	 * @throws Throwable When the job cannot be resumed after the lock was taken; the lock is released first.
 	 */
 	public function resume( string $token ): ScanJob {
 		$this->active();
@@ -158,7 +159,13 @@ final class LibraryScanner {
 
 		$now = ( $this->clock )();
 
-		return $this->change( static fn( ScanJob $current ): ScanJob => $current->resume( $now ) );
+		try {
+			return $this->change( static fn( ScanJob $current ): ScanJob => $current->resume( $now ) );
+		} catch ( Throwable $error ) {
+			// Cancelled or completed meanwhile: do not keep the next attempt out for LOCK_TTL.
+			$this->lock->release( $token );
+			throw $error;
+		}
 	}
 
 	/**
