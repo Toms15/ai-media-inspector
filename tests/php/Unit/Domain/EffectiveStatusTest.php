@@ -63,4 +63,10 @@ final class EffectiveStatusTest extends TestCase {
 		$this->assertSame( 'not_ai', ManualChoice::NotAi->value );
 		$this->assertSame( array( 'auto', 'generated', 'edited', 'not_ai' ), array_column( ManualChoice::cases(), 'value' ) );
 	}
+
+	public function test_only_generated_and_edited_get_a_label(): void {
+		$labelled = array_values( array_filter( EffectiveStatus::cases(), array( EffectiveStatus::class, 'is_labelled' ) ) );
+
+		$this->assertSame( array( EffectiveStatus::Generated, EffectiveStatus::Edited ), $labelled, 'Never review, provisional, no_marker or not_ai.' );
+	}
 }

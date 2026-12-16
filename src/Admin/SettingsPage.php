@@ -1,0 +1,149 @@
+<?php
+/**
+ * Settings > AI Media Inspector.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Admin;
+
+use AiMediaInspector\Domain\Settings;
+use AiMediaInspector\Storage\SettingsStore;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The site's settings (`manage_options`), saved by `options.php` through
+ * the Settings API: the Label on core Image blocks, its texts, the minimal
+ * stylesheet and the uninstall choice. Per site, also on a network.
+ */
+final class SettingsPage {
+
+	public const SLUG = 'aimi-settings';
+
+	/**
+	 * Builds the page.
+	 *
+	 * @param SettingsStore $store The site's settings.
+	 */
+	public function __construct( private readonly SettingsStore $store ) {}
+
+	/**
+	 * Adds the hooks.
+	 */
+	public function register(): void {
+		add_action( 'admin_init', array( SettingsStore::class, 'register' ) );
+		add_action( 'admin_menu', array( $this, 'add_page' ) );
+	}
+
+	/**
+	 * Adds the page under Settings.
+	 */
+	public function add_page(): void {
+		add_options_page(
+			__( 'AI Media Inspector', 'ai-media-inspector' ),
+			__( 'AI Media Inspector', 'ai-media-inspector' ),
+			'manage_options',
+			self::SLUG,
+			array( $this, 'render' )
+		);
+	}
+
+	/**
+	 * Prints the page.
+	 */
+	public function render(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$settings = $this->store->get();
+		$name     = static fn( string $key ): string => SettingsStore::OPTION . '[' . $key . ']';
+
+		echo '<div class="wrap"><h1>' . esc_html__( 'AI Media Inspector', 'ai-media-inspector' ) . '</h1>';
+		echo '<form method="post" action="options.php">';
+		settings_fields( SettingsStore::GROUP );
+
+		echo '<h2>' . esc_html__( 'Frontend label', 'ai-media-inspector' ) . '</h2>';
+		echo '<p>' . esc_html__( 'A label is shown only for images that are generated or edited with AI, according to the analysis or to a person’s choice. Images that need review never get one, and the absence of markers never means an image is not AI.', 'ai-media-inspector' ) . '</p>';
+		echo '<table class="form-table" role="presentation"><tbody>';
+
+		$this->checkbox(
+			$name( 'auto_label' ),
+			'aimi-auto-label',
+			$settings->auto_label,
+			__( 'Add the label to core Image blocks', 'ai-media-inspector' ),
+			__( 'The label sits over the image, at the bottom right; captions and links stay as they are. Images in CSS backgrounds or outside the Image block are up to the theme, with aimi_render_label().', 'ai-media-inspector' )
+		);
+		$this->text( $name( 'generated_text' ), 'aimi-generated-text', $settings->generated_text, __( 'Text for generated images', 'ai-media-inspector' ), __( 'Generated with AI', 'ai-media-inspector' ) );
+		$this->text( $name( 'edited_text' ), 'aimi-edited-text', $settings->edited_text, __( 'Text for edited images', 'ai-media-inspector' ), __( 'Edited with AI', 'ai-media-inspector' ) );
+		$this->checkbox(
+			$name( 'minimal_css' ),
+			'aimi-minimal-css',
+			$settings->minimal_css,
+			__( 'Load the minimal label style', 'ai-media-inspector' ),
+			__( 'Turn it off to style the label in the theme.', 'ai-media-inspector' )
+		);
+
+		echo '</tbody></table>';
+		echo '<h2>' . esc_html__( 'Uninstall', 'ai-media-inspector' ) . '</h2>';
+		echo '<table class="form-table" role="presentation"><tbody>';
+
+		$this->checkbox(
+			$name( 'delete_data' ),
+			'aimi-delete-data',
+			$settings->delete_data,
+			__( 'Delete this site’s data when the plugin is deleted', 'ai-media-inspector' ),
+			__( 'Analyses, manual choices and settings of this site are removed. Off by default: deleting the plugin otherwise keeps them.', 'ai-media-inspector' )
+		);
+
+		echo '</tbody></table>';
+		submit_button();
+		echo '</form></div>';
+	}
+
+	/**
+	 * Prints a checkbox row.
+	 *
+	 * @param string $name        Field name.
+	 * @param string $id          Field ID.
+	 * @param bool   $checked     Whether it is on.
+	 * @param string $label       Its label.
+	 * @param string $description Help text under it.
+	 */
+	private function checkbox( string $name, string $id, bool $checked, string $label, string $description ): void {
+		printf(
+			'<tr><th scope="row">%1$s</th><td><label for="%2$s"><input type="checkbox" id="%2$s" name="%3$s" value="1" aria-describedby="%2$s-description"%4$s> %1$s</label><p class="description" id="%2$s-description">%5$s</p></td></tr>',
+			esc_html( $label ),
+			esc_attr( $id ),
+			esc_attr( $name ),
+			checked( $checked, true, false ),
+			esc_html( $description )
+		);
+	}
+
+	/**
+	 * Prints a text row; empty means the translated default, shown as placeholder.
+	 *
+	 * @param string $name    Field name.
+	 * @param string $id      Field ID.
+	 * @param string $value   Stored text.
+	 * @param string $label   Its label.
+	 * @param string $fallback The translated default.
+	 */
+	private function text( string $name, string $id, string $value, string $label, string $fallback ): void {
+		printf(
+			'<tr><th scope="row"><label for="%1$s">%2$s</label></th><td><input type="text" class="regular-text" id="%1$s" name="%3$s" value="%4$s" placeholder="%5$s" maxlength="%6$d" aria-describedby="%1$s-description"><p class="description" id="%1$s-description">%7$s</p></td></tr>',
+			esc_attr( $id ),
+			esc_html( $label ),
+			esc_attr( $name ),
+			esc_attr( $value ),
+			esc_attr( $fallback ),
+			absint( Settings::MAX_TEXT_BYTES ),
+			/* translators: %s: the default label text. */
+			esc_html( sprintf( __( 'Leave empty to use “%s”, translated into the site’s language.', 'ai-media-inspector' ), $fallback ) )
+		);
+	}
+}
