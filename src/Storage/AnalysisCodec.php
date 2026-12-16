@@ -1,0 +1,241 @@
+<?php
+/**
+ * Turns an Analysis into post meta values and back.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Storage;
+
+use AiMediaInspector\Domain\Analysis;
+use AiMediaInspector\Domain\C2paPresence;
+use AiMediaInspector\Domain\Confidence;
+use AiMediaInspector\Domain\Container;
+use AiMediaInspector\Domain\DetectionResult;
+use AiMediaInspector\Domain\FileFingerprint;
+use AiMediaInspector\Domain\Scope;
+use AiMediaInspector\Domain\Signal;
+use AiMediaInspector\Domain\SignalKind;
+use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\Status;
+use DateTimeImmutable;
+use DateTimeZone;
+use Throwable;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Pure mapping between an Analysis and its `_aimi_*` post meta, every value a
+ * bounded string. No WordPress here, so the unit suite covers it. Reading is
+ * lenient about unknown values and strict about the Detection result's
+ * invariants: stored meta that breaks them is no Analysis at all.
+ */
+final class AnalysisCodec {
+
+	public const STATUS              = '_aimi_status';
+	public const SIGNALS             = '_aimi_signals';
+	public const TOOL                = '_aimi_tool';
+	public const CREATION_DATE       = '_aimi_creation_date';
+	public const C2PA_PRESENCE       = '_aimi_c2pa_presence';
+	public const C2PA_READABLE       = '_aimi_c2pa_readable';
+	public const REMOTE_MANIFEST_URI = '_aimi_remote_manifest_uri';
+	public const SIGNATURE_STATE     = '_aimi_signature_state';
+	public const DETECTOR_VERSION    = '_aimi_detector_version';
+	public const ERROR               = '_aimi_error';
+	public const FILE                = '_aimi_file';
+	public const FILE_SIZE           = '_aimi_file_size';
+	public const FILE_MTIME          = '_aimi_file_mtime';
+	public const FILE_HASH           = '_aimi_file_hash';
+	public const ANALYSED_AT         = '_aimi_analysed_at';
+	public const PROCESSED_ONLY      = '_aimi_processed_only';
+
+	/**
+	 * Every key an Analysis writes. A new Analysis replaces all of them.
+	 */
+	public const KEYS = array(
+		self::STATUS,
+		self::SIGNALS,
+		self::TOOL,
+		self::CREATION_DATE,
+		self::C2PA_PRESENCE,
+		self::C2PA_READABLE,
+		self::REMOTE_MANIFEST_URI,
+		self::SIGNATURE_STATE,
+		self::DETECTOR_VERSION,
+		self::ERROR,
+		self::FILE,
+		self::FILE_SIZE,
+		self::FILE_MTIME,
+		self::FILE_HASH,
+		self::ANALYSED_AT,
+		self::PROCESSED_ONLY,
+	);
+
+	/**
+	 * Most Signals kept per Analysis; the rest are dropped.
+	 */
+	public const MAX_SIGNALS = 32;
+
+	/**
+	 * Hash algorithm of the stored file hash.
+	 */
+	public const HASH_ALGORITHM = 'sha256';
+
+	/**
+	 * Format of the stored dates.
+	 */
+	private const DATE_FORMAT = DATE_ATOM;
+
+	/**
+	 * The post meta of $analysis: every key in KEYS, '' when a value is absent.
+	 *
+	 * @param Analysis $analysis Analysis to store.
+	 * @return array<string, string>
+	 */
+	public static function to_meta( Analysis $analysis ): array {
+		$result      = $analysis->result;
+		$fingerprint = $analysis->fingerprint;
+		$signals     = array();
+		foreach ( array_slice( $result->signals, 0, self::MAX_SIGNALS ) as $signal ) {
+			$signals[] = array(
+				'kind'       => $signal->kind->value,
+				'value'      => $signal->value,
+				'container'  => $signal->container->value,
+				'confidence' => $signal->confidence->value,
+				'scope'      => $signal->scope->value,
+			);
+		}
+
+		return array(
+			self::STATUS              => $result->status->value,
+			self::SIGNALS             => (string) json_encode( $signals, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Pure class without WordPress; values are bounded strings.
+			self::TOOL                => $result->tool ?? '',
+			self::CREATION_DATE       => $result->creation_date?->format( self::DATE_FORMAT ) ?? '',
+			self::C2PA_PRESENCE       => $result->c2pa_presence->value,
+			self::C2PA_READABLE       => $result->c2pa_readable ? '1' : '0',
+			self::REMOTE_MANIFEST_URI => $result->remote_manifest_uri ?? '',
+			self::SIGNATURE_STATE     => $result->signature_state->value,
+			self::DETECTOR_VERSION    => $result->detector_version,
+			self::ERROR               => $result->error ?? '',
+			self::FILE                => $analysis->file ?? '',
+			self::FILE_SIZE           => null === $fingerprint ? '' : (string) $fingerprint->size,
+			self::FILE_MTIME          => null === $fingerprint ? '' : (string) $fingerprint->mtime,
+			self::FILE_HASH           => null === $fingerprint ? '' : $fingerprint->hash,
+			self::ANALYSED_AT         => $analysis->analysed_at->setTimezone( new DateTimeZone( 'UTC' ) )->format( self::DATE_FORMAT ),
+			self::PROCESSED_ONLY      => $analysis->processed_only ? '1' : '0',
+		);
+	}
+
+	/**
+	 * The Analysis stored in $meta, or null when there is none or it is not
+	 * a valid one (unknown status, broken C2PA invariants, no date).
+	 *
+	 * @param array<string, string> $meta Post meta values by key; missing keys count as ''.
+	 */
+	public static function from_meta( array $meta ): ?Analysis {
+		$get    = static fn( string $key ): string => $meta[ $key ] ?? '';
+		$status = Status::tryFrom( $get( self::STATUS ) );
+		$at     = self::date( $get( self::ANALYSED_AT ) );
+		if ( null === $status || Status::NotScanned === $status || null === $at ) {
+			return null;
+		}
+
+		$presence  = C2paPresence::tryFrom( $get( self::C2PA_PRESENCE ) ) ?? C2paPresence::None;
+		$signature = SignatureState::tryFrom( $get( self::SIGNATURE_STATE ) ) ?? SignatureState::Unsigned;
+
+		try {
+			$result = new DetectionResult(
+				$status,
+				self::signals( $get( self::SIGNALS ) ),
+				self::optional( $get( self::TOOL ) ),
+				self::date( $get( self::CREATION_DATE ) ),
+				$presence,
+				$signature,
+				$get( self::DETECTOR_VERSION ),
+				self::optional( $get( self::ERROR ) ),
+				'0' !== $get( self::C2PA_READABLE ),
+				self::optional( $get( self::REMOTE_MANIFEST_URI ) ),
+			);
+		} catch ( Throwable ) {
+			return null;
+		}
+
+		return new Analysis(
+			$result,
+			self::optional( $get( self::FILE ) ),
+			self::fingerprint( $get( self::FILE_SIZE ), $get( self::FILE_MTIME ), $get( self::FILE_HASH ) ),
+			$at,
+			'1' === $get( self::PROCESSED_ONLY ),
+		);
+	}
+
+	/**
+	 * The Signals in a stored JSON list, skipping any entry that is not one.
+	 *
+	 * @param string $json Stored value.
+	 * @return Signal[]
+	 */
+	private static function signals( string $json ): array {
+		$list = json_decode( $json, true, 3 );
+		if ( ! is_array( $list ) ) {
+			return array();
+		}
+
+		$signals = array();
+		foreach ( array_slice( $list, 0, self::MAX_SIGNALS ) as $entry ) {
+			if ( ! is_array( $entry ) || ! is_string( $entry['value'] ?? null ) ) {
+				continue;
+			}
+
+			$kind       = SignalKind::tryFrom( (string) ( $entry['kind'] ?? '' ) );
+			$container  = Container::tryFrom( (string) ( $entry['container'] ?? '' ) );
+			$confidence = Confidence::tryFrom( (string) ( $entry['confidence'] ?? '' ) );
+			$scope      = Scope::tryFrom( (string) ( $entry['scope'] ?? '' ) );
+			if ( null === $kind || null === $container || null === $confidence || null === $scope ) {
+				continue;
+			}
+
+			$signals[] = new Signal( $kind, $entry['value'], $container, $confidence, $scope );
+		}
+
+		return $signals;
+	}
+
+	/**
+	 * The stored fingerprint, or null unless all three values are valid.
+	 *
+	 * @param string $size  Stored size.
+	 * @param string $mtime Stored mtime.
+	 * @param string $hash  Stored hash.
+	 */
+	private static function fingerprint( string $size, string $mtime, string $hash ): ?FileFingerprint {
+		$digits = '/^[0-9]{1,19}$/D';
+		if ( ! preg_match( $digits, $size ) || ! preg_match( $digits, $mtime ) || ! preg_match( '/^[0-9a-f]{64}$/D', $hash ) ) {
+			return null;
+		}
+
+		return new FileFingerprint( (int) $size, (int) $mtime, $hash );
+	}
+
+	/**
+	 * A stored date, or null when absent or not one.
+	 *
+	 * @param string $value Stored value.
+	 */
+	private static function date( string $value ): ?DateTimeImmutable {
+		$date = DateTimeImmutable::createFromFormat( self::DATE_FORMAT, $value );
+
+		return false === $date ? null : $date;
+	}
+
+	/**
+	 * Null for an absent ('') value.
+	 *
+	 * @param string $value Stored value.
+	 */
+	private static function optional( string $value ): ?string {
+		return '' === $value ? null : $value;
+	}
+}

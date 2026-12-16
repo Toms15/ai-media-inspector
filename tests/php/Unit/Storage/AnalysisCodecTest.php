@@ -1,0 +1,125 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Tests\Unit\Storage;
+
+use AiMediaInspector\Domain\Analysis;
+use AiMediaInspector\Domain\C2paPresence;
+use AiMediaInspector\Domain\Confidence;
+use AiMediaInspector\Domain\Container;
+use AiMediaInspector\Domain\DetectionResult;
+use AiMediaInspector\Domain\FileFingerprint;
+use AiMediaInspector\Domain\Scope;
+use AiMediaInspector\Domain\Signal;
+use AiMediaInspector\Domain\SignalKind;
+use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Storage\AnalysisCodec;
+use DateTimeImmutable;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Analysis to post meta and back.
+ */
+final class AnalysisCodecTest extends TestCase {
+
+	private const URI = 'https://cai-manifests.adobe.com/manifests/adobe-urn-uuid-0001';
+
+	/**
+	 * Detection results covering each C2PA presence.
+	 *
+	 * @return array<string, array{DetectionResult}>
+	 */
+	public static function results(): array {
+		$signal = new Signal( SignalKind::DigitalSourceType, 'compositeWithTrainedAlgorithmicMedia', Container::C2pa, Confidence::Medium, Scope::ParentOf );
+
+		return array(
+			'embedded, unreadable, partial read' => array( new DetectionResult( Status::Edited, array( $signal ), 'Photoshop', new DateTimeImmutable( '2026-11-30T08:15:00+01:00' ), C2paPresence::Embedded, SignatureState::NotVerified, '0.1.0', 'Partial read: damaged APP1', false ) ),
+			'remote manifest reference'          => array( new DetectionResult( Status::NoMarker, array(), null, null, C2paPresence::RemoteReference, SignatureState::NotVerified, '0.1.0', null, true, self::URI ) ),
+			'no C2PA, error'                     => array( new DetectionResult( Status::Error, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0', 'The file is empty.' ) ),
+		);
+	}
+
+	/**
+	 * A stored Analysis reads back unchanged, C2PA presence included.
+	 *
+	 * @dataProvider results
+	 *
+	 * @param DetectionResult $result Result to store.
+	 */
+	public function test_round_trip_keeps_the_whole_analysis( DetectionResult $result ): void {
+		$analysis = new Analysis( $result, '2026/12/photo.jpg', new FileFingerprint( 1234, 1765000000, str_repeat( 'ab', 32 ) ), new DateTimeImmutable( '2026-12-16T09:00:00Z' ), true );
+
+		$read = AnalysisCodec::from_meta( AnalysisCodec::to_meta( $analysis ) );
+
+		$this->assertNotNull( $read );
+		$this->assertEquals( $result, $read->result );
+		$this->assertSame( '2026/12/photo.jpg', $read->file );
+		$this->assertEquals( $analysis->fingerprint, $read->fingerprint );
+		$this->assertEquals( $analysis->analysed_at, $read->analysed_at );
+		$this->assertTrue( $read->is_provisional() );
+	}
+
+	public function test_stores_every_key_as_a_bounded_string_and_no_manual_choice(): void {
+		$signals  = array_fill( 0, 40, new Signal( SignalKind::KnownGenerator, str_repeat( 'x', 300 ), Container::Exif, Confidence::Low ) );
+		$result   = new DetectionResult( Status::Review, $signals, null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' );
+		$analysis = new Analysis( $result, str_repeat( 'd/', 600 ) . 'a.jpg', null, new DateTimeImmutable() );
+
+		$meta = AnalysisCodec::to_meta( $analysis );
+
+		$this->assertSame( AnalysisCodec::KEYS, array_keys( $meta ) );
+		$this->assertSame( array(), preg_grep( '/manual/', AnalysisCodec::KEYS ) );
+		$this->assertSame( '', $meta[ AnalysisCodec::FILE ], 'A path over the cap is not stored.' );
+		$this->assertSame( '', $meta[ AnalysisCodec::FILE_HASH ] );
+		$this->assertCount( AnalysisCodec::MAX_SIGNALS, AnalysisCodec::from_meta( $meta )->result->signals ?? array() );
+		$this->assertLessThan( 16384, strlen( $meta[ AnalysisCodec::SIGNALS ] ) );
+	}
+
+	/**
+	 * Meta edits that break a Detection result invariant.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function tampered(): array {
+		return array(
+			'unknown status'             => array( AnalysisCodec::STATUS, 'not_ai' ),
+			'not scanned is no analysis' => array( AnalysisCodec::STATUS, 'not_scanned' ),
+			'no analysis date'           => array( AnalysisCodec::ANALYSED_AT, '' ),
+			'http remote reference'      => array( AnalysisCodec::REMOTE_MANIFEST_URI, 'http://example.com/m' ),
+			'reference shown as absent'  => array( AnalysisCodec::C2PA_PRESENCE, 'none' ),
+		);
+	}
+
+	/**
+	 * Tampered meta is read as no Analysis, never as a weaker one.
+	 *
+	 * @dataProvider tampered
+	 *
+	 * @param string $key   Meta key.
+	 * @param string $value Tampered value.
+	 */
+	public function test_meta_that_breaks_the_invariants_is_no_analysis( string $key, string $value ): void {
+		$result = new DetectionResult( Status::NoMarker, array(), null, null, C2paPresence::RemoteReference, SignatureState::NotVerified, '0.1.0', null, true, self::URI );
+		$meta   = AnalysisCodec::to_meta( new Analysis( $result, 'a.jpg', null, new DateTimeImmutable() ) );
+
+		$meta[ $key ] = $value;
+
+		$this->assertNull( AnalysisCodec::from_meta( $meta ) );
+	}
+
+	public function test_skips_stored_signals_and_fingerprints_that_are_not_valid(): void {
+		$result = new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' );
+		$meta   = AnalysisCodec::to_meta( new Analysis( $result, 'a.jpg', new FileFingerprint( 1, 2, str_repeat( '0', 64 ) ), new DateTimeImmutable() ) );
+
+		$meta[ AnalysisCodec::SIGNALS ]   = '[{"kind":"digital_source_type","value":"trainedAlgorithmicMedia","container":"xmp","confidence":"high","scope":"active"},{"kind":"prompt","value":"x","container":"xmp","confidence":"high","scope":"active"},{"value":1},"x"]';
+		$meta[ AnalysisCodec::FILE_HASH ] = '../../etc/passwd';
+
+		$read = AnalysisCodec::from_meta( $meta );
+
+		$this->assertNotNull( $read );
+		$this->assertCount( 1, $read->result->signals );
+		$this->assertSame( 'trainedAlgorithmicMedia', $read->result->signals[0]->value );
+		$this->assertNull( $read->fingerprint );
+	}
+}
