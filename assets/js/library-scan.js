@@ -1,0 +1,233 @@
+/**
+ * Media > AI analysis: drives the Library scan through the plugin's REST
+ * API, one batch at a time, while the page is open. The server renders
+ * every piece of HTML and every message; this module swaps them in, shows
+ * the buttons that fit the state and keeps focus on a visible control.
+ * The holder token lives in sessionStorage, so a reloaded tab carries on
+ * with its own scan; a closed page leaves the scan to be resumed.
+ */
+
+const ROOT = '[data-aimi-scan]';
+const TOKEN_KEY = 'aimi-scan-token';
+
+/**
+ * Sends a POST request to one of the scan endpoints.
+ *
+ * @param {HTMLElement} root Page root.
+ * @param {string}      url  Endpoint URL.
+ * @param {Object}      body JSON body.
+ * @return {Promise<Object>} The scan data.
+ */
+export async function post( root, url, body = {} ) {
+	const response = await fetch( url, {
+		method: 'POST',
+		credentials: 'same-origin',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			'X-WP-Nonce': root.dataset.aimiNonce,
+		},
+		body: JSON.stringify( body ),
+	} );
+	const data = await response.json().catch( () => null );
+	if ( ! response.ok || ! data || 'string' !== typeof data.html ) {
+		const error = new Error( data?.message || '' );
+		// A refused request (409) still describes the scan as it stands.
+		error.scan = 'string' === typeof data?.data?.html ? data.data : null;
+		throw error;
+	}
+
+	return data;
+}
+
+/**
+ * Whether an element is shown: neither it nor an ancestor is `hidden`.
+ *
+ * @param {HTMLElement} element Element.
+ * @return {boolean} Whether it is shown.
+ */
+function shown( element ) {
+	return ! element.closest( '[hidden]' );
+}
+
+/**
+ * Wires one scan page.
+ *
+ * @param {HTMLElement} root Page root.
+ * @return {Object} The page's actions, for the event handlers.
+ */
+export function scanPage( root ) {
+	const strings = JSON.parse( root.dataset.aimiStrings );
+	const urls = JSON.parse( root.dataset.aimiUrls );
+	const el = {
+		summary: root.querySelector( '[data-aimi-summary]' ),
+		form: root.querySelector( '[data-aimi-start-form]' ),
+		start: root.querySelector( '[data-aimi-start]' ),
+		job: root.querySelector( '[data-aimi-job]' ),
+		pause: root.querySelector( '[data-aimi-pause]' ),
+		resume: root.querySelector( '[data-aimi-resume]' ),
+		cancel: root.querySelector( '[data-aimi-cancel]' ),
+		message: root.querySelector( '[data-aimi-message]' ),
+	};
+
+	let state = JSON.parse( root.dataset.aimiState );
+	let looping = false;
+	let busy = false;
+	let stop = null;
+
+	const token = () => window.sessionStorage.getItem( TOKEN_KEY ) ?? undefined;
+
+	const announce = ( text ) => {
+		el.message.textContent = text || strings.failed;
+	};
+
+	// Shows the controls that fit the state. When the focused control was
+	// hidden or replaced, focus moves to the next sensible one.
+	const controls = () => {
+		const focused = root.contains( document.activeElement ) ? document.activeElement : null;
+		el.form.hidden = state.active;
+		el.pause.hidden = ! ( state.active && looping );
+		el.resume.hidden = ! state.active || looping;
+		el.cancel.hidden = ! state.active;
+		for ( const [ button, action ] of [ [ el.pause, 'pause' ], [ el.cancel, 'cancel' ] ] ) {
+			if ( action === stop || busy ) {
+				button.setAttribute( 'aria-disabled', 'true' );
+			} else {
+				button.removeAttribute( 'aria-disabled' );
+			}
+		}
+		root.setAttribute( 'aria-busy', busy || looping ? 'true' : 'false' );
+
+		if ( focused && ( ! root.contains( focused ) || ! shown( focused ) ) ) {
+			[ el.pause, el.resume, el.start ].find( shown )?.focus();
+		}
+	};
+
+	const show = ( data, speak = true ) => {
+		state = data;
+		if ( data.token ) {
+			window.sessionStorage.setItem( TOKEN_KEY, data.token );
+		}
+		el.job.innerHTML = data.html;
+		if ( data.summary ) {
+			el.summary.innerHTML = data.summary;
+		}
+		if ( speak ) {
+			announce( data.message );
+		}
+		controls();
+	};
+
+	const fail = ( error ) => {
+		if ( error.scan ) {
+			show( error.scan, false );
+		}
+		announce( error.message );
+	};
+
+	// One request outside the batch loop (start, resume, pause, cancel).
+	const request = async ( url, body ) => {
+		busy = true;
+		controls();
+		try {
+			show( await post( root, url, body ) );
+			return true;
+		} catch ( error ) {
+			fail( error );
+			return false;
+		} finally {
+			busy = false;
+			controls();
+		}
+	};
+
+	// Runs batches until the scan stops running, or Pause or Cancel was
+	// pressed: those wait for the current batch, then are sent.
+	const loop = async () => {
+		looping = true;
+		controls();
+		try {
+			while ( 'running' === state.state && ! stop ) {
+				const before = state;
+				const data = await post( root, urls.batch, { token: token() } );
+				// The bar and counts update every batch; the live region speaks
+				// only on a state change (the final report) or every 10 %.
+				show( data, data.state !== before.state || Math.floor( data.progress / 10 ) !== Math.floor( before.progress / 10 ) );
+			}
+		} catch ( error ) {
+			fail( error );
+		} finally {
+			looping = false;
+		}
+
+		const requested = stop;
+		stop = null;
+		if ( 'pause' === requested && 'running' === state.state ) {
+			await request( urls.pause, { token: token() } );
+		} else if ( 'cancel' === requested && state.active ) {
+			await request( urls.cancel );
+		} else {
+			controls();
+		}
+	};
+
+	const actions = {
+		async start() {
+			const scope = root.querySelector( 'input[name="aimi-scope"]:checked' )?.value;
+			announce( strings.starting );
+			if ( await request( urls.start, { scope } ) ) {
+				loop();
+			}
+		},
+		async resume() {
+			if ( await request( urls.resume, token() ? { token: token() } : {} ) ) {
+				loop();
+			}
+		},
+		pause() {
+			if ( looping ) {
+				stop = 'pause';
+				announce( strings.pausing );
+				controls();
+			} else {
+				request( urls.pause, { token: token() } );
+			}
+		},
+		cancel() {
+			if ( looping ) {
+				stop = 'cancel';
+				announce( strings.cancelling );
+				controls();
+			} else {
+				request( urls.cancel );
+			}
+		},
+	};
+
+	root.addEventListener( 'click', ( event ) => {
+		const button = event.target.closest?.( 'button' );
+		if ( ! button || busy || 'true' === button.getAttribute( 'aria-disabled' ) ) {
+			return;
+		}
+
+		if ( button === el.start ) {
+			actions.start();
+		} else if ( button === el.resume ) {
+			actions.resume();
+		} else if ( button === el.pause ) {
+			actions.pause();
+		} else if ( button === el.cancel ) {
+			actions.cancel();
+		}
+	} );
+
+	controls();
+	// A reloaded tab that drove the scan carries on with its own token.
+	if ( 'running' === state.state && token() ) {
+		loop();
+	}
+
+	return actions;
+}
+
+document.querySelectorAll( ROOT ).forEach( scanPage );

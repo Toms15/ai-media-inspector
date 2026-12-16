@@ -1,0 +1,489 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Tests\Integration;
+
+use AiMediaInspector\Admin\ScanPage;
+use AiMediaInspector\Analysis\Analyzer;
+use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\ScanJob;
+use AiMediaInspector\Domain\ScanScope;
+use AiMediaInspector\Domain\ScanState;
+use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Scan\LibraryScanner;
+use AiMediaInspector\Scan\ScanConflict;
+use AiMediaInspector\Storage\AnalysisCodec;
+use AiMediaInspector\Storage\AnalysisRepository;
+use AiMediaInspector\Storage\ScanJobStore;
+use AiMediaInspector\Storage\ScanLock;
+use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use RuntimeException;
+use WP_REST_Request;
+use WP_UnitTestCase;
+
+use const AiMediaInspector\PLUGIN_FILE;
+
+/**
+ * The Library scan: ID cursor, lock expiry, resume, a bad file, the counts
+ * page, the CSV export and the REST permissions (#9, ADR 0013).
+ */
+final class LibraryScanTest extends WP_UnitTestCase {
+
+	/**
+	 * A JPEG whose APP1 segment claims more bytes than the file has.
+	 */
+	private const CORRUPT = "\xFF\xD8\xFF\xE1\xFF\xFFExif\0\0";
+
+	/**
+	 * The scanner's clock, moved by the tests.
+	 *
+	 * @var int
+	 */
+	private int $now = 2_000_000_000;
+
+	/**
+	 * Files written into the uploads directory by a test.
+	 *
+	 * @var list<string>
+	 */
+	private array $written = array();
+
+	public function set_up(): void {
+		parent::set_up();
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		delete_option( ScanJobStore::OPTION );
+		( new ScanLock( fn(): int => $this->now ) )->clear();
+	}
+
+	public function tear_down(): void {
+		foreach ( $this->written as $path ) {
+			if ( is_file( $path ) ) {
+				unlink( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test cleanup.
+			}
+		}
+		F::remove_files();
+		parent::tear_down();
+	}
+
+	public function test_nothing_is_scanned_on_activation(): void {
+		$this->assertFalse( has_action( 'activate_' . plugin_basename( PLUGIN_FILE ) ) );
+		$this->assertNull( $this->scanner()->current() );
+	}
+
+	public function test_batches_follow_the_id_cursor_and_the_pending_scope(): void {
+		$fresh   = $this->upload( 'fresh.jpg' );
+		$never   = $this->upload( 'never.jpg' );
+		$changed = $this->upload( 'changed.jpg' );
+		$gone    = $this->upload( 'gone.jpg' );
+		$last    = $this->upload( 'last.jpg' );
+		self::factory()->attachment->create_object(
+			array(
+				'file'           => 'doc.pdf',
+				'post_mime_type' => 'application/pdf',
+			)
+		);
+
+		foreach ( AnalysisCodec::KEYS as $key ) {
+			delete_post_meta( max( 1, $never ), $key );
+		}
+		file_put_contents( (string) get_attached_file( $changed ), self::jpeg( 'trainedAlgorithmicMedia' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The file changes behind WordPress.
+
+		$scanner = $this->scanner();
+		$this->assertSame( array( $fresh, $never ), $scanner->ids_after( ScanScope::Pending, 0, 2 ), 'Images only, ascending.' );
+		$this->assertSame( array( $changed, $gone ), $scanner->ids_after( ScanScope::Pending, $never, 2 ), 'The next page starts after the cursor.' );
+
+		$job = $scanner->start( ScanScope::Pending, 'a' );
+		$this->assertSame( 5, $job->total );
+
+		$job = $scanner->run_batch( 'a', 2 );
+		$this->assertSame( $never, $job->cursor );
+		$this->assertSame( array( 2, 1, 1 ), array( $job->examined, $job->analysed, $job->skipped ), 'The up-to-date image is skipped.' );
+
+		// An image removed ahead of the cursor shifts nothing: no image is examined twice or missed.
+		wp_delete_attachment( $gone, true );
+		$job = $scanner->run_batch( 'a', 2 );
+		$this->assertSame( $last, $job->cursor );
+		$this->assertSame( ScanState::Running, $job->state, 'A full page may not be the last.' );
+
+		$job = $scanner->run_batch( 'a', 2 );
+		$this->assertSame( ScanState::Completed, $job->state );
+		$this->assertSame( array( 4, 2, 2, 0 ), array( $job->examined, $job->analysed, $job->skipped, $job->failed ) );
+		$this->assertSame( Status::Generated, ( new AnalysisRepository() )->detected_status( $changed ), 'The changed file was analysed again.' );
+		$this->assertSame(
+			array(
+				'no_marker' => 1,
+				'generated' => 1,
+			),
+			$job->counts
+		);
+	}
+
+	public function test_the_errors_scope_takes_only_images_whose_analysis_failed(): void {
+		$this->upload( 'fine.jpg' );
+		$broken = $this->upload( 'broken.jpg', self::CORRUPT );
+		$this->assertSame( Status::Error, ( new AnalysisRepository() )->detected_status( $broken ) );
+
+		$scanner = $this->scanner();
+		$this->assertSame( 1, $scanner->count( ScanScope::Errors ) );
+		$this->assertSame( array( $broken ), $scanner->ids_after( ScanScope::Errors, 0, 10 ) );
+		$this->assertSame( 2, $scanner->count( ScanScope::All ) );
+	}
+
+	public function test_the_lock_keeps_a_second_holder_out_until_it_expires(): void {
+		$this->upload( 'one.jpg' );
+		$this->upload( 'two.jpg' );
+		$scanner = $this->scanner();
+		$scanner->start( ScanScope::All, 'tab-a' );
+
+		$this->assertConflict( ScanConflict::ACTIVE, fn() => $scanner->start( ScanScope::All, 'tab-b' ) );
+		$this->assertConflict( ScanConflict::LOCKED, fn() => $scanner->run_batch( 'tab-b' ) );
+		$this->assertConflict( ScanConflict::LOCKED, fn() => $scanner->resume( 'tab-b' ) );
+		$this->assertConflict( ScanConflict::LOCKED, fn() => $scanner->pause( 'tab-b' ) );
+		$this->assertTrue( $scanner->held_by_other( 'tab-b' ) );
+		$this->assertFalse( $scanner->held_by_other( 'tab-a' ) );
+
+		$scanner->run_batch( 'tab-a', 1 );
+		$this->now += LibraryScanner::LOCK_TTL - 1;
+		$this->assertConflict( ScanConflict::LOCKED, fn() => $scanner->run_batch( 'tab-b' ), 'Each batch refreshes the lock.' );
+
+		// The holder went away (page closed): once the lock expires the scan can be taken over.
+		$this->now += 2;
+		$this->assertFalse( $scanner->held_by_other( 'tab-b' ) );
+		$job = $scanner->resume( 'tab-b' );
+		$this->assertSame( ScanState::Running, $job->state );
+		$this->assertConflict( ScanConflict::LOCKED, fn() => $scanner->run_batch( 'tab-a' ) );
+		$this->assertSame( ScanState::Completed, $scanner->run_batch( 'tab-b' )->state );
+		$this->assertFalse( $scanner->held_by_other( null ), 'A finished scan releases the lock.' );
+	}
+
+	public function test_a_paused_scan_resumes_from_its_cursor_after_the_page_is_closed(): void {
+		$ids = array( $this->upload( 'a.jpg' ), $this->upload( 'b.jpg' ), $this->upload( 'c.jpg' ) );
+		$this->scanner()->start( ScanScope::All, 'tab-a' );
+		$this->scanner()->run_batch( 'tab-a', 1 );
+		$paused = $this->scanner()->pause( 'tab-a' );
+		$this->assertSame( ScanState::Paused, $paused->state );
+		$this->assertFalse( $this->scanner()->held_by_other( 'tab-b' ), 'Pausing releases the lock.' );
+
+		// A new request (the page opened again) finds the job as it was left.
+		$scanner = $this->scanner();
+		$job     = $scanner->current();
+		$this->assertNotNull( $job );
+		$this->assertSame( array( ScanState::Paused, $ids[0], 1 ), array( $job->state, $job->cursor, $job->examined ) );
+		$this->assertConflict( ScanConflict::STATE, fn() => $scanner->run_batch( 'tab-b' ), 'A paused scan runs no batch.' );
+
+		$scanner->resume( 'tab-b' );
+		$job = $scanner->run_batch( 'tab-b' );
+		$this->assertSame( ScanState::Completed, $job->state );
+		$this->assertSame( array( 3, 3, $ids[2] ), array( $job->examined, $job->analysed, $job->cursor ), 'Each image examined once.' );
+
+		$scanner->start( ScanScope::All, 'tab-b' );
+		$cancelled = $scanner->cancel();
+		$this->assertSame( ScanState::Cancelled, $cancelled->state );
+		$this->assertFalse( $scanner->held_by_other( null ), 'Cancelling clears the lock.' );
+		$this->assertConflict( ScanConflict::STATE, fn() => $scanner->resume( 'tab-b' ) );
+	}
+
+	public function test_two_batches_with_the_same_token_count_each_image_once(): void {
+		$ids = array( $this->upload( 'one.jpg' ), $this->upload( 'two.jpg' ), $this->upload( 'three.jpg' ) );
+		$this->scanner()->start( ScanScope::All, 'tab' );
+
+		// While the first batch analyses its image, a second request with the
+		// same token (a reloaded or duplicated tab) runs from the same cursor
+		// and saves first, further on.
+		$nested = null;
+		$race   = function ( $file ) use ( &$nested ) {
+			if ( null === $nested ) {
+				$nested = false;
+				$nested = $this->scanner()->run_batch( 'tab', 2 );
+			}
+			return $file;
+		};
+		add_filter( 'get_attached_file', $race );
+		$outer = $this->scanner()->run_batch( 'tab', 1 );
+		remove_filter( 'get_attached_file', $race );
+
+		$this->assertInstanceOf( ScanJob::class, $nested );
+		$this->assertSame( array( 2, $ids[1] ), array( $nested->examined, $nested->cursor ) );
+		$this->assertSame( array( 2, 2, $ids[1] ), array( $outer->examined, $outer->analysed, $outer->cursor ), 'The batch whose starting point moved is dropped, without an exception.' );
+
+		$job = $this->scanner()->run_batch( 'tab' );
+		$this->assertSame( ScanState::Completed, $job->state );
+		$this->assertSame( array( 3, 3, $ids[2] ), array( $job->examined, $job->analysed, $job->cursor ), 'Each image counted once.' );
+	}
+
+	public function test_a_pause_during_a_batch_keeps_its_work_and_the_pause(): void {
+		$ids = array( $this->upload( 'one.jpg' ), $this->upload( 'two.jpg' ) );
+		$this->scanner()->start( ScanScope::All, 'tab' );
+
+		// Pause is pressed in another request while the batch analyses its image.
+		$paused = null;
+		$pause  = function ( $file ) use ( &$paused ) {
+			if ( null === $paused ) {
+				$paused = false;
+				$paused = $this->scanner()->pause( 'tab' );
+			}
+			return $file;
+		};
+		add_filter( 'get_attached_file', $pause );
+		$job = $this->scanner()->run_batch( 'tab', 1 );
+		remove_filter( 'get_attached_file', $pause );
+
+		$this->assertInstanceOf( ScanJob::class, $paused );
+		$this->assertSame( array( ScanState::Paused, 0 ), array( $paused->state, $paused->cursor ) );
+		$this->assertSame( array( ScanState::Paused, $ids[0], 1, 1 ), array( $job->state, $job->cursor, $job->examined, $job->analysed ), 'The batch is saved once, and the scan stays paused.' );
+		$this->assertEquals( $job, $this->scanner()->current() );
+
+		// A batch saves just before the pause writes: the pause, read before
+		// that save, is retried and never writes the cursor back.
+		$stale = null;
+		$this->scanner()->resume( 'tab' );
+		$race = function ( $sql ) use ( &$stale ) {
+			if ( null === $stale && str_starts_with( (string) $sql, 'UPDATE' ) && str_contains( (string) $sql, ScanJobStore::OPTION ) ) {
+				$stale = false;
+				$stale = $this->scanner()->run_batch( 'tab', 1 );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $race );
+		$after = $this->scanner()->pause( 'tab' );
+		remove_filter( 'query', $race );
+
+		$this->assertInstanceOf( ScanJob::class, $stale );
+		$this->assertSame( $ids[1], $stale->cursor );
+
+		$this->assertSame( array( ScanState::Paused, $ids[1], 2 ), array( $after->state, $after->cursor, $after->examined ) );
+	}
+
+	public function test_a_start_or_resume_that_fails_releases_the_lock(): void {
+		$this->upload( 'one.jpg' );
+		$fail = static function (): void {
+			throw new RuntimeException( 'Database gone.' );
+		};
+		add_action( 'add_option_' . ScanJobStore::OPTION, $fail );
+
+		try {
+			$this->scanner()->start( ScanScope::All, 'tab-a' );
+			$this->fail( 'The start should have failed.' );
+		} catch ( RuntimeException $error ) {
+			$this->assertSame( 'Database gone.', $error->getMessage() );
+		} finally {
+			remove_action( 'add_option_' . ScanJobStore::OPTION, $fail );
+		}
+
+		$this->assertFalse( $this->scanner()->held_by_other( 'tab-b' ), 'The next attempt is not kept out.' );
+
+		// The scan is cancelled elsewhere right after the resume took the lock.
+		delete_option( ScanJobStore::OPTION ); // The hook above throws once the job row is written.
+		$this->scanner()->start( ScanScope::All, 'tab-a' );
+		$this->scanner()->pause( 'tab-a' );
+		$cancel = function ( $sql ) {
+			if ( str_starts_with( (string) $sql, 'INSERT IGNORE' ) && str_contains( (string) $sql, ScanLock::OPTION ) ) {
+				$job = ( new ScanJobStore() )->get();
+				$this->assertNotNull( $job );
+				( new ScanJobStore() )->save( $job->cancel( $this->now ) );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $cancel );
+		$this->assertConflict( ScanConflict::STATE, fn() => $this->scanner()->resume( 'tab-a' ) );
+		remove_filter( 'query', $cancel );
+
+		$this->assertFalse( $this->scanner()->held_by_other( 'tab-b' ), 'A failed resume releases the lock it took.' );
+	}
+
+	public function test_one_bad_file_never_stops_the_scan(): void {
+		$first   = $this->upload( 'first.jpg' );
+		$corrupt = $this->upload( 'corrupt.jpg', self::CORRUPT );
+		$throws  = $this->upload( 'throws.jpg' );
+		$after   = $this->upload( 'after.jpg' );
+
+		// Something around the Analysis (a filter, say) throws for one image.
+		$explode = static function ( $file, $id ) use ( $throws ) {
+			if ( $throws === $id ) {
+				throw new RuntimeException( 'Broken storage plugin.' );
+			}
+			return $file;
+		};
+		add_filter( 'get_attached_file', $explode, 10, 2 );
+
+		$this->scanner()->start( ScanScope::All, 'a' );
+		$job = $this->scanner()->run_batch( 'a' );
+		remove_filter( 'get_attached_file', $explode );
+
+		$this->assertSame( ScanState::Completed, $job->state );
+		$this->assertSame( array( 4, 3, 1, $after ), array( $job->examined, $job->analysed, $job->failed, $job->cursor ) );
+		$this->assertSame( Status::Error, ( new AnalysisRepository() )->detected_status( $corrupt ) );
+		$this->assertSame( Status::NoMarker, ( new AnalysisRepository() )->detected_status( $first ) );
+		$this->assertSame( Status::NoMarker, ( new AnalysisRepository() )->detected_status( $after ) );
+	}
+
+	public function test_counts_link_to_the_filtered_library_and_read_the_effective_status(): void {
+		$declared = $this->upload( 'declared.jpg' );
+		$this->upload( 'plain.jpg' );
+		( new AnalysisRepository() )->save_manual_choice( $declared, ManualChoice::Generated, 1 );
+
+		$html = $this->page()->summary();
+
+		$this->assertMatchesRegularExpression( '#<a href="[^"]*upload\.php\?mode=list&\#038;post_mime_type=image&\#038;aimi_status=generated">Generated with AI</a></th><td>1</td>#', $html );
+		$this->assertMatchesRegularExpression( '#aimi_status=no_marker">No marker found</a></th><td>1</td>#', $html );
+		$this->assertMatchesRegularExpression( '#aimi_status=not_scanned">Not analysed yet</a></th><td>0</td>#', $html );
+	}
+
+	public function test_the_csv_export_neutralises_formulas_in_untrusted_text(): void {
+		$id = $this->upload( 'report.jpg' );
+		update_post_meta( $id, '_wp_attached_file', '=HYPERLINK("http://evil.test","x").jpg' );
+		$pdf = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'doc.pdf',
+				'post_mime_type' => 'application/pdf',
+			)
+		);
+
+		$out = fopen( 'php://temp', 'w+b' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- In-memory stream.
+		$this->assertIsResource( $out );
+		$this->page()->report( $out );
+		rewind( $out );
+		$csv = (string) stream_get_contents( $out );
+		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the stream above.
+
+		$lines = explode( "\r\n", substr( $csv, 3 ) );
+		$this->assertStringStartsWith( "\xEF\xBB\xBF", $csv );
+		$this->assertSame( '"ID","File","Status","Status code","Manual choice","Detected status","Analysed at (UTC)","Error"', $lines[0] );
+		$this->assertStringStartsWith( $id . ',"\'=HYPERLINK(""http://evil.test"",""x"").jpg","No marker found","no_marker","auto","no_marker",', $lines[1] );
+		$this->assertStringNotContainsString( (string) $pdf . ',', $csv, 'Images only.' );
+		$this->assertSame( array( '' ), array_slice( $lines, 2 ) );
+	}
+
+	public function test_scan_routes_need_manage_options_and_a_valid_token(): void {
+		$this->upload( 'route.jpg' );
+		$routes = array( '/scan', '/scan/batch', '/scan/pause', '/scan/resume', '/scan/cancel' );
+
+		wp_set_current_user( 0 );
+		$this->assertSame( 401, $this->rest( 'GET', '/scan' )->get_status() );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		foreach ( $routes as $route ) {
+			$this->assertSame( 403, $this->rest( 'POST', $route, array( 'token' => str_repeat( 'a', 32 ) ) )->get_status(), $route );
+		}
+		$this->assertNull( $this->scanner()->current(), 'Nothing started.' );
+
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		if ( is_multisite() ) {
+			add_user_to_blog( get_current_blog_id(), $admin, 'administrator' );
+		}
+		wp_set_current_user( $admin );
+
+		$this->assertSame( 400, $this->rest( 'POST', '/scan', array( 'scope' => 'everything' ) )->get_status() );
+		$started = $this->rest( 'POST', '/scan' );
+		$this->assertSame( 200, $started->get_status() );
+		$data = $started->get_data();
+		$this->assertSame( array( 'running', true ), array( $data['state'], $data['active'] ) );
+		$this->assertMatchesRegularExpression( '/^[A-Za-z0-9]{32}$/', $data['token'] );
+		$this->assertSame( 'pending', $data['job']['scope'] );
+
+		$this->assertSame( 409, $this->rest( 'POST', '/scan' )->get_status(), 'One active scan at a time.' );
+		$this->assertSame( 400, $this->rest( 'POST', '/scan/batch', array( 'token' => 'short' ) )->get_status() );
+		$this->assertSame(
+			400,
+			$this->rest(
+				'POST',
+				'/scan/batch',
+				array(
+					'token' => $data['token'],
+					'limit' => 500,
+				)
+			)->get_status()
+		);
+		$this->assertSame( 409, $this->rest( 'POST', '/scan/batch', array( 'token' => str_repeat( 'b', 32 ) ) )->get_status(), 'Another holder.' );
+
+		$batch = $this->rest( 'POST', '/scan/batch', array( 'token' => $data['token'] ) )->get_data();
+		$this->assertSame( 'completed', $batch['state'] );
+		$this->assertStringContainsString( 'Scan complete.', $batch['message'] );
+		$this->assertStringContainsString( 'Final report', $batch['html'] );
+		$this->assertIsString( $batch['summary'] );
+	}
+
+	/**
+	 * Asserts that $call throws a ScanConflict for $reason.
+	 *
+	 * @param string   $reason  Expected reason.
+	 * @param callable $call    Scanner call.
+	 * @param string   $message Assertion message.
+	 */
+	private function assertConflict( string $reason, callable $call, string $message = '' ): void {
+		try {
+			$call();
+		} catch ( ScanConflict $conflict ) {
+			$this->assertSame( $reason, $conflict->reason, $message );
+			return;
+		}
+
+		$this->fail( 'No conflict. ' . $message );
+	}
+
+	/**
+	 * A scanner on the test clock, as a new request would build it.
+	 */
+	private function scanner(): LibraryScanner {
+		$clock = fn(): int => $this->now;
+
+		return new LibraryScanner( Analyzer::create(), new AnalysisRepository(), new ScanJobStore(), new ScanLock( $clock ), $clock );
+	}
+
+	/**
+	 * The scan page on the test clock.
+	 */
+	private function page(): ScanPage {
+		return new ScanPage( $this->scanner(), new AnalysisRepository() );
+	}
+
+	/**
+	 * Dispatches a REST request to the scan routes.
+	 *
+	 * @param string               $method HTTP method.
+	 * @param string               $route  Route under the namespace.
+	 * @param array<string, mixed> $params Body parameters.
+	 */
+	private function rest( string $method, string $route, array $params = array() ): \WP_REST_Response {
+		$request = new WP_REST_Request( $method, '/aimi/v1' . $route );
+		foreach ( $params as $key => $value ) {
+			$request->set_param( $key, $value );
+		}
+
+		return rest_get_server()->dispatch( $request );
+	}
+
+	/**
+	 * A tiny JPEG, with an XMP Digital Source Type when $dst_code is given.
+	 *
+	 * @param string|null $dst_code Digital Source Type code.
+	 */
+	private static function jpeg( ?string $dst_code = null ): string {
+		$frame = F::segment( 0xC0, "\x08" . pack( 'nn', 1, 1 ) . "\x01\x01\x11\x00" );
+
+		return null === $dst_code ? F::jpeg( $frame ) : F::jpeg( F::jpeg_xmp( F::xmp( $dst_code ) ), $frame );
+	}
+
+	/**
+	 * Uploads a file as an image attachment; the upload analyses it.
+	 *
+	 * @param string      $name  File name.
+	 * @param string|null $bytes Content; a plain JPEG when null.
+	 */
+	private function upload( string $name, ?string $bytes = null ): int {
+		$source = F::file( $bytes ?? self::jpeg() );
+		$named  = dirname( $source ) . '/' . $name;
+		rename( $source, $named ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Test fixture.
+		$id = self::factory()->attachment->create_upload_object( $named );
+		$this->assertIsInt( $id );
+		if ( is_file( $named ) ) {
+			unlink( $named ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test fixture.
+		}
+		$this->written[] = (string) get_attached_file( $id );
+
+		return $id;
+	}
+}

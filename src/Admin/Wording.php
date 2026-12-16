@@ -15,6 +15,8 @@ use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\ScanScope;
+use AiMediaInspector\Domain\ScanState;
 use AiMediaInspector\Domain\Scope;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
@@ -171,6 +173,33 @@ final class Wording {
 			SignatureState::Valid       => __( 'Valid', 'ai-media-inspector' ),
 			SignatureState::Untrusted   => __( 'Valid, issuer not verified', 'ai-media-inspector' ),
 			SignatureState::Invalid     => __( 'Invalid', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Label of a Library scan scope, as a radio option.
+	 *
+	 * @param ScanScope $scope Scope.
+	 */
+	public static function scan_scope( ScanScope $scope ): string {
+		return match ( $scope ) {
+			ScanScope::Pending => __( 'Images not analysed yet, or changed since their analysis (recommended)', 'ai-media-inspector' ),
+			ScanScope::Errors  => __( 'Only images whose analysis ended with an error', 'ai-media-inspector' ),
+			ScanScope::All     => __( 'All images, including those already analysed', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Label of a Library scan state.
+	 *
+	 * @param ScanState $state State.
+	 */
+	public static function scan_state( ScanState $state ): string {
+		return match ( $state ) {
+			ScanState::Running   => __( 'Running', 'ai-media-inspector' ),
+			ScanState::Paused    => __( 'Paused', 'ai-media-inspector' ),
+			ScanState::Cancelled => __( 'Cancelled', 'ai-media-inspector' ),
+			ScanState::Completed => __( 'Complete', 'ai-media-inspector' ),
 		};
 	}
 }
