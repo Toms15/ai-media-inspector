@@ -194,11 +194,17 @@ final class AnalysisRepository {
 
 	/**
 	 * The Effective status: the Manual choice unless `auto`, else the
-	 * Detected status.
+	 * Detected status, `provisional` for a Provisional analysis with no marker.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
 	public function effective_status( int $attachment_id ): EffectiveStatus {
-		return EffectiveStatus::of( $this->manual_choice( $attachment_id )->choice, $this->detected_status( $attachment_id ) );
+		$analysis = $this->find( $attachment_id );
+
+		return EffectiveStatus::of(
+			$this->manual_choice( $attachment_id )->choice,
+			$analysis?->result->status ?? Status::NotScanned,
+			$analysis?->is_provisional() ?? false,
+		);
 	}
 }

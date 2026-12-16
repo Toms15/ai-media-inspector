@@ -9,8 +9,12 @@ declare(strict_types=1);
 
 namespace AiMediaInspector;
 
+use AiMediaInspector\Admin\AnalysisPanel;
+use AiMediaInspector\Admin\MediaFields;
+use AiMediaInspector\Admin\MediaList;
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Analysis\UploadHooks;
+use AiMediaInspector\Rest\AnalysisController;
 use AiMediaInspector\Storage\AnalysisRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -46,7 +50,15 @@ final class Plugin {
 		add_action( 'init', array( AnalysisRepository::class, 'register_meta' ) );
 
 		$repository = new AnalysisRepository();
-		( new UploadHooks( Analyzer::create(), $repository ) )->register();
+		$analyzer   = Analyzer::create();
+		$panel      = new AnalysisPanel( $repository );
+		$controller = new AnalysisController( $analyzer, $repository, $panel );
+
+		( new UploadHooks( $analyzer, $repository ) )->register();
+		add_action( 'rest_api_init', array( $controller, 'register_routes' ) );
+
+		( new MediaFields( $panel ) )->register();
+		( new MediaList( $repository ) )->register();
 
 		/**
 		 * Fires once AI Media Inspector has registered its hooks.

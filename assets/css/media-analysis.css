@@ -1,0 +1,67 @@
+/* "AI analysis" section. Status is always written out; nothing relies on colour. */
+.aimi-analysis__fields {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: 0.25em 1em;
+	margin: 0 0 1em;
+}
+
+.aimi-analysis__fields dt {
+	font-weight: 600;
+}
+
+.aimi-analysis__fields dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.aimi-analysis .aimi-analysis__notice {
+	margin: 0 0 1em;
+}
+
+.aimi-analysis__technical {
+	margin: 0 0 1em;
+	overflow-wrap: anywhere;
+}
+
+.aimi-analysis__technical summary {
+	cursor: pointer;
+}
+
+.aimi-analysis__signals {
+	border-collapse: collapse;
+	margin: 0.5em 0;
+}
+
+.aimi-analysis__signals th,
+.aimi-analysis__signals td {
+	border: 1px solid #c3c4c7;
+	padding: 0.25em 0.5em;
+	text-align: start;
+	vertical-align: top;
+}
+
+.aimi-analysis__uri,
+.aimi-analysis__signals code {
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+.aimi-analysis__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em;
+}
+
+.aimi-analysis button[aria-disabled="true"] {
+	cursor: progress;
+	opacity: 0.7;
+}
+
+.aimi-analysis summary:focus-visible,
+.aimi-analysis select:focus-visible,
+.aimi-analysis button:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
