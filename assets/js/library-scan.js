@@ -148,7 +148,11 @@ export function scanPage( root ) {
 		controls();
 		try {
 			while ( 'running' === state.state && ! stop ) {
-				show( await post( root, urls.batch, { token: token() } ) );
+				const before = state;
+				const data = await post( root, urls.batch, { token: token() } );
+				// The bar and counts update every batch; the live region speaks
+				// only on a state change (the final report) or every 10 %.
+				show( data, data.state !== before.state || Math.floor( data.progress / 10 ) !== Math.floor( before.progress / 10 ) );
 			}
 		} catch ( error ) {
 			fail( error );

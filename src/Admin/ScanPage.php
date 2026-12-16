@@ -140,7 +140,7 @@ final class ScanPage {
 			$urls[ $action ] = esc_url_raw( rest_url( ScanController::NAMESPACE . '/scan' . $path ) );
 		}
 		$strings = array(
-			'failed'     => __( 'The request failed. The scan is paused here; press Resume to go on.', 'ai-media-inspector' ),
+			'failed'     => __( 'The request failed. The scan has stopped in this window; press Resume to go on.', 'ai-media-inspector' ),
 			'pausing'    => __( 'Pausing after the current batch…', 'ai-media-inspector' ),
 			'cancelling' => __( 'Cancelling after the current batch…', 'ai-media-inspector' ),
 			'starting'   => __( 'Starting the scan…', 'ai-media-inspector' ),
@@ -233,7 +233,7 @@ final class ScanPage {
 			$query = new WP_Query(
 				array(
 					'post_type'              => 'attachment',
-					'post_status'            => array( 'inherit', 'private' ),
+					'post_status'            => LibraryScanner::POST_STATUSES,
 					'post_mime_type'         => 'image',
 					'fields'                 => 'ids',
 					'posts_per_page'         => 1,
