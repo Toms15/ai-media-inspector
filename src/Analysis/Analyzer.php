@@ -191,6 +191,41 @@ final class Analyzer {
 	}
 
 	/**
+	 * Marks provisional a client-side upload (REST with
+	 * `generate_sub_sizes=false`) whose Analysis found no marker: the file
+	 * may be a browser-made JPEG of a HEIC, named like any other upload, and
+	 * only `/finalize` tells. An upload with a marker stays final (ADR 0011).
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function client_side_upload( int $attachment_id ): void {
+		if ( Status::NoMarker === $this->repository->find( $attachment_id )?->result->status ) {
+			$this->repository->mark_processed_only( $attachment_id );
+		}
+	}
+
+	/**
+	 * Settles a provisional Analysis once `/finalize` has run: with no
+	 * `source_image` there was no HEIC original, so the browser did not make
+	 * the file read and its result becomes final. With `source_image` the
+	 * metadata filter has already analysed the original. An Analysis of a
+	 * `-scaled` copy stays provisional: it still lacks the Original file.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function finalized( int $attachment_id ): void {
+		$analysis = $this->repository->find( $attachment_id );
+		if ( null === $analysis || ! $analysis->processed_only || null === $analysis->file || self::is_scaled( $analysis->file ) ) {
+			return;
+		}
+
+		$metadata = wp_get_attachment_metadata( $attachment_id, true );
+		if ( ! is_array( $metadata ) || ! self::has_name( $metadata, 'source_image' ) ) {
+			$this->repository->mark_final( $attachment_id );
+		}
+	}
+
+	/**
 	 * The file to read: the browser-made original (`source_image`), else the
 	 * Original file (`wp_get_original_image_path()`), else the attached file.
 	 * With $attached, that file. Null when the attachment has no file.

@@ -74,20 +74,9 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->assertFalse( $analysis->is_provisional() );
 	}
 
-	public function test_rest_and_sideload_uploads_are_analysed(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		if ( is_multisite() ) {
-			grant_super_admin( get_current_user_id() );
-		}
-
-		$request = new WP_REST_Request( 'POST', '/wp/v2/media' );
-		$request->set_header( 'Content-Type', 'image/jpeg' );
-		$request->set_header( 'Content-Disposition', 'attachment; filename=rest.jpg' );
-		$request->set_body( self::jpeg( 'trainedAlgorithmicMedia' ) );
-		$response = rest_get_server()->dispatch( $request );
-		$this->assertSame( 201, $response->get_status() );
-		$rest_id         = (int) $response->get_data()['id'];
-		$this->written[] = (string) get_attached_file( $rest_id );
+	public function test_rest_and_sideload_uploads_are_analysed_and_final(): void {
+		$rest_id  = $this->rest_upload( 'rest.jpg', self::jpeg( 'trainedAlgorithmicMedia' ) );
+		$plain_id = $this->rest_upload( 'rest-plain.jpg', self::jpeg( null ) );
 
 		$tmp      = F::file( self::jpeg( 'compositeWithTrainedAlgorithmicMedia' ) );
 		$sideload = array(
@@ -100,6 +89,25 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $rest_id ) );
 		$this->assertSame( Status::Edited, $this->repository->detected_status( $side_id ) );
+		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $plain_id ) );
+		$this->assertFalse( $this->repository->find( $plain_id )?->is_provisional(), 'Without generate_sub_sizes=false a no_marker is final.' );
+	}
+
+	public function test_client_side_upload_with_no_marker_is_provisional_until_finalize_without_source_image(): void {
+		$plain = $this->rest_upload( 'client.jpg', self::jpeg( null ), true );
+		$ai    = $this->rest_upload( 'client-ai.jpg', self::jpeg( 'trainedAlgorithmicMedia' ), true );
+
+		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $plain ) );
+		$this->assertTrue( $this->repository->find( $plain )?->is_provisional(), 'Never a final no_marker before /finalize.' );
+		$this->assertTrue( $this->analyzer->analyse( $plain )->is_provisional(), 'Analysing again keeps it provisional.' );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $ai ) );
+		$this->assertFalse( $this->repository->find( $ai )?->is_provisional(), 'A marker found is final.' );
+
+		$this->finalize( $plain, (array) wp_get_attachment_metadata( $plain ) );
+
+		$analysis = $this->repository->find( $plain );
+		$this->assertSame( Status::NoMarker, $analysis?->result->status );
+		$this->assertFalse( $analysis->is_provisional(), 'With no source_image the no_marker is final.' );
 	}
 
 	public function test_analysis_meta_is_not_in_the_rest_api(): void {
@@ -233,9 +241,10 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->write( 'iphone.heic', $heic );
 		$metadata                 = (array) wp_get_attachment_metadata( $id );
 		$metadata['source_image'] = 'iphone.heic';
-		apply_filters( 'wp_generate_attachment_metadata', $metadata, $id, 'update' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as /finalize would.
+		$this->finalize( $id, $metadata );
 
 		$analysis = $this->repository->find( $id );
+		$this->assertNotNull( $analysis );
 		$this->assertSame( Status::Generated, $analysis->result->status );
 		$this->assertFalse( $analysis->is_provisional() );
 		$this->assertStringEndsWith( 'iphone.heic', (string) $analysis->file );
@@ -257,6 +266,49 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$frame = F::segment( 0xC0, "\x08" . pack( 'nn', 1, 1 ) . "\x01\x01\x11\x00" );
 
 		return null === $dst_code ? F::jpeg( $frame ) : F::jpeg( F::jpeg_exif( F::tiff( 'Camera' ) ), F::jpeg_xmp( F::xmp( $dst_code ) ), $frame );
+	}
+
+	/**
+	 * Uploads $bytes through `POST /wp/v2/media` as an administrator, as
+	 * client-side processing does (`generate_sub_sizes=false`) or not.
+	 *
+	 * @param string $name        File name.
+	 * @param string $bytes       File content.
+	 * @param bool   $client_side Whether to send `generate_sub_sizes=false`.
+	 */
+	private function rest_upload( string $name, string $bytes, bool $client_side = false ): int {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		if ( is_multisite() ) {
+			grant_super_admin( get_current_user_id() );
+		}
+
+		$request = new WP_REST_Request( 'POST', '/wp/v2/media' );
+		$request->set_header( 'Content-Type', 'image/jpeg' );
+		$request->set_header( 'Content-Disposition', 'attachment; filename=' . $name );
+		$request->set_body( $bytes );
+		if ( $client_side ) {
+			$request->set_param( 'generate_sub_sizes', false );
+		}
+		$response = rest_get_server()->dispatch( $request );
+		$this->assertSame( 201, $response->get_status() );
+		$id              = (int) $response->get_data()['id'];
+		$this->written[] = (string) get_attached_file( $id );
+
+		return $id;
+	}
+
+	/**
+	 * Does what `/finalize` does to the plugin: fires the metadata filter
+	 * with 'update', then the REST response filter of the finalize route.
+	 *
+	 * @param int          $id       Attachment ID.
+	 * @param array<mixed> $metadata Metadata /finalize writes.
+	 */
+	private function finalize( int $id, array $metadata ): void {
+		apply_filters( 'wp_generate_attachment_metadata', $metadata, $id, 'update' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as /finalize would.
+		wp_update_attachment_metadata( $id, $metadata );
+		$request = new WP_REST_Request( 'POST', '/wp/v2/media/' . $id . '/finalize' );
+		apply_filters( 'rest_request_after_callbacks', rest_ensure_response( array() ), array(), $request ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as the finalize endpoint would.
 	}
 
 	/**
