@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector;
 
+use AiMediaInspector\Admin\AdminPage;
 use AiMediaInspector\Admin\AnalysisPanel;
 use AiMediaInspector\Admin\MediaFields;
 use AiMediaInspector\Admin\MediaList;
@@ -75,8 +76,10 @@ final class Plugin {
 		$scan_page->register();
 		add_action( 'rest_api_init', array( new ScanController( $scanner, $scan_page ), 'register_routes' ) );
 
-		$settings = new SettingsStore();
-		( new SettingsPage( $settings ) )->register();
+		$settings      = new SettingsStore();
+		$settings_page = new SettingsPage( $settings );
+		$settings_page->register();
+		( new AdminPage( $scan_page, $settings_page ) )->register();
 		( new ImageBlockLabel( new Label( $repository, $settings ), $settings ) )->register();
 
 		self::register_commands(

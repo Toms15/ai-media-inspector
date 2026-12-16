@@ -1,6 +1,6 @@
 <?php
 /**
- * Media > AI analysis: status counts and the Library scan.
+ * The Scan tab of Media > AI analysis: status counts and the Library scan.
  *
  * @package AiMediaInspector
  */
@@ -25,16 +25,15 @@ use const AiMediaInspector\VERSION;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The page under Media (`manage_options`): images per Effective status, each
- * count linked to the Media Library filtered by it, and the Library scan
+ * The Scan tab of Media > AI analysis (`manage_options`, AdminPage): images
+ * per Effective status, each count linked to the Media Library filtered by
+ * it, and the Library scan
  * with its progress, final report and CSV export. As in the single-media
  * section, every piece of HTML is rendered and escaped here; the script only
  * swaps it in and moves focus (ADR 0012, ADR 0013). Nothing is scanned until
  * someone presses "Start scan": there is no scan on activation.
  */
 final class ScanPage {
-
-	public const SLUG = 'aimi-scan';
 
 	/**
 	 * Script module ID and style handle.
@@ -52,13 +51,6 @@ final class ScanPage {
 	private const REPORT_PAGE = 200;
 
 	/**
-	 * Hook suffix of the page, once registered.
-	 *
-	 * @var string
-	 */
-	private string $hook = '';
-
-	/**
 	 * Builds the page.
 	 *
 	 * @param LibraryScanner     $scanner    Library scan service.
@@ -73,42 +65,19 @@ final class ScanPage {
 	 * Adds the hooks.
 	 */
 	public function register(): void {
-		add_action( 'admin_menu', array( $this, 'add_page' ) );
-		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_action( 'admin_post_' . self::REPORT_ACTION, array( $this, 'export' ) );
 	}
 
 	/**
-	 * Adds the page under Media.
+	 * Loads the script module and style; AdminPage calls it on the Scan tab only.
 	 */
-	public function add_page(): void {
-		$hook = add_media_page(
-			__( 'AI analysis', 'ai-media-inspector' ),
-			__( 'AI analysis', 'ai-media-inspector' ),
-			'manage_options',
-			self::SLUG,
-			array( $this, 'render' )
-		);
-
-		$this->hook = is_string( $hook ) ? $hook : '';
-	}
-
-	/**
-	 * Loads the script module and style on the page only.
-	 *
-	 * @param string|mixed $hook_suffix Current admin page.
-	 */
-	public function enqueue( $hook_suffix ): void {
-		if ( '' === $this->hook || $this->hook !== $hook_suffix ) {
-			return;
-		}
-
+	public function enqueue(): void {
 		wp_enqueue_script_module( self::HANDLE, plugins_url( 'assets/js/library-scan.js', PLUGIN_FILE ), array(), VERSION );
 		wp_enqueue_style( self::HANDLE, plugins_url( 'assets/css/library-scan.css', PLUGIN_FILE ), array(), VERSION );
 	}
 
 	/**
-	 * Prints the page.
+	 * Prints the Scan tab.
 	 */
 	public function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -147,32 +116,30 @@ final class ScanPage {
 		);
 
 		printf(
-			'<div class="wrap aimi-scan" data-aimi-scan data-aimi-urls="%1$s" data-aimi-nonce="%2$s" data-aimi-state="%3$s" data-aimi-strings="%4$s">'
-				. '<h1>%5$s</h1>'
-				. '<h2>%6$s</h2>'
-				. '<div data-aimi-summary>%7$s</div>'
-				. '<h2>%8$s</h2>'
-				. '<p>%9$s</p>'
-				. '<div data-aimi-start-form%10$s>'
-				. '<fieldset><legend class="aimi-scan__legend">%11$s</legend>%12$s</fieldset>'
-				. '<p><button type="button" class="button button-primary" data-aimi-start>%13$s</button></p>'
+			'<div class="aimi-scan" data-aimi-scan data-aimi-urls="%1$s" data-aimi-nonce="%2$s" data-aimi-state="%3$s" data-aimi-strings="%4$s">'
+				. '<h2>%5$s</h2>'
+				. '<div data-aimi-summary>%6$s</div>'
+				. '<h2>%7$s</h2>'
+				. '<p>%8$s</p>'
+				. '<div data-aimi-start-form%9$s>'
+				. '<fieldset><legend class="aimi-scan__legend">%10$s</legend>%11$s</fieldset>'
+				. '<p><button type="button" class="button button-primary" data-aimi-start>%12$s</button></p>'
 				. '</div>'
-				. '<div data-aimi-job>%14$s</div>'
+				. '<div data-aimi-job>%13$s</div>'
 				. '<p class="aimi-scan__controls">'
-				. '<button type="button" class="button" data-aimi-pause hidden>%15$s</button> '
-				. '<button type="button" class="button button-primary" data-aimi-resume%16$s>%17$s</button> '
-				. '<button type="button" class="button" data-aimi-cancel%16$s>%18$s</button>'
+				. '<button type="button" class="button" data-aimi-pause hidden>%14$s</button> '
+				. '<button type="button" class="button button-primary" data-aimi-resume%15$s>%16$s</button> '
+				. '<button type="button" class="button" data-aimi-cancel%15$s>%17$s</button>'
 				. '</p>'
 				. '<p class="aimi-scan__message" role="status" aria-live="polite" aria-atomic="true" data-aimi-message></p>'
-				. '<h2>%19$s</h2>'
-				. '<p>%20$s</p>'
-				. '<p><a class="button" href="%21$s">%22$s</a></p>'
+				. '<h2>%18$s</h2>'
+				. '<p>%19$s</p>'
+				. '<p><a class="button" href="%20$s">%21$s</a></p>'
 				. '</div>',
 			esc_attr( (string) wp_json_encode( $urls ) ),
 			esc_attr( wp_create_nonce( 'wp_rest' ) ),
 			esc_attr( (string) wp_json_encode( $state ) ),
 			esc_attr( (string) wp_json_encode( $strings ) ),
-			esc_html__( 'AI analysis', 'ai-media-inspector' ),
 			esc_html__( 'Images by status', 'ai-media-inspector' ),
 			$this->summary(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in summary().
 			esc_html__( 'Library scan', 'ai-media-inspector' ),
