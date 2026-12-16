@@ -194,13 +194,17 @@ final class Analyzer {
 	 * Marks provisional an upload from the block editor's upload queue
 	 * whose Analysis found no marker: the file may be a browser-made JPEG
 	 * of a HEIC, named like any other upload, and only `/finalize` tells.
+	 * A HEIC-derived upload (`convert_format` sent) waits for `source_image`
+	 * itself, since `/finalize` also runs when the HEIC sideload failed.
 	 * An upload with a marker stays final (ADR 0011).
 	 *
-	 * @param int $attachment_id Attachment ID.
+	 * @param int  $attachment_id Attachment ID.
+	 * @param bool $converted     Whether the request sent `convert_format`.
 	 */
-	public function queue_upload( int $attachment_id ): void {
+	public function queue_upload( int $attachment_id, bool $converted = false ): void {
 		if ( Status::NoMarker === $this->repository->find( $attachment_id )?->result->status ) {
 			$this->repository->mark_processed_only( $attachment_id );
+			$this->repository->set_awaits_source_image( $attachment_id, $converted );
 		}
 	}
 
@@ -210,19 +214,30 @@ final class Analyzer {
 	 * the file read and its result becomes final. With `source_image` the
 	 * metadata filter has already analysed the original. An Analysis of a
 	 * `-scaled` copy stays provisional: it still lacks the Original file.
+	 * So does one of a HEIC-derived upload without `source_image`: the HEIC
+	 * sideload failed, and the file read is the browser-made JPEG.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
 	public function finalized( int $attachment_id ): void {
-		$analysis = $this->repository->find( $attachment_id );
-		if ( null === $analysis || ! $analysis->processed_only || null === $analysis->file || self::is_scaled( $analysis->file ) ) {
+		$metadata = wp_get_attachment_metadata( $attachment_id, true );
+		if ( is_array( $metadata ) && self::has_name( $metadata, 'source_image' ) ) {
+			$this->repository->set_awaits_source_image( $attachment_id, false );
 			return;
 		}
 
-		$metadata = wp_get_attachment_metadata( $attachment_id, true );
-		if ( ! is_array( $metadata ) || ! self::has_name( $metadata, 'source_image' ) ) {
-			$this->repository->mark_final( $attachment_id );
+		$analysis = $this->repository->find( $attachment_id );
+		if (
+			null === $analysis
+			|| ! $analysis->processed_only
+			|| null === $analysis->file
+			|| self::is_scaled( $analysis->file )
+			|| $this->repository->awaits_source_image( $attachment_id )
+		) {
+			return;
 		}
+
+		$this->repository->mark_final( $attachment_id );
 	}
 
 	/**
