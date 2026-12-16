@@ -1,4 +1,4 @@
-/* Minimal frontend Label. The status is written out; nothing relies on colour. Turn it off in Settings > AI Media Inspector to style the Label in the theme. */
+/* Minimal frontend Label. The status is written out; nothing relies on colour. Turn it off in Media > AI analysis > Settings to style the Label in the theme. */
 
 .aimi-label {
 	display: inline-block;

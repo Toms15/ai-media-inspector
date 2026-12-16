@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings > AI Media Inspector.
+ * The Settings tab of Media > AI analysis.
  *
  * @package AiMediaInspector
  */
@@ -15,13 +15,11 @@ use AiMediaInspector\Storage\SettingsStore;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The site's settings (`manage_options`), saved by `options.php` through
- * the Settings API: the Label on core Image blocks, its texts, the minimal
- * stylesheet and the uninstall choice. Per site, also on a network.
+ * The site's settings (`manage_options`, AdminPage), saved by `options.php`
+ * through the Settings API: the Label on core Image blocks, its texts, the
+ * minimal stylesheet and the uninstall choice. Per site, also on a network.
  */
 final class SettingsPage {
-
-	public const SLUG = 'aimi-settings';
 
 	/**
 	 * Builds the page.
@@ -35,24 +33,12 @@ final class SettingsPage {
 	 */
 	public function register(): void {
 		add_action( 'admin_init', array( SettingsStore::class, 'register' ) );
-		add_action( 'admin_menu', array( $this, 'add_page' ) );
 	}
 
 	/**
-	 * Adds the page under Settings.
-	 */
-	public function add_page(): void {
-		add_options_page(
-			__( 'AI Media Inspector', 'ai-media-inspector' ),
-			__( 'AI Media Inspector', 'ai-media-inspector' ),
-			'manage_options',
-			self::SLUG,
-			array( $this, 'render' )
-		);
-	}
-
-	/**
-	 * Prints the page.
+	 * Prints the Settings tab. Core prints the Settings API notices only on
+	 * pages under Settings, so this tab prints them, "Settings saved" included:
+	 * `options.php` returns to the form's referer, this tab.
 	 */
 	public function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
@@ -62,7 +48,7 @@ final class SettingsPage {
 		$settings = $this->store->get();
 		$name     = static fn( string $key ): string => SettingsStore::OPTION . '[' . $key . ']';
 
-		echo '<div class="wrap"><h1>' . esc_html__( 'AI Media Inspector', 'ai-media-inspector' ) . '</h1>';
+		settings_errors();
 		echo '<form method="post" action="options.php">';
 		settings_fields( SettingsStore::GROUP );
 
@@ -101,7 +87,7 @@ final class SettingsPage {
 
 		echo '</tbody></table>';
 		submit_button();
-		echo '</form></div>';
+		echo '</form>';
 	}
 
 	/**
