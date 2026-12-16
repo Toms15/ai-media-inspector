@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace AiMediaInspector\Rest;
 
 use AiMediaInspector\Admin\AnalysisPanel;
-use AiMediaInspector\Admin\Labels;
+use AiMediaInspector\Admin\Wording;
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Storage\AnalysisRepository;
@@ -102,7 +102,7 @@ final class AnalysisController {
 
 	/**
 	 * Whether the current user may read and change this attachment's
-	 * Analysis: `upload_files` plus `edit_post` on an existing attachment.
+	 * Analysis: `upload_files` plus `edit_post` on an existing image attachment.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return true|WP_Error
@@ -121,7 +121,8 @@ final class AnalysisController {
 		}
 
 		$attachment_id = self::id( $request );
-		if ( 'attachment' !== get_post_type( $attachment_id ) ) {
+		// Only images are analysed: another file stays `not_scanned` (ADR 0011).
+		if ( 'attachment' !== get_post_type( $attachment_id ) || ! wp_attachment_is_image( $attachment_id ) ) {
 			return new WP_Error( 'aimi_rest_invalid_id', __( 'Invalid media item ID.', 'ai-media-inspector' ), array( 'status' => 404 ) );
 		}
 
@@ -151,7 +152,7 @@ final class AnalysisController {
 		$this->analyzer->analyse( $attachment_id );
 
 		/* translators: %s: status of the media item after the analysis. */
-		$message = sprintf( __( 'Analysis updated. Status: %s.', 'ai-media-inspector' ), Labels::effective( $this->repository->effective_status( $attachment_id ) ) );
+		$message = sprintf( __( 'Analysis updated. Status: %s.', 'ai-media-inspector' ), Wording::effective( $this->repository->effective_status( $attachment_id ) ) );
 
 		return new WP_REST_Response( $this->panel->data( $attachment_id, $message ) );
 	}
@@ -169,7 +170,7 @@ final class AnalysisController {
 		$this->repository->save_manual_choice( $attachment_id, $choice, get_current_user_id() );
 
 		/* translators: %s: status of the media item after the choice. */
-		$message = sprintf( __( 'Manual choice saved. Status: %s.', 'ai-media-inspector' ), Labels::effective( $this->repository->effective_status( $attachment_id ) ) );
+		$message = sprintf( __( 'Manual choice saved. Status: %s.', 'ai-media-inspector' ), Wording::effective( $this->repository->effective_status( $attachment_id ) ) );
 
 		return new WP_REST_Response( $this->panel->data( $attachment_id, $message ) );
 	}

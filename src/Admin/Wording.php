@@ -1,6 +1,6 @@
 <?php
 /**
- * Translated labels of the domain vocabularies.
+ * Translated admin wording of the domain vocabularies.
  *
  * @package AiMediaInspector
  */
@@ -23,10 +23,10 @@ use AiMediaInspector\Domain\Status;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The words the admin shows for each value. No automatic status ever reads
+ * The words the admin shows for each value. Not the frontend Label (GLOSSARY.md), which #11 renders. No automatic status ever reads
  * "not AI": only the Manual choice `not_ai` does (GLOSSARY.md).
  */
-final class Labels {
+final class Wording {
 
 	/**
 	 * Label of an Effective status.

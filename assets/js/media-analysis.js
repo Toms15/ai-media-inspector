@@ -50,7 +50,9 @@ export function update( section, data ) {
 		technical.open = open;
 	}
 
-	section.querySelector( '[data-aimi-choice]' ).value = data.manual_choice.choice;
+	const select = section.querySelector( '[data-aimi-choice]' );
+	select.value = data.manual_choice.choice;
+	select.dataset.aimiSaved = data.manual_choice.choice;
 }
 
 /**
@@ -107,12 +109,22 @@ export function init( doc = document ) {
 	} );
 
 	// The media modal saves its compat fields on any change and re-renders
-	// them; the choice is saved only with its button, so stop it here.
+	// them; the choice is saved only with its button, so stop it here. A
+	// changed choice is announced as unsaved: the edit screen's "Update"
+	// does not save it.
 	doc.addEventListener(
 		'change',
 		( event ) => {
-			if ( event.target.closest?.( SECTION ) ) {
-				event.stopPropagation();
+			const section = event.target.closest?.( SECTION );
+			if ( ! section ) {
+				return;
+			}
+
+			event.stopPropagation();
+			const select = event.target.closest( '[data-aimi-choice]' );
+			if ( select ) {
+				section.querySelector( '[data-aimi-message]' ).textContent =
+					select.value === select.dataset.aimiSaved ? '' : select.dataset.aimiUnsaved;
 			}
 		},
 		true

@@ -55,6 +55,7 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 	await expect( choice ).toBeFocused();
 	await page.keyboard.type( 'G' );
 	await expect( choice ).toHaveValue( 'generated' );
+	await expect( message ).toHaveText( 'Not saved yet: press Save choice.' );
 
 	await page.keyboard.press( 'Tab' );
 	const save = section.getByRole( 'button', { name: 'Save choice' } );

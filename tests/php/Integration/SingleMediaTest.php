@@ -45,8 +45,16 @@ final class SingleMediaTest extends WP_UnitTestCase {
 	 */
 	private array $written = array();
 
+	/**
+	 * `$pagenow` before the test.
+	 *
+	 * @var string|null
+	 */
+	private ?string $pagenow = null;
+
 	public function set_up(): void {
 		parent::set_up();
+		$this->pagenow = isset( $GLOBALS['pagenow'] ) && is_string( $GLOBALS['pagenow'] ) ? $GLOBALS['pagenow'] : null;
 		require_once ABSPATH . 'wp-admin/includes/image.php';
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/media.php';
@@ -62,6 +70,8 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		}
 		F::remove_files();
 		unset( $_GET[ MediaList::FILTER ], $GLOBALS['wp_rest_auth_cookie'], $_SERVER['HTTP_X_WP_NONCE'], $_REQUEST['_wpnonce'] );
+		$GLOBALS['pagenow'] = $this->pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restores what the test changed.
+		set_current_screen( 'front' );
 		parent::tear_down();
 	}
 
@@ -108,12 +118,21 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertSame( ManualChoice::Auto, $this->repository->manual_choice( $id )->choice );
 	}
 
-	public function test_unknown_or_non_attachment_ids_are_not_found(): void {
+	public function test_unknown_non_attachment_or_non_image_ids_are_not_found(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$post = self::factory()->post->create();
 
 		$this->assertSame( 404, $this->call( 'GET', $post, 'analysis' )->get_status() );
 		$this->assertSame( 404, $this->call( 'GET', 999999, 'analysis' )->get_status() );
+
+		$pdf = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'doc.pdf',
+				'post_mime_type' => 'application/pdf',
+			)
+		);
+		$this->assertSame( 404, $this->call( 'POST', $pdf, 'rescan' )->get_status(), 'Only images are analysed.' );
+		$this->assertSame( Status::NotScanned, $this->repository->detected_status( $pdf ) );
 	}
 
 	public function test_manual_choice_input_is_validated_and_records_who_and_when(): void {
@@ -300,7 +319,6 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$query                     = new WP_Query();
 		$GLOBALS['wp_the_query']   = $query; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Same.
 		$this->assertCount( 2, $query->query( $args ), 'An unknown status is ignored.' );
-		set_current_screen( 'front' );
 	}
 
 	/**

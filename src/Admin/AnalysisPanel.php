@@ -54,7 +54,7 @@ final class AnalysisPanel {
 				'<option value="%s"%s>%s</option>',
 				esc_attr( $case->value ),
 				selected( $case->value, $choice->value, false ),
-				esc_html( Labels::choice( $case ) )
+				esc_html( Wording::choice( $case ) )
 			);
 		}
 
@@ -63,7 +63,7 @@ final class AnalysisPanel {
 				. '<div class="aimi-analysis__summary" data-aimi-summary>%6$s</div>'
 				. '<div class="aimi-analysis__actions">'
 				. '<label for="%7$s">%8$s</label> '
-				. '<select id="%7$s" data-aimi-choice>%9$s</select> '
+				. '<select id="%7$s" data-aimi-choice data-aimi-saved="%12$s" data-aimi-unsaved="%13$s">%9$s</select> '
 				. '<button type="button" class="button" data-aimi-save>%10$s</button> '
 				. '<button type="button" class="button" data-aimi-rescan>%11$s</button>'
 				. '</div>'
@@ -79,7 +79,9 @@ final class AnalysisPanel {
 			esc_html__( 'Manual choice', 'ai-media-inspector' ),
 			$options,
 			esc_html__( 'Save choice', 'ai-media-inspector' ),
-			esc_html__( 'Analyse again', 'ai-media-inspector' )
+			esc_html__( 'Analyse again', 'ai-media-inspector' ),
+			esc_attr( $choice->value ),
+			esc_attr__( 'Not saved yet: press Save choice.', 'ai-media-inspector' )
 		);
 	}
 
@@ -99,7 +101,7 @@ final class AnalysisPanel {
 		return array(
 			'id'              => $attachment_id,
 			'status'          => $status->value,
-			'status_label'    => Labels::effective( $status ),
+			'status_label'    => Wording::effective( $status ),
 			'detected_status' => ( $analysis?->result->status ?? Status::NotScanned )->value,
 			'provisional'     => $analysis?->is_provisional() ?? false,
 			'manual_choice'   => array(
@@ -125,7 +127,7 @@ final class AnalysisPanel {
 		$record   = $this->repository->manual_choice( $attachment_id );
 		$status   = $this->repository->effective_status( $attachment_id );
 
-		$status_text = esc_html( Labels::effective( $status ) );
+		$status_text = esc_html( Wording::effective( $status ) );
 		if ( ManualChoice::Auto !== $record->choice ) {
 			$status_text .= ' ' . esc_html( self::declared( $record ) );
 		}
@@ -137,7 +139,7 @@ final class AnalysisPanel {
 		}
 
 		$result   = $analysis->result;
-		$detected = esc_html( Labels::detected( $result->status ) );
+		$detected = esc_html( Wording::detected( $result->status ) );
 		if ( $analysis->is_provisional() ) {
 			$detected .= ' ' . esc_html__( '(provisional: only a processed version of the upload was analysed)', 'ai-media-inspector' );
 		}
@@ -147,12 +149,12 @@ final class AnalysisPanel {
 		$decided = $verdict->status === $result->status ? $verdict : null;
 
 		$rows[ __( 'Detected status', 'ai-media-inspector' ) ] = $detected;
-		$rows[ __( 'Signal type', 'ai-media-inspector' ) ]     = null === $decided?->signal ? '—' : esc_html( Labels::kind( $decided->signal->kind ) );
-		$rows[ __( 'Confidence', 'ai-media-inspector' ) ]      = null === $decided?->confidence ? '—' : esc_html( Labels::confidence( $decided->confidence ) );
+		$rows[ __( 'Signal type', 'ai-media-inspector' ) ]     = null === $decided?->signal ? '—' : esc_html( Wording::kind( $decided->signal->kind ) );
+		$rows[ __( 'Confidence', 'ai-media-inspector' ) ]      = null === $decided?->confidence ? '—' : esc_html( Wording::confidence( $decided->confidence ) );
 		$rows[ __( 'Tool', 'ai-media-inspector' ) ]            = esc_html( $result->tool ?? '—' );
 		$rows[ __( 'Creation date', 'ai-media-inspector' ) ]   = null === $result->creation_date ? '—' : esc_html( self::date( $result->creation_date ) );
-		$rows[ __( 'C2PA', 'ai-media-inspector' ) ]            = esc_html( Labels::c2pa( $result ) );
-		$rows[ __( 'Signature', 'ai-media-inspector' ) ]       = esc_html( Labels::signature( $result->signature_state ) );
+		$rows[ __( 'C2PA', 'ai-media-inspector' ) ]            = esc_html( Wording::c2pa( $result ) );
+		$rows[ __( 'Signature', 'ai-media-inspector' ) ]       = esc_html( Wording::signature( $result->signature_state ) );
 		$rows[ __( 'Analysed file', 'ai-media-inspector' ) ]   = esc_html( null === $analysis->file ? '—' : wp_basename( $analysis->file ) );
 		$rows[ __( 'Analysed on', 'ai-media-inspector' ) ]     = esc_html( self::date( $analysis->analysed_at ) );
 		if ( null !== $result->error ) {
@@ -208,21 +210,23 @@ final class AnalysisPanel {
 			foreach ( $result->signals as $signal ) {
 				$signals .= sprintf(
 					'<tr><td>%s</td><td><code>%s</code></td><td>%s</td><td>%s</td><td>%s</td></tr>',
-					esc_html( Labels::kind( $signal->kind ) ),
+					esc_html( Wording::kind( $signal->kind ) ),
 					esc_html( $signal->value ),
-					esc_html( Labels::container( $signal->container ) ),
-					esc_html( Labels::confidence( $signal->confidence ) ),
-					esc_html( Labels::scope( $signal->scope ) )
+					esc_html( Wording::container( $signal->container ) ),
+					esc_html( Wording::confidence( $signal->confidence ) ),
+					esc_html( Wording::scope( $signal->scope ) )
 				);
 			}
 			$signals .= '</tbody></table>';
 		}
 
 		$lines = array();
-		if ( C2paPresence::RemoteReference === $result->c2pa_presence && null !== $result->remote_manifest_uri ) {
+		if ( C2paPresence::RemoteReference === $result->c2pa_presence ) {
 			// Plain selectable text, never a link: the URI is untrusted and never fetched (ADR 0010).
 			$lines[] = esc_html__( 'Content Credentials: reference to a remote manifest, not retrieved or verified', 'ai-media-inspector' )
-				. ' <code class="aimi-analysis__uri">' . esc_html( $result->remote_manifest_uri ) . '</code>';
+				. ( null === $result->remote_manifest_uri
+					? ' ' . esc_html__( '(its address was not kept)', 'ai-media-inspector' )
+					: ' <code class="aimi-analysis__uri">' . esc_html( $result->remote_manifest_uri ) . '</code>' );
 		} elseif ( C2paPresence::Embedded === $result->c2pa_presence ) {
 			$lines[] = esc_html(
 				$result->c2pa_readable

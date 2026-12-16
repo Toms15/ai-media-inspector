@@ -75,7 +75,7 @@ final class MediaList {
 		}
 
 		$attachment_id = (int) $attachment_id;
-		echo esc_html( Labels::effective( $this->repository->effective_status( $attachment_id ) ) );
+		echo esc_html( Wording::effective( $this->repository->effective_status( $attachment_id ) ) );
 		if ( ManualChoice::Auto !== $this->repository->manual_choice( $attachment_id )->choice ) {
 			echo '<br><span class="aimi-manual">' . esc_html__( 'Manual choice', 'ai-media-inspector' ) . '</span>';
 		}
@@ -101,7 +101,7 @@ final class MediaList {
 				'<option value="%s"%s>%s</option>',
 				esc_attr( $status->value ),
 				selected( $status->value, $current?->value, false ),
-				esc_html( Labels::effective( $status ) )
+				esc_html( Wording::effective( $status ) )
 			);
 		}
 		echo '</select>';
