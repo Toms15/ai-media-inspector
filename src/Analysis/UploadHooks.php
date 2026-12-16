@@ -12,6 +12,7 @@ namespace AiMediaInspector\Analysis;
 use AiMediaInspector\Storage\AnalysisRepository;
 use Throwable;
 use WP_HTTP_Response;
+use WP_Post;
 use WP_REST_Request;
 
 defined( 'ABSPATH' ) || exit;
@@ -22,16 +23,21 @@ defined( 'ABSPATH' ) || exit;
  * - `update_attached_file`: only a signal to check size and mtime again;
  * - `wp_generate_attachment_metadata`: the Original file may now be known
  *   (`source_image`, `original_image`), or a replacer re-ran it;
+ * - a REST upload from the block editor's upload queue (`generate_sub_sizes`
+ *   sent in the body) with no marker: the file may be a browser-made JPEG,
+ *   so the Analysis is provisional;
  * - a client-side `/sideload` of the `source_original`: the analysed file
- *   was a browser-made JPEG, so the Analysis is provisional.
+ *   was a browser-made JPEG, so the Analysis is provisional;
+ * - a client-side `/finalize`: without `source_image` the provisional
+ *   Analysis becomes final (ADR 0011).
  * Every callback swallows its own failures: an upload never breaks here.
  */
 final class UploadHooks {
 
 	/**
-	 * Route of the client-side sideload endpoint (WordPress 7.1+).
+	 * Routes of the client-side sideload and finalize endpoints (WordPress 7.1+).
 	 */
-	private const SIDELOAD_ROUTE = '#^/wp/v2/media/(\d+)/sideload$#D';
+	private const CLIENT_SIDE_ROUTE = '#^/wp/v2/media/(\d+)/(sideload|finalize)$#D';
 
 	/**
 	 * Builds the hooks.
@@ -51,6 +57,7 @@ final class UploadHooks {
 		add_action( 'add_attachment', array( $this, 'on_add_attachment' ) );
 		add_filter( 'update_attached_file', array( $this, 'on_update_attached_file' ), 10, 2 );
 		add_filter( 'wp_generate_attachment_metadata', array( $this, 'on_generate_metadata' ), 20, 2 );
+		add_action( 'rest_after_insert_attachment', array( $this, 'on_rest_insert' ), 10, 3 );
 		add_filter( 'rest_request_after_callbacks', array( $this, 'on_rest_response' ), 10, 3 );
 	}
 
@@ -99,8 +106,32 @@ final class UploadHooks {
 	}
 
 	/**
+	 * Marks provisional a queue upload with no marker, after `add_attachment`
+	 * has analysed it (the request is not reachable there). The block
+	 * editor's upload-media queue always sends `generate_sub_sizes` in the
+	 * body (`false` for browser processing, `true` for a HEIC canvas JPEG);
+	 * the legacy media-utils upload never does, and the REST default does
+	 * not count (ADR 0011).
+	 *
+	 * @param WP_Post|mixed         $attachment Inserted attachment.
+	 * @param WP_REST_Request|mixed $request    Request.
+	 * @param bool|mixed            $creating   Whether the attachment was created, not updated.
+	 */
+	public function on_rest_insert( $attachment, $request, $creating ): void {
+		if (
+			true === $creating
+			&& $attachment instanceof WP_Post
+			&& $request instanceof WP_REST_Request
+			&& array_key_exists( 'generate_sub_sizes', $request->get_body_params() )
+		) {
+			self::safely( fn() => $this->analyzer->queue_upload( $attachment->ID ) );
+		}
+	}
+
+	/**
 	 * Marks the Analysis provisional when the browser sideloads the source
 	 * original (HEIC): the file read on upload was a browser-made JPEG.
+	 * Settles it when `/finalize` has run.
 	 *
 	 * @param WP_HTTP_Response|\WP_Error|mixed $response Response.
 	 * @param array<string, mixed>|mixed       $handler  Route handler.
@@ -110,13 +141,19 @@ final class UploadHooks {
 	public function on_rest_response( $response, $handler, $request ) {
 		unset( $handler );
 		if (
-			$request instanceof WP_REST_Request
-			&& 'POST' === $request->get_method()
-			&& 'source_original' === $request->get_param( 'image_size' )
-			&& ! is_wp_error( $response )
-			&& preg_match( self::SIDELOAD_ROUTE, $request->get_route(), $match )
+			! $request instanceof WP_REST_Request
+			|| 'POST' !== $request->get_method()
+			|| is_wp_error( $response )
+			|| ! preg_match( self::CLIENT_SIDE_ROUTE, $request->get_route(), $match )
 		) {
-			self::safely( fn() => $this->repository->mark_processed_only( (int) $match[1] ) );
+			return $response;
+		}
+
+		$attachment_id = (int) $match[1];
+		if ( 'finalize' === $match[2] ) {
+			self::safely( fn() => $this->analyzer->finalized( $attachment_id ) );
+		} elseif ( 'source_original' === $request->get_param( 'image_size' ) ) {
+			self::safely( fn() => $this->repository->mark_processed_only( $attachment_id ) );
 		}
 
 		return $response;

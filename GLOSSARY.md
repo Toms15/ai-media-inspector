@@ -62,7 +62,7 @@ _Avoid_: Outdated, expired
 The file as uploaded, before WordPress scaled it or an optimizer rewrote it (`wp_get_original_image_path()`). When only a processed version is available, the Analysis says so.
 
 **Provisional analysis**:
-An Analysis that read only a processed version of the upload: a browser-made JPEG of a HEIC, or a `-scaled` copy with no Original file. Its result, `no_marker` above all, is never shown or counted as final; it becomes final when the Original file is analysed (ADR 0011).
+An Analysis that read only a processed version of the upload, or may have: a browser-made JPEG of a HEIC, an upload from the block editor's upload queue with no marker before `/finalize`, or a `-scaled` copy with no Original file. Its result, `no_marker` above all, is never shown or counted as final; it becomes final when the Original file is analysed, or when `/finalize` shows there was no HEIC original (ADR 0011).
 _Avoid_: Partial analysis (a partial read is something else, ADR 0008)
 
 **Detector**:

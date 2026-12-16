@@ -100,6 +100,18 @@ final class AnalysisRepository {
 	}
 
 	/**
+	 * Marks the stored Analysis final: it no longer counts as made from a
+	 * processed version only. Does nothing when no Analysis is stored.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function mark_final( int $attachment_id ): void {
+		if ( null !== $this->find( $attachment_id ) ) {
+			update_post_meta( $attachment_id, AnalysisCodec::PROCESSED_ONLY, '0' );
+		}
+	}
+
+	/**
 	 * The Detected status: `not_scanned` when no Analysis is stored.
 	 *
 	 * @param int $attachment_id Attachment ID.
