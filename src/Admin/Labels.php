@@ -1,0 +1,159 @@
+<?php
+/**
+ * Translated labels of the domain vocabularies.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Admin;
+
+use AiMediaInspector\Domain\Confidence;
+use AiMediaInspector\Domain\Container;
+use AiMediaInspector\Domain\DetectionResult;
+use AiMediaInspector\Domain\C2paPresence;
+use AiMediaInspector\Domain\EffectiveStatus;
+use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\Scope;
+use AiMediaInspector\Domain\SignalKind;
+use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\Status;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The words the admin shows for each value. No automatic status ever reads
+ * "not AI": only the Manual choice `not_ai` does (GLOSSARY.md).
+ */
+final class Labels {
+
+	/**
+	 * Label of an Effective status.
+	 *
+	 * @param EffectiveStatus $status Effective status.
+	 */
+	public static function effective( EffectiveStatus $status ): string {
+		return match ( $status ) {
+			EffectiveStatus::Generated   => __( 'Generated with AI', 'ai-media-inspector' ),
+			EffectiveStatus::Edited      => __( 'Edited with AI', 'ai-media-inspector' ),
+			EffectiveStatus::Review      => __( 'Needs review', 'ai-media-inspector' ),
+			EffectiveStatus::NoMarker    => __( 'No marker found', 'ai-media-inspector' ),
+			EffectiveStatus::Unsupported => __( 'Unsupported format', 'ai-media-inspector' ),
+			EffectiveStatus::Error       => __( 'Analysis error', 'ai-media-inspector' ),
+			EffectiveStatus::NotScanned  => __( 'Not analysed yet', 'ai-media-inspector' ),
+			EffectiveStatus::NotAi       => __( 'Not AI (declared by a person)', 'ai-media-inspector' ),
+			EffectiveStatus::Provisional => __( 'Provisional: only a processed version analysed', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Label of a Detected status.
+	 *
+	 * @param Status $status Detected status.
+	 */
+	public static function detected( Status $status ): string {
+		return self::effective( EffectiveStatus::from( $status->value ) );
+	}
+
+	/**
+	 * Label of a Manual choice, as an option of the select.
+	 *
+	 * @param ManualChoice $choice Manual choice.
+	 */
+	public static function choice( ManualChoice $choice ): string {
+		return match ( $choice ) {
+			ManualChoice::Auto      => __( 'Automatic (use the analysis)', 'ai-media-inspector' ),
+			ManualChoice::Generated => __( 'Generated with AI', 'ai-media-inspector' ),
+			ManualChoice::Edited    => __( 'Edited with AI', 'ai-media-inspector' ),
+			ManualChoice::NotAi     => __( 'Not AI', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Label of a Signal kind.
+	 *
+	 * @param SignalKind $kind Signal kind.
+	 */
+	public static function kind( SignalKind $kind ): string {
+		return match ( $kind ) {
+			SignalKind::DigitalSourceType    => __( 'Digital Source Type', 'ai-media-inspector' ),
+			SignalKind::GenerationParameters => __( 'Generation parameters', 'ai-media-inspector' ),
+			SignalKind::KnownGenerator       => __( 'Known generator name', 'ai-media-inspector' ),
+			SignalKind::AiDisclosure         => __( 'C2PA AI disclosure (information only)', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Label of a Confidence.
+	 *
+	 * @param Confidence $confidence Confidence.
+	 */
+	public static function confidence( Confidence $confidence ): string {
+		return match ( $confidence ) {
+			Confidence::High   => __( 'High', 'ai-media-inspector' ),
+			Confidence::Medium => __( 'Medium', 'ai-media-inspector' ),
+			Confidence::Low    => __( 'Low', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Label of a Container.
+	 *
+	 * @param Container $container Container.
+	 */
+	public static function container( Container $container ): string {
+		return match ( $container ) {
+			Container::Xmp     => 'XMP',
+			Container::Exif    => 'EXIF',
+			Container::Iptc    => 'IPTC',
+			Container::C2pa    => __( 'C2PA manifest', 'ai-media-inspector' ),
+			Container::PngText => __( 'PNG text chunk', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Label of a Signal's Scope.
+	 *
+	 * @param Scope $scope Scope.
+	 */
+	public static function scope( Scope $scope ): string {
+		return match ( $scope ) {
+			Scope::Active      => __( 'This file', 'ai-media-inspector' ),
+			Scope::ParentOf    => __( 'Ingredient: the file is an edit of it', 'ai-media-inspector' ),
+			Scope::ComponentOf => __( 'Ingredient: placed into the file', 'ai-media-inspector' ),
+			Scope::Ingredient  => __( 'Ingredient: relationship unknown', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Label of a file's C2PA presence. An unreadable store is never shown as
+	 * absent, and a Remote manifest reference never as read (ADR 0010).
+	 *
+	 * @param DetectionResult $result Detection result.
+	 */
+	public static function c2pa( DetectionResult $result ): string {
+		return match ( $result->c2pa_presence ) {
+			C2paPresence::Embedded        => $result->c2pa_readable
+				? __( 'Present (provenance information, not a sign of AI by itself)', 'ai-media-inspector' )
+				: __( 'Present, not readable', 'ai-media-inspector' ),
+			C2paPresence::RemoteReference => __( 'Reference to a remote manifest, not retrieved or verified', 'ai-media-inspector' ),
+			C2paPresence::None            => __( 'None found', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Label of a Signature state.
+	 *
+	 * @param SignatureState $state Signature state.
+	 */
+	public static function signature( SignatureState $state ): string {
+		return match ( $state ) {
+			SignatureState::Unsigned    => __( 'No signature', 'ai-media-inspector' ),
+			SignatureState::NotVerified => __( 'Not verified', 'ai-media-inspector' ),
+			SignatureState::Valid       => __( 'Valid', 'ai-media-inspector' ),
+			SignatureState::Untrusted   => __( 'Valid, issuer not verified', 'ai-media-inspector' ),
+			SignatureState::Invalid     => __( 'Invalid', 'ai-media-inspector' ),
+		};
+	}
+}

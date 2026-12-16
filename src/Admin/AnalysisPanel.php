@@ -1,0 +1,302 @@
+<?php
+/**
+ * The "AI analysis" section of a single media item.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Admin;
+
+use AiMediaInspector\Domain\Analysis;
+use AiMediaInspector\Domain\C2paPresence;
+use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\ManualChoiceRecord;
+use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Domain\StatusDerivation;
+use AiMediaInspector\Rest\AnalysisController;
+use AiMediaInspector\Storage\AnalysisRepository;
+use DateTimeImmutable;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Renders the section shown in the Media Library modal and on the attachment
+ * edit screen, and the data the REST API returns for it. One renderer: the
+ * REST API sends back the same read-only HTML, so the script never builds
+ * markup from metadata (untrusted input) itself. Every value is escaped
+ * here; the URI of a Remote manifest reference is plain text, never a link.
+ */
+final class AnalysisPanel {
+
+	/**
+	 * Builds the panel.
+	 *
+	 * @param AnalysisRepository $repository Stored Analyses and Manual choices.
+	 */
+	public function __construct( private readonly AnalysisRepository $repository ) {}
+
+	/**
+	 * The whole section: read-only summary, manual choice, "Analyse again"
+	 * and a live region for the results of both actions.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function render( int $attachment_id ): string {
+		$choice = $this->repository->manual_choice( $attachment_id )->choice;
+		$select = 'aimi-choice-' . $attachment_id;
+		$base   = AnalysisController::NAMESPACE . '/attachments/' . $attachment_id;
+
+		$options = '';
+		foreach ( ManualChoice::cases() as $case ) {
+			$options .= sprintf(
+				'<option value="%s"%s>%s</option>',
+				esc_attr( $case->value ),
+				selected( $case->value, $choice->value, false ),
+				esc_html( Labels::choice( $case ) )
+			);
+		}
+
+		return sprintf(
+			'<div class="aimi-analysis" data-aimi-analysis data-aimi-rescan-url="%1$s" data-aimi-choice-url="%2$s" data-aimi-nonce="%3$s" data-aimi-busy="%4$s" data-aimi-failed="%5$s">'
+				. '<div class="aimi-analysis__summary" data-aimi-summary>%6$s</div>'
+				. '<div class="aimi-analysis__actions">'
+				. '<label for="%7$s">%8$s</label> '
+				. '<select id="%7$s" data-aimi-choice>%9$s</select> '
+				. '<button type="button" class="button" data-aimi-save>%10$s</button> '
+				. '<button type="button" class="button" data-aimi-rescan>%11$s</button>'
+				. '</div>'
+				. '<p class="aimi-analysis__message" role="status" aria-live="polite" data-aimi-message></p>'
+				. '</div>',
+			esc_url( rest_url( $base . '/rescan' ) ),
+			esc_url( rest_url( $base . '/manual-choice' ) ),
+			esc_attr( wp_create_nonce( 'wp_rest' ) ),
+			esc_attr__( 'Working…', 'ai-media-inspector' ),
+			esc_attr__( 'The request failed. Try again.', 'ai-media-inspector' ),
+			$this->summary( $attachment_id ),
+			esc_attr( $select ),
+			esc_html__( 'Manual choice', 'ai-media-inspector' ),
+			$options,
+			esc_html__( 'Save choice', 'ai-media-inspector' ),
+			esc_html__( 'Analyse again', 'ai-media-inspector' )
+		);
+	}
+
+	/**
+	 * The REST representation: codes for scripts, the read-only HTML, and a
+	 * message for the live region.
+	 *
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $message       What to announce, if anything.
+	 * @return array<string, mixed>
+	 */
+	public function data( int $attachment_id, string $message = '' ): array {
+		$analysis = $this->repository->find( $attachment_id );
+		$record   = $this->repository->manual_choice( $attachment_id );
+		$status   = $this->repository->effective_status( $attachment_id );
+
+		return array(
+			'id'              => $attachment_id,
+			'status'          => $status->value,
+			'status_label'    => Labels::effective( $status ),
+			'detected_status' => ( $analysis?->result->status ?? Status::NotScanned )->value,
+			'provisional'     => $analysis?->is_provisional() ?? false,
+			'manual_choice'   => array(
+				'choice'  => $record->choice->value,
+				'user_id' => $record->user_id,
+				'made_at' => $record->made_at?->format( DATE_ATOM ),
+			),
+			'c2pa_presence'   => ( $analysis?->result->c2pa_presence ?? C2paPresence::None )->value,
+			'analysed_at'     => $analysis?->analysed_at->format( DATE_ATOM ),
+			'html'            => $this->summary( $attachment_id ),
+			'message'         => $message,
+		);
+	}
+
+	/**
+	 * The read-only part: fields, the `no_marker` notice and the technical
+	 * details.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function summary( int $attachment_id ): string {
+		$analysis = $this->repository->find( $attachment_id );
+		$record   = $this->repository->manual_choice( $attachment_id );
+		$status   = $this->repository->effective_status( $attachment_id );
+
+		$status_text = esc_html( Labels::effective( $status ) );
+		if ( ManualChoice::Auto !== $record->choice ) {
+			$status_text .= ' ' . esc_html( self::declared( $record ) );
+		}
+
+		$rows = array( __( 'Status', 'ai-media-inspector' ) => '<strong>' . $status_text . '</strong>' );
+
+		if ( null === $analysis ) {
+			return self::fields( $rows ) . '<p>' . esc_html__( 'This file has not been analysed yet.', 'ai-media-inspector' ) . '</p>';
+		}
+
+		$result   = $analysis->result;
+		$detected = esc_html( Labels::detected( $result->status ) );
+		if ( $analysis->is_provisional() ) {
+			$detected .= ' ' . esc_html__( '(provisional: only a processed version of the upload was analysed)', 'ai-media-inspector' );
+		}
+
+		// The deciding Signal and its confidence, when the stored Signals still give the stored status.
+		$verdict = StatusDerivation::derive( $result->signals, $result->signature_state );
+		$decided = $verdict->status === $result->status ? $verdict : null;
+
+		$rows[ __( 'Detected status', 'ai-media-inspector' ) ] = $detected;
+		$rows[ __( 'Signal type', 'ai-media-inspector' ) ]     = null === $decided?->signal ? '—' : esc_html( Labels::kind( $decided->signal->kind ) );
+		$rows[ __( 'Confidence', 'ai-media-inspector' ) ]      = null === $decided?->confidence ? '—' : esc_html( Labels::confidence( $decided->confidence ) );
+		$rows[ __( 'Tool', 'ai-media-inspector' ) ]            = esc_html( $result->tool ?? '—' );
+		$rows[ __( 'Creation date', 'ai-media-inspector' ) ]   = null === $result->creation_date ? '—' : esc_html( self::date( $result->creation_date ) );
+		$rows[ __( 'C2PA', 'ai-media-inspector' ) ]            = esc_html( Labels::c2pa( $result ) );
+		$rows[ __( 'Signature', 'ai-media-inspector' ) ]       = esc_html( Labels::signature( $result->signature_state ) );
+		$rows[ __( 'Analysed file', 'ai-media-inspector' ) ]   = esc_html( null === $analysis->file ? '—' : wp_basename( $analysis->file ) );
+		$rows[ __( 'Analysed on', 'ai-media-inspector' ) ]     = esc_html( self::date( $analysis->analysed_at ) );
+		if ( null !== $result->error ) {
+			$rows[ __( 'Error', 'ai-media-inspector' ) ] = esc_html( $result->error );
+		}
+
+		return self::fields( $rows ) . $this->notice( $analysis, $record ) . self::technical( $analysis );
+	}
+
+	/**
+	 * With `no_marker` and no Manual choice, the notice that invites the
+	 * person to declare any use of AI; it never says "not AI".
+	 *
+	 * @param Analysis           $analysis Stored Analysis.
+	 * @param ManualChoiceRecord $record   Manual choice.
+	 */
+	private function notice( Analysis $analysis, ManualChoiceRecord $record ): string {
+		if ( Status::NoMarker !== $analysis->result->status || ManualChoice::Auto !== $record->choice ) {
+			return '';
+		}
+
+		$text = esc_html__( 'No marker was found in the file’s metadata. This does not mean the image was made without AI: if AI was used to generate or edit it, declare it with the manual choice.', 'ai-media-inspector' );
+		if ( $analysis->is_provisional() ) {
+			$text .= ' ' . esc_html__( 'Only a processed version of the upload was analysed, so this result is provisional until the original file is analysed.', 'ai-media-inspector' );
+		}
+
+		if ( C2paPresence::RemoteReference === $analysis->result->c2pa_presence ) {
+			$text .= ' ' . esc_html__( 'The file points to Content Credentials stored elsewhere, which were not retrieved: check them with the tool that exported the file before deciding.', 'ai-media-inspector' );
+		}
+
+		return '<div class="notice notice-warning inline aimi-analysis__notice"><p>' . $text . '</p></div>';
+	}
+
+	/**
+	 * The technical details: every Signal, C2PA, detector version and file.
+	 *
+	 * @param Analysis $analysis Stored Analysis.
+	 */
+	private static function technical( Analysis $analysis ): string {
+		$result = $analysis->result;
+
+		if ( array() === $result->signals ) {
+			$signals = '<p>' . esc_html__( 'No signals found.', 'ai-media-inspector' ) . '</p>';
+		} else {
+			$signals = sprintf(
+				'<table class="aimi-analysis__signals"><thead><tr><th scope="col">%s</th><th scope="col">%s</th><th scope="col">%s</th><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>',
+				esc_html__( 'Type', 'ai-media-inspector' ),
+				esc_html__( 'Value', 'ai-media-inspector' ),
+				esc_html__( 'Container', 'ai-media-inspector' ),
+				esc_html__( 'Confidence', 'ai-media-inspector' ),
+				esc_html__( 'Scope', 'ai-media-inspector' )
+			);
+			foreach ( $result->signals as $signal ) {
+				$signals .= sprintf(
+					'<tr><td>%s</td><td><code>%s</code></td><td>%s</td><td>%s</td><td>%s</td></tr>',
+					esc_html( Labels::kind( $signal->kind ) ),
+					esc_html( $signal->value ),
+					esc_html( Labels::container( $signal->container ) ),
+					esc_html( Labels::confidence( $signal->confidence ) ),
+					esc_html( Labels::scope( $signal->scope ) )
+				);
+			}
+			$signals .= '</tbody></table>';
+		}
+
+		$lines = array();
+		if ( C2paPresence::RemoteReference === $result->c2pa_presence && null !== $result->remote_manifest_uri ) {
+			// Plain selectable text, never a link: the URI is untrusted and never fetched (ADR 0010).
+			$lines[] = esc_html__( 'Content Credentials: reference to a remote manifest, not retrieved or verified', 'ai-media-inspector' )
+				. ' <code class="aimi-analysis__uri">' . esc_html( $result->remote_manifest_uri ) . '</code>';
+		} elseif ( C2paPresence::Embedded === $result->c2pa_presence ) {
+			$lines[] = esc_html(
+				$result->c2pa_readable
+					? __( 'Content Credentials: manifest store embedded in the file.', 'ai-media-inspector' )
+					: __( 'Content Credentials: manifest store embedded in the file but not readable (compressed or damaged); its signals may be missing.', 'ai-media-inspector' )
+			);
+		}
+
+		if ( $analysis->is_provisional() ) {
+			$lines[] = esc_html__( 'Only a processed version of the upload was analysed (a browser-made copy or a scaled-down copy). The result becomes final when the original file is analysed.', 'ai-media-inspector' );
+		}
+
+		/* translators: %s: detector version. */
+		$lines[] = esc_html( sprintf( __( 'Detector version: %s', 'ai-media-inspector' ), $result->detector_version ) );
+		if ( null !== $analysis->file ) {
+			/* translators: %s: path of the analysed file, relative to the uploads directory. */
+			$lines[] = esc_html( sprintf( __( 'Analysed file: %s', 'ai-media-inspector' ), $analysis->file ) );
+		}
+
+		if ( null !== $analysis->fingerprint ) {
+			/* translators: %s: SHA-256 hash of the analysed file. */
+			$lines[] = esc_html( sprintf( __( 'SHA-256: %s', 'ai-media-inspector' ), $analysis->fingerprint->hash ) );
+			/* translators: %s: size of the analysed file, formatted. */
+			$lines[] = esc_html( sprintf( __( 'Size: %s', 'ai-media-inspector' ), size_format( $analysis->fingerprint->size ) ) );
+		}
+
+		return sprintf(
+			'<details class="aimi-analysis__technical" data-aimi-technical><summary>%s</summary>%s<ul><li>%s</li></ul></details>',
+			esc_html__( 'Technical details', 'ai-media-inspector' ),
+			$signals,
+			implode( '</li><li>', $lines )
+		);
+	}
+
+	/**
+	 * Rows as a description list. Keys are plain text, values already escaped.
+	 *
+	 * @param array<string, string> $rows Label => escaped HTML.
+	 */
+	private static function fields( array $rows ): string {
+		$html = '<dl class="aimi-analysis__fields">';
+		foreach ( $rows as $label => $value ) {
+			$html .= '<dt>' . esc_html( $label ) . '</dt><dd>' . $value . '</dd>';
+		}
+
+		return $html . '</dl>';
+	}
+
+	/**
+	 * Who made a Manual choice, and when.
+	 *
+	 * @param ManualChoiceRecord $record Manual choice.
+	 */
+	private static function declared( ManualChoiceRecord $record ): string {
+		$user = null === $record->user_id ? false : get_userdata( $record->user_id );
+		$name = false === $user ? __( 'an unknown user', 'ai-media-inspector' ) : $user->display_name;
+
+		if ( null === $record->made_at ) {
+			/* translators: %s: name of the person who made the choice. */
+			return sprintf( __( '(manual choice by %s)', 'ai-media-inspector' ), $name );
+		}
+
+		/* translators: 1: name of the person who made the choice, 2: date and time. */
+		return sprintf( __( '(manual choice by %1$s on %2$s)', 'ai-media-inspector' ), $name, self::date( $record->made_at ) );
+	}
+
+	/**
+	 * A date in the site's format and time zone.
+	 *
+	 * @param DateTimeImmutable $date Date.
+	 */
+	private static function date( DateTimeImmutable $date ): string {
+		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+
+		return (string) wp_date( $format, $date->getTimestamp() );
+	}
+}
