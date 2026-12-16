@@ -62,20 +62,7 @@ final class Label {
 	 * @param int $attachment_id Attachment ID.
 	 */
 	public function text( int $attachment_id ): ?string {
-		$status = $this->status( $attachment_id );
-		if ( ! EffectiveStatus::is_labelled( $status ) ) {
-			return null;
-		}
-
-		$settings = $this->settings->get();
-		$custom   = EffectiveStatus::Generated === $status ? $settings->generated_text : $settings->edited_text;
-		if ( '' !== $custom ) {
-			return $custom;
-		}
-
-		return EffectiveStatus::Generated === $status
-			? __( 'Generated with AI', 'ai-media-inspector' )
-			: __( 'Edited with AI', 'ai-media-inspector' );
+		return $this->text_for( $this->status( $attachment_id ) );
 	}
 
 	/**
@@ -85,20 +72,22 @@ final class Label {
 	 * @param int $attachment_id Attachment ID.
 	 */
 	public function html( int $attachment_id ): string {
-		$text = $this->text( $attachment_id );
+		$status = $this->status( $attachment_id );
+		$text   = $this->text_for( $status );
 		if ( null === $text ) {
 			return '';
 		}
 
-		$status = $this->status( $attachment_id );
-		$html   = sprintf(
+		$html = sprintf(
 			'<span class="aimi-label aimi-label--%1$s">%2$s</span>',
 			esc_attr( $status->value ),
 			esc_html( $text )
 		);
 
 		/**
-		 * Filters the Label's HTML. Return '' to show no Label.
+		 * Filters the Label's HTML. Return '' to show no Label. The result is
+		 * printed as is: a callback must return escaped HTML, for example
+		 * with `esc_html( $text )`, never `$text` raw.
 		 *
 		 * @param string $html          The Label's HTML, escaped.
 		 * @param int    $attachment_id Attachment ID.
@@ -113,5 +102,26 @@ final class Label {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * The Label text for an Effective status, or null when it gets none.
+	 *
+	 * @param EffectiveStatus $status Effective status.
+	 */
+	private function text_for( EffectiveStatus $status ): ?string {
+		if ( ! EffectiveStatus::is_labelled( $status ) ) {
+			return null;
+		}
+
+		$settings = $this->settings->get();
+		$custom   = EffectiveStatus::Generated === $status ? $settings->generated_text : $settings->edited_text;
+		if ( '' !== $custom ) {
+			return $custom;
+		}
+
+		return EffectiveStatus::Generated === $status
+			? __( 'Generated with AI', 'ai-media-inspector' )
+			: __( 'Edited with AI', 'ai-media-inspector' );
 	}
 }

@@ -17,10 +17,13 @@ defined( 'ABSPATH' ) || exit;
  * When the site turns it on (off by default), puts the Label over the image
  * of a core Image block, at the bottom right. The image and its link go into
  * a wrapper that also holds the Label; the `figcaption` stays outside it, so
- * the caption and the link are kept as they are (decision 7 in #1). A block
- * whose HTML already holds the wrapper is left alone, so the Label is never
- * added twice. CSS backgrounds and images outside the core Image block are
- * for the theme, through `aimi_render_label()`.
+ * the caption and the link are kept as they are (decision 7 in #1). Images
+ * in a Gallery are core Image blocks too and get the Label the same way; the
+ * stylesheet keeps the tile layout and moves the Label to the top right when
+ * the Gallery lays a caption over the image. A block whose HTML already holds
+ * the wrapper is left alone, so the Label is never added twice. CSS
+ * backgrounds and images outside the core Image block are for the theme,
+ * through `aimi_render_label()`.
  */
 final class ImageBlockLabel {
 
@@ -41,10 +44,16 @@ final class ImageBlockLabel {
 	) {}
 
 	/**
+	 * Runs after core's lightbox (priority 15), so the lightbox markup is
+	 * already there and its button can stay outside the wrapper.
+	 */
+	public const PRIORITY = 20;
+
+	/**
 	 * Adds the hook. The setting is read on each render.
 	 */
 	public function register(): void {
-		add_filter( 'render_block_core/image', array( $this, 'render' ), 10, 2 );
+		add_filter( 'render_block_core/image', array( $this, 'render' ), self::PRIORITY, 2 );
 	}
 
 	/**
@@ -58,7 +67,7 @@ final class ImageBlockLabel {
 	 * @phpstan-param array<string, mixed>|mixed $block
 	 */
 	public function render( $content, $block ) {
-		if ( ! is_string( $content ) || ! is_array( $block ) || str_contains( $content, self::WRAPPER ) ) {
+		if ( ! is_string( $content ) || ! is_array( $block ) || str_contains( $content, 'class="' . self::WRAPPER . '"' ) ) {
 			return $content;
 		}
 
@@ -77,8 +86,9 @@ final class ImageBlockLabel {
 
 	/**
 	 * $content with what sits between the opening `<figure>` and the
-	 * `<figcaption>` (or `</figure>` without a caption) wrapped together with
-	 * the Label; null when the markup has no such part.
+	 * `<figcaption>` (or `</figure>` without a caption), up to the lightbox
+	 * button when there is one, wrapped together with the Label; null when the
+	 * markup has no such part.
 	 *
 	 * @param string $content The block's HTML.
 	 * @param string $label   The Label's HTML.
@@ -96,7 +106,18 @@ final class ImageBlockLabel {
 			$end = strripos( $content, '</figure>' );
 		}
 
-		if ( false === $end || $end <= $start || '' === trim( substr( $content, $start, $end - $start ) ) ) {
+		if ( false === $end || $end <= $start ) {
+			return null;
+		}
+
+		// The lightbox button stays a child of the figure: core places it from the figure's box.
+		$button = stripos( $content, '<button', $start );
+		$tag    = false === $button || $button >= $end ? '' : substr( $content, $button, (int) strpos( $content . '>', '>', $button ) - $button );
+		if ( false !== $button && str_contains( $tag, 'lightbox-trigger' ) ) {
+			$end = $button;
+		}
+
+		if ( '' === trim( substr( $content, $start, $end - $start ) ) ) {
 			return null;
 		}
 

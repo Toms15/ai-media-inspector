@@ -143,6 +143,37 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_a_gallery_image_gets_the_label_with_its_overlaid_caption_kept_outside(): void {
+		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
+		$id      = $this->image( Status::Generated );
+		$gallery = '<!-- wp:gallery {"linkTo":"none"} --><figure class="wp-block-gallery has-nested-images columns-default is-cropped">'
+			. $this->block( $id, true, false ) . $this->block( $this->image( Status::Review ), true, false )
+			. '</figure><!-- /wp:gallery -->';
+
+		$html = do_blocks( $gallery );
+
+		$this->assertSame( 1, substr_count( $html, self::LABEL ), 'Only the generated image, once.' );
+		$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap"><img [^>]*>' . preg_quote( self::LABEL, '#' ) . '</div><figcaption class="wp-element-caption">A <strong>caption</strong></figcaption></figure>#', $html );
+	}
+
+	public function test_the_lightbox_button_stays_outside_the_wrapper(): void {
+		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
+		$id    = $this->image( Status::Generated );
+		$block = str_replace( '"sizeSlug":"full"', '"sizeSlug":"full","lightbox":{"enabled":true}', $this->block( $id, true, false ) );
+
+		$html = do_blocks( $block );
+
+		$this->assertStringContainsString( 'wp-lightbox-container', $html );
+		$this->assertMatchesRegularExpression( '#<div class="aimi-label-wrap"><img [^>]*>' . preg_quote( self::LABEL, '#' ) . '</div><button\s[^>]*class="lightbox-trigger"#', $html, 'Core places the button from the figure box.' );
+	}
+
+	public function test_only_the_wrapper_class_counts_as_already_labelled(): void {
+		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
+		$block = str_replace( 'A <strong>caption</strong>', 'About aimi-label-wrap', $this->block( $this->image( Status::Generated ), true, false ) );
+
+		$this->assertSame( 1, substr_count( do_blocks( $block ), self::LABEL ), 'A caption that names the class is not a label.' );
+	}
+
 	public function test_the_image_block_gets_no_label_for_review_or_without_an_attachment(): void {
 		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
 		$review = $this->block( $this->image( Status::Review ), true, true );

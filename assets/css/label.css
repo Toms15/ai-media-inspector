@@ -29,3 +29,36 @@
 	bottom: 0.5em;
 	max-width: calc(100% - 1em);
 }
+
+/* Lightbox: the figure is a flex column; keep the wrapper as wide as the image, not the figure. */
+.wp-lightbox-container > .aimi-label-wrap {
+	align-self: flex-start;
+}
+
+.wp-lightbox-container.aligncenter > .aimi-label-wrap {
+	align-self: center;
+}
+
+.wp-lightbox-container.alignwide > .aimi-label-wrap,
+.wp-lightbox-container.alignfull > .aimi-label-wrap {
+	align-self: stretch;
+}
+
+/* Gallery: the wrapper takes the image's place in the tile, so cropping and equal heights still apply. */
+.wp-block-gallery.has-nested-images figure.wp-block-image > .aimi-label-wrap {
+	display: flex;
+	flex-direction: column;
+	flex-grow: 1;
+	align-self: stretch;
+	margin: 0;
+}
+
+.wp-block-gallery.has-nested-images.is-cropped figure.wp-block-image > .aimi-label-wrap > a {
+	display: flex;
+}
+
+/* Gallery captions lie over the bottom of the image: move the Label to the top right. */
+.wp-block-gallery.has-nested-images figure.wp-block-image:has(> figcaption) > .aimi-label-wrap > .aimi-label {
+	top: 0.5em;
+	bottom: auto;
+}
