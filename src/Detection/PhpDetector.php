@@ -46,6 +46,13 @@ final class PhpDetector implements Detector {
 	public const PARTIAL_READ = 'Partial read: ';
 
 	/**
+	 * The Rules version this detector follows: the one of the fixture corpus
+	 * in `tests/corpus` it passes (ADR 0014). A change to the detection rules
+	 * changes the corpus and bumps both.
+	 */
+	public const RULES_VERSION = '1.0';
+
+	/**
 	 * Builds the detector.
 	 *
 	 * @param KnownGenerators $generators Generator names that give `review`.
@@ -341,6 +348,6 @@ final class PhpDetector implements Detector {
 	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, C2paPresence $c2pa = C2paPresence::None, bool $readable = true, ?string $uri = null ): DetectionResult {
 		$signature = C2paPresence::None === $c2pa ? SignatureState::Unsigned : SignatureState::NotVerified;
 
-		return new DetectionResult( $status, $signals, $tool, $creation_date, $c2pa, $signature, $this->version, $error, $readable, $uri );
+		return new DetectionResult( $status, $signals, $tool, $creation_date, $c2pa, $signature, $this->version, $error, $readable, $uri, self::RULES_VERSION );
 	}
 }

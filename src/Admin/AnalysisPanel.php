@@ -250,6 +250,12 @@ final class AnalysisPanel {
 
 		/* translators: %s: detector version. */
 		$lines[] = esc_html( sprintf( __( 'Detector version: %s', 'ai-media-inspector' ), $result->detector_version ) );
+		$lines[] = esc_html(
+			null === $result->rules_version
+				? __( 'Rules version: unknown', 'ai-media-inspector' )
+				/* translators: %s: version of the detection rules. */
+				: sprintf( __( 'Rules version: %s', 'ai-media-inspector' ), $result->rules_version )
+		);
 		if ( null !== $analysis->file ) {
 			/* translators: %s: path of the analysed file, relative to the uploads directory. */
 			$lines[] = esc_html( sprintf( __( 'Analysed file: %s', 'ai-media-inspector' ), $analysis->file ) );

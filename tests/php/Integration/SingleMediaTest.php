@@ -239,7 +239,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$signal = new Signal( SignalKind::DigitalSourceType, 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia', Container::Xmp, Confidence::High );
 		$tool   = new Signal( SignalKind::KnownGenerator, '<img src=x onerror=alert(1)>', Container::Exif, Confidence::Low );
 		$hash   = str_repeat( 'a', 8 ) . str_repeat( 'b', 48 ) . str_repeat( 'c', 8 );
-		$result = new DetectionResult( Status::Generated, array( $signal, $tool ), '<script>alert(1)</script>', new DateTimeImmutable( '2026-01-02T03:04:05+00:00' ), C2paPresence::None, SignatureState::Unsigned, '0.1.0' );
+		$result = new DetectionResult( Status::Generated, array( $signal, $tool ), '<script>alert(1)</script>', new DateTimeImmutable( '2026-01-02T03:04:05+00:00' ), C2paPresence::None, SignatureState::Unsigned, '0.1.0', null, true, null, '1.0' );
 		$this->repository->save( $id, new Analysis( $result, '2026/12/photo.jpg', new FileFingerprint( 2048, 1, $hash ), new DateTimeImmutable() ) );
 
 		$html = ( new AnalysisPanel( $this->repository ) )->summary( $id );
@@ -260,6 +260,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		// The file name once, as the path in the technical details; the hash shortened on screen but whole in the text.
 		$this->assertSame( 1, substr_count( $html, 'photo.jpg' ) );
 		$this->assertStringContainsString( 'Analysed file: 2026/12/photo.jpg', $html );
+		$this->assertStringContainsString( 'Rules version: 1.0', $html );
 		$this->assertStringContainsString( 'SHA-256: <code class="aimi-analysis__hash" title="' . $hash . '">aaaaaaaa<span class="aimi-analysis__hash-middle">' . str_repeat( 'b', 48 ) . '</span>cccccccc</code>', $html );
 		$this->assertStringNotContainsString( '<a ', $html, 'The hash is never a link.' );
 	}

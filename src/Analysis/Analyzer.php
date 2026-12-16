@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace AiMediaInspector\Analysis;
 
 use AiMediaInspector\Detection\Detector;
+use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\DetectionResult;
@@ -361,6 +362,6 @@ final class Analyzer {
 	 * @param string $message Why.
 	 */
 	private static function error( string $message ): DetectionResult {
-		return new DetectionResult( Status::Error, array(), null, null, C2paPresence::None, SignatureState::Unsigned, VERSION, $message );
+		return new DetectionResult( Status::Error, array(), null, null, C2paPresence::None, SignatureState::Unsigned, VERSION, $message, true, null, PhpDetector::RULES_VERSION );
 	}
 }
