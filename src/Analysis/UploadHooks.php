@@ -29,7 +29,8 @@ defined( 'ABSPATH' ) || exit;
  * - a client-side `/sideload` of the `source_original`: the analysed file
  *   was a browser-made JPEG, so the Analysis is provisional;
  * - a client-side `/finalize`: without `source_image` the provisional
- *   Analysis becomes final (ADR 0011).
+ *   Analysis becomes final, unless the upload sent `convert_format`
+ *   (a HEIC-derived JPEG still waiting for its HEIC) (ADR 0011).
  * Every callback swallows its own failures: an upload never breaks here.
  */
 final class UploadHooks {
@@ -111,20 +112,22 @@ final class UploadHooks {
 	 * editor's upload-media queue always sends `generate_sub_sizes` in the
 	 * body (`false` for browser processing, `true` for a HEIC canvas JPEG);
 	 * the legacy media-utils upload never does, and the REST default does
-	 * not count (ADR 0011).
+	 * not count. `convert_format` in the body marks a HEIC-derived JPEG (or
+	 * a file the browser does not process), which waits for `source_image`
+	 * (ADR 0011).
 	 *
 	 * @param WP_Post|mixed         $attachment Inserted attachment.
 	 * @param WP_REST_Request|mixed $request    Request.
 	 * @param bool|mixed            $creating   Whether the attachment was created, not updated.
 	 */
 	public function on_rest_insert( $attachment, $request, $creating ): void {
-		if (
-			true === $creating
-			&& $attachment instanceof WP_Post
-			&& $request instanceof WP_REST_Request
-			&& array_key_exists( 'generate_sub_sizes', $request->get_body_params() )
-		) {
-			self::safely( fn() => $this->analyzer->queue_upload( $attachment->ID ) );
+		if ( true !== $creating || ! $attachment instanceof WP_Post || ! $request instanceof WP_REST_Request ) {
+			return;
+		}
+
+		$body = $request->get_body_params();
+		if ( array_key_exists( 'generate_sub_sizes', $body ) ) {
+			self::safely( fn() => $this->analyzer->queue_upload( $attachment->ID, array_key_exists( 'convert_format', $body ) ) );
 		}
 	}
 

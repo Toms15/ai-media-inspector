@@ -32,10 +32,16 @@ final class AnalysisRepository {
 	public const MANUAL_CHOICE_AT = '_aimi_manual_choice_at';
 
 	/**
+	 * Set on a HEIC-derived queue upload whose provisional Analysis waits
+	 * for `source_image`: `/finalize` alone does not make it final (ADR 0011).
+	 */
+	public const AWAITS_SOURCE_IMAGE = '_aimi_awaits_source_image';
+
+	/**
 	 * Declares every key on attachments, hidden from the REST API.
 	 */
 	public static function register_meta(): void {
-		$keys = array_merge( AnalysisCodec::KEYS, array( self::MANUAL_CHOICE, self::MANUAL_CHOICE_BY, self::MANUAL_CHOICE_AT ) );
+		$keys = array_merge( AnalysisCodec::KEYS, array( self::MANUAL_CHOICE, self::MANUAL_CHOICE_BY, self::MANUAL_CHOICE_AT, self::AWAITS_SOURCE_IMAGE ) );
 		foreach ( $keys as $key ) {
 			register_post_meta(
 				'attachment',
@@ -109,6 +115,35 @@ final class AnalysisRepository {
 		if ( null !== $this->find( $attachment_id ) ) {
 			update_post_meta( $attachment_id, AnalysisCodec::PROCESSED_ONLY, '0' );
 		}
+	}
+
+	/**
+	 * Records whether the attachment waits for the browser-made original
+	 * (`source_image`) before its provisional Analysis may become final.
+	 *
+	 * @param int  $attachment_id Attachment ID.
+	 * @param bool $awaits        Whether it waits.
+	 */
+	public function set_awaits_source_image( int $attachment_id, bool $awaits ): void {
+		if ( $attachment_id < 1 ) {
+			return;
+		}
+
+		if ( $awaits ) {
+			update_post_meta( $attachment_id, self::AWAITS_SOURCE_IMAGE, '1' );
+			return;
+		}
+
+		delete_post_meta( $attachment_id, self::AWAITS_SOURCE_IMAGE );
+	}
+
+	/**
+	 * Whether the attachment waits for `source_image`.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function awaits_source_image( int $attachment_id ): bool {
+		return '1' === get_post_meta( $attachment_id, self::AWAITS_SOURCE_IMAGE, true );
 	}
 
 	/**

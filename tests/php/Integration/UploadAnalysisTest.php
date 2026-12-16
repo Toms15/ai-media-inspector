@@ -94,24 +94,71 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 	}
 
 	public function test_queue_upload_with_no_marker_is_provisional_until_finalize_without_source_image(): void {
-		$canvas = array(
-			'generate_sub_sizes' => 'true',
-			'convert_format'     => 'true',
+		$plain = $this->rest_upload( 'client.jpg', self::jpeg( null ), array( 'generate_sub_sizes' => 'false' ) );
+		$ai    = $this->rest_upload(
+			'client-ai.jpg',
+			self::jpeg( 'trainedAlgorithmicMedia' ),
+			array(
+				'generate_sub_sizes' => 'true',
+				'convert_format'     => 'true',
+			)
 		);
-		$plain  = $this->rest_upload( 'canvas.jpg', self::jpeg( null ), $canvas );
-		$ai     = $this->rest_upload( 'client-ai.jpg', self::jpeg( 'trainedAlgorithmicMedia' ), array( 'generate_sub_sizes' => 'false' ) );
 
 		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $plain ) );
 		$this->assertTrue( $this->repository->find( $plain )?->is_provisional(), 'Never a final no_marker before /finalize.' );
 		$this->assertTrue( $this->analyzer->analyse( $plain )->is_provisional(), 'Analysing again keeps it provisional.' );
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $ai ) );
-		$this->assertFalse( $this->repository->find( $ai )?->is_provisional(), 'A marker found is final.' );
+		$this->assertFalse( $this->repository->find( $ai )?->is_provisional(), 'A marker found is final, convert_format or not.' );
 
 		$this->finalize( $plain, (array) wp_get_attachment_metadata( $plain ) );
 
 		$analysis = $this->repository->find( $plain );
 		$this->assertSame( Status::NoMarker, $analysis?->result->status );
 		$this->assertFalse( $analysis->is_provisional(), 'With no source_image the no_marker is final.' );
+	}
+
+	public function test_heic_derived_queue_upload_waits_for_source_image_not_for_finalize(): void {
+		$canvas = $this->rest_upload(
+			'canvas.jpg',
+			self::jpeg( null ),
+			array(
+				'generate_sub_sizes' => 'true',
+				'convert_format'     => 'true',
+			)
+		);
+		$vips   = $this->rest_upload(
+			'vips.jpg',
+			self::jpeg( null ),
+			array(
+				'generate_sub_sizes' => 'false',
+				'convert_format'     => 'true',
+			)
+		);
+
+		$this->finalize( $canvas, (array) wp_get_attachment_metadata( $canvas ) );
+		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $canvas ) );
+		$this->assertTrue( $this->repository->find( $canvas )?->is_provisional(), 'The HEIC sideload failed: never a final no_marker.' );
+		$this->finalize( $vips, (array) wp_get_attachment_metadata( $vips ) );
+		$this->assertTrue( $this->repository->find( $vips )?->is_provisional(), 'vips HEIC: /finalize alone never makes it final.' );
+
+		$heic = F::heif(
+			'heic',
+			array(
+				array(
+					'type' => 'mime',
+					'data' => F::xmp( 'trainedAlgorithmicMedia' ),
+				),
+			)
+		);
+		$this->write( 'vips.heic', $heic );
+		$metadata                 = (array) wp_get_attachment_metadata( $vips );
+		$metadata['source_image'] = 'vips.heic';
+		$this->finalize( $vips, $metadata );
+
+		$analysis = $this->repository->find( $vips );
+		$this->assertSame( Status::Generated, $analysis?->result->status );
+		$this->assertFalse( $analysis->is_provisional() );
+		$this->assertStringEndsWith( 'vips.heic', (string) $analysis->file );
 	}
 
 	public function test_analysis_meta_is_not_in_the_rest_api(): void {
