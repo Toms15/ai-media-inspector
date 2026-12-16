@@ -9,6 +9,10 @@ declare(strict_types=1);
 
 namespace AiMediaInspector;
 
+use AiMediaInspector\Analysis\Analyzer;
+use AiMediaInspector\Analysis\UploadHooks;
+use AiMediaInspector\Storage\AnalysisRepository;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -39,6 +43,11 @@ final class Plugin {
 	 * Registers the plugin's features. Each phase adds its own here.
 	 */
 	public static function init(): void {
+		add_action( 'init', array( AnalysisRepository::class, 'register_meta' ) );
+
+		$repository = new AnalysisRepository();
+		( new UploadHooks( Analyzer::create(), $repository ) )->register();
+
 		/**
 		 * Fires once AI Media Inspector has registered its hooks.
 		 */
