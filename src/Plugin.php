@@ -15,6 +15,8 @@ use AiMediaInspector\Admin\MediaList;
 use AiMediaInspector\Admin\ScanPage;
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Analysis\UploadHooks;
+use AiMediaInspector\Cli\ScanCommand;
+use AiMediaInspector\Cli\WpCliOutput;
 use AiMediaInspector\Rest\AnalysisController;
 use AiMediaInspector\Rest\ScanController;
 use AiMediaInspector\Scan\LibraryScanner;
@@ -68,6 +70,11 @@ final class Plugin {
 		$scan_page = new ScanPage( $scanner, $repository );
 		$scan_page->register();
 		add_action( 'rest_api_init', array( new ScanController( $scanner, $scan_page ), 'register_routes' ) );
+
+		// WP-CLI code loads only under WP-CLI.
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'aimi scan', new ScanCommand( $scanner, $repository, new WpCliOutput() ) );
+		}
 
 		/**
 		 * Fires once AI Media Inspector has registered its hooks.
