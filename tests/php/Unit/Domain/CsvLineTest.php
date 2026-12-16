@@ -27,6 +27,12 @@ final class CsvLineTest extends TestCase {
 			'at'                => array( '@SUM(A1)', '"\'@SUM(A1)"' ),
 			'tab'               => array( "\t=1", "\"'\t=1\"" ),
 			'carriage return'   => array( "\r=1", "\"'\r=1\"" ),
+			'line feed'         => array( "\n=1", "\"'\n=1\"" ),
+			'space then equals' => array( ' =1+1', '"\' =1+1"' ),
+			'space then at'     => array( ' @SUM(A1)', '"\' @SUM(A1)"' ),
+			'newline then plus' => array( "\n\n+1", "\"'\n\n+1\"" ),
+			'nbsp then minus'   => array( "\u{00A0}-1", "\"'\u{00A0}-1\"" ),
+			'only spaces'       => array( '   ', '"   "' ),
 			'formula later on'  => array( 'a=1', '"a=1"' ),
 			'quotes and commas' => array( 'a "b", c', '"a ""b"", c"' ),
 			'newline kept'      => array( "a\nb", "\"a\nb\"" ),
@@ -38,7 +44,7 @@ final class CsvLineTest extends TestCase {
 	}
 
 	/**
-	 * Text that starts like a formula gets a leading apostrophe; every text
+	 * Text that starts like a formula, also after leading whitespace, gets a leading apostrophe; every text
 	 * cell is quoted with its quotes doubled; integers stay numbers.
 	 *
 	 * @dataProvider cells
