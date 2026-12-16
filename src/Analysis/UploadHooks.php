@@ -23,8 +23,9 @@ defined( 'ABSPATH' ) || exit;
  * - `update_attached_file`: only a signal to check size and mtime again;
  * - `wp_generate_attachment_metadata`: the Original file may now be known
  *   (`source_image`, `original_image`), or a replacer re-ran it;
- * - a client-side REST upload (`generate_sub_sizes=false`) with no marker:
- *   the file may be a browser-made JPEG, so the Analysis is provisional;
+ * - a REST upload from the block editor's upload queue (`generate_sub_sizes`
+ *   sent in the body) with no marker: the file may be a browser-made JPEG,
+ *   so the Analysis is provisional;
  * - a client-side `/sideload` of the `source_original`: the analysed file
  *   was a browser-made JPEG, so the Analysis is provisional;
  * - a client-side `/finalize`: without `source_image` the provisional
@@ -105,9 +106,12 @@ final class UploadHooks {
 	}
 
 	/**
-	 * Marks provisional a client-side upload with no marker: one created
-	 * through REST with `generate_sub_sizes=false`, after `add_attachment`
-	 * has analysed it (the request is not reachable there).
+	 * Marks provisional a queue upload with no marker, after `add_attachment`
+	 * has analysed it (the request is not reachable there). The block
+	 * editor's upload-media queue always sends `generate_sub_sizes` in the
+	 * body (`false` for browser processing, `true` for a HEIC canvas JPEG);
+	 * the legacy media-utils upload never does, and the REST default does
+	 * not count (ADR 0011).
 	 *
 	 * @param WP_Post|mixed         $attachment Inserted attachment.
 	 * @param WP_REST_Request|mixed $request    Request.
@@ -118,9 +122,9 @@ final class UploadHooks {
 			true === $creating
 			&& $attachment instanceof WP_Post
 			&& $request instanceof WP_REST_Request
-			&& false === $request->get_param( 'generate_sub_sizes' )
+			&& array_key_exists( 'generate_sub_sizes', $request->get_body_params() )
 		) {
-			self::safely( fn() => $this->analyzer->client_side_upload( $attachment->ID ) );
+			self::safely( fn() => $this->analyzer->queue_upload( $attachment->ID ) );
 		}
 	}
 

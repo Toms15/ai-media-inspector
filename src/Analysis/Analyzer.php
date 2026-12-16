@@ -191,14 +191,14 @@ final class Analyzer {
 	}
 
 	/**
-	 * Marks provisional a client-side upload (REST with
-	 * `generate_sub_sizes=false`) whose Analysis found no marker: the file
-	 * may be a browser-made JPEG of a HEIC, named like any other upload, and
-	 * only `/finalize` tells. An upload with a marker stays final (ADR 0011).
+	 * Marks provisional an upload from the block editor's upload queue
+	 * whose Analysis found no marker: the file may be a browser-made JPEG
+	 * of a HEIC, named like any other upload, and only `/finalize` tells.
+	 * An upload with a marker stays final (ADR 0011).
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
-	public function client_side_upload( int $attachment_id ): void {
+	public function queue_upload( int $attachment_id ): void {
 		if ( Status::NoMarker === $this->repository->find( $attachment_id )?->result->status ) {
 			$this->repository->mark_processed_only( $attachment_id );
 		}

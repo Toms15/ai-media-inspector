@@ -90,12 +90,16 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $rest_id ) );
 		$this->assertSame( Status::Edited, $this->repository->detected_status( $side_id ) );
 		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $plain_id ) );
-		$this->assertFalse( $this->repository->find( $plain_id )?->is_provisional(), 'Without generate_sub_sizes=false a no_marker is final.' );
+		$this->assertFalse( $this->repository->find( $plain_id )?->is_provisional(), 'Without generate_sub_sizes in the body a no_marker is final.' );
 	}
 
-	public function test_client_side_upload_with_no_marker_is_provisional_until_finalize_without_source_image(): void {
-		$plain = $this->rest_upload( 'client.jpg', self::jpeg( null ), true );
-		$ai    = $this->rest_upload( 'client-ai.jpg', self::jpeg( 'trainedAlgorithmicMedia' ), true );
+	public function test_queue_upload_with_no_marker_is_provisional_until_finalize_without_source_image(): void {
+		$canvas = array(
+			'generate_sub_sizes' => 'true',
+			'convert_format'     => 'true',
+		);
+		$plain  = $this->rest_upload( 'canvas.jpg', self::jpeg( null ), $canvas );
+		$ai     = $this->rest_upload( 'client-ai.jpg', self::jpeg( 'trainedAlgorithmicMedia' ), array( 'generate_sub_sizes' => 'false' ) );
 
 		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $plain ) );
 		$this->assertTrue( $this->repository->find( $plain )?->is_provisional(), 'Never a final no_marker before /finalize.' );
@@ -269,14 +273,14 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Uploads $bytes through `POST /wp/v2/media` as an administrator, as
-	 * client-side processing does (`generate_sub_sizes=false`) or not.
+	 * Uploads $bytes through `POST /wp/v2/media` as an administrator, with
+	 * form fields in the body as the block editor's upload queue sends them.
 	 *
-	 * @param string $name        File name.
-	 * @param string $bytes       File content.
-	 * @param bool   $client_side Whether to send `generate_sub_sizes=false`.
+	 * @param string                $name   File name.
+	 * @param string                $bytes  File content.
+	 * @param array<string, string> $fields Body fields, e.g. `generate_sub_sizes`.
 	 */
-	private function rest_upload( string $name, string $bytes, bool $client_side = false ): int {
+	private function rest_upload( string $name, string $bytes, array $fields = array() ): int {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		if ( is_multisite() ) {
 			grant_super_admin( get_current_user_id() );
@@ -286,9 +290,7 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$request->set_header( 'Content-Type', 'image/jpeg' );
 		$request->set_header( 'Content-Disposition', 'attachment; filename=' . $name );
 		$request->set_body( $bytes );
-		if ( $client_side ) {
-			$request->set_param( 'generate_sub_sizes', false );
-		}
+		$request->set_body_params( $fields );
 		$response = rest_get_server()->dispatch( $request );
 		$this->assertSame( 201, $response->get_status() );
 		$id              = (int) $response->get_data()['id'];
