@@ -6,7 +6,6 @@ namespace AiMediaInspector\Tests\Integration;
 
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Cli\ScanCommand;
-use AiMediaInspector\Cli\WpCliOutput;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\ScanState;
 use AiMediaInspector\Domain\Status;
@@ -39,7 +38,17 @@ final class ScanCommandTest extends WP_UnitTestCase {
 	}
 
 	public function test_commands_are_registered_only_under_wp_cli(): void {
-		$this->assertFalse( class_exists( WpCliOutput::class, false ), 'Booting the plugin outside WP-CLI built no WP-CLI code.' );
+		// The command and its WpCliOutput are built only as the registrar's
+		// argument, so a registrar never called proves none was built,
+		// whatever other tests loaded before this one.
+		Plugin::register_commands(
+			false,
+			function (): void {
+				$this->fail( 'Outside WP-CLI no command is registered or built.' );
+			},
+			$this->scanner(),
+			new AnalysisRepository()
+		);
 
 		$add = new class() {
 			/**
@@ -59,10 +68,6 @@ final class ScanCommandTest extends WP_UnitTestCase {
 				$this->added[ $name ] = $command;
 			}
 		};
-
-		Plugin::register_commands( false, $add, $this->scanner(), new AnalysisRepository() );
-		$this->assertSame( array(), $add->added );
-		$this->assertFalse( class_exists( WpCliOutput::class, false ) );
 
 		Plugin::register_commands( true, $add, $this->scanner(), new AnalysisRepository() );
 		$this->assertSame( array( 'aimi scan' ), array_keys( $add->added ) );
