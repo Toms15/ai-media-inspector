@@ -29,7 +29,7 @@ An XMP `dcterms:provenance` URI pointing at a C2PA manifest stored outside the f
 _Avoid_: Remote manifest (alone: the manifest itself is never retrieved), cloud manifest
 
 **Signature state**:
-Whether a file's C2PA manifest was signed and checked: `unsigned` exactly when C2PA presence is `none`; `not_verified` whenever `c2patool` did not validate it, and always for a Remote manifest reference; otherwise `valid` (trusted issuer), `untrusted` (valid, but from an issuer that could not be verified) or `invalid`. `untrusted` is not `invalid`: C2PA still wins. Only `invalid` stops C2PA winning and gives `review` unless a source outside C2PA gives `generated` or `edited`.
+Whether a file's C2PA manifest was signed and checked: `unsigned` exactly when C2PA presence is `none`; `not_verified` whenever no Signature verifier validated it, and always for a Remote manifest reference; otherwise `valid` (trusted issuer), `untrusted` (valid, but from an issuer that could not be verified) or `invalid`, judged on the active manifest alone. `untrusted` is not `invalid`: C2PA still wins. Only `invalid` stops C2PA winning and gives `review` unless a source outside C2PA gives `generated` or `edited`. A failure only in an ingredient's manifest leaves the state as the active manifest's and is recorded as an **ingredient failure**: every Signal from an ingredient then gives `review` at most (ADR 0015).
 
 **Detected status**:
 What the last Analysis concluded: `generated`, `edited`, `review`, `no_marker`, `unsupported`, `error`, or `not_scanned` when none has run.
@@ -66,10 +66,15 @@ An Analysis that read only a processed version of the upload, or may have: a bro
 _Avoid_: Partial analysis (a partial read is something else, ADR 0008)
 
 **Detector**:
-The component that turns a file into a Detection result. The PHP detector reads the file itself; the optional `c2patool` detector calls the official binary and falls back to the PHP detector.
+The component that reads a file's metadata into a Detection result: the PHP detector, and the TypeScript port of the standalone tool (ADR 0014). There is one Detector per runtime; `c2patool` is not one (see Signature verifier).
+_Avoid_: c2patool detector
+
+**Signature verifier**:
+An optional component that checks the signature of a file's C2PA manifest and sets the Signature state (and any ingredient failure) on the Detector's Detection result; it reads no Signals. Today the only one is the official `c2patool` binary. When it is absent or fails, the Signature state stays `not_verified` and the rest of the result is unchanged (ADR 0015).
+_Avoid_: Validator (alone), c2patool detector
 
 **Detection result**:
-The immutable output of a Detector: Detected status, Signals, tool, creation date, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state, detector version, Rules version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
+The immutable output of a Detector, with the Signature state a Signature verifier may set: Detected status, Signals, tool, creation date, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state and ingredient failure, detector version (or the Signature verifier's version beside it), Rules version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
 
 **Rules version**:
 The version of the detection rules, carried by the shared fixture corpus: image files with the Detection result each must give. A Detector states the Rules version whose corpus it passes, and a Detection result reports it beside the detector version. Two Detectors on the same Rules version must give the same Detection result for the same file (ADR 0014).
