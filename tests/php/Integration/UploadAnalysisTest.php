@@ -239,6 +239,11 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->assertSame( Status::Generated, $analysis->result->status );
 		$this->assertFalse( $analysis->is_provisional() );
 		$this->assertStringEndsWith( 'iphone.heic', (string) $analysis->file );
+
+		unset( $metadata['source_image'] );
+		$metadata['original_image'] = wp_basename( (string) get_attached_file( $id ) );
+		apply_filters( 'wp_generate_attachment_metadata', $metadata, $id, 'create' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as a thumbnail regeneration would.
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ), 'Regenerated metadata does not re-read the browser-made JPEG.' );
 	}
 
 	/**

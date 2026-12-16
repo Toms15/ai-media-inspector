@@ -160,11 +160,13 @@ final class Analyzer {
 
 	/**
 	 * Re-analyses when the new attachment metadata names an Original file
-	 * (`source_image`, `original_image`) other than the one the stored
-	 * Analysis read: the browser-made original arrived, a provisional
-	 * Analysis can now read `original_image` (decision 12 in #1), or a
-	 * replacer regenerated the metadata around another file. Otherwise a
-	 * quick recheck of the file the Analysis read.
+	 * other than the one the stored Analysis read, and only when that file
+	 * is better: the browser-made original (`source_image`) arrived, or a
+	 * provisional Analysis can now read `original_image` (decision 12 in
+	 * #1). Otherwise a quick recheck of the file the Analysis read, so
+	 * regenerated metadata without `source_image` (thumbnail regeneration
+	 * of a HEIC-derived image) never swaps the HEIC's Analysis for one of
+	 * the browser-made JPEG (ADR 0011).
 	 *
 	 * @param int                  $attachment_id Attachment ID.
 	 * @param array<string, mixed> $metadata      Metadata about to be saved.
@@ -177,9 +179,8 @@ final class Analyzer {
 
 		$target = $this->target( $attachment_id, $metadata, null );
 		$read   = null === $analysis->file ? null : self::absolute( $analysis->file );
-		// With no stored path (over the cap), only a provisional Analysis yields to the Original file.
-		$newer = null !== $target && $target['original']
-			&& ( null === $read ? $analysis->processed_only : $target['path'] !== $read );
+		$newer  = null !== $target && $target['original'] && $target['path'] !== $read
+			&& ( $analysis->processed_only || self::has_name( $metadata, 'source_image' ) );
 
 		if ( $newer ) {
 			$this->analyse( $attachment_id, $metadata );
