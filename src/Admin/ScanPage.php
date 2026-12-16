@@ -1,0 +1,437 @@
+<?php
+/**
+ * Media > AI analysis: status counts and the Library scan.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Admin;
+
+use AiMediaInspector\Domain\CsvLine;
+use AiMediaInspector\Domain\EffectiveStatus;
+use AiMediaInspector\Domain\ScanJob;
+use AiMediaInspector\Domain\ScanScope;
+use AiMediaInspector\Domain\ScanState;
+use AiMediaInspector\Rest\ScanController;
+use AiMediaInspector\Scan\LibraryScanner;
+use AiMediaInspector\Storage\AnalysisRepository;
+use WP_Query;
+
+use const AiMediaInspector\PLUGIN_FILE;
+use const AiMediaInspector\VERSION;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The page under Media (`manage_options`): images per Effective status, each
+ * count linked to the Media Library filtered by it, and the Library scan
+ * with its progress, final report and CSV export. As in the single-media
+ * section, every piece of HTML is rendered and escaped here; the script only
+ * swaps it in and moves focus (ADR 0012, ADR 0013). Nothing is scanned until
+ * someone presses "Start scan": there is no scan on activation.
+ */
+final class ScanPage {
+
+	public const SLUG = 'aimi-scan';
+
+	/**
+	 * Script module ID and style handle.
+	 */
+	public const HANDLE = 'aimi-library-scan';
+
+	/**
+	 * `admin-post.php` action and nonce action of the CSV export.
+	 */
+	public const REPORT_ACTION = 'aimi_scan_report';
+
+	/**
+	 * Images read per query while writing the CSV export.
+	 */
+	private const REPORT_PAGE = 200;
+
+	/**
+	 * Hook suffix of the page, once registered.
+	 *
+	 * @var string
+	 */
+	private string $hook = '';
+
+	/**
+	 * Builds the page.
+	 *
+	 * @param LibraryScanner     $scanner    Library scan service.
+	 * @param AnalysisRepository $repository Stored Analyses and Manual choices.
+	 */
+	public function __construct(
+		private readonly LibraryScanner $scanner,
+		private readonly AnalysisRepository $repository,
+	) {}
+
+	/**
+	 * Adds the hooks.
+	 */
+	public function register(): void {
+		add_action( 'admin_menu', array( $this, 'add_page' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
+		add_action( 'admin_post_' . self::REPORT_ACTION, array( $this, 'export' ) );
+	}
+
+	/**
+	 * Adds the page under Media.
+	 */
+	public function add_page(): void {
+		$hook = add_media_page(
+			__( 'AI analysis', 'ai-media-inspector' ),
+			__( 'AI analysis', 'ai-media-inspector' ),
+			'manage_options',
+			self::SLUG,
+			array( $this, 'render' )
+		);
+
+		$this->hook = is_string( $hook ) ? $hook : '';
+	}
+
+	/**
+	 * Loads the script module and style on the page only.
+	 *
+	 * @param string|mixed $hook_suffix Current admin page.
+	 */
+	public function enqueue( $hook_suffix ): void {
+		if ( '' === $this->hook || $this->hook !== $hook_suffix ) {
+			return;
+		}
+
+		wp_enqueue_script_module( self::HANDLE, plugins_url( 'assets/js/library-scan.js', PLUGIN_FILE ), array(), VERSION );
+		wp_enqueue_style( self::HANDLE, plugins_url( 'assets/css/library-scan.css', PLUGIN_FILE ), array(), VERSION );
+	}
+
+	/**
+	 * Prints the page.
+	 */
+	public function render(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$job   = $this->scanner->current();
+		$state = $this->data( $job, '', null );
+
+		$scopes = '';
+		foreach ( ScanScope::cases() as $scope ) {
+			$scopes .= sprintf(
+				'<p><label><input type="radio" name="aimi-scope" value="%s"%s> %s</label></p>',
+				esc_attr( $scope->value ),
+				checked( ScanScope::Pending->value, $scope->value, false ),
+				esc_html( Wording::scan_scope( $scope ) )
+			);
+		}
+
+		$active = true === $job?->is_active();
+		$urls   = array();
+		foreach ( array(
+			'start'  => '',
+			'batch'  => '/batch',
+			'pause'  => '/pause',
+			'resume' => '/resume',
+			'cancel' => '/cancel',
+		) as $action => $path ) {
+			$urls[ $action ] = esc_url_raw( rest_url( ScanController::NAMESPACE . '/scan' . $path ) );
+		}
+		$strings = array(
+			'failed'     => __( 'The request failed. The scan is paused here; press Resume to go on.', 'ai-media-inspector' ),
+			'pausing'    => __( 'Pausing after the current batch…', 'ai-media-inspector' ),
+			'cancelling' => __( 'Cancelling after the current batch…', 'ai-media-inspector' ),
+			'starting'   => __( 'Starting the scan…', 'ai-media-inspector' ),
+		);
+
+		printf(
+			'<div class="wrap aimi-scan" data-aimi-scan data-aimi-urls="%1$s" data-aimi-nonce="%2$s" data-aimi-state="%3$s" data-aimi-strings="%4$s">'
+				. '<h1>%5$s</h1>'
+				. '<h2>%6$s</h2>'
+				. '<div data-aimi-summary>%7$s</div>'
+				. '<h2>%8$s</h2>'
+				. '<p>%9$s</p>'
+				. '<div data-aimi-start-form%10$s>'
+				. '<fieldset><legend class="aimi-scan__legend">%11$s</legend>%12$s</fieldset>'
+				. '<p><button type="button" class="button button-primary" data-aimi-start>%13$s</button></p>'
+				. '</div>'
+				. '<div data-aimi-job>%14$s</div>'
+				. '<p class="aimi-scan__controls">'
+				. '<button type="button" class="button" data-aimi-pause hidden>%15$s</button> '
+				. '<button type="button" class="button button-primary" data-aimi-resume%16$s>%17$s</button> '
+				. '<button type="button" class="button" data-aimi-cancel%16$s>%18$s</button>'
+				. '</p>'
+				. '<p class="aimi-scan__message" role="status" aria-live="polite" aria-atomic="true" data-aimi-message></p>'
+				. '<h2>%19$s</h2>'
+				. '<p>%20$s</p>'
+				. '<p><a class="button" href="%21$s">%22$s</a></p>'
+				. '</div>',
+			esc_attr( (string) wp_json_encode( $urls ) ),
+			esc_attr( wp_create_nonce( 'wp_rest' ) ),
+			esc_attr( (string) wp_json_encode( $state ) ),
+			esc_attr( (string) wp_json_encode( $strings ) ),
+			esc_html__( 'AI analysis', 'ai-media-inspector' ),
+			esc_html__( 'Images by status', 'ai-media-inspector' ),
+			$this->summary(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in summary().
+			esc_html__( 'Library scan', 'ai-media-inspector' ),
+			esc_html__( 'The scan analyses images in small batches while this page is open. You can pause it, close the page and resume it later. A manual choice is never changed by a scan.', 'ai-media-inspector' ),
+			$active ? ' hidden' : '',
+			esc_html__( 'Images to analyse', 'ai-media-inspector' ),
+			$scopes, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+			esc_html__( 'Start scan', 'ai-media-inspector' ),
+			$this->job_html( $job ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in job_html().
+			esc_html__( 'Pause', 'ai-media-inspector' ),
+			$active ? '' : ' hidden',
+			esc_html__( 'Resume', 'ai-media-inspector' ),
+			esc_html__( 'Cancel scan', 'ai-media-inspector' ),
+			esc_html__( 'Report', 'ai-media-inspector' ),
+			esc_html__( 'One row per image with its current status, manual choice and analysis date.', 'ai-media-inspector' ),
+			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . self::REPORT_ACTION ), self::REPORT_ACTION ) ),
+			esc_html__( 'Download the report (CSV)', 'ai-media-inspector' )
+		);
+	}
+
+	/**
+	 * The REST representation of the scan: codes for the script, the HTML
+	 * of the job (and of the counts when no batch is running) and a message
+	 * for the live region.
+	 *
+	 * @param ScanJob|null $job     Current or last job.
+	 * @param string       $message What to announce; the progress line when empty and a job exists.
+	 * @param string|null  $token   Caller's holder token, if any, returned only to its holder.
+	 * @return array<string, mixed>
+	 */
+	public function data( ?ScanJob $job, string $message, ?string $token ): array {
+		$running = ScanState::Running === $job?->state;
+		$data    = array(
+			'state'    => $job?->state->value ?? 'none',
+			'active'   => true === $job?->is_active(),
+			'progress' => $job?->progress() ?? 0,
+			'locked'   => $this->scanner->held_by_other( $token ),
+			'job'      => $job?->to_array(),
+			'html'     => $this->job_html( $job ),
+			'summary'  => $running ? null : $this->summary(),
+			'message'  => '' === $message && null !== $job ? self::progress_line( $job ) : $message,
+		);
+
+		if ( null !== $token ) {
+			$data['token'] = $token;
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Images per Effective status, each linked to the list view filtered by
+	 * it. Counts read the Effective status, as the column and filter do.
+	 */
+	public function summary(): string {
+		$rows = '';
+		foreach ( EffectiveStatus::cases() as $status ) {
+			$query = new WP_Query(
+				array(
+					'post_type'              => 'attachment',
+					'post_status'            => array( 'inherit', 'private' ),
+					'post_mime_type'         => 'image',
+					'fields'                 => 'ids',
+					'posts_per_page'         => 1,
+					'update_post_meta_cache' => false,
+					'update_post_term_cache' => false,
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The same query as the list filter, once per status.
+					'meta_query'             => MediaList::meta_query( $status ),
+				)
+			);
+
+			$url = add_query_arg(
+				array(
+					'mode'            => 'list',
+					'post_mime_type'  => 'image',
+					MediaList::FILTER => $status->value,
+				),
+				admin_url( 'upload.php' )
+			);
+
+			$rows .= sprintf(
+				'<tr><th scope="row"><a href="%s">%s</a></th><td>%s</td></tr>',
+				esc_url( $url ),
+				esc_html( Wording::effective( $status ) ),
+				esc_html( number_format_i18n( $query->found_posts ) )
+			);
+		}
+
+		return sprintf(
+			'<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>',
+			esc_html__( 'Status', 'ai-media-inspector' ),
+			esc_html__( 'Images', 'ai-media-inspector' ),
+			$rows
+		);
+	}
+
+	/**
+	 * The job: state, a progress bar, and the counts, which become the final
+	 * report once the scan is complete or cancelled.
+	 *
+	 * @param ScanJob|null $job Current or last job.
+	 */
+	public function job_html( ?ScanJob $job ): string {
+		if ( null === $job ) {
+			return '<p>' . esc_html__( 'No scan has run yet.', 'ai-media-inspector' ) . '</p>';
+		}
+
+		$final = ! $job->is_active();
+		$rows  = array(
+			__( 'State', 'ai-media-inspector' )    => Wording::scan_state( $job->state ),
+			__( 'Images to analyse', 'ai-media-inspector' ) => Wording::scan_scope( $job->scope ),
+			__( 'Analysed', 'ai-media-inspector' ) => number_format_i18n( $job->analysed ),
+			__( 'Skipped, already up to date', 'ai-media-inspector' ) => number_format_i18n( $job->skipped ),
+			__( 'Could not be processed', 'ai-media-inspector' ) => number_format_i18n( $job->failed ),
+		);
+
+		$fields = '';
+		foreach ( $rows as $label => $value ) {
+			$fields .= '<dt>' . esc_html( $label ) . '</dt><dd>' . esc_html( $value ) . '</dd>';
+		}
+
+		$statuses = '';
+		foreach ( EffectiveStatus::cases() as $status ) {
+			$count = $job->counts[ $status->value ] ?? 0;
+			if ( $count > 0 ) {
+				$statuses .= '<li>' . esc_html( Wording::effective( $status ) ) . ': ' . esc_html( number_format_i18n( $count ) ) . '</li>';
+			}
+		}
+
+		return sprintf(
+			'<h3>%1$s</h3>'
+				. '<p><label for="aimi-scan-progress">%2$s</label> <progress id="aimi-scan-progress" max="100" value="%3$d" data-aimi-progress>%3$d%%</progress></p>'
+				. '<dl class="aimi-scan__fields">%4$s</dl>'
+				. '%5$s',
+			esc_html( $final ? __( 'Final report', 'ai-media-inspector' ) : __( 'Progress', 'ai-media-inspector' ) ),
+			esc_html( self::examined_line( $job ) ),
+			$job->progress(),
+			$fields,
+			'' === $statuses ? '' : '<p>' . esc_html__( 'Analysed images by status:', 'ai-media-inspector' ) . '</p><ul class="aimi-scan__statuses">' . $statuses . '</ul>'
+		);
+	}
+
+	/**
+	 * Streams the CSV export (`admin-post.php`), for `manage_options` with
+	 * the export nonce.
+	 */
+	public function export(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to export the AI analysis report.', 'ai-media-inspector' ), 403 );
+		}
+
+		check_admin_referer( self::REPORT_ACTION );
+
+		nocache_headers();
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="ai-media-inspector-' . gmdate( 'Y-m-d' ) . '.csv"' );
+
+		$out = fopen( 'php://output', 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Streams the download.
+		if ( false !== $out ) {
+			$this->report( $out );
+			fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the stream above.
+		}
+
+		exit;
+	}
+
+	/**
+	 * Writes the CSV report: one row per image, ID ascending, read by ID
+	 * cursor. File names and errors are untrusted text, so every text cell
+	 * goes through CsvLine, which neutralises formulas.
+	 *
+	 * @param resource $out Writable stream.
+	 */
+	public function report( $out ): void {
+		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes to the export stream.
+		fwrite( $out, "\xEF\xBB\xBF" );
+		fwrite(
+			$out,
+			CsvLine::of(
+				array(
+					__( 'ID', 'ai-media-inspector' ),
+					__( 'File', 'ai-media-inspector' ),
+					__( 'Status', 'ai-media-inspector' ),
+					__( 'Status code', 'ai-media-inspector' ),
+					__( 'Manual choice', 'ai-media-inspector' ),
+					__( 'Detected status', 'ai-media-inspector' ),
+					__( 'Analysed at (UTC)', 'ai-media-inspector' ),
+					__( 'Error', 'ai-media-inspector' ),
+				)
+			)
+		);
+
+		$cursor = 0;
+		do {
+			$ids = $this->scanner->ids_after( ScanScope::All, $cursor, self::REPORT_PAGE );
+			foreach ( $ids as $id ) {
+				$cursor   = $id;
+				$analysis = $this->repository->find( $id );
+				$status   = $this->repository->effective_status( $id );
+				$file     = get_post_meta( $id, '_wp_attached_file', true );
+
+				fwrite(
+					$out,
+					CsvLine::of(
+						array(
+							$id,
+							is_string( $file ) ? $file : '',
+							Wording::effective( $status ),
+							$status->value,
+							$this->repository->manual_choice( $id )->choice->value,
+							null === $analysis ? 'not_scanned' : $analysis->result->status->value,
+							$analysis?->analysed_at->format( 'Y-m-d H:i:s' ),
+							$analysis?->result->error,
+						)
+					)
+				);
+			}
+			$found = count( $ids );
+		} while ( self::REPORT_PAGE === $found );
+		// phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+	}
+
+	/**
+	 * "Examined X of Y images (N%)."
+	 *
+	 * @param ScanJob $job Job.
+	 */
+	private static function examined_line( ScanJob $job ): string {
+		return sprintf(
+			/* translators: 1: images examined, 2: images in scope, 3: percentage. */
+			__( 'Examined %1$s of %2$s images (%3$d%%).', 'ai-media-inspector' ),
+			number_format_i18n( $job->examined ),
+			number_format_i18n( max( $job->total, $job->examined ) ),
+			$job->progress()
+		);
+	}
+
+	/**
+	 * The live-region line of a job: its state when it is not running, the
+	 * progress, and the counts.
+	 *
+	 * @param ScanJob $job Job.
+	 */
+	public static function progress_line( ScanJob $job ): string {
+		$state = match ( $job->state ) {
+			ScanState::Running   => '',
+			ScanState::Paused    => __( 'Scan paused.', 'ai-media-inspector' ),
+			ScanState::Cancelled => __( 'Scan cancelled.', 'ai-media-inspector' ),
+			ScanState::Completed => __( 'Scan complete.', 'ai-media-inspector' ),
+		};
+
+		$counts = sprintf(
+			/* translators: 1: images analysed, 2: images skipped as up to date, 3: images that could not be processed. */
+			__( 'Analysed %1$s, up to date %2$s, could not be processed %3$s.', 'ai-media-inspector' ),
+			number_format_i18n( $job->analysed ),
+			number_format_i18n( $job->skipped ),
+			number_format_i18n( $job->failed )
+		);
+
+		return trim( $state . ' ' . self::examined_line( $job ) . ' ' . $counts );
+	}
+}

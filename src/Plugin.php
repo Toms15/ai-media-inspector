@@ -12,9 +12,12 @@ namespace AiMediaInspector;
 use AiMediaInspector\Admin\AnalysisPanel;
 use AiMediaInspector\Admin\MediaFields;
 use AiMediaInspector\Admin\MediaList;
+use AiMediaInspector\Admin\ScanPage;
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Analysis\UploadHooks;
 use AiMediaInspector\Rest\AnalysisController;
+use AiMediaInspector\Rest\ScanController;
+use AiMediaInspector\Scan\LibraryScanner;
 use AiMediaInspector\Storage\AnalysisRepository;
 
 defined( 'ABSPATH' ) || exit;
@@ -59,6 +62,12 @@ final class Plugin {
 
 		( new MediaFields( $panel ) )->register();
 		( new MediaList( $repository ) )->register();
+
+		// No activation hook: a Library scan starts only when someone starts it.
+		$scanner   = LibraryScanner::create( $analyzer, $repository );
+		$scan_page = new ScanPage( $scanner, $repository );
+		$scan_page->register();
+		add_action( 'rest_api_init', array( new ScanController( $scanner, $scan_page ), 'register_routes' ) );
 
 		/**
 		 * Fires once AI Media Inspector has registered its hooks.
