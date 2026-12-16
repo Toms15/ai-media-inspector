@@ -13,6 +13,7 @@ use AiMediaInspector\Admin\ScanPage;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Scan\LibraryScanner;
 use AiMediaInspector\Scan\ScanConflict;
+use DomainException;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -228,14 +229,15 @@ final class ScanController {
 	private function attempt( callable $call, ?string $token, string $message = '' ) {
 		try {
 			$job = $call();
-		} catch ( ScanConflict $conflict ) {
-			$text = match ( $conflict->reason ) {
+		} catch ( ScanConflict | DomainException $conflict ) {
+			$reason = $conflict instanceof ScanConflict ? $conflict->reason : ScanConflict::STATE;
+			$text   = match ( $reason ) {
 				ScanConflict::ACTIVE => __( 'A scan is already in progress. Resume or cancel it first.', 'ai-media-inspector' ),
 				ScanConflict::LOCKED => __( 'The scan is being run from another window or by WP-CLI. Wait for it, or cancel it.', 'ai-media-inspector' ),
 				default              => __( 'The scan is not in a state that allows this. Reload the page.', 'ai-media-inspector' ),
 			};
 
-			return new WP_Error( 'aimi_scan_' . $conflict->reason, $text, array( 'status' => 409 ) + $this->page->data( $this->scanner->current(), $text, null ) );
+			return new WP_Error( 'aimi_scan_' . $reason, $text, array( 'status' => 409 ) + $this->page->data( $this->scanner->current(), $text, null ) );
 		}
 
 		$data = $this->page->data( $job, '', $token );

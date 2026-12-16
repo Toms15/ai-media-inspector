@@ -53,6 +53,12 @@ final class LibraryScanner {
 	public const TIME_BUDGET = 20.0;
 
 	/**
+	 * Attachment statuses the scan and the counts take, as the Media Library
+	 * list shows them. The SQL below spells the same list.
+	 */
+	public const POST_STATUSES = array( 'inherit', 'private' );
+
+	/**
 	 * Builds the scanner.
 	 *
 	 * @param Analyzer           $analyzer   Runs and stores Analyses.
@@ -113,6 +119,7 @@ final class LibraryScanner {
 	 * @param string    $token Holder token.
 	 *
 	 * @throws ScanConflict When a scan is active, or another holder has the lock.
+	 * @throws Throwable When counting or storing the new job fails; the lock is released first.
 	 */
 	public function start( ScanScope $scope, string $token ): ScanJob {
 		if ( true === $this->current()?->is_active() ) {
@@ -123,8 +130,14 @@ final class LibraryScanner {
 			throw ScanConflict::locked();
 		}
 
-		$job = ScanJob::start( self::token(), $scope, $this->count( $scope ), ( $this->clock )() );
-		$this->jobs->save( $job );
+		try {
+			$job = ScanJob::start( self::token(), $scope, $this->count( $scope ), ( $this->clock )() );
+			$this->jobs->save( $job );
+		} catch ( Throwable $error ) {
+			// A start that failed must not keep the next attempt out for LOCK_TTL.
+			$this->lock->release( $token );
+			throw $error;
+		}
 
 		return $job;
 	}
@@ -245,20 +258,39 @@ final class LibraryScanner {
 
 		$found = count( $ids );
 		$done  = $found === $examined && $found < $limit;
-		$fresh = $this->jobs->get();
-		if ( null === $fresh || $fresh->id !== $job->id || ! $fresh->is_active() ) {
-			$this->lock->release( $token );
+		// Save only over the job this batch started from: the same token may
+		// run two batches at once (a reloaded or duplicated tab), and an
+		// expired lock may have changed hands. A batch whose starting point
+		// moved is dropped; the Analyses it stored stay, they are idempotent.
+		for ( $attempt = 0; $attempt < 3; $attempt++ ) {
+			$fresh = $this->jobs->get();
+			if ( null === $fresh || $fresh->id !== $job->id || ! $fresh->is_active() ) {
+				$this->lock->release( $token );
 
-			return $fresh ?? $job;
+				return $fresh ?? $job;
+			}
+
+			if ( $fresh->cursor !== $job->cursor || $this->lock->held_by_other( $token ) ) {
+				return $fresh;
+			}
+
+			try {
+				$next = $fresh->with_batch( $cursor, $examined, $analysed, $skipped, $failed, $counts, $done, ( $this->clock )() );
+			} catch ( DomainException ) {
+				return $fresh;
+			}
+
+			// A pause or another write in between: read again and retry.
+			if ( $this->jobs->replace( $fresh, $next ) ) {
+				if ( ScanState::Running !== $next->state ) {
+					$this->lock->release( $token );
+				}
+
+				return $next;
+			}
 		}
 
-		$next = $fresh->with_batch( $cursor, $examined, $analysed, $skipped, $failed, $counts, $done, ( $this->clock )() );
-		$this->jobs->save( $next );
-		if ( ScanState::Running !== $next->state ) {
-			$this->lock->release( $token );
-		}
-
-		return $next;
+		return $this->jobs->get() ?? $job;
 	}
 
 	/**
@@ -274,7 +306,7 @@ final class LibraryScanner {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A count over posts and post meta; nothing to cache between batches.
 		return (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status NOT IN ('trash', 'auto-draft') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) )",
+				"SELECT COUNT(*) FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) )",
 				$mime,
 				$errors_only,
 				$key,
@@ -299,7 +331,7 @@ final class LibraryScanner {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Keyset paging by ID; each page is read once.
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status NOT IN ('trash', 'auto-draft') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND p.ID > %d ORDER BY p.ID ASC LIMIT %d",
+				"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND p.ID > %d ORDER BY p.ID ASC LIMIT %d",
 				$mime,
 				$errors_only,
 				$key,
@@ -336,7 +368,7 @@ final class LibraryScanner {
 	}
 
 	/**
-	 * Query values of image attachments (not trashed) in $scope: the MIME
+	 * Query values of image attachments (inherit or private) in $scope: the MIME
 	 * pattern, whether only `error` Analyses count, and that meta key and value.
 	 *
 	 * @param ScanScope $scope Scope.

@@ -7,6 +7,7 @@ namespace AiMediaInspector\Tests\Integration;
 use AiMediaInspector\Admin\ScanPage;
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\ScanJob;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\ScanState;
 use AiMediaInspector\Domain\Status;
@@ -183,6 +184,53 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$this->assertSame( ScanState::Cancelled, $cancelled->state );
 		$this->assertFalse( $scanner->held_by_other( null ), 'Cancelling clears the lock.' );
 		$this->assertConflict( ScanConflict::STATE, fn() => $scanner->resume( 'tab-b' ) );
+	}
+
+	public function test_two_batches_with_the_same_token_count_each_image_once(): void {
+		$ids = array( $this->upload( 'one.jpg' ), $this->upload( 'two.jpg' ), $this->upload( 'three.jpg' ) );
+		$this->scanner()->start( ScanScope::All, 'tab' );
+
+		// While the first batch analyses its image, a second request with the
+		// same token (a reloaded or duplicated tab) runs from the same cursor
+		// and saves first, further on.
+		$nested = null;
+		$race   = function ( $file ) use ( &$nested ) {
+			if ( null === $nested ) {
+				$nested = false;
+				$nested = $this->scanner()->run_batch( 'tab', 2 );
+			}
+			return $file;
+		};
+		add_filter( 'get_attached_file', $race );
+		$outer = $this->scanner()->run_batch( 'tab', 1 );
+		remove_filter( 'get_attached_file', $race );
+
+		$this->assertInstanceOf( ScanJob::class, $nested );
+		$this->assertSame( array( 2, $ids[1] ), array( $nested->examined, $nested->cursor ) );
+		$this->assertSame( array( 2, 2, $ids[1] ), array( $outer->examined, $outer->analysed, $outer->cursor ), 'The batch whose starting point moved is dropped, without an exception.' );
+
+		$job = $this->scanner()->run_batch( 'tab' );
+		$this->assertSame( ScanState::Completed, $job->state );
+		$this->assertSame( array( 3, 3, $ids[2] ), array( $job->examined, $job->analysed, $job->cursor ), 'Each image counted once.' );
+	}
+
+	public function test_a_start_that_fails_releases_the_lock(): void {
+		$this->upload( 'one.jpg' );
+		$fail = static function (): void {
+			throw new RuntimeException( 'Database gone.' );
+		};
+		add_action( 'add_option_' . ScanJobStore::OPTION, $fail );
+
+		try {
+			$this->scanner()->start( ScanScope::All, 'tab-a' );
+			$this->fail( 'The start should have failed.' );
+		} catch ( RuntimeException $error ) {
+			$this->assertSame( 'Database gone.', $error->getMessage() );
+		} finally {
+			remove_action( 'add_option_' . ScanJobStore::OPTION, $fail );
+		}
+
+		$this->assertFalse( $this->scanner()->held_by_other( 'tab-b' ), 'The next attempt is not kept out.' );
 	}
 
 	public function test_one_bad_file_never_stops_the_scan(): void {
