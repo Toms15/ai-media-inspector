@@ -36,10 +36,29 @@ export async function send( section, url, body = {} ) {
 }
 
 /**
- * Shows new data in the section, keeping the technical details open if they were.
+ * Makes "Save choice" available only while the select differs from the
+ * stored Manual choice. `aria-disabled`, not `disabled`, so focus stays on it.
+ *
+ * @param {HTMLElement} section Section element.
+ */
+export function syncSave( section ) {
+	const select = section.querySelector( '[data-aimi-choice]' );
+	const save = section.querySelector( '[data-aimi-save]' );
+	if ( select.value === select.dataset.aimiSaved ) {
+		save.setAttribute( 'aria-disabled', 'true' );
+	} else {
+		save.removeAttribute( 'aria-disabled' );
+	}
+}
+
+/**
+ * Shows new data in the section, keeping the technical details open if they
+ * were. A choice made but not saved survives the update: only "Save choice"
+ * records a Manual choice.
  *
  * @param {HTMLElement} section Section element.
  * @param {Object}      data    Section data from the REST API.
+ * @return {boolean} Whether an unsaved choice is still pending.
  */
 export function update( section, data ) {
 	const summary = section.querySelector( '[data-aimi-summary]' );
@@ -51,8 +70,11 @@ export function update( section, data ) {
 	}
 
 	const select = section.querySelector( '[data-aimi-choice]' );
-	select.value = data.manual_choice.choice;
+	const pending = select.value !== select.dataset.aimiSaved ? select.value : null;
 	select.dataset.aimiSaved = data.manual_choice.choice;
+	select.value = pending ?? data.manual_choice.choice;
+
+	return select.value !== select.dataset.aimiSaved;
 }
 
 /**
@@ -76,13 +98,15 @@ export async function run( section, url, body ) {
 
 	try {
 		const data = await send( section, url, body );
-		update( section, data );
-		message.textContent = data.message;
+		const pending = update( section, data );
+		const unsaved = section.querySelector( '[data-aimi-choice]' ).dataset.aimiUnsaved;
+		message.textContent = pending ? `${ data.message } ${ unsaved }`.trim() : data.message;
 	} catch ( error ) {
 		message.textContent = error.message || section.dataset.aimiFailed;
 	} finally {
 		section.removeAttribute( 'aria-busy' );
 		buttons.forEach( ( button ) => button.removeAttribute( 'aria-disabled' ) );
+		syncSave( section );
 	}
 }
 
@@ -100,6 +124,9 @@ export function init( doc = document ) {
 		}
 
 		event.preventDefault();
+		if ( 'true' === button.getAttribute( 'aria-disabled' ) ) {
+			return;
+		}
 		if ( button.hasAttribute( 'data-aimi-rescan' ) ) {
 			run( section, section.dataset.aimiRescanUrl );
 		} else {
@@ -111,7 +138,7 @@ export function init( doc = document ) {
 	// The media modal saves its compat fields on any change and re-renders
 	// them; the choice is saved only with its button, so stop it here. A
 	// changed choice is announced as unsaved: the edit screen's "Update"
-	// does not save it.
+	// does not save it, and "Save choice" is available only then.
 	doc.addEventListener(
 		'change',
 		( event ) => {
@@ -125,6 +152,7 @@ export function init( doc = document ) {
 			if ( select ) {
 				section.querySelector( '[data-aimi-message]' ).textContent =
 					select.value === select.dataset.aimiSaved ? '' : select.dataset.aimiUnsaved;
+				syncSave( section );
 			}
 		},
 		true

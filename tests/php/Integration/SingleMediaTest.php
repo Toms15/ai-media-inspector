@@ -12,6 +12,7 @@ use AiMediaInspector\Domain\Confidence;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\EffectiveStatus;
+use AiMediaInspector\Domain\FileFingerprint;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
@@ -207,6 +208,10 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 		$this->assertSame( array( $final ), $this->filtered( EffectiveStatus::NoMarker, array( $final, $provisional ) ) );
 		$this->assertSame( array( $provisional ), $this->filtered( EffectiveStatus::Provisional, array( $final, $provisional ) ) );
+
+		$marker = $this->attachment();
+		$this->store( $marker, self::result( Status::Generated ), true );
+		$this->assertStringContainsString( '<dd><strong class="aimi-analysis__status">Generated with AI</strong> (provisional: only a processed version of the upload was analysed)</dd>', ( new AnalysisPanel( $this->repository ) )->summary( $marker ), 'A provisional Marker keeps its status and says it is provisional in the summary.' );
 	}
 
 	public function test_remote_reference_and_unreadable_c2pa_are_never_shown_as_absent_or_read(): void {
@@ -231,18 +236,50 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 	public function test_summary_shows_signal_type_confidence_and_escapes_metadata(): void {
 		$id     = $this->attachment();
-		$signal = new Signal( SignalKind::DigitalSourceType, 'trainedAlgorithmicMedia', Container::Xmp, Confidence::High );
+		$signal = new Signal( SignalKind::DigitalSourceType, 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia', Container::Xmp, Confidence::High );
 		$tool   = new Signal( SignalKind::KnownGenerator, '<img src=x onerror=alert(1)>', Container::Exif, Confidence::Low );
-		$this->store( $id, new DetectionResult( Status::Generated, array( $signal, $tool ), '<script>alert(1)</script>', new DateTimeImmutable( '2026-01-02T03:04:05+00:00' ), C2paPresence::None, SignatureState::Unsigned, '0.1.0' ) );
+		$hash   = str_repeat( 'a', 8 ) . str_repeat( 'b', 48 ) . str_repeat( 'c', 8 );
+		$result = new DetectionResult( Status::Generated, array( $signal, $tool ), '<script>alert(1)</script>', new DateTimeImmutable( '2026-01-02T03:04:05+00:00' ), C2paPresence::None, SignatureState::Unsigned, '0.1.0' );
+		$this->repository->save( $id, new Analysis( $result, '2026/12/photo.jpg', new FileFingerprint( 2048, 1, $hash ), new DateTimeImmutable() ) );
 
 		$html = ( new AnalysisPanel( $this->repository ) )->summary( $id );
 
 		$this->assertStringContainsString( '<dt>Signal type</dt><dd>Digital Source Type</dd>', $html );
 		$this->assertStringContainsString( '<dt>Confidence</dt><dd>High</dd>', $html );
+		$this->assertStringContainsString( '<dt>Tool</dt><dd>&lt;script&gt;alert(1)&lt;/script&gt;</dd>', $html );
+		$this->assertStringContainsString( '<dt>Creation date</dt>', $html );
 		$this->assertStringContainsString( '<dt>C2PA</dt><dd>None found</dd>', $html );
 		$this->assertStringNotContainsString( '<script>', $html );
 		$this->assertStringNotContainsString( '<img', $html );
-		$this->assertStringContainsString( '&lt;script&gt;', $html );
+
+		// Signals are a list: type, then "container · confidence · scope", then the value on its own line.
+		$this->assertStringNotContainsString( '<table', $html );
+		$this->assertStringContainsString( '<ul class="aimi-analysis__signals"><li><strong class="aimi-analysis__signal-type">Digital Source Type</strong><span class="aimi-analysis__signal-meta">XMP · High · This file</span><code class="aimi-analysis__signal-value">http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</code></li>', $html );
+		$this->assertStringContainsString( '<span class="aimi-analysis__signal-meta">EXIF · Low · This file</span><code class="aimi-analysis__signal-value">&lt;img src=x onerror=alert(1)&gt;</code>', $html );
+
+		// The file name once, as the path in the technical details; the hash shortened on screen but whole in the text.
+		$this->assertSame( 1, substr_count( $html, 'photo.jpg' ) );
+		$this->assertStringContainsString( 'Analysed file: 2026/12/photo.jpg', $html );
+		$this->assertStringContainsString( 'SHA-256: <code class="aimi-analysis__hash" title="' . $hash . '">aaaaaaaa<span class="aimi-analysis__hash-middle">' . str_repeat( 'b', 48 ) . '</span>cccccccc</code>', $html );
+		$this->assertStringNotContainsString( '<a ', $html, 'The hash is never a link.' );
+	}
+
+	public function test_summary_shows_only_rows_with_something_to_say(): void {
+		$id = $this->attachment();
+		$this->store( $id, self::result( Status::Generated ) );
+		$panel = new AnalysisPanel( $this->repository );
+
+		$html = $panel->summary( $id );
+		$this->assertStringContainsString( '<dt>Status</dt><dd><strong class="aimi-analysis__status">Generated with AI</strong></dd>', $html );
+		foreach ( array( 'Detected status', 'Tool', 'Creation date', 'Signal type', 'Confidence', '—' ) as $absent ) {
+			$this->assertStringNotContainsString( $absent, $html, $absent );
+		}
+
+		$this->repository->save_manual_choice( $id, ManualChoice::Generated, 1 );
+		$this->assertStringNotContainsString( 'Detected status', $panel->summary( $id ), 'A Manual choice that agrees changes nothing to show.' );
+
+		$this->repository->save_manual_choice( $id, ManualChoice::NotAi, 1 );
+		$this->assertStringContainsString( '<dt>Detected status</dt><dd>Generated with AI</dd>', $panel->summary( $id ) );
 	}
 
 	public function test_the_section_is_a_field_of_images_for_users_who_can_edit_them(): void {
@@ -259,6 +296,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-aimi-analysis', $html );
 		$this->assertStringContainsString( 'aria-live="polite"', $html );
 		$this->assertStringNotContainsString( ' name=', $html, 'No input the modal or the edit form would submit.' );
+		$this->assertStringContainsString( '<button type="button" class="button" data-aimi-save aria-disabled="true">', $html, 'The select shows the stored choice: nothing to save yet.' );
 		$this->assertSame( '', $this->section( $pdf ) );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );

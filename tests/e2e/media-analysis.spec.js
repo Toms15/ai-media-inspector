@@ -31,8 +31,9 @@ test.afterEach( async ( { request } ) => {
 	await request.delete( `/?rest_route=/wp/v2/media/${ id }&force=true`, { headers: { 'X-WP-Nonce': nonce } } );
 } );
 
-// One flow in the media modal, by keyboard only: analyse again, then declare.
-test( 'media modal: analyse again and set the manual choice by keyboard', async ( { page } ) => {
+// One flow in the media modal, by keyboard: pick a choice, analyse again
+// without saving it, save it, then change it back and forth.
+test( 'media modal: analyse again and set the manual choice by keyboard', async ( { page, request } ) => {
 	await page.goto( '/wp-admin/upload.php?mode=grid' );
 	await page.locator( `.attachment[data-id="${ id }"]` ).focus();
 	await page.keyboard.press( 'Enter' );
@@ -40,30 +41,43 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 	const section = page.locator( '.media-modal [data-aimi-analysis]' );
 	const message = section.getByRole( 'status' );
 	const summary = section.locator( '[data-aimi-summary]' );
+	const choice = section.getByLabel( 'Manual choice' );
+	const save = section.getByRole( 'button', { name: 'Save choice' } );
+	const rescan = section.getByRole( 'button', { name: 'Analyse again' } );
 	await expect( summary ).toContainText( 'No marker found' );
 	await expect( summary ).toContainText( 'declare it with the manual choice' );
+	await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
 
-	const rescan = section.getByRole( 'button', { name: 'Analyse again' } );
-	await rescan.focus();
-	await page.keyboard.press( 'Enter' );
-	await expect( message ).toHaveText( 'Analysis updated. Status: No marker found.' );
-	await expect( rescan ).toBeFocused();
-
-	await page.keyboard.press( 'Shift+Tab' );
-	await page.keyboard.press( 'Shift+Tab' );
-	const choice = section.getByLabel( 'Manual choice' );
-	await expect( choice ).toBeFocused();
+	await choice.focus();
 	await page.keyboard.type( 'G' );
 	await expect( choice ).toHaveValue( 'generated' );
 	await expect( message ).toHaveText( 'Not saved yet: press Save choice.' );
+	await expect( save ).not.toHaveAttribute( 'aria-disabled' );
 
+	// Analysing again keeps the unsaved choice and records nothing.
 	await page.keyboard.press( 'Tab' );
-	const save = section.getByRole( 'button', { name: 'Save choice' } );
+	await page.keyboard.press( 'Tab' );
+	await expect( rescan ).toBeFocused();
+	await page.keyboard.press( 'Enter' );
+	await expect( message ).toHaveText( 'Analysis updated. Status: No marker found. Not saved yet: press Save choice.' );
+	await expect( rescan ).toBeFocused();
+	await expect( choice ).toHaveValue( 'generated' );
+	await expect( save ).not.toHaveAttribute( 'aria-disabled' );
+	const stored = await request.get( `/?rest_route=/aimi/v1/attachments/${ id }/analysis`, { headers: { 'X-WP-Nonce': nonce } } );
+	expect( ( await stored.json() ).manual_choice.choice ).toBe( 'auto' );
+
+	await page.keyboard.press( 'Shift+Tab' );
 	await expect( save ).toBeFocused();
 	await page.keyboard.press( 'Space' );
-
 	await expect( message ).toHaveText( 'Manual choice saved. Status: Generated with AI.' );
 	await expect( summary.locator( 'dd' ).first() ).toContainText( 'Generated with AI (manual choice by' );
 	await expect( summary ).not.toContainText( 'declare it with the manual choice' );
 	await expect( save ).toBeFocused();
+	await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
+
+	// Available while the select differs from the stored choice, not when it is back to it.
+	await choice.selectOption( 'auto' );
+	await expect( save ).not.toHaveAttribute( 'aria-disabled' );
+	await choice.selectOption( 'generated' );
+	await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
 } );

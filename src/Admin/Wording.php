@@ -16,6 +16,7 @@ use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\Scope;
+use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
@@ -124,6 +125,22 @@ final class Wording {
 			Scope::ComponentOf => __( 'Ingredient: placed into the file', 'ai-media-inspector' ),
 			Scope::Ingredient  => __( 'Ingredient: relationship unknown', 'ai-media-inspector' ),
 		};
+	}
+
+	/**
+	 * The meta line of a Signal in the technical details: container,
+	 * confidence and scope.
+	 *
+	 * @param Signal $signal Signal.
+	 */
+	public static function signal_meta( Signal $signal ): string {
+		return sprintf(
+			/* translators: 1: container (XMP, EXIF…), 2: confidence, 3: scope (this file or an ingredient). */
+			__( '%1$s · %2$s · %3$s', 'ai-media-inspector' ),
+			self::container( $signal->container ),
+			self::confidence( $signal->confidence ),
+			self::scope( $signal->scope )
+		);
 	}
 
 	/**

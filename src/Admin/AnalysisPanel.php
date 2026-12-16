@@ -39,7 +39,8 @@ final class AnalysisPanel {
 
 	/**
 	 * The whole section: read-only summary, manual choice, "Analyse again"
-	 * and a live region for the results of both actions.
+	 * and a live region for the results of both actions. "Save choice" starts
+	 * unavailable (`aria-disabled`): the select shows the stored choice.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
@@ -64,7 +65,7 @@ final class AnalysisPanel {
 				. '<div class="aimi-analysis__actions">'
 				. '<label for="%7$s">%8$s</label> '
 				. '<select id="%7$s" data-aimi-choice data-aimi-saved="%12$s" data-aimi-unsaved="%13$s">%9$s</select> '
-				. '<button type="button" class="button" data-aimi-save>%10$s</button> '
+				. '<button type="button" class="button" data-aimi-save aria-disabled="true">%10$s</button> '
 				. '<button type="button" class="button" data-aimi-rescan>%11$s</button>'
 				. '</div>'
 				. '<p class="aimi-analysis__message" role="status" aria-live="polite" data-aimi-message></p>'
@@ -132,31 +133,46 @@ final class AnalysisPanel {
 			$status_text .= ' ' . esc_html( self::declared( $record ) );
 		}
 
-		$rows = array( __( 'Status', 'ai-media-inspector' ) => '<strong>' . $status_text . '</strong>' );
+		$rows = array( __( 'Status', 'ai-media-inspector' ) => '<strong class="aimi-analysis__status">' . $status_text . '</strong>' );
 
 		if ( null === $analysis ) {
 			return self::fields( $rows ) . '<p>' . esc_html__( 'This file has not been analysed yet.', 'ai-media-inspector' ) . '</p>';
 		}
 
-		$result   = $analysis->result;
-		$detected = esc_html( Wording::detected( $result->status ) );
-		if ( $analysis->is_provisional() ) {
-			$detected .= ' ' . esc_html__( '(provisional: only a processed version of the upload was analysed)', 'ai-media-inspector' );
+		$result = $analysis->result;
+
+		// A Marker found in a processed copy keeps its status, but the summary still says the Analysis is provisional (ADR 0012).
+		if ( ManualChoice::Auto === $record->choice && $analysis->is_provisional() && Status::NoMarker !== $result->status ) {
+			$rows[ __( 'Status', 'ai-media-inspector' ) ] .= ' ' . esc_html__( '(provisional: only a processed version of the upload was analysed)', 'ai-media-inspector' );
+		}
+
+		// Only a Manual choice can make the Effective status differ from the Detected status worth showing.
+		if ( ManualChoice::Auto !== $record->choice && $status->value !== $result->status->value ) {
+			$detected = esc_html( Wording::detected( $result->status ) );
+			if ( $analysis->is_provisional() ) {
+				$detected .= ' ' . esc_html__( '(provisional: only a processed version of the upload was analysed)', 'ai-media-inspector' );
+			}
+			$rows[ __( 'Detected status', 'ai-media-inspector' ) ] = $detected;
 		}
 
 		// The deciding Signal and its confidence, when the stored Signals still give the stored status.
 		$verdict = StatusDerivation::derive( $result->signals, $result->signature_state );
 		$decided = $verdict->status === $result->status ? $verdict : null;
-
-		$rows[ __( 'Detected status', 'ai-media-inspector' ) ] = $detected;
-		$rows[ __( 'Signal type', 'ai-media-inspector' ) ]     = null === $decided?->signal ? '—' : esc_html( Wording::kind( $decided->signal->kind ) );
-		$rows[ __( 'Confidence', 'ai-media-inspector' ) ]      = null === $decided?->confidence ? '—' : esc_html( Wording::confidence( $decided->confidence ) );
-		$rows[ __( 'Tool', 'ai-media-inspector' ) ]            = esc_html( $result->tool ?? '—' );
-		$rows[ __( 'Creation date', 'ai-media-inspector' ) ]   = null === $result->creation_date ? '—' : esc_html( self::date( $result->creation_date ) );
-		$rows[ __( 'C2PA', 'ai-media-inspector' ) ]            = esc_html( Wording::c2pa( $result ) );
-		$rows[ __( 'Signature', 'ai-media-inspector' ) ]       = esc_html( Wording::signature( $result->signature_state ) );
-		$rows[ __( 'Analysed file', 'ai-media-inspector' ) ]   = esc_html( null === $analysis->file ? '—' : wp_basename( $analysis->file ) );
-		$rows[ __( 'Analysed on', 'ai-media-inspector' ) ]     = esc_html( self::date( $analysis->analysed_at ) );
+		if ( null !== $decided?->signal ) {
+			$rows[ __( 'Signal type', 'ai-media-inspector' ) ] = esc_html( Wording::kind( $decided->signal->kind ) );
+		}
+		if ( null !== $decided?->confidence ) {
+			$rows[ __( 'Confidence', 'ai-media-inspector' ) ] = esc_html( Wording::confidence( $decided->confidence ) );
+		}
+		if ( null !== $result->tool && '' !== $result->tool ) {
+			$rows[ __( 'Tool', 'ai-media-inspector' ) ] = esc_html( $result->tool );
+		}
+		if ( null !== $result->creation_date ) {
+			$rows[ __( 'Creation date', 'ai-media-inspector' ) ] = esc_html( self::date( $result->creation_date ) );
+		}
+		$rows[ __( 'C2PA', 'ai-media-inspector' ) ]        = esc_html( Wording::c2pa( $result ) );
+		$rows[ __( 'Signature', 'ai-media-inspector' ) ]   = esc_html( Wording::signature( $result->signature_state ) );
+		$rows[ __( 'Analysed on', 'ai-media-inspector' ) ] = esc_html( self::date( $analysis->analysed_at ) );
 		if ( null !== $result->error ) {
 			$rows[ __( 'Error', 'ai-media-inspector' ) ] = esc_html( $result->error );
 		}
@@ -189,7 +205,8 @@ final class AnalysisPanel {
 	}
 
 	/**
-	 * The technical details: every Signal, C2PA, detector version and file.
+	 * The technical details: every Signal, C2PA, detector version and the
+	 * analysed file, the only place its name appears.
 	 *
 	 * @param Analysis $analysis Stored Analysis.
 	 */
@@ -199,25 +216,17 @@ final class AnalysisPanel {
 		if ( array() === $result->signals ) {
 			$signals = '<p>' . esc_html__( 'No signals found.', 'ai-media-inspector' ) . '</p>';
 		} else {
-			$signals = sprintf(
-				'<table class="aimi-analysis__signals"><thead><tr><th scope="col">%s</th><th scope="col">%s</th><th scope="col">%s</th><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>',
-				esc_html__( 'Type', 'ai-media-inspector' ),
-				esc_html__( 'Value', 'ai-media-inspector' ),
-				esc_html__( 'Container', 'ai-media-inspector' ),
-				esc_html__( 'Confidence', 'ai-media-inspector' ),
-				esc_html__( 'Scope', 'ai-media-inspector' )
-			);
+			// One item per Signal: the value gets a line of its own, so it wraps inside a narrow column.
+			$signals = '<ul class="aimi-analysis__signals">';
 			foreach ( $result->signals as $signal ) {
 				$signals .= sprintf(
-					'<tr><td>%s</td><td><code>%s</code></td><td>%s</td><td>%s</td><td>%s</td></tr>',
+					'<li><strong class="aimi-analysis__signal-type">%s</strong><span class="aimi-analysis__signal-meta">%s</span><code class="aimi-analysis__signal-value">%s</code></li>',
 					esc_html( Wording::kind( $signal->kind ) ),
-					esc_html( $signal->value ),
-					esc_html( Wording::container( $signal->container ) ),
-					esc_html( Wording::confidence( $signal->confidence ) ),
-					esc_html( Wording::scope( $signal->scope ) )
+					esc_html( Wording::signal_meta( $signal ) ),
+					esc_html( $signal->value )
 				);
 			}
-			$signals .= '</tbody></table>';
+			$signals .= '</ul>';
 		}
 
 		$lines = array();
@@ -247,10 +256,10 @@ final class AnalysisPanel {
 		}
 
 		if ( null !== $analysis->fingerprint ) {
-			/* translators: %s: SHA-256 hash of the analysed file. */
-			$lines[] = esc_html( sprintf( __( 'SHA-256: %s', 'ai-media-inspector' ), $analysis->fingerprint->hash ) );
 			/* translators: %s: size of the analysed file, formatted. */
 			$lines[] = esc_html( sprintf( __( 'Size: %s', 'ai-media-inspector' ), size_format( $analysis->fingerprint->size ) ) );
+			/* translators: %s: SHA-256 hash of the analysed file, shortened on screen. */
+			$lines[] = sprintf( esc_html__( 'SHA-256: %s', 'ai-media-inspector' ), self::hash( $analysis->fingerprint->hash ) );
 		}
 
 		return sprintf(
@@ -258,6 +267,27 @@ final class AnalysisPanel {
 			esc_html__( 'Technical details', 'ai-media-inspector' ),
 			$signals,
 			implode( '</li><li>', $lines )
+		);
+	}
+
+	/**
+	 * A hash shortened on screen to its first and last 8 characters. The whole
+	 * value stays in the text, so selecting or copying the code takes all of
+	 * it; the middle is only hidden by the stylesheet, and the title shows it.
+	 *
+	 * @param string $hash Hash.
+	 */
+	private static function hash( string $hash ): string {
+		if ( strlen( $hash ) <= 20 ) {
+			return '<code class="aimi-analysis__hash">' . esc_html( $hash ) . '</code>';
+		}
+
+		return sprintf(
+			'<code class="aimi-analysis__hash" title="%1$s">%2$s<span class="aimi-analysis__hash-middle">%3$s</span>%4$s</code>',
+			esc_attr( $hash ),
+			esc_html( substr( $hash, 0, 8 ) ),
+			esc_html( substr( $hash, 8, -8 ) ),
+			esc_html( substr( $hash, -8 ) )
 		);
 	}
 
