@@ -269,8 +269,18 @@ final class LibraryScanner {
 	public function count( ScanScope $scope ): int {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The WHERE clause is built by where() with prepare().
-		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->posts} p WHERE " . $this->where( $scope, 0 ) );
+		[ $mime, $errors_only, $key, $value ] = self::filters( $scope );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A count over posts and post meta; nothing to cache between batches.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(*) FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status NOT IN ('trash', 'auto-draft') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) )",
+				$mime,
+				$errors_only,
+				$key,
+				$value
+			)
+		);
 	}
 
 	/**
@@ -284,8 +294,20 @@ final class LibraryScanner {
 	public function ids_after( ScanScope $scope, int $cursor, int $limit ): array {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- The WHERE clause is built by where() with prepare().
-		$ids = $wpdb->get_col( "SELECT p.ID FROM {$wpdb->posts} p WHERE " . $this->where( $scope, $cursor ) . $wpdb->prepare( ' ORDER BY p.ID ASC LIMIT %d', max( 1, $limit ) ) );
+		[ $mime, $errors_only, $key, $value ] = self::filters( $scope );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Keyset paging by ID; each page is read once.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status NOT IN ('trash', 'auto-draft') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND p.ID > %d ORDER BY p.ID ASC LIMIT %d",
+				$mime,
+				$errors_only,
+				$key,
+				$value,
+				max( 0, $cursor ),
+				max( 1, $limit )
+			)
+		);
 
 		return array_values( array_map( 'intval', $ids ) );
 	}
@@ -314,29 +336,20 @@ final class LibraryScanner {
 	}
 
 	/**
-	 * The WHERE clause of image attachments in $scope with an ID above
-	 * $cursor. Trashed images are left out.
+	 * Query values of image attachments (not trashed) in $scope: the MIME
+	 * pattern, whether only `error` Analyses count, and that meta key and value.
 	 *
-	 * @param ScanScope $scope  Scope.
-	 * @param int       $cursor Last ID already examined.
+	 * @param ScanScope $scope Scope.
+	 * @return array{string, int, string, string}
 	 */
-	private function where( ScanScope $scope, int $cursor ): string {
+	private static function filters( ScanScope $scope ): array {
 		global $wpdb;
 
-		$where = $wpdb->prepare(
-			"p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status NOT IN ('trash', 'auto-draft') AND p.ID > %d",
+		return array(
 			$wpdb->esc_like( 'image/' ) . '%',
-			max( 0, $cursor )
+			ScanScope::Errors === $scope ? 1 : 0,
+			AnalysisCodec::STATUS,
+			Status::Error->value,
 		);
-
-		if ( ScanScope::Errors === $scope ) {
-			$where .= $wpdb->prepare(
-				" AND EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s)",
-				AnalysisCodec::STATUS,
-				Status::Error->value
-			);
-		}
-
-		return $where;
 	}
 }
