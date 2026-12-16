@@ -1,0 +1,23 @@
+{
+    "file": "exif-chunk-generator.png",
+    "description": "A known generator in a PNG eXIf chunk.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Stable Diffusion",
+            "container": "exif",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Stable Diffusion",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

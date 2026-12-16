@@ -1,0 +1,23 @@
+{
+    "file": "xmp-item-in-idat.heic",
+    "description": "XMP item stored in the meta box idat (iloc version 1).",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

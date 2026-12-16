@@ -1,0 +1,30 @@
+{
+    "file": "iptc-split-over-two-app13.jpg",
+    "description": "Image resources split over two APP13 segments, beside an XMP Digital Source Type.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "known_generator",
+            "value": "Midjourney",
+            "container": "iptc",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Midjourney",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

@@ -16,7 +16,7 @@ Put each test at the cheapest seam that can see the behaviour:
 
 - **No meta-tests.** Don't test the tooling, the workflows, the readme, the lockfile or the build with PHPUnit or Playwright. A broken build fails Plugin Check, and a broken workflow fails CI.
 - **Variations go down, not up.** Edge cases (corrupt lengths, encodings, permissions per role) belong in `unit` or `integration`, never in a new browser test.
-- **Fixtures are generated in code** (`tests/php/Fixtures`), a few hundred bytes each. No binary images are committed.
+- **Fixtures are generated in code** (`tests/php/Fixtures`), a few hundred bytes each. The only binary images committed are the shared fixture corpus (`tests/corpus`, ADR 0014), written by `composer corpus` from those builders: a detector case belongs there, checked by the one `CorpusTest`, not in a new PHPUnit case. Any change to the detection rules changes the corpus and bumps its Rules version.
 - **No sleeps or retries** to make a test pass. Playwright runs with `retries: 0`.
 - A new CI job, matrix entry or Playwright spec file needs a reason in the PR description.
 

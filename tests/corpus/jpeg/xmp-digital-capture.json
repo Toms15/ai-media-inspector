@@ -1,0 +1,23 @@
+{
+    "file": "xmp-digital-capture.jpg",
+    "description": "A Digital Source Type that is not a Marker is kept as a Signal and gives no_marker.",
+    "status": "no_marker",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

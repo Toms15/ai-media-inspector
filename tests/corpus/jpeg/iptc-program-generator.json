@@ -1,0 +1,23 @@
+{
+    "file": "iptc-program-generator.jpg",
+    "description": "A known generator in IPTC Originating Program alone gives review.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "DALL-E 3",
+            "container": "iptc",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "DALL-E 3",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

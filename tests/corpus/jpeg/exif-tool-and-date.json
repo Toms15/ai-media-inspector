@@ -1,0 +1,15 @@
+{
+    "file": "exif-tool-and-date.jpg",
+    "description": "Tool and creation date are read without inventing a Signal.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": "GIMP 2.10",
+    "creation_date": "2026-11-30T09:15:00+00:00",
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

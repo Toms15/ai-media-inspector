@@ -1,0 +1,15 @@
+{
+    "file": "c2pa-brotli-alone.webp",
+    "description": "A Brotli-compressed manifest: present, unreadable, changes nothing.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "error": null
+}

@@ -1,0 +1,15 @@
+{
+    "file": "c2pa-cabx-bad-crc.png",
+    "description": "A caBX chunk with a bad CRC: present, unreadable, no error.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "error": null
+}

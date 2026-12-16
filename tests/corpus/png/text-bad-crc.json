@@ -1,0 +1,15 @@
+{
+    "file": "text-bad-crc.png",
+    "description": "A text chunk with a bad CRC is skipped.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

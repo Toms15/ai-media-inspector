@@ -1,0 +1,15 @@
+{
+    "file": "xmp-external-entity.jpg",
+    "description": "XMP with a DTD and an external entity is never resolved.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": "failed"
+}

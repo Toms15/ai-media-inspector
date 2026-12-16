@@ -1,0 +1,15 @@
+{
+    "file": "c2pa-two-stores.png",
+    "description": "Two manifest stores: none counts.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "error": "failed"
+}

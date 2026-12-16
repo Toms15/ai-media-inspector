@@ -1,0 +1,15 @@
+{
+    "file": "c2pa-store-over-cap.jpg",
+    "description": "A store declaring more bytes than the cap.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "error": "failed"
+}

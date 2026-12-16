@@ -1,0 +1,15 @@
+{
+    "file": "remote-reference.png",
+    "description": "A Remote manifest reference in iTXt XMP.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": "Adobe Photoshop 26.0",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "remote_reference",
+        "readable": true,
+        "remote_manifest_uri": "https://cai-manifests.example.com/manifests/urn-c2pa-0b6d-adobe"
+    },
+    "signature_state": "not_verified",
+    "error": null
+}

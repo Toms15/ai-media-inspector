@@ -1,0 +1,44 @@
+{
+    "file": "c2pa-repeated-signals.png",
+    "description": "A Signal repeated across the store is kept once per scope.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "c2pa",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "c2pa",
+            "confidence": "high",
+            "scope": "ingredient"
+        },
+        {
+            "kind": "ai_disclosure",
+            "value": "modelType: diffusion",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "ai_disclosure",
+            "value": "modelType: diffusion",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "ingredient"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "error": null
+}

@@ -1,0 +1,15 @@
+{
+    "file": "provenance-too-long.jpg",
+    "description": "An https dcterms:provenance of 256 bytes is no reference.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": "Adobe Photoshop 26.0",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

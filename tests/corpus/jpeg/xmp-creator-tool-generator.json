@@ -1,0 +1,23 @@
+{
+    "file": "xmp-creator-tool-generator.jpg",
+    "description": "A known generator in xmp:CreatorTool alone gives review.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Adobe Firefly",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Adobe Firefly",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}
