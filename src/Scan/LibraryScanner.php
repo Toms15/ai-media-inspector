@@ -151,15 +151,14 @@ final class LibraryScanner {
 	 * @throws ScanConflict When no scan is active, or another holder has the lock.
 	 */
 	public function resume( string $token ): ScanJob {
-		$job = $this->active();
+		$this->active();
 		if ( ! $this->lock->acquire( $token, self::LOCK_TTL ) ) {
 			throw ScanConflict::locked();
 		}
 
-		$job = $job->resume( ( $this->clock )() );
-		$this->jobs->save( $job );
+		$now = ( $this->clock )();
 
-		return $job;
+		return $this->change( static fn( ScanJob $current ): ScanJob => $current->resume( $now ) );
 	}
 
 	/**
@@ -171,18 +170,13 @@ final class LibraryScanner {
 	 * @throws ScanConflict When the scan is not running, or another holder has the lock.
 	 */
 	public function pause( string $token ): ScanJob {
-		$job = $this->active();
+		$this->active();
 		if ( $this->lock->held_by_other( $token ) ) {
 			throw ScanConflict::locked();
 		}
 
-		try {
-			$job = $job->pause( ( $this->clock )() );
-		} catch ( DomainException ) {
-			throw ScanConflict::state();
-		}
-
-		$this->jobs->save( $job );
+		$now = ( $this->clock )();
+		$job = $this->change( static fn( ScanJob $current ): ScanJob => $current->pause( $now ) );
 		$this->lock->release( $token );
 
 		return $job;
@@ -195,8 +189,8 @@ final class LibraryScanner {
 	 * @throws ScanConflict When no scan is active.
 	 */
 	public function cancel(): ScanJob {
-		$job = $this->active()->cancel( ( $this->clock )() );
-		$this->jobs->save( $job );
+		$now = ( $this->clock )();
+		$job = $this->change( static fn( ScanJob $current ): ScanJob => $current->cancel( $now ) );
 		$this->lock->clear();
 
 		return $job;
@@ -351,6 +345,35 @@ final class LibraryScanner {
 	 */
 	private function needs_analysis( int $attachment_id ): bool {
 		return null === $this->repository->find( $attachment_id ) || $this->analyzer->is_stale( $attachment_id );
+	}
+
+	/**
+	 * Applies $change to the active job and saves it with a compare-and-swap,
+	 * reading the job again when a batch saved in between: a pause, resume
+	 * or cancel never writes back a stale copy that would move the cursor
+	 * back (ADR 0013).
+	 *
+	 * @param callable $change Builds the new job from the stored one.
+	 *
+	 * @phpstan-param callable(ScanJob): ScanJob $change
+	 *
+	 * @throws ScanConflict When no scan is active, the change does not fit its state, or the job keeps changing.
+	 */
+	private function change( callable $change ): ScanJob {
+		for ( $attempt = 0; $attempt < 5; $attempt++ ) {
+			$job = $this->active();
+			try {
+				$next = $change( $job );
+			} catch ( DomainException ) {
+				throw ScanConflict::state();
+			}
+
+			if ( $this->jobs->replace( $job, $next ) ) {
+				return $next;
+			}
+		}
+
+		throw ScanConflict::state();
 	}
 
 	/**

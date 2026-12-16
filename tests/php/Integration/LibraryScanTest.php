@@ -214,6 +214,49 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$this->assertSame( array( 3, 3, $ids[2] ), array( $job->examined, $job->analysed, $job->cursor ), 'Each image counted once.' );
 	}
 
+	public function test_a_pause_during_a_batch_keeps_its_work_and_the_pause(): void {
+		$ids = array( $this->upload( 'one.jpg' ), $this->upload( 'two.jpg' ) );
+		$this->scanner()->start( ScanScope::All, 'tab' );
+
+		// Pause is pressed in another request while the batch analyses its image.
+		$paused = null;
+		$pause  = function ( $file ) use ( &$paused ) {
+			if ( null === $paused ) {
+				$paused = false;
+				$paused = $this->scanner()->pause( 'tab' );
+			}
+			return $file;
+		};
+		add_filter( 'get_attached_file', $pause );
+		$job = $this->scanner()->run_batch( 'tab', 1 );
+		remove_filter( 'get_attached_file', $pause );
+
+		$this->assertInstanceOf( ScanJob::class, $paused );
+		$this->assertSame( array( ScanState::Paused, 0 ), array( $paused->state, $paused->cursor ) );
+		$this->assertSame( array( ScanState::Paused, $ids[0], 1, 1 ), array( $job->state, $job->cursor, $job->examined, $job->analysed ), 'The batch is saved once, and the scan stays paused.' );
+		$this->assertEquals( $job, $this->scanner()->current() );
+
+		// A batch saves just before the pause writes: the pause, read before
+		// that save, is retried and never writes the cursor back.
+		$stale = null;
+		$this->scanner()->resume( 'tab' );
+		$race = function ( $sql ) use ( &$stale ) {
+			if ( null === $stale && str_starts_with( (string) $sql, 'UPDATE' ) && str_contains( (string) $sql, ScanJobStore::OPTION ) ) {
+				$stale = false;
+				$stale = $this->scanner()->run_batch( 'tab', 1 );
+			}
+			return $sql;
+		};
+		add_filter( 'query', $race );
+		$after = $this->scanner()->pause( 'tab' );
+		remove_filter( 'query', $race );
+
+		$this->assertInstanceOf( ScanJob::class, $stale );
+		$this->assertSame( $ids[1], $stale->cursor );
+
+		$this->assertSame( array( ScanState::Paused, $ids[1], 2 ), array( $after->state, $after->cursor, $after->examined ) );
+	}
+
 	public function test_a_start_that_fails_releases_the_lock(): void {
 		$this->upload( 'one.jpg' );
 		$fail = static function (): void {

@@ -32,7 +32,8 @@ final class ScanJobStore {
 	}
 
 	/**
-	 * Stores the job, replacing the previous one.
+	 * Stores a new job, replacing the previous one. Only a start writes this
+	 * way; every change to an existing job goes through replace().
 	 *
 	 * @param ScanJob $job Job.
 	 */
