@@ -11,6 +11,11 @@ WordPress plugin that looks for AI-generation markers in image metadata (IPTC Di
 - WordPress 6.6+, single site or multisite
 - PHP 8.2+
 
+## Limits
+
+- **Remote storage**: an image whose file is not on the server (for example offloaded to S3) gets the status "error" with a message saying so. The plugin never downloads it.
+- **WPML**: not integrated in 1.0. Each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
+
 ## Development
 
 See [docs/development.md](docs/development.md).

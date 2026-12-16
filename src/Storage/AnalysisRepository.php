@@ -1,0 +1,157 @@
+<?php
+/**
+ * Stores Analyses and Manual choices in post meta.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Storage;
+
+use AiMediaInspector\Domain\Analysis;
+use AiMediaInspector\Domain\EffectiveStatus;
+use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\ManualChoiceRecord;
+use AiMediaInspector\Domain\Status;
+use DateTimeImmutable;
+use DateTimeZone;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The attachment's `_aimi_*` post meta. An Analysis and the Manual choice
+ * live under separate keys: saving an Analysis never touches the Manual
+ * choice (ADR 0003). Every key starts with an underscore and is registered
+ * with `show_in_rest` off, so none reaches the public REST API.
+ */
+final class AnalysisRepository {
+
+	public const MANUAL_CHOICE    = '_aimi_manual_choice';
+	public const MANUAL_CHOICE_BY = '_aimi_manual_choice_by';
+	public const MANUAL_CHOICE_AT = '_aimi_manual_choice_at';
+
+	/**
+	 * Declares every key on attachments, hidden from the REST API.
+	 */
+	public static function register_meta(): void {
+		$keys = array_merge( AnalysisCodec::KEYS, array( self::MANUAL_CHOICE, self::MANUAL_CHOICE_BY, self::MANUAL_CHOICE_AT ) );
+		foreach ( $keys as $key ) {
+			register_post_meta(
+				'attachment',
+				$key,
+				array(
+					'type'          => 'string',
+					'single'        => true,
+					'show_in_rest'  => false,
+					'auth_callback' => '__return_false',
+				)
+			);
+		}
+	}
+
+	/**
+	 * The stored Analysis of an attachment, or null when none is stored.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function find( int $attachment_id ): ?Analysis {
+		$meta = array();
+		foreach ( AnalysisCodec::KEYS as $key ) {
+			$value        = get_post_meta( $attachment_id, $key, true );
+			$meta[ $key ] = is_string( $value ) ? $value : '';
+		}
+
+		return AnalysisCodec::from_meta( $meta );
+	}
+
+	/**
+	 * Stores an Analysis, replacing the previous one. The Manual choice stays.
+	 *
+	 * @param int      $attachment_id Attachment ID.
+	 * @param Analysis $analysis      Analysis to store.
+	 */
+	public function save( int $attachment_id, Analysis $analysis ): void {
+		if ( $attachment_id < 1 ) {
+			return;
+		}
+
+		foreach ( AnalysisCodec::to_meta( $analysis ) as $key => $value ) {
+			if ( '' === $value ) {
+				delete_post_meta( $attachment_id, $key );
+				continue;
+			}
+
+			// update_post_meta() unslashes; keep backslashes in stored values.
+			update_post_meta( $attachment_id, $key, wp_slash( $value ) );
+		}
+	}
+
+	/**
+	 * Marks the stored Analysis as made from a processed version only. Does
+	 * nothing when no Analysis is stored.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function mark_processed_only( int $attachment_id ): void {
+		if ( null !== $this->find( $attachment_id ) ) {
+			update_post_meta( $attachment_id, AnalysisCodec::PROCESSED_ONLY, '1' );
+		}
+	}
+
+	/**
+	 * The Detected status: `not_scanned` when no Analysis is stored.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function detected_status( int $attachment_id ): Status {
+		return $this->find( $attachment_id )?->result->status ?? Status::NotScanned;
+	}
+
+	/**
+	 * The Manual choice with its author and date; `auto` when none was made.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function manual_choice( int $attachment_id ): ManualChoiceRecord {
+		$choice = ManualChoice::tryFrom( (string) get_post_meta( $attachment_id, self::MANUAL_CHOICE, true ) );
+		if ( null === $choice ) {
+			return new ManualChoiceRecord( ManualChoice::Auto );
+		}
+
+		$by = (string) get_post_meta( $attachment_id, self::MANUAL_CHOICE_BY, true );
+		$at = DateTimeImmutable::createFromFormat( DATE_ATOM, (string) get_post_meta( $attachment_id, self::MANUAL_CHOICE_AT, true ) );
+
+		return new ManualChoiceRecord(
+			$choice,
+			ctype_digit( $by ) ? (int) $by : null,
+			false === $at ? null : $at,
+		);
+	}
+
+	/**
+	 * Stores a Manual choice with who made it and when. No Analysis writes it.
+	 *
+	 * @param int                    $attachment_id Attachment ID.
+	 * @param ManualChoice           $choice        What the person declared.
+	 * @param int                    $user_id       Who declared it.
+	 * @param DateTimeImmutable|null $made_at       When; now when null.
+	 */
+	public function save_manual_choice( int $attachment_id, ManualChoice $choice, int $user_id, ?DateTimeImmutable $made_at = null ): void {
+		$made_at ??= new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
+
+		update_post_meta( $attachment_id, self::MANUAL_CHOICE, $choice->value );
+		update_post_meta( $attachment_id, self::MANUAL_CHOICE_BY, (string) max( 0, $user_id ) );
+		update_post_meta( $attachment_id, self::MANUAL_CHOICE_AT, $made_at->setTimezone( new DateTimeZone( 'UTC' ) )->format( DATE_ATOM ) );
+	}
+
+	/**
+	 * The Effective status: the Manual choice unless `auto`, else the
+	 * Detected status.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function effective_status( int $attachment_id ): EffectiveStatus {
+		return EffectiveStatus::of( $this->manual_choice( $attachment_id )->choice, $this->detected_status( $attachment_id ) );
+	}
+}
