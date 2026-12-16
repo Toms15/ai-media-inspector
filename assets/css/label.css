@@ -1,0 +1,77 @@
+/* Minimal frontend Label. The status is written out; nothing relies on colour. Turn it off in Settings > AI Media Inspector to style the Label in the theme. */
+
+.aimi-label {
+	display: inline-block;
+	padding: 0.2em 0.5em;
+	border-radius: 2px;
+	background: rgba(0, 0, 0, 0.78);
+	color: #fff;
+	font-size: 0.75rem;
+	line-height: 1.4;
+}
+
+/* Core Image block: the Label sits over the image, at the bottom right. */
+.aimi-label-wrap {
+	position: relative;
+	display: inline-block;
+	max-width: 100%;
+	vertical-align: top;
+}
+
+.alignwide > .aimi-label-wrap,
+.alignfull > .aimi-label-wrap {
+	display: block;
+}
+
+.aimi-label-wrap > .aimi-label {
+	position: absolute;
+	right: 0.5em;
+	bottom: 0.5em;
+	max-width: calc(100% - 1em);
+}
+
+/* Lightbox: the figure is a flex column; keep the wrapper as wide as the image, not the figure. */
+.wp-lightbox-container > .aimi-label-wrap {
+	align-self: flex-start;
+}
+
+.wp-lightbox-container.aligncenter > .aimi-label-wrap {
+	align-self: center;
+}
+
+.wp-lightbox-container.alignwide > .aimi-label-wrap,
+.wp-lightbox-container.alignfull > .aimi-label-wrap {
+	align-self: stretch;
+}
+
+/*
+ * Core shows the zoom button on image hover: `img:hover + button` in older releases (6.6 to 6.8 checked),
+ * `:has(img:hover) button` in 7.2. The image is now inside the wrapper, so hovering the
+ * wrapper stands in for it; the Label lets the pointer through, as if it were the image.
+ */
+.wp-lightbox-container > .aimi-label-wrap > .aimi-label {
+	pointer-events: none;
+}
+
+.wp-lightbox-container > .aimi-label-wrap:hover + button {
+	opacity: 1;
+}
+
+/* Gallery: the wrapper takes the image's place in the tile, so cropping and equal heights still apply. */
+.wp-block-gallery.has-nested-images figure.wp-block-image > .aimi-label-wrap {
+	display: flex;
+	flex-direction: column;
+	flex-grow: 1;
+	align-self: stretch;
+	margin: 0;
+}
+
+.wp-block-gallery.has-nested-images.is-cropped figure.wp-block-image > .aimi-label-wrap > a {
+	display: flex;
+}
+
+/* Gallery captions lie over the bottom of the image: move the Label to the top right. */
+.wp-block-gallery.has-nested-images figure.wp-block-image:has(> figcaption) > .aimi-label-wrap > .aimi-label {
+	top: 0.5em;
+	bottom: auto;
+}

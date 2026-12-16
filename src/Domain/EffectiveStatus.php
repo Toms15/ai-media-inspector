@@ -48,4 +48,14 @@ enum EffectiveStatus: string {
 
 		return EffectiveStatus::from( $detected->value );
 	}
+
+	/**
+	 * Whether an image with this status gets a frontend Label: only
+	 * `generated` and `edited`, never `review` and never `provisional`.
+	 *
+	 * @param EffectiveStatus $status Effective status.
+	 */
+	public static function is_labelled( EffectiveStatus $status ): bool {
+		return EffectiveStatus::Generated === $status || EffectiveStatus::Edited === $status;
+	}
 }
