@@ -1,8 +1,7 @@
 /* "AI analysis" section. Status is always written out; nothing relies on colour. */
+
+/* Label above value: the section sits in narrow columns (modal sidebar, edit screen). */
 .aimi-analysis__fields {
-	display: grid;
-	grid-template-columns: max-content 1fr;
-	gap: 0.25em 1em;
 	margin: 0 0 1em;
 }
 
@@ -11,8 +10,12 @@
 }
 
 .aimi-analysis__fields dd {
-	margin: 0;
+	margin: 0 0 0.5em;
 	overflow-wrap: anywhere;
+}
+
+.aimi-analysis__status {
+	font-size: 1.15em;
 }
 
 .aimi-analysis .aimi-analysis__notice {
@@ -28,23 +31,40 @@
 	cursor: pointer;
 }
 
-.aimi-analysis__signals {
-	border-collapse: collapse;
+.aimi-analysis__technical ul {
 	margin: 0.5em 0;
 }
 
-.aimi-analysis__signals th,
-.aimi-analysis__signals td {
-	border: 1px solid #c3c4c7;
-	padding: 0.25em 0.5em;
-	text-align: start;
-	vertical-align: top;
+.aimi-analysis__signals li {
+	margin: 0 0 0.75em;
+}
+
+.aimi-analysis__signal-type,
+.aimi-analysis__signal-meta,
+.aimi-analysis__signal-value {
+	display: block;
+}
+
+.aimi-analysis__signal-value {
+	margin-top: 0.25em;
+	white-space: normal;
 }
 
 .aimi-analysis__uri,
-.aimi-analysis__signals code {
+.aimi-analysis__signal-value,
+.aimi-analysis__hash {
 	overflow-wrap: anywhere;
 	user-select: text;
+}
+
+/* The middle of a hash stays in the text (copied with the rest) but takes no room. */
+.aimi-analysis__hash-middle {
+	font-size: 0;
+}
+
+.aimi-analysis__hash-middle::before {
+	content: "…";
+	font-size: 13px;
 }
 
 .aimi-analysis__actions {
@@ -54,9 +74,15 @@
 	gap: 0.5em;
 }
 
+/* Unavailable: dashed border and muted text, not colour alone. */
 .aimi-analysis button[aria-disabled="true"] {
-	cursor: progress;
+	border-style: dashed;
+	cursor: not-allowed;
 	opacity: 0.7;
+}
+
+.aimi-analysis[aria-busy="true"] button {
+	cursor: progress;
 }
 
 .aimi-analysis summary:focus-visible,
