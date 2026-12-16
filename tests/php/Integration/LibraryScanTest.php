@@ -30,10 +30,7 @@ use const AiMediaInspector\PLUGIN_FILE;
  */
 final class LibraryScanTest extends WP_UnitTestCase {
 
-	/**
-	 * A JPEG whose APP1 segment claims more bytes than the file has.
-	 */
-	private const CORRUPT = "\xFF\xD8\xFF\xE1\xFF\xFFExif\0\0";
+	use UploadsImages;
 
 	/**
 	 * The scanner's clock, moved by the tests.
@@ -41,13 +38,6 @@ final class LibraryScanTest extends WP_UnitTestCase {
 	 * @var int
 	 */
 	private int $now = 2_000_000_000;
-
-	/**
-	 * Files written into the uploads directory by a test.
-	 *
-	 * @var list<string>
-	 */
-	private array $written = array();
 
 	public function set_up(): void {
 		parent::set_up();
@@ -59,12 +49,7 @@ final class LibraryScanTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down(): void {
-		foreach ( $this->written as $path ) {
-			if ( is_file( $path ) ) {
-				unlink( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test cleanup.
-			}
-		}
-		F::remove_files();
+		$this->remove_uploads();
 		parent::tear_down();
 	}
 
@@ -454,36 +439,5 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		}
 
 		return rest_get_server()->dispatch( $request );
-	}
-
-	/**
-	 * A tiny JPEG, with an XMP Digital Source Type when $dst_code is given.
-	 *
-	 * @param string|null $dst_code Digital Source Type code.
-	 */
-	private static function jpeg( ?string $dst_code = null ): string {
-		$frame = F::segment( 0xC0, "\x08" . pack( 'nn', 1, 1 ) . "\x01\x01\x11\x00" );
-
-		return null === $dst_code ? F::jpeg( $frame ) : F::jpeg( F::jpeg_xmp( F::xmp( $dst_code ) ), $frame );
-	}
-
-	/**
-	 * Uploads a file as an image attachment; the upload analyses it.
-	 *
-	 * @param string      $name  File name.
-	 * @param string|null $bytes Content; a plain JPEG when null.
-	 */
-	private function upload( string $name, ?string $bytes = null ): int {
-		$source = F::file( $bytes ?? self::jpeg() );
-		$named  = dirname( $source ) . '/' . $name;
-		rename( $source, $named ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Test fixture.
-		$id = self::factory()->attachment->create_upload_object( $named );
-		$this->assertIsInt( $id );
-		if ( is_file( $named ) ) {
-			unlink( $named ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test fixture.
-		}
-		$this->written[] = (string) get_attached_file( $id );
-
-		return $id;
 	}
 }

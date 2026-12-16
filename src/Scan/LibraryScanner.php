@@ -113,6 +113,16 @@ final class LibraryScanner {
 	}
 
 	/**
+	 * Releases the lock if $token holds it: a caller that stops for any
+	 * reason (WP-CLI on an error) never keeps the next scan out.
+	 *
+	 * @param string $token Holder token.
+	 */
+	public function release( string $token ): void {
+		$this->lock->release( $token );
+	}
+
+	/**
 	 * Starts a scan held by $token.
 	 *
 	 * @param ScanScope $scope Which images to analyse.
@@ -225,37 +235,12 @@ final class LibraryScanner {
 			throw ScanConflict::locked();
 		}
 
-		$limit    = max( 1, min( self::MAX_BATCH, $limit ) );
-		$ids      = $this->ids_after( $job->scope, $job->cursor, $limit );
-		$started  = microtime( true );
-		$cursor   = $job->cursor;
-		$examined = 0;
-		$analysed = 0;
-		$skipped  = 0;
-		$failed   = 0;
-		$counts   = array();
+		$limit = max( 1, min( self::MAX_BATCH, $limit ) );
+		$ids   = $this->ids_after( $job->scope, $job->cursor, $limit );
 
-		foreach ( $ids as $id ) {
-			$cursor = $id;
-			++$examined;
+		[ $cursor, $examined, $analysed, $skipped, $failed, $counts ] = $this->examine( $job->scope, $ids, self::TIME_BUDGET );
 
-			try {
-				if ( ScanScope::Pending === $job->scope && ! $this->needs_analysis( $id ) ) {
-					++$skipped;
-				} else {
-					$this->analyzer->analyse( $id );
-					++$analysed;
-					$status            = $this->repository->effective_status( $id )->value;
-					$counts[ $status ] = ( $counts[ $status ] ?? 0 ) + 1;
-				}
-			} catch ( Throwable ) {
-				++$failed;
-			}
-
-			if ( microtime( true ) - $started > self::TIME_BUDGET ) {
-				break;
-			}
-		}
+		$cursor = max( $job->cursor, $cursor );
 
 		$found = count( $ids );
 		$done  = $found === $examined && $found < $limit;
@@ -292,6 +277,130 @@ final class LibraryScanner {
 		}
 
 		return $this->jobs->get() ?? $job;
+	}
+
+	/**
+	 * Analyses the listed images in $scope once, outside the stored job: a
+	 * one-off run (`wp aimi scan --ids`) that leaves the page's job and its
+	 * report alone. It holds the lock under $token like any scan, refreshes
+	 * it every batch and always releases it. IDs that are not image
+	 * attachments in $scope are left out; one image that fails never stops
+	 * the run (ADR 0013).
+	 *
+	 * @param int[]         $ids      Attachment IDs.
+	 * @param ScanScope     $scope    Which of them to analyse.
+	 * @param string        $token    Holder token.
+	 * @param callable|null $progress Called with the tally after each batch.
+	 * @param int           $batch    Images per batch, between two lock refreshes (1 to MAX_BATCH).
+	 *
+	 * @phpstan-param list<int> $ids
+	 * @return ScanJob The run's counters, completed and not stored.
+	 *
+	 * @phpstan-param callable(ScanJob): void|null $progress
+	 *
+	 * @throws ScanConflict When a scan is active, or another holder has the lock.
+	 */
+	public function run_ids( array $ids, ScanScope $scope, string $token, ?callable $progress = null, int $batch = self::BATCH_SIZE ): ScanJob {
+		if ( true === $this->current()?->is_active() ) {
+			throw ScanConflict::active();
+		}
+
+		if ( ! $this->lock->acquire( $token, self::LOCK_TTL ) ) {
+			throw ScanConflict::locked();
+		}
+
+		try {
+			// Checked again under the lock: a job started in between keeps this run out by construction.
+			if ( true === $this->jobs->get()?->is_active() ) {
+				throw ScanConflict::active();
+			}
+
+			$targets = $this->ids_in( $scope, $ids );
+			$job     = ScanJob::start( self::token(), $scope, count( $targets ), ( $this->clock )() );
+
+			foreach ( array_chunk( $targets, max( 1, min( self::MAX_BATCH, $batch ) ) ) as $chunk ) {
+				if ( ! $this->lock->acquire( $token, self::LOCK_TTL ) ) {
+					throw ScanConflict::locked();
+				}
+
+				[ $cursor, $examined, $analysed, $skipped, $failed, $counts ] = $this->examine( $scope, $chunk, INF );
+
+				$job = $job->with_batch( $cursor, $examined, $analysed, $skipped, $failed, $counts, false, ( $this->clock )() );
+				if ( null !== $progress ) {
+					$progress( $job );
+				}
+			}
+
+			return $job->with_batch( $job->cursor, 0, 0, 0, 0, array(), true, ( $this->clock )() );
+		} finally {
+			$this->lock->release( $token );
+		}
+	}
+
+	/**
+	 * The images a scan in $scope would analyse now, in ID order: every one
+	 * in scope, less those whose Analysis is up to date for "pending". Reads
+	 * only; for a dry run.
+	 *
+	 * @param ScanScope  $scope Scope.
+	 * @param int[]|null $ids   Only among these IDs; null for the whole library.
+	 *
+	 * @phpstan-param list<int>|null $ids
+	 * @return \Generator<int, int>
+	 */
+	public function planned( ScanScope $scope, ?array $ids = null ): \Generator {
+		$pages = null === $ids ? null : array_chunk( $this->ids_in( $scope, $ids ), self::MAX_BATCH );
+		$page  = 0;
+		$after = 0;
+
+		do {
+			$batch = null === $pages ? $this->ids_after( $scope, $after, self::MAX_BATCH ) : ( $pages[ $page++ ] ?? array() );
+			foreach ( $batch as $id ) {
+				if ( ScanScope::Pending !== $scope || $this->needs_analysis( $id ) ) {
+					yield $id;
+				}
+			}
+			$after = (int) end( $batch );
+		} while ( array() !== $batch );
+	}
+
+	/**
+	 * The image attachments in $scope among $ids, ascending and unique:
+	 * what `--ids` may name, and what a one-off run takes.
+	 *
+	 * @param ScanScope $scope Scope.
+	 * @param int[]     $ids   Attachment IDs.
+	 *
+	 * @phpstan-param list<int> $ids
+	 * @return list<int>
+	 */
+	public function ids_in( ScanScope $scope, array $ids ): array {
+		global $wpdb;
+
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => $id > 0 ) ) );
+		sort( $ids );
+
+		[ $mime, $errors_only, $key, $value ] = self::filters( $scope );
+
+		$found = array();
+		foreach ( array_chunk( $ids, 500 ) as $chunk ) {
+			$in = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $in is one %d placeholder per ID, filled by the spread below; read once.
+			$rows = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND p.ID IN ({$in}) ORDER BY p.ID ASC",
+					$mime,
+					$errors_only,
+					$key,
+					$value,
+					...$chunk
+				)
+			);
+			// phpcs:enable
+			$found = array_merge( $found, array_values( array_map( 'intval', $rows ) ) );
+		}
+
+		return $found;
 	}
 
 	/**
@@ -343,6 +452,52 @@ final class LibraryScanner {
 		);
 
 		return array_values( array_map( 'intval', $ids ) );
+	}
+
+	/**
+	 * Analyses $ids in $scope, in order, until they run out or $budget
+	 * seconds pass: the loop every scan shares. An image that throws is
+	 * counted as failed and passed over.
+	 *
+	 * @param ScanScope $scope  Scope.
+	 * @param int[]     $ids    Attachment IDs, ascending.
+	 * @param float     $budget Seconds after which it stops early.
+	 *
+	 * @phpstan-param list<int> $ids
+	 * @return array{int, int, int, int, int, array<string, int>} Last ID examined, examined, analysed, skipped, failed, analysed per Effective status.
+	 */
+	private function examine( ScanScope $scope, array $ids, float $budget ): array {
+		$started  = microtime( true );
+		$cursor   = 0;
+		$examined = 0;
+		$analysed = 0;
+		$skipped  = 0;
+		$failed   = 0;
+		$counts   = array();
+
+		foreach ( $ids as $id ) {
+			$cursor = $id;
+			++$examined;
+
+			try {
+				if ( ScanScope::Pending === $scope && ! $this->needs_analysis( $id ) ) {
+					++$skipped;
+				} else {
+					$this->analyzer->analyse( $id );
+					++$analysed;
+					$status            = $this->repository->effective_status( $id )->value;
+					$counts[ $status ] = ( $counts[ $status ] ?? 0 ) + 1;
+				}
+			} catch ( Throwable ) {
+				++$failed;
+			}
+
+			if ( microtime( true ) - $started > $budget ) {
+				break;
+			}
+		}
+
+		return array( $cursor, $examined, $analysed, $skipped, $failed, $counts );
 	}
 
 	/**

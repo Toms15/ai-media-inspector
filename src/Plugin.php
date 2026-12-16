@@ -15,6 +15,8 @@ use AiMediaInspector\Admin\MediaList;
 use AiMediaInspector\Admin\ScanPage;
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Analysis\UploadHooks;
+use AiMediaInspector\Cli\ScanCommand;
+use AiMediaInspector\Cli\WpCliOutput;
 use AiMediaInspector\Rest\AnalysisController;
 use AiMediaInspector\Rest\ScanController;
 use AiMediaInspector\Scan\LibraryScanner;
@@ -69,9 +71,35 @@ final class Plugin {
 		$scan_page->register();
 		add_action( 'rest_api_init', array( new ScanController( $scanner, $scan_page ), 'register_routes' ) );
 
+		self::register_commands(
+			defined( 'WP_CLI' ) && WP_CLI,
+			static fn( string $name, object $command ) => \WP_CLI::add_command( $name, $command ),
+			$scanner,
+			$repository
+		);
+
 		/**
 		 * Fires once AI Media Inspector has registered its hooks.
 		 */
 		do_action( 'aimi_loaded' );
+	}
+
+	/**
+	 * Registers the WP-CLI commands, and builds them, only under WP-CLI: no
+	 * WP-CLI code loads otherwise.
+	 *
+	 * @param bool               $cli        Whether WP-CLI runs WordPress (`WP_CLI`).
+	 * @param callable           $add        `WP_CLI::add_command`, or a stand-in in tests.
+	 * @param LibraryScanner     $scanner    The Library scan service.
+	 * @param AnalysisRepository $repository Stored Analyses.
+	 *
+	 * @phpstan-param callable(string, object): mixed $add
+	 */
+	public static function register_commands( bool $cli, callable $add, LibraryScanner $scanner, AnalysisRepository $repository ): void {
+		if ( ! $cli ) {
+			return;
+		}
+
+		$add( 'aimi scan', new ScanCommand( $scanner, $repository, new WpCliOutput() ) );
 	}
 }
