@@ -71,6 +71,10 @@ The component that turns a file into a Detection result. The PHP detector reads 
 **Detection result**:
 The immutable output of a Detector: Detected status, Signals, tool, creation date, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state, detector version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
 
+**Rules version**:
+The version of the detection rules, carried by the shared fixture corpus: image files with the Detection result each must give. A Detector states the Rules version whose corpus it passes, and a Detection result reports it beside the detector version. Two Detectors on the same Rules version must give the same Detection result for the same file (ADR 0014).
+_Avoid_: Detector version (that one names an implementation, not the rules)
+
 **Library scan**:
 A batched run of Analyses over many attachments, paged by an ID cursor, resumable, guarded by a lock.
 _Avoid_: Bulk scan, crawl
