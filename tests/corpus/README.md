@@ -43,8 +43,8 @@ One directory per image format (`jpeg`, `png`, `webp`, `heic`, `avif`) plus `oth
 | `file` | The image's file name, in the same directory. |
 | `description` | What the case checks. Not compared. |
 | `status` | Detected status: `generated`, `edited`, `review`, `no_marker`, `unsupported`, `error`. |
-| `signals` | Every Signal, **in any order**. `kind`: `digital_source_type`, `generation_parameters`, `known_generator`, `ai_disclosure`. `value`: what was found, never a prompt. `container`: `xmp`, `exif`, `iptc`, `c2pa`, `png_text`. `confidence`: `high`, `medium`, `low`. `scope`: `active`, `parent_of`, `component_of`, `ingredient`. |
-| `tool` | The tool that made the file, or `null`. |
+| `signals` | Every Signal, **in any order**. `kind`: `digital_source_type`, `generation_parameters`, `known_generator`, `ai_disclosure`. `value`: what was found, never a prompt, cut to 255 bytes and never inside a UTF-8 character. `container`: `xmp`, `exif`, `iptc`, `c2pa`, `png_text`. `confidence`: `high`, `medium`, `low`. `scope`: `active`, `parent_of`, `component_of`, `ingredient`. |
+| `tool` | The tool that made the file, cut to 100 bytes and never inside a UTF-8 character, or `null`. |
 | `creation_date` | ISO 8601 with offset (`2026-11-30T09:15:00+00:00`; `+00:00` when the file gives none), or `null`. |
 | `c2pa.presence` | C2PA presence: `embedded`, `remote_reference`, `none`. |
 | `c2pa.readable` | `false` only when an embedded store could not be read. |
@@ -52,7 +52,7 @@ One directory per image format (`jpeg`, `png`, `webp`, `heic`, `avif`) plus `oth
 | `signature_state` | Without `c2patool`: `unsigned` with no C2PA presence, `not_verified` otherwise. |
 | `error` | Error kind, not the message: `null`; `failed` (the Analysis failed, with `status` `error`); `partial_read` (a container was damaged but an intact one gave an AI Signal, ADR 0008). |
 
-The values are the stored vocabulary of the plugin, not class names. A Detector passes a case when every key but `file` and `description` is equal, Signals compared as an unordered list. The cases assume the default list of known generator names, with no filter applied.
+Byte lengths count UTF-8 bytes, not characters or UTF-16 code units: a cut that would split a character drops that whole character, so the result can be a few bytes shorter than the limit. The values are the stored vocabulary of the plugin, not class names. A Detector passes a case when every key but `file` and `description` is equal, Signals compared as an unordered list. The cases assume the default list of known generator names, with no filter applied.
 
 ## Regenerating
 

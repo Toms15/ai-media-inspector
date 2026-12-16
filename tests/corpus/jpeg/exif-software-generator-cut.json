@@ -1,0 +1,23 @@
+{
+    "file": "exif-software-generator-cut.jpg",
+    "description": "A known generator in an EXIF Software of 314 bytes: the Signal value is cut to 255 bytes and the tool to 100, never inside a UTF-8 character (each euro sign is 3 bytes).",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Midjourney v6 €€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€€",
+            "container": "exif",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Midjourney v6 €€€€€€€€€€€€€€€€€€€€€€€€€€€€",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

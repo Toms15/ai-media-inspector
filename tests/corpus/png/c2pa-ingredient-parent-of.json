@@ -1,6 +1,6 @@
 {
     "file": "c2pa-ingredient-parent-of.png",
-    "description": "An AI parentOf ingredient gives the AI status at medium confidence.",
+    "description": "An AI parentOf ingredient gives `generated`; its Signal keeps scope `parent_of`.",
     "status": "generated",
     "signals": [
         {
