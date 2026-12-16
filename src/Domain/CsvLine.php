@@ -15,8 +15,8 @@ defined( 'ABSPATH' ) || exit;
  * Builds RFC 4180 lines whose text cells a spreadsheet never runs as a
  * formula. File names and errors in the export come from the library and the
  * file, which are untrusted: a text cell that starts with `=`, `+`, `-`, `@`,
- * a tab, a carriage return or a line feed, also after leading whitespace
- * (spreadsheets may trim it on import), gets a leading apostrophe, so the spreadsheet
+ * a tab, a carriage return or a line feed, also after leading whitespace,
+ * Unicode spaces, a BOM or NUL (spreadsheets may trim them on import), gets a leading apostrophe, so the spreadsheet
  * shows it as text. Integers are written as they are.
  */
 final class CsvLine {
@@ -46,7 +46,7 @@ final class CsvLine {
 		}
 
 		$text    = (string) $value;
-		$trimmed = preg_replace( '/^[\s\x{00A0}]+/u', '', $text ) ?? ltrim( $text, " \t\r\n\0\x0B" );
+		$trimmed = preg_replace( '/^[\s\x{00A0}\x{2000}-\x{200B}\x{3000}\x{FEFF}\x00]+/u', '', $text ) ?? ltrim( $text, " \t\r\n\0\x0B" );
 		$first   = '' === $trimmed ? '' : $trimmed[0];
 		if ( '' !== $text && ( in_array( $text[0], self::FORMULA_START, true ) || in_array( $first, self::FORMULA_START, true ) ) ) {
 			$text = "'" . $text;
