@@ -1,0 +1,31 @@
+/* Minimal frontend Label. The status is written out; nothing relies on colour. Turn it off in Settings > AI Media Inspector to style the Label in the theme. */
+
+.aimi-label {
+	display: inline-block;
+	padding: 0.2em 0.5em;
+	border-radius: 2px;
+	background: rgba(0, 0, 0, 0.78);
+	color: #fff;
+	font-size: 0.75rem;
+	line-height: 1.4;
+}
+
+/* Core Image block: the Label sits over the image, at the bottom right. */
+.aimi-label-wrap {
+	position: relative;
+	display: inline-block;
+	max-width: 100%;
+	vertical-align: top;
+}
+
+.alignwide > .aimi-label-wrap,
+.alignfull > .aimi-label-wrap {
+	display: block;
+}
+
+.aimi-label-wrap > .aimi-label {
+	position: absolute;
+	right: 0.5em;
+	bottom: 0.5em;
+	max-width: calc(100% - 1em);
+}

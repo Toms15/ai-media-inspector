@@ -13,14 +13,18 @@ use AiMediaInspector\Admin\AnalysisPanel;
 use AiMediaInspector\Admin\MediaFields;
 use AiMediaInspector\Admin\MediaList;
 use AiMediaInspector\Admin\ScanPage;
+use AiMediaInspector\Admin\SettingsPage;
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Analysis\UploadHooks;
 use AiMediaInspector\Cli\ScanCommand;
 use AiMediaInspector\Cli\WpCliOutput;
+use AiMediaInspector\Frontend\ImageBlockLabel;
+use AiMediaInspector\Frontend\Label;
 use AiMediaInspector\Rest\AnalysisController;
 use AiMediaInspector\Rest\ScanController;
 use AiMediaInspector\Scan\LibraryScanner;
 use AiMediaInspector\Storage\AnalysisRepository;
+use AiMediaInspector\Storage\SettingsStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -70,6 +74,10 @@ final class Plugin {
 		$scan_page = new ScanPage( $scanner, $repository );
 		$scan_page->register();
 		add_action( 'rest_api_init', array( new ScanController( $scanner, $scan_page ), 'register_routes' ) );
+
+		$settings = new SettingsStore();
+		( new SettingsPage( $settings ) )->register();
+		( new ImageBlockLabel( new Label( $repository, $settings ), $settings ) )->register();
 
 		self::register_commands(
 			defined( 'WP_CLI' ) && WP_CLI,

@@ -29,4 +29,6 @@ if ( ! class_exists( Plugin::class ) ) {
 	require_once __DIR__ . '/src/autoload.php';
 }
 
+require_once __DIR__ . '/src/functions.php';
+
 Plugin::boot();
