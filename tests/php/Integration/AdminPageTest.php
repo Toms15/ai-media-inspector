@@ -46,17 +46,26 @@ final class AdminPageTest extends WP_UnitTestCase {
 	}
 
 	public function test_one_page_under_media_and_none_under_settings(): void {
-		global $submenu;
-		$submenu                     = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh admin menu.
-		$GLOBALS['admin_page_hooks'] = array( 'upload.php' => 'media' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/menu.php sets it.
-
-		do_action( 'admin_menu' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as an admin request would.
+		$this->build_admin_menu();
 
 		$slugs = static fn( string $menu ): array => array_column( $GLOBALS['submenu'][ $menu ] ?? array(), 2 );
 		$this->assertContains( AdminPage::SLUG, $slugs( 'upload.php' ) );
 		$this->assertSame( array(), $slugs( 'options-general.php' ), 'No entry under Settings.' );
+	}
 
-		$this->assertStyleOnlyOnTheScanTab();
+	public function test_the_scan_assets_load_only_on_the_scan_tab(): void {
+		$this->build_admin_menu();
+		require_once ABSPATH . 'wp-admin/includes/screen.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+		set_current_screen( 'media_page_' . AdminPage::SLUG );
+
+		$_GET['tab'] = 'settings';
+		do_action( 'admin_enqueue_scripts', 'media_page_' . AdminPage::SLUG ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as the page would.
+		$this->assertFalse( wp_style_is( ScanPage::HANDLE ), 'Not on the Settings tab.' );
+
+		unset( $_GET['tab'] );
+		do_action( 'admin_enqueue_scripts', 'media_page_' . AdminPage::SLUG ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as the page would.
+		$this->assertTrue( wp_style_is( ScanPage::HANDLE ), 'On the Scan tab.' );
 	}
 
 	public function test_the_plugins_screen_links_to_the_settings_tab(): void {
@@ -100,23 +109,17 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$GLOBALS['wp_settings_errors'] = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A new request.
 		$_GET['settings-updated']      = 'true';
 
-		$this->assertStringContainsString( '<p><strong>Settings saved.</strong></p>', $this->render() );
+		$this->assertSame( 1, substr_count( $this->render(), '<p><strong>Settings saved.</strong></p>' ), 'The notice, once.' );
 	}
 
 	/**
-	 * The scan's style loads on the Scan tab, not on the Settings tab.
+	 * Builds the admin menu as an admin request would.
 	 */
-	private function assertStyleOnlyOnTheScanTab(): void {
-		require_once ABSPATH . 'wp-admin/includes/screen.php';
-		require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
-		set_current_screen( 'media_page_' . AdminPage::SLUG );
-		$_GET['tab'] = 'settings';
-		do_action( 'admin_enqueue_scripts', 'media_page_' . AdminPage::SLUG ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as the page would.
-		$this->assertFalse( wp_style_is( ScanPage::HANDLE ), 'Not on the Settings tab.' );
+	private function build_admin_menu(): void {
+		$GLOBALS['submenu']          = array(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A fresh admin menu.
+		$GLOBALS['admin_page_hooks'] = array( 'upload.php' => 'media' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- As wp-admin/menu.php sets it.
 
-		unset( $_GET['tab'] );
-		do_action( 'admin_enqueue_scripts', 'media_page_' . AdminPage::SLUG ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as the page would.
-		$this->assertTrue( wp_style_is( ScanPage::HANDLE ), 'On the Scan tab.' );
+		do_action( 'admin_menu' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as an admin request would.
 	}
 
 	/**
