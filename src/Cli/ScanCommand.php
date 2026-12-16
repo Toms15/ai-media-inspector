@@ -34,11 +34,13 @@ final class ScanCommand {
 	 * @param LibraryScanner     $scanner    The Library scan service.
 	 * @param AnalysisRepository $repository Stored Analyses, for the dry run.
 	 * @param Output             $output     Where it writes.
+	 * @param int                $batch      Images per batch (1 to LibraryScanner::MAX_BATCH).
 	 */
 	public function __construct(
 		private readonly LibraryScanner $scanner,
 		private readonly AnalysisRepository $repository,
 		private readonly Output $output,
+		private readonly int $batch = LibraryScanner::MAX_BATCH,
 	) {}
 
 	/**
@@ -113,7 +115,7 @@ final class ScanCommand {
 		$token = LibraryScanner::token();
 
 		try {
-			$job = null === $ids ? $this->scan( $scope, $token ) : $this->scanner->run_ids( $ids, $scope, $token, $this->ticker() );
+			$job = null === $ids ? $this->scan( $scope, $token ) : $this->scanner->run_ids( $ids, $scope, $token, $this->ticker(), $this->batch );
 		} catch ( ScanConflict $conflict ) {
 			$this->output->progress_finish();
 			$this->output->error( self::conflict( $conflict->reason ) );
@@ -125,7 +127,7 @@ final class ScanCommand {
 				sprintf(
 					/* translators: %s: error message. */
 					__( 'The scan stopped: %s', 'ai-media-inspector' ),
-					$error->getMessage()
+					self::printable( $error->getMessage() )
 				)
 			);
 			if ( null === $ids && ScanState::Paused === $this->scanner->current()?->state ) {
@@ -160,18 +162,36 @@ final class ScanCommand {
 		try {
 			while ( ScanState::Running === $job->state ) {
 				$before = $job->examined;
-				$job    = $this->scanner->run_batch( $token, LibraryScanner::MAX_BATCH );
+				$job    = $this->scanner->run_batch( $token, $this->batch );
 				$this->output->progress_tick( $job->examined - $before );
+				$this->output->between_batches();
 			}
+		} catch ( ScanConflict $conflict ) {
+			// Cancelled on the page between two batches: report it with its counts.
+			$current = $this->scanner->current();
+			if ( ScanConflict::STATE === $conflict->reason && null !== $current && $current->id === $job->id && ScanState::Cancelled === $current->state ) {
+				return $current;
+			}
+			$this->pause_quietly( $token );
+			throw $conflict;
 		} catch ( Throwable $error ) {
-			try {
-				$this->scanner->pause( $token );
-			} catch ( Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Cancelled or taken over meanwhile: nothing to pause.
-			}
+			$this->pause_quietly( $token );
 			throw $error;
 		}
 
 		return $job;
+	}
+
+	/**
+	 * Pauses the job after a failure, so the page can resume it.
+	 *
+	 * @param string $token Holder token.
+	 */
+	private function pause_quietly( string $token ): void {
+		try {
+			$this->scanner->pause( $token );
+		} catch ( Throwable ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Cancelled or taken over meanwhile: nothing to pause.
+		}
 	}
 
 	/**
@@ -189,6 +209,7 @@ final class ScanCommand {
 				$this->output->progress_start( self::label( $job->scope ), $job->total );
 			}
 			$this->output->progress_tick( $job->examined - $done );
+			$this->output->between_batches();
 			$done = $job->examined;
 		};
 	}
@@ -240,7 +261,7 @@ final class ScanCommand {
 		foreach ( $this->scanner->planned( $scope, $ids ) as $id ) {
 			$rows[] = array(
 				'ID'     => $id,
-				'file'   => wp_basename( (string) get_attached_file( $id ) ),
+				'file'   => self::printable( wp_basename( (string) get_attached_file( $id ) ) ),
 				'status' => Wording::effective( $this->repository->effective_status( $id ) ),
 			);
 		}
@@ -300,6 +321,17 @@ final class ScanCommand {
 		}
 
 		return $ids;
+	}
+
+	/**
+	 * $text without control characters (C0, DEL, C1), each replaced by `?`:
+	 * file names and error messages are untrusted and must not send escape
+	 * sequences to the terminal.
+	 *
+	 * @param string $text Untrusted text.
+	 */
+	private static function printable( string $text ): string {
+		return (string) preg_replace( '/[\x00-\x1F\x7F\x{80}-\x{9F}]/u', '?', mb_scrub( $text, 'UTF-8' ) );
 	}
 
 	/**

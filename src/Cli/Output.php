@@ -77,6 +77,13 @@ interface Output {
 	public function progress_finish(): void;
 
 	/**
+	 * Called after every batch of a run: under WP-CLI one process analyses
+	 * the whole library, so the in-memory caches are emptied here before
+	 * they exhaust the memory limit (ADR 0013).
+	 */
+	public function between_batches(): void;
+
+	/**
 	 * Ends the command with a non-zero exit code.
 	 *
 	 * @param int $code Exit code.

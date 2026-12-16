@@ -10,6 +10,7 @@ use AiMediaInspector\Cli\WpCliOutput;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\ScanState;
 use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Plugin;
 use AiMediaInspector\Scan\LibraryScanner;
 use AiMediaInspector\Storage\AnalysisCodec;
 use AiMediaInspector\Storage\AnalysisRepository;
@@ -37,10 +38,35 @@ final class ScanCommandTest extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
-	public function test_wp_cli_code_loads_only_under_wp_cli(): void {
-		$this->assertFalse( defined( 'WP_CLI' ) && WP_CLI );
-		$this->assertFalse( class_exists( WpCliOutput::class, false ), 'Nothing outside WP-CLI builds the WP-CLI output.' );
-		$this->assertFalse( class_exists( 'WP_CLI', false ) );
+	public function test_commands_are_registered_only_under_wp_cli(): void {
+		$this->assertFalse( class_exists( WpCliOutput::class, false ), 'Booting the plugin outside WP-CLI built no WP-CLI code.' );
+
+		$add = new class() {
+			/**
+			 * Commands added, by name.
+			 *
+			 * @var array<string, object>
+			 */
+			public array $added = array();
+
+			/**
+			 * Stands in for WP_CLI::add_command().
+			 *
+			 * @param string $name    Command name.
+			 * @param object $command Command.
+			 */
+			public function __invoke( string $name, object $command ): void {
+				$this->added[ $name ] = $command;
+			}
+		};
+
+		Plugin::register_commands( false, $add, $this->scanner(), new AnalysisRepository() );
+		$this->assertSame( array(), $add->added );
+		$this->assertFalse( class_exists( WpCliOutput::class, false ) );
+
+		Plugin::register_commands( true, $add, $this->scanner(), new AnalysisRepository() );
+		$this->assertSame( array( 'aimi scan' ), array_keys( $add->added ) );
+		$this->assertInstanceOf( ScanCommand::class, $add->added['aimi scan'] );
 	}
 
 	public function test_a_run_drives_the_stored_job_and_reports_per_status(): void {
@@ -62,7 +88,7 @@ final class ScanCommandTest extends WP_UnitTestCase {
 			return $file;
 		};
 		add_filter( 'get_attached_file', $explode, 10, 2 );
-		$out = $this->run_command( array() );
+		$out = $this->run_command( array(), 2 );
 		remove_filter( 'get_attached_file', $explode );
 
 		$this->assertNull( $out->code, $out->text() );
@@ -71,6 +97,7 @@ final class ScanCommandTest extends WP_UnitTestCase {
 		$this->assertSame( array( ScanScope::Pending, ScanState::Completed, $last ), array( $job->scope, $job->state, $job->cursor ) );
 		$this->assertSame( array( 5, 2, 2, 1 ), array( $job->examined, $job->analysed, $job->skipped, $job->failed ) );
 		$this->assertSame( 5, $out->ticks );
+		$this->assertSame( 3, $out->batches, 'The caches are cleared after every batch (2 + 2 + 1).' );
 		$this->assertSame( Status::Generated, ( new AnalysisRepository() )->detected_status( $changed ) );
 		$this->assertNotNull( ( new AnalysisRepository() )->find( $never ) );
 
@@ -119,7 +146,13 @@ final class ScanCommandTest extends WP_UnitTestCase {
 		$out = $this->run_command( array( 'ids' => "{$first},{$pdf},{$post},999999" ) );
 		$this->assertSame( 1, $out->code );
 		$this->assertStringContainsString( "error: Not image attachments on this site: {$pdf}, {$post}, 999999.", $out->text() );
-		$this->assertNull( ( new ScanJobStore() )->get(), 'A refused run analyses nothing.' );
+		$refused = ( new ScanJobStore() )->get();
+		$this->assertNull( $refused, 'A refused run analyses nothing.' );
+
+		// A stored job, finished on the page or by a run without --ids.
+		$this->assertNull( $this->run_command( array( 'scope' => 'all' ) )->code );
+		$stored = ( new ScanJobStore() )->get();
+		$this->assertNotNull( $stored );
 
 		// The default scope skips images whose Analysis is up to date.
 		$out = $this->run_command( array( 'ids' => " {$second} " ) );
@@ -130,12 +163,14 @@ final class ScanCommandTest extends WP_UnitTestCase {
 			array(
 				'ids'   => "{$second},{$first},{$second}",
 				'scope' => 'all',
-			)
+			),
+			1
 		);
 		$this->assertNull( $out->code, $out->text() );
 		$this->assertStringContainsString( 'success: Scan complete. Examined 2 of 2 images (100%). Analysed 2,', $out->text() );
 		$this->assertSame( 2, $out->ticks );
-		$this->assertNull( ( new ScanJobStore() )->get(), 'A run on --ids leaves the page\'s job alone.' );
+		$this->assertSame( 2, $out->batches, 'The caches are cleared after every batch of a one-off run too.' );
+		$this->assertEquals( $stored, ( new ScanJobStore() )->get(), 'A run on --ids leaves the stored job and its report alone.' );
 		$this->assertFalse( self::lock()->held_by_other( null ) );
 	}
 
@@ -145,6 +180,8 @@ final class ScanCommandTest extends WP_UnitTestCase {
 		foreach ( AnalysisCodec::KEYS as $key ) {
 			delete_post_meta( max( 1, $never ), $key );
 		}
+		// A name set by an import or another plugin: no escape sequence reaches the terminal.
+		update_post_meta( max( 1, $never ), '_wp_attached_file', "never\e[2J\u{9B}.jpg" );
 		self::lock()->acquire( 'someone-else', LibraryScanner::LOCK_TTL );
 
 		$writes = array();
@@ -164,7 +201,7 @@ final class ScanCommandTest extends WP_UnitTestCase {
 			array(
 				array(
 					'ID'     => $never,
-					'file'   => 'never.jpg',
+					'file'   => 'never?[2J?.jpg',
 					'status' => 'Not analysed yet',
 				),
 			),
@@ -211,7 +248,7 @@ final class ScanCommandTest extends WP_UnitTestCase {
 		// A failure outside any one image stops the run: the job is paused, the lock freed.
 		$fail = static function ( $sql ) {
 			if ( str_contains( (string) $sql, 'ORDER BY p.ID ASC LIMIT' ) ) {
-				throw new RuntimeException( 'Database gone.' );
+				throw new RuntimeException( "Database\e]0;x\x07 gone." );
 			}
 			return $sql;
 		};
@@ -220,7 +257,7 @@ final class ScanCommandTest extends WP_UnitTestCase {
 		remove_filter( 'query', $fail );
 
 		$this->assertSame( 1, $out->code );
-		$this->assertStringContainsString( "error: The scan stopped: Database gone.\nline: The scan is paused: resume it in Media > AI analysis.", $out->text() );
+		$this->assertStringContainsString( "error: The scan stopped: Database?]0;x? gone.\nline: The scan is paused: resume it in Media > AI analysis.", $out->text() );
 		$this->assertSame( ScanState::Paused, ( new ScanJobStore() )->get()?->state, 'The page can resume it.' );
 		$this->assertFalse( self::lock()->held_by_other( null ) );
 		$this->scanner()->cancel();
@@ -238,6 +275,23 @@ final class ScanCommandTest extends WP_UnitTestCase {
 		remove_filter( 'query', $fail );
 
 		$this->assertSame( 1, $out->code, $out->text() );
+		$this->assertFalse( self::lock()->held_by_other( null ) );
+	}
+
+	public function test_a_cancel_on_the_page_between_two_batches_is_reported_with_its_counts(): void {
+		$this->upload( 'one.jpg' );
+		$this->upload( 'two.jpg' );
+		$this->upload( 'three.jpg' );
+
+		$out           = new RecordingOutput();
+		$out->on_batch = function (): void {
+			$this->scanner()->cancel();
+		};
+		( new ScanCommand( $this->scanner(), new AnalysisRepository(), $out, 2 ) )( array(), array( 'scope' => 'all' ) );
+
+		$this->assertSame( 1, $out->code );
+		$this->assertStringContainsString( 'error: Scan cancelled. Examined 2 of 3 images (66%). Analysed 2,', $out->text() );
+		$this->assertStringNotContainsString( 'not in a state', $out->text() );
 		$this->assertFalse( self::lock()->held_by_other( null ) );
 	}
 
@@ -267,10 +321,11 @@ final class ScanCommandTest extends WP_UnitTestCase {
 	 * Runs the command as WP-CLI would, with a recording output.
 	 *
 	 * @param array<string, mixed> $options Options.
+	 * @param int                  $batch   Images per batch.
 	 */
-	private function run_command( array $options ): RecordingOutput {
+	private function run_command( array $options, int $batch = LibraryScanner::MAX_BATCH ): RecordingOutput {
 		$out = new RecordingOutput();
-		( new ScanCommand( $this->scanner(), new AnalysisRepository(), $out ) )( array(), $options );
+		( new ScanCommand( $this->scanner(), new AnalysisRepository(), $out, $batch ) )( array(), $options );
 
 		return $out;
 	}

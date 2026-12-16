@@ -39,6 +39,20 @@ final class RecordingOutput implements Output {
 	public int $ticks = 0;
 
 	/**
+	 * Times between_batches() was called.
+	 *
+	 * @var int
+	 */
+	public int $batches = 0;
+
+	/**
+	 * Called after every batch, to act between two batches.
+	 *
+	 * @var \Closure|null
+	 */
+	public ?\Closure $on_batch = null;
+
+	/**
 	 * Exit code passed to halt(), or null when the command did not halt.
 	 *
 	 * @var int|null
@@ -116,6 +130,16 @@ final class RecordingOutput implements Output {
 	 * {@inheritDoc}
 	 */
 	public function progress_finish(): void {}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function between_batches(): void {
+		++$this->batches;
+		if ( null !== $this->on_batch ) {
+			( $this->on_batch )();
+		}
+	}
 
 	/**
 	 * {@inheritDoc}

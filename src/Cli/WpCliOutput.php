@@ -112,6 +112,17 @@ final class WpCliOutput implements Output {
 	/**
 	 * {@inheritDoc}
 	 *
+	 * Empties the object cache and `$wpdb`'s query log, as WP-CLI's own long
+	 * commands do. The lock and the job store read past the cache, so the
+	 * scan loses nothing.
+	 */
+	public function between_batches(): void {
+		Utils\wp_clear_object_cache();
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
 	 * @param int $code Exit code.
 	 */
 	public function halt( int $code ): void {

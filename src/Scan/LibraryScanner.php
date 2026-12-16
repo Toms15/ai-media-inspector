@@ -291,6 +291,7 @@ final class LibraryScanner {
 	 * @param ScanScope     $scope    Which of them to analyse.
 	 * @param string        $token    Holder token.
 	 * @param callable|null $progress Called with the tally after each batch.
+	 * @param int           $batch    Images per batch, between two lock refreshes (1 to MAX_BATCH).
 	 *
 	 * @phpstan-param list<int> $ids
 	 * @return ScanJob The run's counters, completed and not stored.
@@ -299,7 +300,7 @@ final class LibraryScanner {
 	 *
 	 * @throws ScanConflict When a scan is active, or another holder has the lock.
 	 */
-	public function run_ids( array $ids, ScanScope $scope, string $token, ?callable $progress = null ): ScanJob {
+	public function run_ids( array $ids, ScanScope $scope, string $token, ?callable $progress = null, int $batch = self::BATCH_SIZE ): ScanJob {
 		if ( true === $this->current()?->is_active() ) {
 			throw ScanConflict::active();
 		}
@@ -309,10 +310,15 @@ final class LibraryScanner {
 		}
 
 		try {
+			// Checked again under the lock: a job started in between keeps this run out by construction.
+			if ( true === $this->jobs->get()?->is_active() ) {
+				throw ScanConflict::active();
+			}
+
 			$targets = $this->ids_in( $scope, $ids );
 			$job     = ScanJob::start( self::token(), $scope, count( $targets ), ( $this->clock )() );
 
-			foreach ( array_chunk( $targets, self::BATCH_SIZE ) as $chunk ) {
+			foreach ( array_chunk( $targets, max( 1, min( self::MAX_BATCH, $batch ) ) ) as $chunk ) {
 				if ( ! $this->lock->acquire( $token, self::LOCK_TTL ) ) {
 					throw ScanConflict::locked();
 				}
