@@ -55,7 +55,7 @@ One run of a Detector on one attachment's file, stored as `_aimi_*` post meta wi
 _Avoid_: Check, inspection
 
 **Stale analysis**:
-An Analysis whose file has since changed: replaced (`update_attached_file`), or with a different size or mtime than the ones it stored (the hash is recomputed only when the file is analysed again). It must be redone. The detector version never makes an Analysis stale; after an update, a "scan all" can be run by hand.
+An Analysis whose file (the one it read, ADR 0011) has since changed or is gone, judged on size and mtime after `clearstatcache()` (the hash is recomputed only when the file is analysed again); `update_attached_file` is only a signal to check. A Provisional analysis is also stale once the Original file is known. It must be redone. The detector version never makes an Analysis stale; after an update, a "scan all" can be run by hand.
 _Avoid_: Outdated, expired
 
 **Original file**:
