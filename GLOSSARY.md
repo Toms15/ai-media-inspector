@@ -51,7 +51,7 @@ _Avoid_: Override (in UI text)
 The Manual choice when it is not `auto`, otherwise the Detected status. Labels and counts use it.
 
 **Analysis**:
-One run of a Detector on one attachment's file, stored as post meta with the file's size, mtime and hash, and the detector version.
+One run of a Detector on one attachment's file, stored as `_aimi_*` post meta with the path of the file it read, that file's size, mtime and hash, and the detector version (ADR 0011).
 _Avoid_: Check, inspection
 
 **Stale analysis**:
@@ -60,6 +60,10 @@ _Avoid_: Outdated, expired
 
 **Original file**:
 The file as uploaded, before WordPress scaled it or an optimizer rewrote it (`wp_get_original_image_path()`). When only a processed version is available, the Analysis says so.
+
+**Provisional analysis**:
+An Analysis that read only a processed version of the upload: a browser-made JPEG of a HEIC, or a `-scaled` copy with no Original file. Its result, `no_marker` above all, is never shown or counted as final; it becomes final when the Original file is analysed (ADR 0011).
+_Avoid_: Partial analysis (a partial read is something else, ADR 0008)
 
 **Detector**:
 The component that turns a file into a Detection result. The PHP detector reads the file itself; the optional `c2patool` detector calls the official binary and falls back to the PHP detector.
