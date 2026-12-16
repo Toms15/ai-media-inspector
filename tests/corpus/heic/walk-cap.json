@@ -1,0 +1,15 @@
+{
+    "file": "walk-cap.heic",
+    "description": "More boxes than the walk reads.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": "failed"
+}

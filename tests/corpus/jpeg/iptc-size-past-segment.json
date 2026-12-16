@@ -1,0 +1,15 @@
+{
+    "file": "iptc-size-past-segment.jpg",
+    "description": "An IPTC resource size past its segment.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": "failed"
+}

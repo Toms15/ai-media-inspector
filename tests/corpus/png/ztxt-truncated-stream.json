@@ -1,0 +1,15 @@
+{
+    "file": "ztxt-truncated-stream.png",
+    "description": "A zTXt chunk with a truncated zlib stream.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": "failed"
+}

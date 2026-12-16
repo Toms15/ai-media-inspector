@@ -1,0 +1,15 @@
+{
+    "file": "xmp-creator-tool-cut.jpg",
+    "description": "An xmp:CreatorTool of 137 bytes: the tool is cut to 100 bytes, never inside a UTF-8 character (each euro sign is 3 bytes).",
+    "status": "no_marker",
+    "signals": [],
+    "tool": "Photo Studio Pro €€€€€€€€€€€€€€€€€€€€€€€€€€€",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

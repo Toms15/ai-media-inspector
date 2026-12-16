@@ -1,0 +1,15 @@
+{
+    "file": "c2pa-box-past-parent.webp",
+    "description": "A JUMBF box length past its parent.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "error": "failed"
+}

@@ -35,7 +35,7 @@ final class AnalysisCodecTest extends TestCase {
 		$signal = new Signal( SignalKind::DigitalSourceType, 'compositeWithTrainedAlgorithmicMedia', Container::C2pa, Confidence::Medium, Scope::ParentOf );
 
 		return array(
-			'embedded, unreadable, partial read' => array( new DetectionResult( Status::Edited, array( $signal ), 'Photoshop', new DateTimeImmutable( '2026-11-30T08:15:00+01:00' ), C2paPresence::Embedded, SignatureState::NotVerified, '0.1.0', 'Partial read: damaged APP1', false ) ),
+			'embedded, unreadable, partial read' => array( new DetectionResult( Status::Edited, array( $signal ), 'Photoshop', new DateTimeImmutable( '2026-11-30T08:15:00+01:00' ), C2paPresence::Embedded, SignatureState::NotVerified, '0.1.0', 'Partial read: damaged APP1', false, null, '1.0' ) ),
 			'remote manifest reference'          => array( new DetectionResult( Status::NoMarker, array(), null, null, C2paPresence::RemoteReference, SignatureState::NotVerified, '0.1.0', null, true, self::URI ) ),
 			'no C2PA, error'                     => array( new DetectionResult( Status::Error, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0', 'The file is empty.' ) ),
 		);
@@ -59,6 +59,19 @@ final class AnalysisCodecTest extends TestCase {
 		$this->assertEquals( $analysis->fingerprint, $read->fingerprint );
 		$this->assertEquals( $analysis->analysed_at, $read->analysed_at );
 		$this->assertTrue( $read->is_provisional() );
+	}
+
+	public function test_an_analysis_stored_without_a_rules_version_reads_back_as_unknown(): void {
+		$result = new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0', null, true, null, '1.0' );
+		$meta   = AnalysisCodec::to_meta( new Analysis( $result, 'a.jpg', null, new DateTimeImmutable() ) );
+		$this->assertSame( '1.0', $meta[ AnalysisCodec::RULES_VERSION ] );
+
+		unset( $meta[ AnalysisCodec::RULES_VERSION ] );
+		$read = AnalysisCodec::from_meta( $meta );
+
+		$this->assertNotNull( $read, 'Still a valid Analysis.' );
+		$this->assertNull( $read->result->rules_version );
+		$this->assertSame( Status::Generated, $read->result->status );
 	}
 
 	public function test_stores_every_key_as_a_bounded_string_and_no_manual_choice(): void {

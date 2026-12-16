@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Tests\Integration;
 
+use AiMediaInspector\Admin\AnalysisPanel;
 use AiMediaInspector\Analysis\Analyzer;
+use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\Status;
@@ -71,7 +73,22 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->assertSame( get_post_meta( $id, '_wp_attached_file', true ), $analysis->file );
 		$this->assertSame( hash_file( 'sha256', (string) get_attached_file( $id ) ), $analysis->fingerprint?->hash );
 		$this->assertSame( \AiMediaInspector\VERSION, $analysis->result->detector_version );
+		$this->assertSame( PhpDetector::RULES_VERSION, $analysis->result->rules_version );
+		$this->assertSame( PhpDetector::RULES_VERSION, get_post_meta( $id, AnalysisCodec::RULES_VERSION, true ) );
 		$this->assertFalse( $analysis->is_provisional() );
+	}
+
+	public function test_an_analysis_stored_without_a_rules_version_shows_it_as_unknown_and_is_not_stale(): void {
+		$id = $this->upload( 'legacy.jpg', self::jpeg( 'trainedAlgorithmicMedia' ) );
+		assert( $id > 0 );
+		delete_post_meta( $id, AnalysisCodec::RULES_VERSION );
+
+		$analysis = $this->repository->find( $id );
+
+		$this->assertNotNull( $analysis );
+		$this->assertNull( $analysis->result->rules_version );
+		$this->assertFalse( $this->analyzer->is_stale( $id ) );
+		$this->assertStringContainsString( 'Rules version: unknown', ( new AnalysisPanel( $this->repository ) )->summary( $id ) );
 	}
 
 	public function test_rest_and_sideload_uploads_are_analysed_and_final(): void {

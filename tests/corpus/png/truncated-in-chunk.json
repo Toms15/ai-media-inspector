@@ -1,0 +1,15 @@
+{
+    "file": "truncated-in-chunk.png",
+    "description": "Truncated inside a chunk; the Software chunk read before it gives the tool.",
+    "status": "error",
+    "signals": [],
+    "tool": "x",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": "failed"
+}

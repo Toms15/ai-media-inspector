@@ -1,0 +1,15 @@
+{
+    "file": "c2pa-cbor-array-past-data.png",
+    "description": "A CBOR array longer than its data.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "error": "failed"
+}

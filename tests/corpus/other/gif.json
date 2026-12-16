@@ -1,0 +1,15 @@
+{
+    "file": "gif.gif",
+    "description": "A format the detector does not read.",
+    "status": "unsupported",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": null
+}

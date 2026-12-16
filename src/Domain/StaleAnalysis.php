@@ -13,8 +13,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Tells whether an Analysis must be redone (decisions 2 and 3 in #1). Only a
- * changed file makes it stale: the detector version is informative and never
- * does, so this check does not take it.
+ * changed file makes it stale: the detector version and the Rules version are
+ * informative and never do, so this check takes neither.
  */
 final class StaleAnalysis {
 

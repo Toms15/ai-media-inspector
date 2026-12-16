@@ -43,6 +43,7 @@ final class AnalysisCodec {
 	public const REMOTE_MANIFEST_URI = '_aimi_remote_manifest_uri';
 	public const SIGNATURE_STATE     = '_aimi_signature_state';
 	public const DETECTOR_VERSION    = '_aimi_detector_version';
+	public const RULES_VERSION       = '_aimi_rules_version';
 	public const ERROR               = '_aimi_error';
 	public const FILE                = '_aimi_file';
 	public const FILE_SIZE           = '_aimi_file_size';
@@ -64,6 +65,7 @@ final class AnalysisCodec {
 		self::REMOTE_MANIFEST_URI,
 		self::SIGNATURE_STATE,
 		self::DETECTOR_VERSION,
+		self::RULES_VERSION,
 		self::ERROR,
 		self::FILE,
 		self::FILE_SIZE,
@@ -118,6 +120,7 @@ final class AnalysisCodec {
 			self::REMOTE_MANIFEST_URI => $result->remote_manifest_uri ?? '',
 			self::SIGNATURE_STATE     => $result->signature_state->value,
 			self::DETECTOR_VERSION    => $result->detector_version,
+			self::RULES_VERSION       => $result->rules_version ?? '',
 			self::ERROR               => $result->error ?? '',
 			self::FILE                => $analysis->file ?? '',
 			self::FILE_SIZE           => null === $fingerprint ? '' : (string) $fingerprint->size,
@@ -157,6 +160,7 @@ final class AnalysisCodec {
 				self::optional( $get( self::ERROR ) ),
 				'0' !== $get( self::C2PA_READABLE ),
 				self::optional( $get( self::REMOTE_MANIFEST_URI ) ),
+				self::optional( $get( self::RULES_VERSION ) ),
 			);
 		} catch ( Throwable ) {
 			return null;

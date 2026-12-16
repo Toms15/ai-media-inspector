@@ -30,6 +30,11 @@ final class DetectionResult {
 	public const MAX_DETECTOR_VERSION_LENGTH = 32;
 
 	/**
+	 * Longest Rules version kept, in bytes.
+	 */
+	public const MAX_RULES_VERSION_LENGTH = 32;
+
+	/**
 	 * Longest error message kept, in bytes.
 	 */
 	public const MAX_ERROR_LENGTH = 255;
@@ -64,6 +69,16 @@ final class DetectionResult {
 	public readonly string $detector_version;
 
 	/**
+	 * Rules version whose fixture corpus the Detector passes (ADR 0014), cut
+	 * to MAX_RULES_VERSION_LENGTH; null when unknown, as for an Analysis
+	 * stored before it was recorded. Informative only, like the detector
+	 * version: it never makes an Analysis stale.
+	 *
+	 * @var string|null
+	 */
+	public readonly ?string $rules_version;
+
+	/**
 	 * Why the Analysis failed, cut to MAX_ERROR_LENGTH. Set with Status::Error,
 	 * and also with Generated, Edited or Review after a partial read ("Partial
 	 * read: ..."): a container was damaged but an intact one gave an AI Signal.
@@ -85,6 +100,7 @@ final class DetectionResult {
 	 * @param string|null            $error            Why the Analysis failed (Status::Error), or what it could not read when an AI status still stands ("Partial read: ...").
 	 * @param bool                   $c2pa_readable    False when an embedded store could not be read (Brotli-compressed, damaged, several stores); always true otherwise.
 	 * @param string|null            $remote_manifest_uri The Remote manifest reference (untrusted, never fetched), exactly with C2paPresence::RemoteReference.
+	 * @param string|null            $rules_version    Rules version the Detector follows; null when unknown.
 	 *
 	 * @throws InvalidArgumentException When the signature state, readability or URI contradicts C2PA presence, or the URI is not a valid reference.
 	 */
@@ -99,6 +115,7 @@ final class DetectionResult {
 		?string $error = null,
 		public readonly bool $c2pa_readable = true,
 		public readonly ?string $remote_manifest_uri = null,
+		?string $rules_version = null,
 	) {
 		$unsigned = SignatureState::Unsigned === $signature_state;
 		$none     = C2paPresence::None === $c2pa_presence;
@@ -127,6 +144,7 @@ final class DetectionResult {
 		$this->tool             = null === $tool ? null : BoundedText::cut( $tool, self::MAX_TOOL_LENGTH );
 		$this->detector_version = BoundedText::cut( $detector_version, self::MAX_DETECTOR_VERSION_LENGTH );
 		$this->error            = null === $error ? null : BoundedText::cut( $error, self::MAX_ERROR_LENGTH );
+		$this->rules_version    = null === $rules_version || '' === $rules_version ? null : BoundedText::cut( $rules_version, self::MAX_RULES_VERSION_LENGTH );
 	}
 
 	/**

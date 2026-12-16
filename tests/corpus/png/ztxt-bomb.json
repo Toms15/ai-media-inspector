@@ -1,0 +1,15 @@
+{
+    "file": "ztxt-bomb.png",
+    "description": "A zTXt chunk inflating past the cap.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "error": "failed"
+}

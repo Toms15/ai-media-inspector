@@ -1,0 +1,15 @@
+{
+    "file": "c2pa-cbor-nested-past-cap.png",
+    "description": "CBOR nested past the depth cap.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "error": "failed"
+}

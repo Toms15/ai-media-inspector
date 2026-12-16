@@ -1,0 +1,23 @@
+{
+    "file": "c2pa-known-claim-generator.png",
+    "description": "A known claim generator alone gives review.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Adobe Firefly",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Adobe Firefly",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "error": null
+}

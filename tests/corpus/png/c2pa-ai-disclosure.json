@@ -1,0 +1,30 @@
+{
+    "file": "c2pa-ai-disclosure.png",
+    "description": "A c2pa.ai-disclosure assertion is kept for the details and decides nothing.",
+    "status": "no_marker",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+            "container": "c2pa",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "ai_disclosure",
+            "value": "modelType: diffusion; humanOversightLevel: reviewed",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "error": null
+}

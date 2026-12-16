@@ -51,11 +51,11 @@ _Avoid_: Override (in UI text)
 The Manual choice when it is not `auto`, otherwise the Detected status; a `no_marker` from a Provisional analysis is `provisional` instead, so it is never shown, filtered or counted as a final `no_marker` (ADR 0012). Labels and counts use it.
 
 **Analysis**:
-One run of a Detector on one attachment's file, stored as `_aimi_*` post meta with the path of the file it read, that file's size, mtime and hash, and the detector version (ADR 0011).
+One run of a Detector on one attachment's file, stored as `_aimi_*` post meta with the path of the file it read, that file's size, mtime and hash, the detector version and the Rules version (ADR 0011). An Analysis stored before the Rules version was recorded shows it as unknown.
 _Avoid_: Check, inspection
 
 **Stale analysis**:
-An Analysis whose file (the one it read, ADR 0011) has since changed or is gone, judged on size and mtime after `clearstatcache()` (the hash is recomputed only when the file is analysed again); `update_attached_file` is only a signal to check. A Provisional analysis is also stale once the Original file is known. It must be redone. The detector version never makes an Analysis stale; after an update, a "scan all" can be run by hand.
+An Analysis whose file (the one it read, ADR 0011) has since changed or is gone, judged on size and mtime after `clearstatcache()` (the hash is recomputed only when the file is analysed again); `update_attached_file` is only a signal to check. A Provisional analysis is also stale once the Original file is known. It must be redone. The detector version and the Rules version never make an Analysis stale, and neither does a missing Rules version; after an update, a "scan all" can be run by hand.
 _Avoid_: Outdated, expired
 
 **Original file**:
@@ -69,7 +69,7 @@ _Avoid_: Partial analysis (a partial read is something else, ADR 0008)
 The component that turns a file into a Detection result. The PHP detector reads the file itself; the optional `c2patool` detector calls the official binary and falls back to the PHP detector.
 
 **Detection result**:
-The immutable output of a Detector: Detected status, Signals, tool, creation date, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state, detector version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
+The immutable output of a Detector: Detected status, Signals, tool, creation date, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state, detector version, Rules version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
 
 **Rules version**:
 The version of the detection rules, carried by the shared fixture corpus: image files with the Detection result each must give. A Detector states the Rules version whose corpus it passes, and a Detection result reports it beside the detector version. Two Detectors on the same Rules version must give the same Detection result for the same file (ADR 0014).

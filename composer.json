@@ -46,6 +46,7 @@
 			"@lint",
 			"@analyse",
 			"@test:unit"
-		]
+		],
+		"corpus": "php bin/build-corpus.php"
 	}
 }
