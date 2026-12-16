@@ -41,6 +41,11 @@ final class Analyzer {
 	public const NOT_LOCAL = 'The file is not readable on this server; it may be kept on remote storage. It was not downloaded, so it was not analysed.';
 
 	/**
+	 * Error of an Analysis of an attachment that has no file at all.
+	 */
+	public const NO_FILE = 'The attachment has no file.';
+
+	/**
 	 * Error of an Analysis whose Detector failed.
 	 */
 	public const FAILED = 'The analysis failed unexpectedly.';
@@ -80,7 +85,7 @@ final class Analyzer {
 		$now      = new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
 
 		if ( null === $target ) {
-			$analysis = new Analysis( self::error( self::NOT_LOCAL ), null, null, $now );
+			$analysis = new Analysis( self::error( self::NO_FILE ), null, null, $now );
 			$this->repository->save( $attachment_id, $analysis );
 
 			return $analysis;
@@ -114,7 +119,7 @@ final class Analyzer {
 	 * The detector version never makes it stale. False when none is stored.
 	 *
 	 * @param int         $attachment_id Attachment ID.
-	 * @param string|null $attached      Attached file being set, used when the stored path is unknown.
+	 * @param string|null $attached      Attached file being set: unknown path only when the stored one is too, and never a stand-in for it.
 	 */
 	public function is_stale( int $attachment_id, ?string $attached = null ): bool {
 		$analysis = $this->repository->find( $attachment_id );
@@ -122,7 +127,8 @@ final class Analyzer {
 			return false;
 		}
 
-		$target = $this->target( $attachment_id, null, $attached );
+		// With no stored path, look at the Original file, not at a `-scaled` copy being set.
+		$target = $this->target( $attachment_id, null, null === $analysis->file ? null : $attached );
 		$path   = null === $analysis->file ? $target['path'] ?? null : self::absolute( $analysis->file );
 
 		if ( $analysis->processed_only && null !== $target && $target['original'] && $target['path'] !== $path ) {
@@ -153,10 +159,12 @@ final class Analyzer {
 	}
 
 	/**
-	 * Re-analyses when attachment metadata names the Original file and the
-	 * stored Analysis read another one: the browser-made original
-	 * (`source_image`) arrived, or a provisional Analysis can now read
-	 * `original_image` (decision 12 in #1). Otherwise a quick recheck.
+	 * Re-analyses when the new attachment metadata names an Original file
+	 * (`source_image`, `original_image`) other than the one the stored
+	 * Analysis read: the browser-made original arrived, a provisional
+	 * Analysis can now read `original_image` (decision 12 in #1), or a
+	 * replacer regenerated the metadata around another file. Otherwise a
+	 * quick recheck of the file the Analysis read.
 	 *
 	 * @param int                  $attachment_id Attachment ID.
 	 * @param array<string, mixed> $metadata      Metadata about to be saved.
@@ -169,8 +177,9 @@ final class Analyzer {
 
 		$target = $this->target( $attachment_id, $metadata, null );
 		$read   = null === $analysis->file ? null : self::absolute( $analysis->file );
-		$newer  = null !== $target && $target['original'] && $target['path'] !== $read
-			&& ( $analysis->processed_only || self::has_name( $metadata, 'source_image' ) );
+		// With no stored path (over the cap), only a provisional Analysis yields to the Original file.
+		$newer = null !== $target && $target['original']
+			&& ( null === $read ? $analysis->processed_only : $target['path'] !== $read );
 
 		if ( $newer ) {
 			$this->analyse( $attachment_id, $metadata );

@@ -193,12 +193,23 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->assertSame( 0, $requests, 'No download is attempted.' );
 	}
 
-	public function test_scaled_file_without_original_is_flagged_processed_only(): void {
-		$id     = $this->upload( 'photo.jpg', self::jpeg( null ) );
-		$scaled = $this->write( 'photo-scaled.jpg', self::jpeg( null ) );
+	public function test_scaled_file_is_provisional_until_finalize_names_the_original_image(): void {
+		$id       = $this->upload( 'photo.jpg', self::jpeg( null ) );
+		$original = wp_basename( (string) get_attached_file( $id ) );
+		$scaled   = $this->write( 'photo-scaled.jpg', self::jpeg( null ) );
 		update_post_meta( $id, '_wp_attached_file', _wp_relative_upload_path( $scaled ) );
 
 		$this->assertTrue( $this->analyzer->analyse( $id )->is_provisional() );
+
+		$metadata                   = (array) wp_get_attachment_metadata( $id );
+		$metadata['original_image'] = $original;
+		update_post_meta( $id, '_wp_attachment_metadata', $metadata );
+		$this->assertTrue( $this->analyzer->is_stale( $id ), 'The Original file is now known.' );
+		apply_filters( 'wp_generate_attachment_metadata', $metadata, $id, 'update' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as /finalize would.
+
+		$analysis = $this->repository->find( $id );
+		$this->assertFalse( $analysis?->is_provisional() );
+		$this->assertSame( $original, wp_basename( (string) $analysis->file ) );
 	}
 
 	public function test_browser_made_jpeg_is_provisional_until_the_heic_original_is_analysed(): void {
