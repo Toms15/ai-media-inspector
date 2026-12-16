@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Tests\Unit\Domain;
+
+use AiMediaInspector\Domain\CsvLine;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * The CSV export never hands a spreadsheet a formula (spec #1, "Scansione
+ * della libreria"): file names and errors are untrusted text.
+ */
+final class CsvLineTest extends TestCase {
+
+	/**
+	 * Each case: cell value, expected CSV cell.
+	 *
+	 * @return array<string, array{string|int|null, string}>
+	 */
+	public static function cells(): array {
+		return array(
+			'plain text'        => array( '2026/12/photo.jpg', '"2026/12/photo.jpg"' ),
+			'equals'            => array( '=HYPERLINK("http://x","y")', '"\'=HYPERLINK(""http://x"",""y"")"' ),
+			'plus'              => array( '+1+1', '"\'+1+1"' ),
+			'minus'             => array( '-2+3', '"\'-2+3"' ),
+			'at'                => array( '@SUM(A1)', '"\'@SUM(A1)"' ),
+			'tab'               => array( "\t=1", "\"'\t=1\"" ),
+			'carriage return'   => array( "\r=1", "\"'\r=1\"" ),
+			'formula later on'  => array( 'a=1', '"a=1"' ),
+			'quotes and commas' => array( 'a "b", c', '"a ""b"", c"' ),
+			'newline kept'      => array( "a\nb", "\"a\nb\"" ),
+			'empty'             => array( '', '""' ),
+			'null'              => array( null, '""' ),
+			'integer'           => array( 42, '42' ),
+			'negative integer'  => array( -1, '-1' ),
+		);
+	}
+
+	/**
+	 * Text that starts like a formula gets a leading apostrophe; every text
+	 * cell is quoted with its quotes doubled; integers stay numbers.
+	 *
+	 * @dataProvider cells
+	 *
+	 * @param string|int|null $value    Cell value.
+	 * @param string          $expected Expected CSV cell.
+	 */
+	public function test_cells_are_quoted_and_never_start_a_formula( string|int|null $value, string $expected ): void {
+		$this->assertSame( $expected, CsvLine::cell( $value ) );
+	}
+
+	public function test_a_line_joins_cells_and_ends_with_crlf(): void {
+		$this->assertSame( "7,\"photo.jpg\",\"'=1+1\"\r\n", CsvLine::of( array( 7, 'photo.jpg', '=1+1' ) ) );
+	}
+}
