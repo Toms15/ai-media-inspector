@@ -48,7 +48,7 @@ A person's declaration about an image: `auto` (defer to the Detected status), `g
 _Avoid_: Override (in UI text)
 
 **Effective status**:
-The Manual choice when it is not `auto`, otherwise the Detected status. Labels and counts use it.
+The Manual choice when it is not `auto`, otherwise the Detected status; a `no_marker` from a Provisional analysis is `provisional` instead, so it is never shown, filtered or counted as a final `no_marker` (ADR 0012). Labels and counts use it.
 
 **Analysis**:
 One run of a Detector on one attachment's file, stored as `_aimi_*` post meta with the path of the file it read, that file's size, mtime and hash, and the detector version (ADR 0011).

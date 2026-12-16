@@ -52,6 +52,12 @@ final class EffectiveStatusTest extends TestCase {
 		$this->assertSame( EffectiveStatus::NotAi, EffectiveStatus::of( ManualChoice::NotAi, $status ) );
 	}
 
+	public function test_a_provisional_no_marker_is_never_a_final_no_marker(): void {
+		$this->assertSame( EffectiveStatus::Provisional, EffectiveStatus::of( ManualChoice::Auto, Status::NoMarker, true ) );
+		$this->assertSame( EffectiveStatus::Generated, EffectiveStatus::of( ManualChoice::Auto, Status::Generated, true ), 'A marker found in a processed copy stands.' );
+		$this->assertSame( EffectiveStatus::NotAi, EffectiveStatus::of( ManualChoice::NotAi, Status::NoMarker, true ), 'A manual choice still wins.' );
+	}
+
 	public function test_only_a_manual_choice_can_say_not_ai(): void {
 		$this->assertNull( Status::tryFrom( 'not_ai' ) );
 		$this->assertSame( 'not_ai', ManualChoice::NotAi->value );
