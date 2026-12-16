@@ -208,6 +208,10 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 		$this->assertSame( array( $final ), $this->filtered( EffectiveStatus::NoMarker, array( $final, $provisional ) ) );
 		$this->assertSame( array( $provisional ), $this->filtered( EffectiveStatus::Provisional, array( $final, $provisional ) ) );
+
+		$marker = $this->attachment();
+		$this->store( $marker, self::result( Status::Generated ), true );
+		$this->assertStringContainsString( '<dd><strong class="aimi-analysis__status">Generated with AI</strong> (provisional: only a processed version of the upload was analysed)</dd>', ( new AnalysisPanel( $this->repository ) )->summary( $marker ), 'A provisional Marker keeps its status and says it is provisional in the summary.' );
 	}
 
 	public function test_remote_reference_and_unreadable_c2pa_are_never_shown_as_absent_or_read(): void {

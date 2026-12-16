@@ -57,14 +57,28 @@
 	user-select: text;
 }
 
-/* The middle of a hash stays in the text (copied with the rest) but takes no room. */
+/*
+ * The middle of a hash stays in the text (copied with the rest) but takes no
+ * room. The registered property computes 1em on the code to a length, so the
+ * ellipsis keeps the code's size; its empty alt text keeps it silent.
+ */
+@property --aimi-hash-size {
+	syntax: "<length>";
+	inherits: true;
+	initial-value: 13px;
+}
+
+.aimi-analysis__hash {
+	--aimi-hash-size: 1em;
+}
+
 .aimi-analysis__hash-middle {
 	font-size: 0;
 }
 
 .aimi-analysis__hash-middle::before {
-	content: "…";
-	font-size: 13px;
+	content: "…" / "";
+	font-size: var(--aimi-hash-size);
 }
 
 .aimi-analysis__actions {

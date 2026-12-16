@@ -141,6 +141,11 @@ final class AnalysisPanel {
 
 		$result = $analysis->result;
 
+		// A Marker found in a processed copy keeps its status, but the summary still says the Analysis is provisional (ADR 0012).
+		if ( ManualChoice::Auto === $record->choice && $analysis->is_provisional() && Status::NoMarker !== $result->status ) {
+			$rows[ __( 'Status', 'ai-media-inspector' ) ] .= ' ' . esc_html__( '(provisional: only a processed version of the upload was analysed)', 'ai-media-inspector' );
+		}
+
 		// Only a Manual choice can make the Effective status differ from the Detected status worth showing.
 		if ( ManualChoice::Auto !== $record->choice && $status->value !== $result->status->value ) {
 			$detected = esc_html( Wording::detected( $result->status ) );
