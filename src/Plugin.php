@@ -97,12 +97,15 @@ final class Plugin {
 	}
 
 	/**
-	 * Points the text domain at the translations shipped in `languages/`.
-	 * Translations from translate.wordpress.org, in the site's languages
-	 * directory, still win; the admin scripts take their strings from PHP.
+	 * Points the text domain at `languages/`, where installs from the
+	 * repository (Bedrock included) carry the Italian translation. The
+	 * WordPress.org zip leaves the `.po`/`.mo` out: there a missing file just
+	 * loads nothing, and the language packs from translate.wordpress.org,
+	 * which always win, provide the translations. The admin scripts take
+	 * their strings from PHP.
 	 */
 	public static function load_translations(): void {
-		// phpcs:ignore PluginCheck.CodeAnalysis.DiscouragedFunctions.load_plugin_textdomainFound -- The plugin ships its own Italian translation (languages/), also for installs outside WordPress.org such as Bedrock.
+		// phpcs:ignore PluginCheck.CodeAnalysis.DiscouragedFunctions.load_plugin_textdomainFound -- Installs from the repository, such as Bedrock, carry their own translation in languages/; language packs still win.
 		load_plugin_textdomain( 'ai-media-inspector', false, dirname( plugin_basename( PLUGIN_FILE ) ) . '/languages' );
 	}
 
