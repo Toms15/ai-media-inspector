@@ -1,0 +1,28 @@
+{
+    "file": "signature-untrusted.png",
+    "description": "A valid signature from an issuer that could not be verified: C2PA still wins.",
+    "assume": {
+        "signature_state": "untrusted",
+        "ingredient_failure": false
+    },
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "c2pa",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "untrusted",
+    "ingredient_failure": false,
+    "error": null
+}

@@ -11,5 +11,6 @@
         "remote_manifest_uri": "https://cai-manifests.example.com/manifests/urn-c2pa-0b6d-adobe"
     },
     "signature_state": "not_verified",
+    "ingredient_failure": false,
     "error": null
 }

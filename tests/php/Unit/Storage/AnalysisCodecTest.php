@@ -37,6 +37,7 @@ final class AnalysisCodecTest extends TestCase {
 		return array(
 			'embedded, unreadable, partial read' => array( new DetectionResult( Status::Edited, array( $signal ), 'Photoshop', new DateTimeImmutable( '2026-11-30T08:15:00+01:00' ), C2paPresence::Embedded, SignatureState::NotVerified, '0.1.0', 'Partial read: damaged APP1', false, null, '1.0' ) ),
 			'remote manifest reference'          => array( new DetectionResult( Status::NoMarker, array(), null, null, C2paPresence::RemoteReference, SignatureState::NotVerified, '0.1.0', null, true, self::URI ) ),
+			'verified, ingredient failure'       => array( new DetectionResult( Status::Review, array( $signal ), null, null, C2paPresence::Embedded, SignatureState::Untrusted, '0.1.0', null, true, null, '1.0', true, array( 'signingCredential.untrusted', 'claimSignature.mismatch' ), 'c2patool 0.29.1' ) ),
 			'no C2PA, error'                     => array( new DetectionResult( Status::Error, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0', 'The file is empty.' ) ),
 		);
 	}

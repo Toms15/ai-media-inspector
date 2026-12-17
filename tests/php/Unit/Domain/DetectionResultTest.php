@@ -10,6 +10,7 @@ use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
+use AiMediaInspector\Domain\SignatureCheck;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
 use DateTimeImmutable;
@@ -116,5 +117,31 @@ final class DetectionResultTest extends TestCase {
 		$this->expectException( InvalidArgumentException::class );
 
 		new DetectionResult( Status::NoMarker, array(), null, null, $presence, $signature, '1.0.0', null, $readable, $uri );
+	}
+
+	public function test_verifier_details_come_only_with_a_verified_state(): void {
+		$build = static fn( SignatureState $state, bool $ingredient, ?string $version ): DetectionResult => new DetectionResult( Status::NoMarker, array(), null, null, C2paPresence::Embedded, $state, '1.0.0', null, true, null, null, $ingredient, array(), $version );
+
+		$this->assertTrue( $build( SignatureState::Valid, true, 'c2patool 0.29.1' )->ingredient_failure );
+		foreach ( array( array( SignatureState::NotVerified, true, null ), array( SignatureState::Invalid, true, null ), array( SignatureState::NotVerified, false, 'c2patool 0.29.1' ) ) as [ $state, $ingredient, $version ] ) {
+			try {
+				$build( $state, $ingredient, $version );
+				$this->fail( 'Accepted ' . $state->value . ( $ingredient ? ' with an ingredient failure' : ' with a verifier version' ) . '.' );
+			} catch ( InvalidArgumentException ) {
+				$this->addToAssertionCount( 1 );
+			}
+		}
+	}
+
+	public function test_a_check_keeps_an_error_and_leaves_a_file_without_a_store_alone(): void {
+		$check  = new SignatureCheck( SignatureState::Invalid, false, array( 'assertion.dataHash.mismatch', 'not a code', str_repeat( 'a', 65 ) ), 'c2patool 0.29.1' );
+		$error  = ( new DetectionResult( Status::Error, array(), null, null, C2paPresence::Embedded, SignatureState::NotVerified, '1.0.0', 'Truncated store.', false ) )->verified( $check );
+		$remote = new DetectionResult( Status::NoMarker, array(), null, null, C2paPresence::RemoteReference, SignatureState::NotVerified, '1.0.0', null, true, 'https://example.com/m' );
+
+		$this->assertSame( Status::Error, $error->status );
+		$this->assertSame( SignatureState::Invalid, $error->signature_state );
+		$this->assertSame( array( 'assertion.dataHash.mismatch' ), $error->signature_failures, 'Only codes are kept.' );
+		$this->assertSame( 'c2patool 0.29.1', $error->verifier_version );
+		$this->assertSame( $remote, $remote->verified( $check ) );
 	}
 }

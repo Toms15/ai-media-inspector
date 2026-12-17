@@ -33,10 +33,11 @@ final class StatusDerivation {
 	/**
 	 * The Verdict for a file's Signals.
 	 *
-	 * @param Signal[]       $signals   Every Signal found in the file.
-	 * @param SignatureState $signature Signature state of its C2PA manifest.
+	 * @param Signal[]       $signals            Every Signal found in the file.
+	 * @param SignatureState $signature          Signature state of its C2PA manifest.
+	 * @param bool           $ingredient_failure Whether a Signature verifier found a failure only in an ingredient's manifest: every ingredient Signal then gives `review` at most (ADR 0015).
 	 */
-	public static function derive( array $signals, SignatureState $signature ): Verdict {
+	public static function derive( array $signals, SignatureState $signature, bool $ingredient_failure = false ): Verdict {
 		$invalid = SignatureState::Invalid === $signature;
 
 		if ( $invalid ) {
@@ -48,7 +49,7 @@ final class StatusDerivation {
 
 		$best = null;
 		foreach ( $signals as $signal ) {
-			$candidate = self::indication( $signal );
+			$candidate = self::indication( $signal, $ingredient_failure );
 			if ( null !== $candidate && ( null === $best || self::outranks( $candidate, $best ) ) ) {
 				$best = $candidate;
 			}
@@ -65,10 +66,11 @@ final class StatusDerivation {
 	 * What one Signal indicates on its own, with the rank of its source, or
 	 * null if it does not indicate AI.
 	 *
-	 * @param Signal $signal Signal to read.
+	 * @param Signal $signal             Signal to read.
+	 * @param bool   $ingredient_failure Whether an ingredient's manifest failed verification.
 	 * @return array{source: int, verdict: Verdict}|null
 	 */
-	private static function indication( Signal $signal ): ?array {
+	private static function indication( Signal $signal, bool $ingredient_failure ): ?array {
 		$status = match ( $signal->kind ) {
 			SignalKind::DigitalSourceType    => DigitalSourceType::classify( $signal->value ),
 			SignalKind::GenerationParameters => Status::Generated,
@@ -81,7 +83,7 @@ final class StatusDerivation {
 		}
 
 		if ( Scope::Active !== $signal->scope ) {
-			return self::ingredient( $signal, $status );
+			return self::ingredient( $signal, $status, $ingredient_failure );
 		}
 
 		[ $source, $cap ] = match ( $signal->kind ) {
@@ -102,15 +104,19 @@ final class StatusDerivation {
 	/**
 	 * Decision 10: an AI Signal in a `parentOf` ingredient gives the parent's
 	 * status, in a `componentOf` ingredient `edited`, otherwise `review`.
+	 * After an ingredient failure, every ingredient gives `review` at low
+	 * confidence, as Signals from an invalid manifest do (ADR 0015).
 	 *
-	 * @param Signal $signal Ingredient Signal.
-	 * @param Status $status What the Signal indicates on its own.
+	 * @param Signal $signal             Ingredient Signal.
+	 * @param Status $status             What the Signal indicates on its own.
+	 * @param bool   $ingredient_failure Whether an ingredient's manifest failed verification.
 	 * @return array{source: int, verdict: Verdict}
 	 */
-	private static function ingredient( Signal $signal, Status $status ): array {
+	private static function ingredient( Signal $signal, Status $status, bool $ingredient_failure ): array {
 		$definite = Status::Generated === $status || Status::Edited === $status;
 
 		[ $status, $cap ] = match ( true ) {
+			$ingredient_failure                                              => array( Status::Review, Confidence::Low ),
 			Scope::ParentOf === $signal->scope && Status::Review !== $status => array( $status, Confidence::Medium ),
 			Scope::ComponentOf === $signal->scope && $definite               => array( Status::Edited, Confidence::Medium ),
 			default                                                          => array( Status::Review, Confidence::Low ),
