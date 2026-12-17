@@ -30,7 +30,8 @@ defined( 'ABSPATH' ) || exit;
  *   was a browser-made JPEG, so the Analysis is provisional;
  * - a client-side `/finalize`: without `source_image` the provisional
  *   Analysis becomes final, unless the upload sent `convert_format`
- *   (a HEIC-derived JPEG still waiting for its HEIC) (ADR 0011).
+ *   (a HEIC-derived JPEG still waiting for its HEIC) (ADR 0011);
+ * - the WP-Cron event of the Signature verifier pass (ADR 0006).
  * Every callback swallows its own failures: an upload never breaks here.
  */
 final class UploadHooks {
@@ -60,6 +61,16 @@ final class UploadHooks {
 		add_filter( 'wp_generate_attachment_metadata', array( $this, 'on_generate_metadata' ), 20, 2 );
 		add_action( 'rest_after_insert_attachment', array( $this, 'on_rest_insert' ), 10, 3 );
 		add_filter( 'rest_request_after_callbacks', array( $this, 'on_rest_response' ), 10, 3 );
+		add_action( SignaturePass::HOOK, array( $this, 'on_verify_signature' ) );
+	}
+
+	/**
+	 * Runs the Signature verifier pass asked for after an upload.
+	 *
+	 * @param int|mixed $attachment_id Attachment ID.
+	 */
+	public function on_verify_signature( $attachment_id ): void {
+		self::safely( fn() => $this->analyzer->verify_signature( (int) $attachment_id ) );
 	}
 
 	/**

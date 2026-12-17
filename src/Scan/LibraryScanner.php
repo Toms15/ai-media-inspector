@@ -483,7 +483,7 @@ final class LibraryScanner {
 				if ( ScanScope::Pending === $scope && ! $this->needs_analysis( $id ) ) {
 					++$skipped;
 				} else {
-					$this->analyzer->analyse( $id );
+					$this->analyzer->analyse( $id, verify: true );
 					++$analysed;
 					$status            = $this->repository->effective_status( $id )->value;
 					$counts[ $status ] = ( $counts[ $status ] ?? 0 ) + 1;
@@ -501,12 +501,14 @@ final class LibraryScanner {
 	}
 
 	/**
-	 * Whether the scope "never analysed or stale" takes this image.
+	 * Whether the scope "never analysed or stale" takes this image: so does
+	 * a Signature verifier pass left pending or running too long by WP-Cron
+	 * (ADR 0006), which the scan then runs inline.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
 	private function needs_analysis( int $attachment_id ): bool {
-		return null === $this->repository->find( $attachment_id ) || $this->analyzer->is_stale( $attachment_id );
+		return null === $this->repository->find( $attachment_id ) || $this->analyzer->is_stale( $attachment_id ) || $this->analyzer->signature_pending( $attachment_id );
 	}
 
 	/**

@@ -149,7 +149,7 @@ final class AnalysisController {
 	 */
 	public function rescan( WP_REST_Request $request ): WP_REST_Response {
 		$attachment_id = self::id( $request );
-		$this->analyzer->analyse( $attachment_id );
+		$this->analyzer->analyse( $attachment_id, verify: true );
 
 		/* translators: %s: status of the media item after the analysis. */
 		$message = sprintf( __( 'Analysis updated. Status: %s.', 'ai-media-inspector' ), Wording::effective( $this->repository->effective_status( $attachment_id ) ) );

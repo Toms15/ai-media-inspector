@@ -56,31 +56,40 @@ final class Analyzer {
 	 *
 	 * @param AnalysisRepository $repository Where Analyses are stored.
 	 * @param Closure            $detector   Builds the Detector for each Analysis, so filters apply at run time.
+	 * @param SignaturePass|null $signatures The Signature verifier pass, or null for none.
 	 *
 	 * @phpstan-param Closure(): Detector $detector
 	 */
 	public function __construct(
 		private readonly AnalysisRepository $repository,
 		private readonly Closure $detector,
+		private readonly ?SignaturePass $signatures = null,
 	) {}
 
 	/**
-	 * The analyzer with the PHP detector.
+	 * The analyzer with the PHP detector and, when `c2patool` is configured,
+	 * its Signature verifier pass.
 	 */
 	public static function create(): self {
-		return new self( new AnalysisRepository(), static fn(): Detector => DetectorFactory::php_detector() );
+		$repository = new AnalysisRepository();
+
+		return new self( $repository, static fn(): Detector => DetectorFactory::php_detector(), SignaturePass::create( $repository ) );
 	}
 
 	/**
 	 * Analyses an attachment's file now and stores the result, replacing the
-	 * previous Analysis but never the Manual choice.
+	 * previous Analysis but never the Manual choice. The Signature verifier,
+	 * when configured, runs on it at once with $verify (Library scan, analyse
+	 * again), otherwise in a WP-Cron event after the request (upload, file
+	 * replaced), so the upload never waits for it (decision 4 in #1).
 	 *
 	 * @param int                       $attachment_id Attachment ID.
 	 * @param array<string, mixed>|null $metadata      Attachment metadata not saved yet (from a filter), or null to read the stored one.
 	 * @param string|null               $attached      Attached file being set (from `update_attached_file`), read instead of the Original file.
 	 * @param bool                      $upload        Whether this is the first Analysis of a new upload, whose attached file is the uploaded file itself.
+	 * @param bool                      $verify        Whether to run the Signature verifier now rather than in WP-Cron.
 	 */
-	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false ): Analysis {
+	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false ): Analysis {
 		$target   = $this->target( $attachment_id, $metadata, $attached );
 		$previous = $this->repository->find( $attachment_id );
 		$now      = new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
@@ -88,6 +97,7 @@ final class Analyzer {
 		if ( null === $target ) {
 			$analysis = new Analysis( self::error( self::NO_FILE ), null, null, $now );
 			$this->repository->save( $attachment_id, $analysis );
+			$this->signatures?->clear( $attachment_id );
 
 			return $analysis;
 		}
@@ -110,7 +120,53 @@ final class Analyzer {
 		$analysis = new Analysis( $result, $stored_file, $fingerprint, $now, $processed );
 		$this->repository->save( $attachment_id, $analysis );
 
+		if ( null === $this->signatures ) {
+			return $analysis;
+		}
+
+		if ( $verify ) {
+			return $this->signatures->verify( $attachment_id, $analysis, $target['path'] );
+		}
+
+		$this->signatures->schedule( $attachment_id, $analysis );
+
 		return $analysis;
+	}
+
+	/**
+	 * The WP-Cron side of the Signature verifier pass: verifies the stored
+	 * Analysis unless its file changed meanwhile, in which case the pass is
+	 * skipped and the stale Analysis is redone later with a pass of its own.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function verify_signature( int $attachment_id ): void {
+		if ( null === $this->signatures ) {
+			return;
+		}
+
+		$analysis = $this->repository->find( $attachment_id );
+		if ( null === $analysis || null === $analysis->file ) {
+			$this->signatures->clear( $attachment_id );
+			return;
+		}
+
+		if ( $this->is_stale( $attachment_id ) ) {
+			$this->signatures->skip( $attachment_id );
+			return;
+		}
+
+		$this->signatures->verify( $attachment_id, $analysis, self::absolute( $analysis->file ) );
+	}
+
+	/**
+	 * Whether the Signature verifier pass was asked for and has not run: the
+	 * Library scan picks such an attachment up (ADR 0006).
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function signature_pending( int $attachment_id ): bool {
+		return $this->signatures?->needs_run( $attachment_id ) ?? false;
 	}
 
 	/**

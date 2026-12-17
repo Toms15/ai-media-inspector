@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace AiMediaInspector\Storage;
 
 use AiMediaInspector\Domain\Analysis;
+use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\ManualChoiceRecord;
@@ -38,10 +39,15 @@ final class AnalysisRepository {
 	public const AWAITS_SOURCE_IMAGE = '_aimi_awaits_source_image';
 
 	/**
+	 * State of the Signature verifier pass (ADR 0006), kept by SignaturePass.
+	 */
+	public const SIGNATURE_PASS = '_aimi_signature_pass';
+
+	/**
 	 * Declares every key on attachments, hidden from the REST API.
 	 */
 	public static function register_meta(): void {
-		$keys = array_merge( AnalysisCodec::KEYS, array( self::MANUAL_CHOICE, self::MANUAL_CHOICE_BY, self::MANUAL_CHOICE_AT, self::AWAITS_SOURCE_IMAGE ) );
+		$keys = array_merge( AnalysisCodec::KEYS, array( self::MANUAL_CHOICE, self::MANUAL_CHOICE_BY, self::MANUAL_CHOICE_AT, self::AWAITS_SOURCE_IMAGE, self::SIGNATURE_PASS ) );
 		foreach ( $keys as $key ) {
 			register_post_meta(
 				'attachment',
@@ -90,6 +96,31 @@ final class AnalysisRepository {
 
 			// update_post_meta() unslashes; keep backslashes in stored values.
 			update_post_meta( $attachment_id, $key, wp_slash( $value ) );
+		}
+	}
+
+	/**
+	 * Stores what a Signature verifier set on the stored Analysis: the
+	 * Detected status drawn again, the Signature state and its details. The
+	 * other keys, written by other steps (provisional marks), stay.
+	 *
+	 * @param int             $attachment_id Attachment ID.
+	 * @param DetectionResult $result        The stored result with the verifier's check applied.
+	 */
+	public function save_signature( int $attachment_id, DetectionResult $result ): void {
+		if ( $attachment_id < 1 ) {
+			return;
+		}
+
+		$keys = array( AnalysisCodec::STATUS, AnalysisCodec::SIGNATURE_STATE, AnalysisCodec::INGREDIENT_FAILURE, AnalysisCodec::SIGNATURE_FAILURES, AnalysisCodec::VERIFIER_VERSION );
+		$meta = AnalysisCodec::result_meta( $result );
+		foreach ( $keys as $key ) {
+			if ( '' === $meta[ $key ] ) {
+				delete_post_meta( $attachment_id, $key );
+				continue;
+			}
+
+			update_post_meta( $attachment_id, $key, wp_slash( $meta[ $key ] ) );
 		}
 	}
 
