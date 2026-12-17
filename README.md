@@ -11,6 +11,20 @@ WordPress plugin that looks for AI-generation markers in image metadata (IPTC Di
 - WordPress 6.6+, single site or multisite
 - PHP 8.2+
 
+## Optional signature verifier (c2patool)
+
+The plugin always reads C2PA manifests in PHP, but it does not check their signatures: without a verifier every signature is "Not verified". To check them, install the official [`c2patool`](https://github.com/contentauth/c2patool) binary on the server (tested with **v0.29.1**; any version is accepted and recorded with each analysis) and point a constant at it in `wp-config.php`:
+
+```php
+define( 'AIMI_C2PATOOL_PATH', '/usr/local/bin/c2patool' );
+```
+
+The verifier is used only when the constant names an executable file by an absolute path and PHP can start processes (`proc_open`). It is run with separate arguments, a cleaned environment and the plugin's own settings file (`config/c2patool/settings.json`), which turns off network hosts, remote manifest fetching, OCSP fetching and identity decoding: the verifier is **configured not to use the network**. Each check has a 10 s time limit and an 8 MiB output cap; on any failure the signature stays "Not verified" and the rest of the analysis is unchanged.
+
+The signature is judged on the file's own (active) manifest: "Valid", "Valid, issuer not verified" (no trust list is configured, so this is the usual result) or "Invalid". An invalid signature stops the C2PA signals from deciding the status. A failure only in an ingredient's manifest is shown as an ingredient failure, and signals from ingredients then give "Needs review" at most.
+
+**WP-Cron.** The upload is never slowed down: the PHP analysis runs during the upload, and the signature check runs right after it in a single WP-Cron event. WP-Cron runs on page loads, and not at all with `DISABLE_WP_CRON` unless a system cron calls `wp-cron.php`. A check that WP-Cron never ran, or that died while running, is picked up by the next library scan ("Never analysed and stale"), which runs the check inline, as does "Analyse again". After configuring the constant on a site with existing images, run a scan of all images to check their signatures.
+
 ## Limits
 
 - **Remote storage**: an image whose file is not on the server (for example offloaded to S3) gets the status "error" with a message saying so. The plugin never downloads it.
