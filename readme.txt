@@ -4,19 +4,96 @@ Tags: ai, media, metadata, c2pa, iptc
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.0
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Finds AI-generation markers in image metadata and shows them in the Media Library.
+Finds AI-generation markers in image metadata, shows them in the Media Library and can label AI images on the frontend.
 
 == Description ==
 
-AI Media Inspector looks for AI-generation markers in image metadata (IPTC Digital Source Type, C2PA manifests, generation parameters, known generator names), stores the result and shows it in the Media Library.
+AI Media Inspector looks for AI-generation markers in image metadata, stores the result, shows it in the Media Library and can display a label on the frontend.
 
-The absence of markers does not prove an image is not AI-generated. The plugin supports disclosure; it does not guarantee compliance with the EU AI Act.
+**"No marker found" does not mean "not AI".** Metadata can be missing, stripped or never written. Only a person can declare an image not AI.
+
+**The plugin supports disclosure; it does not guarantee compliance** with the EU AI Act or any other rule.
+
+= What it reads =
+
+* IPTC Digital Source Type, in XMP, IPTC or a C2PA manifest: "trainedAlgorithmicMedia" means generated, "compositeWithTrainedAlgorithmicMedia" and "compositeSynthetic" mean edited with AI, "composite" and "virtualRecording" need review. "algorithmicMedia" alone is not generative AI.
+* Generation parameters in PNG text chunks (Stable Diffusion, ComfyUI). The prompt itself is never stored.
+* Known AI generator names in software fields: these only ask for a review, never confirm AI.
+* C2PA (Content Credentials) presence, shown as provenance information: a C2PA manifest alone is not a sign of AI, since cameras sign photos too.
+
+Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are read, the file is never changed, and an error never blocks an upload.
+
+= Features =
+
+* Analysis of every new upload, on the original file before WordPress scales it.
+* An "AI analysis" section in the media modal and on the attachment screen: status, signals, C2PA and signature state, technical details, "Analyse again".
+* A manual choice (automatic, generated, edited, not AI) that always wins over the analysis and records who made it and when.
+* A status column and filter in the Media Library list view.
+* Media > AI analysis: counts per status and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export.
+* `wp aimi scan` for WP-CLI, with `--scope`, `--ids`, `--dry-run` and `--url` on a network.
+* A frontend label for images generated or edited with AI, never for those that only need review: added to core Image blocks (off by default) or printed by the theme with `aimi_render_label()`.
+* Configurable, translatable label texts. Translations come from translate.wordpress.org.
+* Single site and multisite, with settings per site.
+
+= Optional signature verifier: an external program =
+
+Without it, every C2PA signature is shown as "Not verified". The optional verifier runs the official `c2patool` program on the server to check signatures.
+
+* It is **off by default**. It runs only when the site owner installs `c2patool` themselves and defines `AIMI_C2PATOOL_PATH` in `wp-config.php` with the binary's absolute path.
+* The plugin **neither bundles nor downloads** the binary.
+* It starts the binary with PHP's `proc_open()`: with an argument array and **no shell**, a cleaned environment, a 10 second time limit and an 8 MiB output cap.
+* It uses the plugin's own settings file, which turns off network hosts, remote manifest fetching, OCSP fetching and identity decoding: it is **configured not to use the network**.
+* Tested with c2patool v0.29.1. The official Linux build runs only on x86_64 and needs glibc 2.38 or later. On any failure the signature stays "Not verified".
+* The check runs right after the upload in a single WP-Cron event, so it depends on WP-Cron; a check WP-Cron never ran is picked up by the next Library scan.
+
+= Privacy =
+
+The plugin sends nothing to any external service and never downloads files. Prompts found in images are not stored, only the fact that they are present. The analysis data is kept in hidden post meta and is not exposed by the public REST API.
+
+= Limits =
+
+* No visual detection: pixels are not examined, invisible watermarks (such as SynthID) are not detected, and no external API is called.
+* Images used as CSS backgrounds or outside the core Image block must be labelled by the theme, with `aimi_render_label()`.
+* WPML is not integrated yet: each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
+* Files kept only on remote storage (such as S3) are not downloaded: they get an analysis error.
+* The label on core Image blocks was checked on Twenty Twenty-Five (a block theme) only; classic themes were not checked on a real install. In an uncropped core Gallery, on a very short image the core caption already covers most of it, and the label sits over that area.
+
+== Installation ==
+
+1. Upload the plugin through Plugins > Add New > Upload Plugin, or into `wp-content/plugins/`, and activate it.
+2. New uploads are analysed from then on. To analyse existing images, go to Media > AI analysis and start a scan, or run `wp aimi scan`.
+3. Optional: in Media > AI analysis > Settings, turn on the label for core Image blocks and adjust its texts.
+4. Optional: install `c2patool` on the server and define `AIMI_C2PATOOL_PATH` to check C2PA signatures.
+
+On Bedrock, the plugin can be installed with Composer as `toms15/ai-media-inspector` from its GitHub repository; that copy also carries an Italian translation.
+
+== Frequently Asked Questions ==
+
+= An image shows "No marker found". Is it not AI? =
+
+Not necessarily. Many tools write no marker, and many sites, optimizers and social networks strip metadata. If you know AI was used, declare it with the manual choice.
+
+= Does the plugin make my site compliant with the AI Act? =
+
+No. It helps you find and disclose AI-generated or AI-edited images; what to disclose, and how, remains your decision.
+
+= Why does an image with Content Credentials (C2PA) not show as AI? =
+
+C2PA records provenance, and cameras and editing tools sign images too. Only an AI Digital Source Type inside it counts as an AI marker.
+
+= How do I show the label in my theme? =
+
+Use `aimi_render_label( $attachment_id )`, which returns escaped HTML or an empty string. `aimi_get_label()` returns the plain text and `aimi_get_status()` the status code. The `aimi_label_html` filter changes the HTML.
+
+= What happens to the data when I delete the plugin? =
+
+It stays, unless "Delete this site's data when the plugin is deleted" is on in Media > AI analysis > Settings. On a network, each site follows its own setting.
 
 == Changelog ==
 
-= 0.1.0 =
-* Development version.
+= 1.0.0 =
+* First release: metadata analysis on upload, Media Library section, column and filter, Library scan, WP-CLI command, frontend label, optional c2patool signature verifier, uninstall option.

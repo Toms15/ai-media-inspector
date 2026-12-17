@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AI Media Inspector
  * Description:       Looks for AI-generation markers (IPTC DigitalSourceType, C2PA, generation parameters) in image metadata, shows the result in the Media Library and can label images on the frontend. The absence of markers does not prove an image is not AI-generated.
- * Version:           0.1.0
+ * Version:           1.0.0
  * Requires at least: 6.6
  * Requires PHP:      8.2
  * Author:            Tommaso Costantini
@@ -10,6 +10,7 @@
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       ai-media-inspector
+ * Domain Path:       /languages
  *
  * @package AiMediaInspector
  */
@@ -20,7 +21,7 @@ namespace AiMediaInspector;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION     = '0.1.0';
+const VERSION     = '1.0.0';
 const PLUGIN_FILE = __FILE__;
 
 // Composer's autoloader already knows the namespace on Bedrock; on a standard

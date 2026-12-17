@@ -2,33 +2,370 @@
 
 WordPress plugin that looks for AI-generation markers in image metadata (IPTC Digital Source Type, C2PA manifests, generation parameters, known generator names), stores the result, shows it in the Media Library and can display a label on the frontend.
 
-> The absence of markers does not prove an image is not AI-generated: the plugin reports "No marker found", and only a person can declare an image not AI. The plugin supports disclosure; it does not guarantee compliance with the EU AI Act.
+> **No marker found does not mean "not AI".** Metadata can be missing, stripped by an optimizer or a social network, or never written. The plugin reports "No marker found", and only a person can declare an image not AI.
+>
+> **The plugin supports disclosure; it does not guarantee compliance** with the EU AI Act or any other rule. What to disclose, and how, stays the site owner's decision.
 
-**Status:** in development. The specification is [issue #1](https://github.com/Toms15/ai-media-inspector/issues/1).
+The specification is [issue #1](https://github.com/Toms15/ai-media-inspector/issues/1); domain terms are defined in [`GLOSSARY.md`](GLOSSARY.md) and implementation decisions in [`docs/adr/`](docs/adr/).
+
+## Contents
+
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [What it does](#what-it-does)
+- [Settings](#settings)
+- [PHP API](#php-api)
+- [Hooks and filters](#hooks-and-filters)
+- [Sage (Blade) example](#sage-blade-example)
+- [WP-CLI](#wp-cli)
+- [Optional signature verifier (c2patool)](#optional-signature-verifier-c2patool)
+- [Multisite](#multisite)
+- [Uninstall](#uninstall)
+- [Privacy and security](#privacy-and-security)
+- [Limits](#limits)
+- [What is tested](#what-is-tested)
+- [Development](#development)
 
 ## Requirements
 
-- WordPress 6.6+, single site or multisite
-- PHP 8.2+
+- WordPress 6.6 or later, single site or multisite
+- PHP 8.2 or later
+- No other plugin. ACF is not needed.
+
+## Installation
+
+### Standard WordPress
+
+1. Build the plugin zip from a checkout: `npm run zip` writes `build/ai-media-inspector.zip` (see [docs/development.md](docs/development.md#build)).
+2. In WordPress, go to **Plugins > Add New > Upload Plugin**, upload the zip and activate it.
+
+The distributed plugin has no `vendor/` folder: it loads its own classes.
+
+Activation analyses nothing by itself. New uploads are analysed from then on; to analyse the existing Media Library, run a scan from **Media > AI analysis** or with `wp aimi scan`.
+
+### Bedrock / Composer
+
+The package is `toms15/ai-media-inspector`, of type `wordpress-plugin`, so Bedrock installs it in `web/app/plugins/`. Add the repository and require it:
+
+```json
+{
+	"repositories": [
+		{ "type": "vcs", "url": "https://github.com/Toms15/ai-media-inspector" }
+	]
+}
+```
+
+```sh
+composer require toms15/ai-media-inspector:^1.0
+wp plugin activate ai-media-inspector
+```
+
+With Composer the plugin uses Composer's autoloader. It has no runtime dependencies.
+
+### Translations
+
+The interface is in English, with the text domain `ai-media-inspector`. The repository carries an Italian translation in `languages/` (`.po` and `.mo`), so installs from the repository, Bedrock included, have it.
+
+The zip built for WordPress.org (`npm run zip`) leaves the `.po` and `.mo` files out, because translate.wordpress.org provides them as language packs. It keeps only the template, `languages/ai-media-inspector.pot`. Without the `.mo` the plugin runs in English, or in the language pack's language when one is installed. A language pack in `wp-content/languages/plugins/` always wins over the bundled file.
+
+## What it does
+
+### Analysis
+
+Each new image is analysed while it is uploaded, on every upload path (Media Library, block editor, REST API, sideload, `wp media import`). The plugin reads only the metadata containers, with bounded reads, and never changes the file. An error never blocks the upload.
+
+| Format | Containers read |
+| --- | --- |
+| JPEG | APP1 (EXIF, XMP, Extended XMP), APP11 (JUMBF/C2PA, also across several segments), APP13 (IPTC) |
+| PNG | `iTXt`, `tEXt`, `zTXt` (also compressed), `eXIf`, `caBX` |
+| WebP | `EXIF`, `XMP `, `C2PA` chunks |
+| AVIF, HEIC/HEIF | EXIF and XMP items, C2PA box |
+
+Signals, from the strongest:
+
+1. **IPTC Digital Source Type**, in the active C2PA manifest or in XMP/IPTC: `trainedAlgorithmicMedia` means generated, `compositeWithTrainedAlgorithmicMedia` and `compositeSynthetic` mean edited, `composite` and `virtualRecording` need review. `algorithmicMedia` alone is not generative AI.
+2. **Generation parameters** in PNG text chunks (Stable Diffusion, ComfyUI): generated, medium confidence. The prompt itself is never stored.
+3. **A known generator name** in a software or creator-tool field: "Needs review", never "Generated" (list in the `aimi_known_generators` filter).
+
+A C2PA manifest alone is **not** a sign of AI: cameras sign photos too. It is shown as separate provenance information, and its signature is "Not verified" unless the [optional verifier](#optional-signature-verifier-c2patool) checked it. Every signal found is kept and listed in the technical details.
+
+The plugin analyses the original file (`wp_get_original_image_path()`), before WordPress scales it. When only a processed copy was available (a browser-made JPEG of a HEIC, a `-scaled` copy), the result is **provisional** and is never shown or counted as a final "No marker found". When the file is replaced, the analysis becomes stale and is redone.
+
+### Statuses
+
+| Code | Shown as |
+| --- | --- |
+| `generated` | Generated with AI |
+| `edited` | Edited with AI |
+| `review` | Needs review |
+| `no_marker` | No marker found (never "not AI") |
+| `provisional` | Provisional: only a processed version analysed |
+| `unsupported` | Unsupported format |
+| `error` | Analysis error (missing, unreadable or damaged file) |
+| `not_scanned` | Not analysed yet |
+| `not_ai` | Not AI (declared by a person) |
+
+The **manual choice** (`auto`, `generated`, `edited`, `not_ai`) is stored apart from the analysis with who made it and when. It always wins, and no scan overwrites it. Only a manual choice can say `not_ai`.
+
+### In the admin
+
+- **Single media item**: an "AI analysis" section in the Media Library modal and on the attachment edit screen, with the status, signal type, confidence, tool, creation date, C2PA and signature state, analysed file, analysis date, any error, a "Technical details" disclosure, the manual choice and an "Analyse again" button. It updates without reloading the page. It needs `upload_files` and `edit_post` on the attachment.
+- **Media Library list view**: an "AI analysis" column and a status filter.
+- **Media > AI analysis > Scan** (`manage_options`): counts per status linked to the filtered library, and a Library scan in batches over REST, with progress, Pause, Resume and Cancel. The scan survives closing the page, is guarded by an expiring lock, and a problematic file never stops it. Scope: images not analysed yet or changed since (default), only errors, or all. A final report and a CSV export, protected against formula injection.
+- **Media > AI analysis > Settings** (`manage_options`): see [Settings](#settings).
+
+### On the frontend
+
+A **label** is shown only for images whose effective status is `generated` or `edited`, never for `review`, a provisional result or "No marker found". The theme prints it with the [PHP API](#php-api), or the plugin adds it to core Image blocks when that setting is on.
+
+## Settings
+
+Media > AI analysis > Settings, stored per site in the `aimi_settings` option:
+
+| Setting | Default |
+| --- | --- |
+| Add the label to core Image blocks | Off |
+| Text for generated images | Empty: "Generated with AI", translated |
+| Text for edited images | Empty: "Edited with AI", translated |
+| Load the minimal label style | On |
+| Delete this site's data when the plugin is deleted | Off |
+
+With the label on core Image blocks, the image and its link are wrapped together with the label, which sits over the image at the bottom right; the caption stays outside the wrapper, and a block that already has the label is left alone. Images in a Gallery get it the same way; when the Gallery lays its caption over the image, the label moves to the top right.
+
+The minimal style (`assets/css/label.css`) loads only on pages that print a label. Turn it off to style these classes in the theme:
+
+| Class | On |
+| --- | --- |
+| `aimi-label` | The label (`<span>`) |
+| `aimi-label--generated`, `aimi-label--edited` | The label, by status |
+| `aimi-label-wrap` | The wrapper around a core Image block's image and its label |
+
+## PHP API
+
+Global functions, available once plugins are loaded. Check with `function_exists()` in a theme that must also run without the plugin.
+
+```php
+aimi_get_status( int $id ): string
+```
+
+The effective status code of an attachment (see [Statuses](#statuses)); `not_scanned` for anything that is not an image attachment.
+
+```php
+aimi_get_label( int $id ): ?string
+```
+
+The label text, plain and **unescaped**, or `null` unless the effective status is `generated` or `edited`. Escape it on output.
+
+```php
+aimi_render_label( int $id ): string
+```
+
+The label's HTML, already escaped and passed through `aimi_label_html`; `''` when the image gets no label. Loads the minimal style when it is on.
+
+```php
+// Classic theme template.
+$id = get_post_thumbnail_id();
+echo '<div class="aimi-label-wrap">';
+echo wp_get_attachment_image( $id, 'large' );
+echo aimi_render_label( $id ); // Escaped by the plugin.
+echo '</div>';
+```
+
+## Hooks and filters
+
+### `aimi_label_html` (filter)
+
+Filters the label's HTML. Return `''` to show no label. The result is printed as is: return escaped HTML.
+
+| Parameter | Type | |
+| --- | --- | --- |
+| `$html` | `string` | The label's HTML, escaped |
+| `$attachment_id` | `int` | Attachment ID |
+| `$status` | `string` | `generated` or `edited` |
+| `$text` | `string` | The label text, unescaped |
+
+```php
+add_filter(
+	'aimi_label_html',
+	static function ( string $html, int $attachment_id, string $status, string $text ): string {
+		return sprintf(
+			'<span class="badge badge--%1$s">%2$s</span>',
+			esc_attr( $status ),
+			esc_html( $text )
+		);
+	},
+	10,
+	4
+);
+```
+
+### `aimi_known_generators` (filter)
+
+Filters the generator names looked for in EXIF Software, XMP CreatorTool, IPTC Originating Program and PNG Software. A name matches as a whole word, ignoring case; a match alone gives "Needs review", never "Generated". At most 200 names of up to 100 bytes are kept; returning anything but an array keeps the built-in list.
+
+```php
+add_filter(
+	'aimi_known_generators',
+	static function ( array $names ): array {
+		$names[] = 'My In-House Generator';
+
+		return $names;
+	}
+);
+```
+
+The list is read when an image is analysed. Changing it does not make existing analyses stale: run a scan of all images to apply it to them.
+
+### `aimi_loaded` (action)
+
+Fires once the plugin has registered its hooks, on `plugins_loaded`.
+
+### `AIMI_C2PATOOL_PATH` (constant)
+
+Absolute path of the `c2patool` binary, in `wp-config.php`. See [below](#optional-signature-verifier-c2patool).
+
+The plugin also schedules its own WP-Cron event, `aimi_verify_signature`, and registers admin-only REST routes under `aimi/v1`. Both are internal: do not call them from a theme.
+
+## Sage (Blade) example
+
+An anonymous component, `resources/views/components/ai-image.blade.php`:
+
+```blade
+@props([
+  'id',
+  'size' => 'large',
+])
+
+@php
+  $label = function_exists('aimi_render_label') ? aimi_render_label((int) $id) : '';
+@endphp
+
+<figure {{ $attributes->class(['ai-image']) }}>
+  <div class="aimi-label-wrap">
+    {!! wp_get_attachment_image((int) $id, $size) !!}
+    {!! $label !!} {{-- Escaped by the plugin. --}}
+  </div>
+
+  @if ($caption = wp_get_attachment_caption((int) $id))
+    <figcaption>{{ $caption }}</figcaption>
+  @endif
+</figure>
+```
+
+Use it in a view:
+
+```blade
+<x-ai-image :id="get_post_thumbnail_id()" size="full" class="hero__image" />
+```
+
+With the minimal style on, `.aimi-label-wrap` (an inline block as wide as the image) places the label over the image at the bottom right. For an image used as a **CSS background**, the plugin cannot see it: print the label in the theme and place it with the theme's CSS.
+
+```blade
+@php($hero = get_post_thumbnail_id())
+
+<section class="hero" style="background-image: url('{{ esc_url(wp_get_attachment_image_url($hero, 'full')) }}')">
+  {!! aimi_render_label($hero) !!}
+</section>
+```
+
+```css
+.hero { position: relative; }
+.hero > .aimi-label { position: absolute; right: 0.5em; bottom: 0.5em; }
+```
+
+## WP-CLI
+
+```sh
+wp aimi scan [--scope=<pending|errors|all>] [--ids=<ids>] [--dry-run]
+```
+
+Runs the same Library scan as the admin page, under the same lock.
+
+- `--scope`: `pending` (default: not analysed yet or changed since), `errors`, or `all`.
+- `--ids`: only these image attachments, comma-separated; `--scope` still applies. It runs once, outside the page's scan job (which it leaves as it is), still under the lock.
+- `--dry-run`: lists what would be analysed; analyses and saves nothing, and takes no lock.
+
+On a network, pick the site with `--url`:
+
+```sh
+wp aimi scan --scope=all --url=https://example.com/site-2/
+```
 
 ## Optional signature verifier (c2patool)
 
-The plugin always reads C2PA manifests in PHP, but it does not check their signatures: without a verifier every signature is "Not verified". To check them, install the official [`c2patool`](https://github.com/contentauth/c2patool) binary on the server (tested with **v0.29.1**; any version is accepted and recorded with each analysis) and point a constant at it in `wp-config.php`:
+The plugin always reads C2PA manifests in PHP, but it does not check their signatures: without a verifier every signature is "Not verified". To check them, install the official [`c2patool`](https://github.com/contentauth/c2patool) binary on the server and point a constant at it in `wp-config.php`:
 
 ```php
 define( 'AIMI_C2PATOOL_PATH', '/usr/local/bin/c2patool' );
 ```
 
-The verifier is used only when the constant names an executable file by an absolute path and PHP can start processes (`proc_open`). It is run with separate arguments, a cleaned environment and the plugin's own settings file (`config/c2patool/settings.json`), which turns off network hosts, remote manifest fetching, OCSP fetching and identity decoding: the verifier is **configured not to use the network**. With v0.29.1 this was checked in a container with no network: files with a time stamp, an OCSP response, CAWG identities (X.509 and `did:web`) and a remote manifest gave the same results as with a network, and a capture with a network showed no connection. Other versions are not checked: a renamed setting would be ignored without an error. The official Linux build runs only on x86_64 and needs glibc 2.38 or later (tested on glibc 2.39, Ubuntu 24.04; on glibc 2.36 it fails with `GLIBC_2.38` not found); where it cannot start, the signature stays "Not verified". Each check has a 10 s time limit and an 8 MiB output cap; on any failure the signature stays "Not verified" and the rest of the analysis is unchanged.
+**It runs an external program, and it is off by default.** The verifier is used only when the site owner defines `AIMI_C2PATOOL_PATH` and installs `c2patool` themselves. The plugin neither bundles nor downloads the binary. It starts it with PHP's `proc_open()`, only when the constant names an executable file by an absolute path and `proc_open()` is available, and always the same way:
+
+- an **argument array**, never a command string, so **no shell** runs;
+- a **cleaned environment**;
+- a **10 s time limit** and an **8 MiB output cap**;
+- the plugin's own settings file (`config/c2patool/settings.json`), which turns off network hosts, remote manifest fetching, OCSP fetching and identity decoding: the verifier is **configured not to use the network**.
+
+Plugin Check flags `proc_open()` as a discouraged system call; the flag is ignored on that one line (`src/Detection/BoundedProcess.php`), with the reason. The verifier is isolated in a few classes, so it could be removed or moved to an add-on if WordPress.org asks for it.
+
+Tested with **c2patool v0.29.1**; any version is accepted and recorded with each analysis. With v0.29.1 the "no network" settings were checked in a container with no network: files with a time stamp, an OCSP response, CAWG identities (X.509 and `did:web`) and a remote manifest gave the same results as with a network, and a capture with a network showed no connection. Other versions are not checked: a renamed setting would be ignored without an error. The official Linux build runs only on **x86_64** and needs **glibc 2.38 or later** (tested on glibc 2.39, Ubuntu 24.04; on glibc 2.36 it fails with `GLIBC_2.38` not found). Where it cannot start, or on any failure, the signature stays "Not verified" and the rest of the analysis is unchanged.
 
 The signature is judged on the file's own (active) manifest: "Valid", "Valid, issuer not verified" (no trust list is configured, so this is the usual result) or "Invalid". An invalid signature stops the C2PA signals from deciding the status. A failure only in an ingredient's manifest is shown as an ingredient failure, and signals from ingredients then give "Needs review" at most.
 
-**WP-Cron.** The upload is never slowed down: the PHP analysis runs during the upload, and the signature check runs right after it in a single WP-Cron event. WP-Cron runs on page loads, and not at all with `DISABLE_WP_CRON` unless a system cron calls `wp-cron.php`. A check that WP-Cron never ran, or that died while running, is picked up by the next library scan ("Never analysed and stale"), which runs the check inline, as does "Analyse again". A check that ran and failed (the binary exited with an error, timed out or printed an unusable report) is not retried by the scan: its signature stays "Not verified" until the image is analysed again ("Analyse again", or a scan of all images). A check skipped because the file changed after the upload is redone with the new analysis, since the scan analyses changed files again. After configuring the constant on a site with existing images, run a scan of all images to check their signatures.
+**WP-Cron.** The upload is never slowed down: the PHP analysis runs during the upload, and the signature check runs right after it in a single WP-Cron event. WP-Cron runs on page loads, and not at all with `DISABLE_WP_CRON` unless a system cron calls `wp-cron.php`. A check that WP-Cron never ran, or that died while running, is picked up by the next library scan ("not analysed yet or changed"), which runs the check inline, as does "Analyse again". A check that ran and failed (the binary exited with an error, timed out or printed an unusable report) is not retried by the scan: its signature stays "Not verified" until the image is analysed again ("Analyse again", or a scan of all images). A check skipped because the file changed after the upload is redone with the new analysis. After configuring the constant on a site with existing images, run a scan of all images to check their signatures.
+
+## Multisite
+
+Everything is per site: analyses, manual choices, the Library scan, the settings and the uninstall choice. Nothing is stored network-wide. Use `wp aimi scan --url=…` for one site from WP-CLI.
+
+## Uninstall
+
+Deleting the plugin (Plugins > Delete) runs `uninstall.php`:
+
+- On a site where **"Delete this site's data when the plugin is deleted"** is on, it removes every `_aimi_*` post meta (analyses, manual choices and their author and date, internal marks) and the `aimi_settings`, `aimi_scan_job` and `aimi_scan_lock` options.
+- Where it is off (the default), the data stays, so a reinstall finds it.
+- On a network it walks every site and follows each site's own choice.
+- On every site it unschedules pending `aimi_verify_signature` events, whose handler goes with the plugin. A kept analysis then records its check as never run, and a later scan picks it up if the plugin comes back.
+
+Deactivating the plugin deletes nothing.
+
+## Privacy and security
+
+- **No network.** The PHP analysis never fetches anything; a remote C2PA manifest reference is shown as plain text, never retrieved. `c2patool`, when configured, is configured not to use the network.
+- **Prompts are not stored.** For generation parameters only their presence is recorded. Every stored value has a length limit.
+- **Not in the public REST API.** The `_aimi_*` post meta is registered with `show_in_rest` off; the plugin's routes need `upload_files` and `edit_post` on the attachment, or `manage_options` for the scan, plus the REST nonce.
+- **Image metadata is untrusted input**: reads are bounded, lengths and offsets checked, decompression and XML size capped, and XML parsed without external entities or network access. Output is escaped.
 
 ## Limits
 
-- **Remote storage**: an image whose file is not on the server (for example offloaded to S3) gets the status "error" with a message saying so. The plugin never downloads it.
-- **WPML**: not integrated in 1.0. Each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
+- **No visual detection.** The plugin reads metadata only: it does not look at the pixels, does not detect invisible watermarks (such as Google's SynthID) and calls no external API. An image whose metadata was removed or never written shows "No marker found", which never means "not AI".
+- **Metadata can be wrong.** Markers can be added, removed or forged with ordinary tools. Without the verifier, C2PA signatures are not checked.
+- **Not an AI Act compliance guarantee.** The plugin helps a person disclose; it does not decide what must be disclosed.
+- **CSS backgrounds and images outside the core Image block** are handled by the theme, with `aimi_render_label()`. The automatic label covers the core Image block only (also inside a Gallery), not featured images, cover blocks, other blocks or page builders.
+- **Core Gallery, uncropped.** On a very short image, the caption that core lays over the image already covers most of it, and the label sits over that area.
+- **Themes tested.** The label on core Image blocks was checked on Twenty Twenty-Five (a block theme) only. Classic themes, and the lightbox hover rule of WordPress 6.6, were simulated in tests, not checked on a real install.
+- **WPML** is not integrated in 1.0 ([#15](https://github.com/Toms15/ai-media-inspector/issues/15)). Each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
+- **c2patool on upload depends on WP-Cron**: see [above](#optional-signature-verifier-c2patool). Without WP-Cron, signatures are checked by the next scan or by "Analyse again".
+- **Remote storage.** An image whose file is not on the server (for example offloaded to S3) gets "Analysis error" with a message saying so. The plugin never downloads it.
+- **C2PA manifests compressed with Brotli** are reported as "present, not readable" and give no signal.
+- **Formats.** JPEG, PNG, WebP, AVIF and HEIC/HEIF only; anything else is "Unsupported format". No video or audio. The plugin never writes metadata into files.
+
+## What is tested
+
+**Automatically**, on every pull request (see [Test budget](CODING_STANDARDS.md#test-budget)):
+
+- PHPCS (WordPress Coding Standards adapted to PSR-4), PHPStan level 8 and Plugin Check.
+- **Unit suite** (no WordPress): the parsers, the PHP detector against the shared fixture corpus (`tests/corpus`: generated and edited via XMP and C2PA, a camera C2PA manifest without AI, compressed PNG generation parameters, no metadata, unsupported format, damaged files with false lengths, known generator only, ingredients, signature states), status derivation, staleness, the `c2patool` verifier against a fake executable, settings, CSV escaping.
+- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, REST permissions, the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filter, the frontend label and the Image block, per-site settings, uninstall, the Italian translation.
+- **Playwright** (Chromium): the single-media section and the Library scan, by keyboard.
+
+**By hand only**, because the CI environment cannot provide them:
+
+- **WPML**: a real WPML install, to confirm duplicates are analysed separately (1.0 does no more).
+- **Real C2PA files** from cameras, editing tools and AI generators. The corpus is generated in code from the specifications; files written by real tools, and new versions of those tools, need a check by hand.
+- **The real `c2patool` binary**: the automated tests use a fake executable. v0.29.1 was checked by hand (see above); other versions and platforms are not.
+- **Remote storage such as S3**: the "file not on the server" case is tested with a missing file, not with a real offload plugin.
+- **Themes**: the label on classic themes and with the WordPress 6.6 lightbox on a real install.
 
 ## Development
 

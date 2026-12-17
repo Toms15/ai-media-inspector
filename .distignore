@@ -11,6 +11,9 @@
 /playwright-report
 /test-results
 /tests
+# translate.wordpress.org provides the translations; the zip keeps only the .pot template.
+/languages/*.po
+/languages/*.mo
 /vendor
 .DS_Store
 .distignore
