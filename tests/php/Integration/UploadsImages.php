@@ -20,7 +20,7 @@ trait UploadsImages {
 	/**
 	 * A JPEG whose APP1 segment claims more bytes than the file has.
 	 */
-	private const CORRUPT = "\xFF\xD8\xFF\xE1\xFF\xFFExif\0\0";
+	protected const CORRUPT = "\xFF\xD8\xFF\xE1\xFF\xFFExif\0\0";
 
 	/**
 	 * Files written into the uploads directory by a test.
