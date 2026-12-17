@@ -4,7 +4,7 @@ Tags: ai, media, metadata, c2pa, iptc
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.0
+Stable tag: 1.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,7 +20,7 @@ AI Media Inspector looks for AI-generation markers in image metadata, stores the
 
 = What it reads =
 
-* IPTC Digital Source Type, in XMP, IPTC or a C2PA manifest: "trainedAlgorithmicMedia" means generated, "compositeWithTrainedAlgorithmicMedia" means edited with AI.
+* IPTC Digital Source Type, in XMP, IPTC or a C2PA manifest: "trainedAlgorithmicMedia" means generated, "compositeWithTrainedAlgorithmicMedia" and "compositeSynthetic" mean edited with AI, "composite" and "virtualRecording" need review. "algorithmicMedia" alone is not generative AI.
 * Generation parameters in PNG text chunks (Stable Diffusion, ComfyUI). The prompt itself is never stored.
 * Known AI generator names in software fields: these only ask for a review, never confirm AI.
 * C2PA (Content Credentials) presence, shown as provenance information: a C2PA manifest alone is not a sign of AI, since cameras sign photos too.
@@ -36,7 +36,7 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 * Media > AI analysis: counts per status and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export.
 * `wp aimi scan` for WP-CLI, with `--scope`, `--ids`, `--dry-run` and `--url` on a network.
 * A frontend label for images generated or edited with AI, never for those that only need review: added to core Image blocks (off by default) or printed by the theme with `aimi_render_label()`.
-* Configurable, translatable label texts; Italian translation included.
+* Configurable, translatable label texts. Translations come from translate.wordpress.org.
 * Single site and multisite, with settings per site.
 
 = Optional signature verifier: an external program =
@@ -69,7 +69,7 @@ The plugin sends nothing to any external service and never downloads files. Prom
 3. Optional: in Media > AI analysis > Settings, turn on the label for core Image blocks and adjust its texts.
 4. Optional: install `c2patool` on the server and define `AIMI_C2PATOOL_PATH` to check C2PA signatures.
 
-On Bedrock, the plugin can be installed with Composer as `toms15/ai-media-inspector` from its GitHub repository.
+On Bedrock, the plugin can be installed with Composer as `toms15/ai-media-inspector` from its GitHub repository; that copy also carries an Italian translation.
 
 == Frequently Asked Questions ==
 
@@ -95,5 +95,5 @@ It stays, unless "Delete this site's data when the plugin is deleted" is on in M
 
 == Changelog ==
 
-= 0.1.0 =
-* First release: metadata analysis on upload, Media Library section, column and filter, Library scan, WP-CLI command, frontend label, optional c2patool signature verifier, Italian translation, uninstall option.
+= 1.0.0 =
+* First release: metadata analysis on upload, Media Library section, column and filter, Library scan, WP-CLI command, frontend label, optional c2patool signature verifier, uninstall option.

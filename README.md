@@ -56,11 +56,17 @@ The package is `toms15/ai-media-inspector`, of type `wordpress-plugin`, so Bedro
 ```
 
 ```sh
-composer require toms15/ai-media-inspector:dev-main
+composer require toms15/ai-media-inspector:^1.0
 wp plugin activate ai-media-inspector
 ```
 
 With Composer the plugin uses Composer's autoloader. It has no runtime dependencies.
+
+### Translations
+
+The interface is in English, with the text domain `ai-media-inspector`. The repository carries an Italian translation in `languages/` (`.po` and `.mo`), so installs from the repository, Bedrock included, have it.
+
+The zip built for WordPress.org (`npm run zip`) leaves the `.po` and `.mo` files out, because translate.wordpress.org provides them as language packs. It keeps only the template, `languages/ai-media-inspector.pot`. Without the `.mo` the plugin runs in English, or in the language pack's language when one is installed. A language pack in `wp-content/languages/plugins/` always wins over the bundled file.
 
 ## What it does
 
@@ -276,7 +282,7 @@ wp aimi scan [--scope=<pending|errors|all>] [--ids=<ids>] [--dry-run]
 Runs the same Library scan as the admin page, under the same lock.
 
 - `--scope`: `pending` (default: not analysed yet or changed since), `errors`, or `all`.
-- `--ids`: only these image attachments, comma-separated; `--scope` still applies.
+- `--ids`: only these image attachments, comma-separated; `--scope` still applies. It runs once, outside the page's scan job (which it leaves as it is), still under the lock.
 - `--dry-run`: lists what would be analysed; analyses and saves nothing, and takes no lock.
 
 On a network, pick the site with `--url`:
