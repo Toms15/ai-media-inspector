@@ -26,6 +26,19 @@ defined( 'ABSPATH' ) || exit;
 final class DetectorFactory {
 
 	/**
+	 * Name of the constant that points to the `c2patool` binary.
+	 */
+	public const C2PATOOL_CONSTANT = 'AIMI_C2PATOOL_PATH';
+
+	/**
+	 * The verifiers built in this request, by binary path: one per request,
+	 * so its version is read once.
+	 *
+	 * @var array<string, SignatureVerifier>
+	 */
+	private static array $verifiers = array();
+
+	/**
 	 * The PHP detector, with the filtered list of known generators.
 	 */
 	public static function php_detector(): PhpDetector {
@@ -44,14 +57,10 @@ final class DetectorFactory {
 	}
 
 	/**
-	 * Name of the constant that points to the `c2patool` binary.
-	 */
-	public const C2PATOOL_CONSTANT = 'AIMI_C2PATOOL_PATH';
-
-	/**
 	 * The `c2patool` Signature verifier, only when `AIMI_C2PATOOL_PATH`
 	 * names an executable file by an absolute path and processes can be
 	 * started; otherwise null, and every signature stays `not_verified`.
+	 * Built once per request and binary, so `--version` runs once.
 	 */
 	public static function signature_verifier(): ?SignatureVerifier {
 		$path = self::c2patool_path();
@@ -59,7 +68,7 @@ final class DetectorFactory {
 			return null;
 		}
 
-		return new C2patoolVerifier( $path, self::c2patool_settings() );
+		return self::$verifiers[ $path ] ??= new C2patoolVerifier( $path, self::c2patool_settings() );
 	}
 
 	/**

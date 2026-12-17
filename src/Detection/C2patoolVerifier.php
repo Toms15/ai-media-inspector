@@ -37,6 +37,12 @@ final class C2patoolVerifier implements SignatureVerifier {
 	public const MAX_OUTPUT = 8 * 1024 * 1024;
 
 	/**
+	 * Seconds `--version` may run at most: it does no work, so a binary that
+	 * hangs there never costs a file twice the check's time limit.
+	 */
+	public const VERSION_TIMEOUT = 2.0;
+
+	/**
 	 * Bytes `--version` may write.
 	 */
 	private const MAX_VERSION_OUTPUT = 1024;
@@ -117,7 +123,7 @@ final class C2patoolVerifier implements SignatureVerifier {
 	 */
 	public function version(): ?string {
 		if ( null === $this->version ) {
-			$output        = BoundedProcess::run( array( $this->binary, '--version' ), self::ENV, $this->timeout, self::MAX_VERSION_OUTPUT );
+			$output        = BoundedProcess::run( array( $this->binary, '--version' ), self::ENV, min( $this->timeout, self::VERSION_TIMEOUT ), self::MAX_VERSION_OUTPUT );
 			$this->version = ( null === $output ? null : C2patoolReport::version( $output ) ) ?? false;
 		}
 
