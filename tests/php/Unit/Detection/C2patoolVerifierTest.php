@@ -1,0 +1,218 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Tests\Unit\Detection;
+
+use AiMediaInspector\Detection\C2patoolVerifier;
+use AiMediaInspector\Domain\SignatureState;
+use PHPUnit\Framework\TestCase;
+
+// phpcs:disable WordPress.WP.AlternativeFunctions -- Test scaffolding outside WordPress: temporary files and a fake executable.
+// phpcs:disable WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Sets variables the verifier must not pass on.
+
+/**
+ * The c2patool Signature verifier against a fake executable (ADR 0015): the
+ * state is judged on the active manifest alone, any failure leaves it
+ * unverified, and the binary gets separate arguments, the plugin's settings
+ * file and a cleaned environment.
+ */
+final class C2patoolVerifierTest extends TestCase {
+
+	/**
+	 * Directory of the fake binary and its files, shared by the class: the
+	 * binary is written once (a fresh executable is slow to start the first
+	 * time on some systems), and each test sets what it prints.
+	 *
+	 * @var string
+	 */
+	private static string $shared = '';
+
+	/**
+	 * Directory of the fake binary, for the current test.
+	 *
+	 * @var string
+	 */
+	private string $dir;
+
+	public static function setUpBeforeClass(): void {
+		self::$shared = sys_get_temp_dir() . '/aimi-c2patool-' . bin2hex( random_bytes( 6 ) );
+		mkdir( self::$shared );
+		$binary = self::$shared . '/c2patool';
+		file_put_contents( $binary, "#!/bin/sh\nif [ \"\$1\" = \"--version\" ]; then cat \"" . self::$shared . "/version\"; exit 0; fi\n. \"" . self::$shared . "/body.sh\"\n" );
+		chmod( $binary, 0755 );
+	}
+
+	public static function tearDownAfterClass(): void {
+		foreach ( (array) glob( self::$shared . '/*' ) as $file ) {
+			unlink( (string) $file );
+		}
+		rmdir( self::$shared );
+	}
+
+	protected function setUp(): void {
+		$this->dir = self::$shared;
+		file_put_contents( $this->dir . '/image.jpg', 'bytes' );
+		file_put_contents( $this->dir . '/settings.json', '{}' );
+	}
+
+	protected function tearDown(): void {
+		putenv( 'RUST_LOG' );
+		putenv( 'C2PATOOL_TRUST_ANCHORS' );
+	}
+
+	/**
+	 * Reports c2patool may print, with the state, ingredient failure and
+	 * failure codes they must give.
+	 *
+	 * @return array<string, array{array<string, mixed>, SignatureState, bool, list<string>}>
+	 */
+	public static function reports(): array {
+		$signed = array(
+			array( 'code' => 'claimSignature.validated' ),
+			array( 'code' => 'claimSignature.insideValidity' ),
+		);
+
+		return array(
+			'valid'                   => array( self::report( array_merge( $signed, array( array( 'code' => 'signingCredential.trusted' ) ) ), array(), 'Trusted' ), SignatureState::Valid, false, array() ),
+			'untrusted'               => array( self::report( $signed, array( 'signingCredential.untrusted' ), 'Valid' ), SignatureState::Untrusted, false, array( 'signingCredential.untrusted' ) ),
+			'invalid'                 => array( self::report( $signed, array( 'assertion.dataHash.mismatch' ), 'Invalid' ), SignatureState::Invalid, false, array( 'assertion.dataHash.mismatch' ) ),
+			'ingredient-only failure' => array( self::report( $signed, array( 'signingCredential.untrusted' ), 'Invalid', array( 'claimSignature.mismatch' ) ), SignatureState::Untrusted, true, array( 'signingCredential.untrusted', 'claimSignature.mismatch' ) ),
+		);
+	}
+
+	/**
+	 * The state comes from `activeManifest`, never from `validation_state`.
+	 *
+	 * @dataProvider reports
+	 *
+	 * @param array<string, mixed> $report     Report printed by the fake.
+	 * @param SignatureState       $state      Expected Signature state.
+	 * @param bool                 $ingredient Expected ingredient failure.
+	 * @param string[]             $failures   Expected failure codes.
+	 */
+	public function test_the_state_is_judged_on_the_active_manifest( array $report, SignatureState $state, bool $ingredient, array $failures ): void {
+		file_put_contents( $this->dir . '/report.json', (string) json_encode( $report ) );
+		$check = $this->verifier( 'cat "' . $this->dir . '/report.json"' )->verify( $this->dir . '/image.jpg' );
+
+		$this->assertNotNull( $check );
+		$this->assertSame( $state, $check->state );
+		$this->assertSame( $ingredient, $check->ingredient_failure );
+		$this->assertSame( $failures, $check->failures );
+		$this->assertSame( 'c2patool 0.29.1', $check->verifier_version );
+	}
+
+	/**
+	 * Fake bodies that must leave the signature not verified.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function failures(): array {
+		$report = (string) json_encode( self::report( array(), array(), 'Valid' ) );
+
+		return array(
+			'timeout'                => array( 'exec sleep 5' ),
+			'oversized output'       => array( 'head -c 5000 /dev/zero' ),
+			'malformed JSON'         => array( "echo '{\"validation_results\":'" ),
+			'no expected fields'     => array( "echo '{\"validation_state\":\"Trusted\"}'" ),
+			'non-zero exit'          => array( "echo '" . $report . "'; exit 1" ),
+			'version not recognised' => array( "echo '" . $report . "'", 'not a version' ),
+		);
+	}
+
+	/**
+	 * Timeout, cap, bad output or a non-zero exit give null (not_verified).
+	 *
+	 * @dataProvider failures
+	 *
+	 * @param string $body    Shell body of the fake's check.
+	 * @param string $version What the fake prints for --version.
+	 */
+	public function test_any_failure_leaves_the_signature_not_verified( string $body, string $version = 'c2patool 0.29.1' ): void {
+		$started = microtime( true );
+
+		$this->assertNull( $this->verifier( $body, $version )->verify( $this->dir . '/image.jpg' ) );
+		$this->assertLessThan( 3.0, microtime( true ) - $started, 'A hanging binary is killed at the time limit.' );
+	}
+
+	public function test_a_missing_binary_settings_or_relative_path_is_never_run(): void {
+		$image = $this->dir . '/image.jpg';
+
+		$this->assertNull( ( new C2patoolVerifier( $this->dir . '/missing', $this->dir . '/settings.json' ) )->verify( $image ) );
+		$this->assertNull( $this->verifier( 'exit 0', settings: $this->dir . '/missing.json' )->verify( $image ) );
+		$this->assertNull( $this->verifier( 'exit 0' )->verify( 'image.jpg' ) );
+		$this->assertFalse( C2patoolVerifier::is_executable_binary( $this->dir . '/settings.json' ) );
+	}
+
+	public function test_the_binary_gets_separate_arguments_the_settings_file_and_a_clean_environment(): void {
+		putenv( 'RUST_LOG=debug' );
+		putenv( 'C2PATOOL_TRUST_ANCHORS=https://example.com/anchors.pem' );
+		file_put_contents( $this->dir . '/report.json', (string) json_encode( self::report( array(), array(), 'Invalid' ) ) );
+		$image = $this->dir . '/name with "quotes" $(id).jpg';
+		file_put_contents( $image, 'bytes' );
+
+		$body = 'for a in "$@"; do printf "%s\n" "$a"; done > "' . $this->dir . '/args"; env > "' . $this->dir . '/env"; cat "' . $this->dir . '/report.json"';
+		$this->assertNotNull( $this->verifier( $body )->verify( $image ) );
+
+		$this->assertSame( array( $image, '--settings', $this->dir . '/settings.json' ), file( $this->dir . '/args', FILE_IGNORE_NEW_LINES ) );
+		$env = (string) file_get_contents( $this->dir . '/env' );
+		$this->assertStringNotContainsString( 'RUST_LOG', $env );
+		$this->assertStringNotContainsString( 'C2PATOOL_', $env );
+	}
+
+	/**
+	 * A verifier running a fake c2patool: `--version` prints $version, any
+	 * other call runs $body. Short limits keep the test fast.
+	 *
+	 * @param string      $body     Shell body of a check.
+	 * @param string      $version  What `--version` prints.
+	 * @param string|null $settings Settings file; the test's own by default.
+	 */
+	private function verifier( string $body, string $version = 'c2patool 0.29.1', ?string $settings = null ): C2patoolVerifier {
+		file_put_contents( $this->dir . '/version', $version . "\n" );
+		file_put_contents( $this->dir . '/body.sh', $body . "\n" );
+
+		return new C2patoolVerifier( $this->dir . '/c2patool', $settings ?? $this->dir . '/settings.json', 0.5, 1024 );
+	}
+
+	/**
+	 * A c2patool report.
+	 *
+	 * @param list<array{code: string}> $success     Active manifest success codes.
+	 * @param string[]                  $failure     Active manifest failure codes.
+	 * @param string                    $state       `validation_state`, which must not decide.
+	 * @param string[]                  $ingredients Failure codes of one ingredient delta.
+	 * @return array<string, mixed>
+	 */
+	private static function report( array $success, array $failure, string $state, array $ingredients = array() ): array {
+		$codes   = static fn( array $names ): array => array_map( static fn( string $code ): array => array( 'code' => $code ), $names );
+		$results = array(
+			'activeManifest' => array(
+				'success'       => $success,
+				'informational' => array( array( 'code' => 'signingCredential.ocsp.skipped' ) ),
+				'failure'       => $codes( $failure ),
+			),
+			'specVersion'    => '2.3.0',
+		);
+
+		if ( array() !== $ingredients ) {
+			$results['ingredientDeltas'] = array(
+				array(
+					'ingredientAssertionURI' => 'self#jumbf=c2pa/urn:c2pa:active/c2pa.assertions/c2pa.ingredient.v3',
+					'validationDeltas'       => array(
+						'success'       => array(),
+						'informational' => array(),
+						'failure'       => $codes( $ingredients ),
+					),
+				),
+			);
+		}
+
+		return array(
+			'active_manifest'    => 'urn:c2pa:active',
+			'manifests'          => array(),
+			'validation_results' => $results,
+			'validation_state'   => $state,
+		);
+	}
+}
