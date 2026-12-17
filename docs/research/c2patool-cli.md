@@ -189,7 +189,7 @@ Defaults in c2pa 0.92.8 ([settings/mod.rs L760-774](https://github.com/contentau
 - **Trust lists given as URLs** are fetched on every run (§2).
 - **Default limits.** HTTP requests time out after 10 s each (`core.http_request_timeout_in_ms`). Remote manifests are capped at 10 MiB. Brotli-decompressed manifests are capped at 32 MB ([L555-587](https://github.com/contentauth/c2pa-rs/blob/c2pa-v0.92.8/sdk/src/settings/mod.rs#L555-L587), [L733-744](https://github.com/contentauth/c2pa-rs/blob/c2pa-v0.92.8/sdk/src/settings/mod.rs#L733-L744)).
 
-**Offline settings file for the plugin** (illustrative, built from the documented keys; not tested):
+**Offline settings file for the plugin** (built from the documented keys; tested with v0.29.1, see Open question 4):
 
 ```json
 {
@@ -210,6 +210,7 @@ Defaults in c2pa 0.92.8 ([settings/mod.rs L760-774](https://github.com/contentau
 2. **Hosting coverage.** There are no linux-arm64 or musl binaries, and shell exec is often disabled on shared hosting. We need to estimate how often the PHP fallback will be the real path.
 3. **Stable machine-readable errors.** Exit codes are only zero or non-zero, and messages such as `No claim found` are not a documented contract. Pin a version and add a fixture test per message, or ask upstream for distinct exit codes.
 4. **Network-free reading.** I did not confirm from source that reading a time-stamped manifest makes no TSA or AIA network call when `ocsp_fetch` is false. Also unconfirmed: whether `decode_identity_assertions: false` fully stops CAWG `did:web` resolution. Verify with a network-isolated run in CI before claiming "offline".
+   **Answered for v0.29.1 (2026-12-17, manual run reported on PR #41).** With the settings above, the plugin's argv and a cleaned environment, files with a time stamp (`timeStamp.validated`), an OCSP response, CAWG X.509 and `did:web` identities and a remote manifest gave byte-identical reports with `--network none` and with a network, and a capture with a network saw no TCP or UDP packet. With c2patool's defaults the same capture saw the remote manifest fetch and the `did:web` resolution. Each key works alone: `allowed_network_hosts: []` blocked both the remote manifest and `did:web` in 0.92.8 (so the allow-list gap above did not show), `remote_manifest_fetch: false` makes a remote-only file exit 1 (`not_verified`), `decode_identity_assertions: false` stops `did:web`, and `ocsp_fetch: true` would reach OCSP responders. An unknown or misspelt key is ignored without an error; malformed JSON exits 1. The x86_64 Linux build needs glibc 2.39 or later.
 5. **`signingCredential.expired`.** It is not in spec 2.5. Is it ever emitted by 0.92.8, or does an expired certificate always show up as `claimSignature.outsideValidity`?
 6. **Output size and time bounds** for hostile files. The JSON can be large (base64 thumbnails and assertions). Decide whether to cap stdout bytes and use `--crjson` or the default format.
 7. **Licensing and distribution.** c2patool is MIT/Apache-2.0. Can the plugin bundle the binary, or should the admin provide the path? This affects WordPress.org plugin directory rules.
