@@ -137,11 +137,13 @@ final class Analyzer {
 	 * The WP-Cron side of the Signature verifier pass: verifies the stored
 	 * Analysis unless its file changed meanwhile, in which case the pass is
 	 * skipped and the stale Analysis is redone later with a pass of its own.
+	 * Does nothing unless the pass is still pending (or died while running):
+	 * a scan may already have run it inline.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
 	public function verify_signature( int $attachment_id ): void {
-		if ( null === $this->signatures ) {
+		if ( null === $this->signatures || ! $this->signatures->needs_run( $attachment_id ) ) {
 			return;
 		}
 

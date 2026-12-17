@@ -53,6 +53,13 @@ final class SignaturePassTest extends WP_UnitTestCase {
 	 */
 	private ?SignatureCheck $answer = null;
 
+	/**
+	 * Run by the fake verifier while it checks, to change things meanwhile.
+	 *
+	 * @var callable|null
+	 */
+	private $during = null;
+
 	public function set_up(): void {
 		parent::set_up();
 		delete_option( ScanJobStore::OPTION );
@@ -123,6 +130,29 @@ final class SignaturePassTest extends WP_UnitTestCase {
 		$this->assertSame( SignatureState::NotVerified, $result?->signature_state );
 		$this->assertSame( Status::Generated, $result->status );
 		$this->assertNull( $result->verifier_version );
+	}
+
+	public function test_a_check_of_an_analysis_replaced_meanwhile_leaves_the_new_pass_alone(): void {
+		$failed   = $this->upload( 'failed.jpg', self::signed() );
+		$passed   = $this->upload( 'passed.jpg', self::signed() );
+		$analyzer = $this->analyzer();
+		$analyzer->analyse( $failed, upload: true );
+		$analyzer->analyse( $passed, upload: true );
+
+		// The file is replaced and analysed again while the verifier runs.
+		$this->during = function ( string $path ) use ( $analyzer, $failed, $passed ): void {
+			file_put_contents( $path, self::signed() . 'replaced' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The file changes behind WordPress.
+			$analyzer->analyse( get_attached_file( $failed ) === $path ? $failed : $passed );
+		};
+
+		$analyzer->verify_signature( $failed );
+		$this->answer = new SignatureCheck( SignatureState::Invalid, false, array(), 'c2patool 0.29.1' );
+		$analyzer->verify_signature( $passed );
+
+		foreach ( array( $failed, $passed ) as $id ) {
+			$this->assertSame( SignaturePass::PENDING, $this->pass()->state( $id )['state'] ?? null, 'The new Analysis keeps its own pass.' );
+			$this->assertSame( SignatureState::NotVerified, ( new AnalysisRepository() )->find( $id )?->result->signature_state, 'The old check is not stored on the new Analysis.' );
+		}
 	}
 
 	public function test_the_library_scan_resumes_a_pass_left_pending_or_running_and_runs_it_inline(): void {
@@ -213,6 +243,9 @@ final class SignaturePassTest extends WP_UnitTestCase {
 	public function answer( string $file_path ): ?SignatureCheck {
 		$this->assertFileExists( $file_path );
 		++$this->calls;
+		if ( null !== $this->during ) {
+			( $this->during )( $file_path );
+		}
 
 		return $this->answer;
 	}

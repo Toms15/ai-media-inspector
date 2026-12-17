@@ -120,15 +120,16 @@ final class SignaturePass {
 
 		$this->set( $attachment_id, self::RUNNING );
 		$check = $verifier->verify( $path );
-		if ( null === $check ) {
-			$this->set( $attachment_id, self::FAILED );
-			return $analysis;
-		}
 
-		// Another Analysis stored meanwhile has its own pass; this result is about an older file.
+		// Another Analysis stored meanwhile has its own pass, whose state stays; this check is about an older file.
 		$current = $this->repository->find( $attachment_id );
 		if ( null === $current || ! self::same( $current, $analysis ) ) {
 			return $current ?? $analysis;
+		}
+
+		if ( null === $check ) {
+			$this->set( $attachment_id, self::FAILED );
+			return $current;
 		}
 
 		$verified = new Analysis( $current->result->verified( $check ), $current->file, $current->fingerprint, $current->analysed_at, $current->processed_only );
