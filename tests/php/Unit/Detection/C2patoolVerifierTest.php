@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Tests\Unit\Detection;
 
+use AiMediaInspector\Detection\C2patoolReport;
 use AiMediaInspector\Detection\C2patoolVerifier;
 use AiMediaInspector\Domain\SignatureState;
 use PHPUnit\Framework\TestCase;
@@ -111,7 +112,7 @@ final class C2patoolVerifierTest extends TestCase {
 		$report = (string) json_encode( self::report( array(), array(), 'Valid' ) );
 
 		return array(
-			'timeout'                => array( 'exec sleep 5', 'c2patool 0.29.1', 0.3 ),
+			'timeout'                => array( 'echo $$ > "$(dirname "$0")/pid"; exec sleep 30', 'c2patool 0.29.1', 1.0 ),
 			'oversized output'       => array( 'head -c 5000 /dev/zero' ),
 			'malformed JSON'         => array( "echo '{\"validation_results\":'" ),
 			'no expected fields'     => array( "echo '{\"validation_state\":\"Trusted\"}'" ),
@@ -130,10 +131,48 @@ final class C2patoolVerifierTest extends TestCase {
 	 * @param float  $timeout Seconds the fake may run.
 	 */
 	public function test_any_failure_leaves_the_signature_not_verified( string $body, string $version = 'c2patool 0.29.1', float $timeout = 2.0 ): void {
-		$started = microtime( true );
+		@unlink( $this->dir . '/pid' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Absent unless a previous case wrote it.
 
 		$this->assertNull( $this->verifier( $body, $version, timeout: $timeout )->verify( $this->dir . '/image.jpg' ) );
-		$this->assertLessThan( 3.0, microtime( true ) - $started, 'A hanging binary is killed at the time limit.' );
+
+		// A binary still running at the time limit is killed, not left behind.
+		if ( is_file( $this->dir . '/pid' ) ) {
+			$this->assertFalse( self::alive( (int) file_get_contents( $this->dir . '/pid' ) ), 'The hanging binary was killed.' );
+		}
+	}
+
+	public function test_a_report_past_its_limits_or_with_an_unreadable_failure_is_unusable(): void {
+		$signed = array(
+			'success' => array( array( 'code' => 'claimSignature.validated' ), array( 'code' => 'claimSignature.insideValidity' ) ),
+			'failure' => array(),
+		);
+		$report = static fn( array $active, array $deltas = array() ): string => (string) json_encode(
+			array(
+				'validation_results' => array(
+					'activeManifest'   => $active,
+					'ingredientDeltas' => $deltas,
+				),
+			)
+		);
+		$delta  = array( 'validationDeltas' => array( 'failure' => array() ) );
+
+		$this->assertNotNull( C2patoolReport::parse( $report( $signed, array( $delta ) ) ) );
+		$this->assertNull( C2patoolReport::parse( $report( array_merge( $signed, array( 'failure' => array_fill( 0, 257, array( 'code' => 'signingCredential.untrusted' ) ) ) ) ) ), 'Too many failures.' );
+		$this->assertNull( C2patoolReport::parse( $report( array_merge( $signed, array( 'failure' => array( array( 'explanation' => 'no code' ) ) ) ) ) ), 'A failure without a code.' );
+		$this->assertNull( C2patoolReport::parse( $report( $signed, array_fill( 0, 257, $delta ) ) ), 'Too many ingredients.' );
+	}
+
+	/**
+	 * Whether a process still exists.
+	 *
+	 * @param int $pid Process ID.
+	 */
+	private static function alive( int $pid ): bool {
+		if ( function_exists( 'posix_kill' ) ) {
+			return posix_kill( $pid, 0 );
+		}
+
+		return is_dir( '/proc/' . $pid );
 	}
 
 	public function test_a_missing_binary_settings_or_relative_path_is_never_run(): void {

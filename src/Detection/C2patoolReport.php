@@ -37,12 +37,13 @@ final class C2patoolReport {
 	public const MAX_DEPTH = 128;
 
 	/**
-	 * Status entries read per list at most; the rest are ignored.
+	 * Status entries per list at most; a longer list makes the report
+	 * unusable, since a failure past the limit could change the state.
 	 */
 	private const MAX_ENTRIES = 256;
 
 	/**
-	 * Ingredient deltas read at most; the rest are ignored.
+	 * Ingredient deltas at most; more make the report unusable.
 	 */
 	private const MAX_INGREDIENTS = 256;
 
@@ -132,12 +133,12 @@ final class C2patoolReport {
 			return array();
 		}
 
-		if ( ! is_array( $deltas ) || ! array_is_list( $deltas ) ) {
+		if ( ! is_array( $deltas ) || ! array_is_list( $deltas ) || count( $deltas ) > self::MAX_INGREDIENTS ) {
 			return null;
 		}
 
 		$failing = array();
-		foreach ( array_slice( $deltas, 0, self::MAX_INGREDIENTS ) as $delta ) {
+		foreach ( $deltas as $delta ) {
 			$codes = is_array( $delta ) && is_array( $delta['validationDeltas'] ?? null ) ? self::codes( $delta['validationDeltas'], 'failure' ) : null;
 			if ( null === $codes ) {
 				return null;
@@ -155,8 +156,10 @@ final class C2patoolReport {
 
 	/**
 	 * The codes of a status list such as `success` or `failure`: an absent
-	 * list is empty, an entry without a string `code` is skipped; null when
-	 * the list is not a list.
+	 * list is empty. Null when the list is not a list or is longer than
+	 * MAX_ENTRIES, or when a `failure` entry has no string `code`: a failure
+	 * that cannot be read must not let the manifest pass. A `success` entry
+	 * without one is skipped, which can only make the state worse.
 	 *
 	 * @param array<mixed> $statuses Status lists by kind.
 	 * @param string       $kind     Which list.
@@ -164,14 +167,16 @@ final class C2patoolReport {
 	 */
 	private static function codes( array $statuses, string $kind ): ?array {
 		$list = $statuses[ $kind ] ?? array();
-		if ( ! is_array( $list ) || ! array_is_list( $list ) ) {
+		if ( ! is_array( $list ) || ! array_is_list( $list ) || count( $list ) > self::MAX_ENTRIES ) {
 			return null;
 		}
 
 		$codes = array();
-		foreach ( array_slice( $list, 0, self::MAX_ENTRIES ) as $entry ) {
+		foreach ( $list as $entry ) {
 			if ( is_array( $entry ) && is_string( $entry['code'] ?? null ) ) {
 				$codes[] = $entry['code'];
+			} elseif ( 'failure' === $kind ) {
+				return null;
 			}
 		}
 
