@@ -57,6 +57,7 @@ final class Plugin {
 	 * Registers the plugin's features. Each phase adds its own here.
 	 */
 	public static function init(): void {
+		add_action( 'init', array( self::class, 'load_translations' ) );
 		add_action( 'init', array( AnalysisRepository::class, 'register_meta' ) );
 
 		$repository = new AnalysisRepository();
@@ -93,6 +94,16 @@ final class Plugin {
 		 * Fires once AI Media Inspector has registered its hooks.
 		 */
 		do_action( 'aimi_loaded' );
+	}
+
+	/**
+	 * Points the text domain at the translations shipped in `languages/`.
+	 * Translations from translate.wordpress.org, in the site's languages
+	 * directory, still win; the admin scripts take their strings from PHP.
+	 */
+	public static function load_translations(): void {
+		// phpcs:ignore PluginCheck.CodeAnalysis.DiscouragedFunctions.load_plugin_textdomainFound -- The plugin ships its own Italian translation (languages/), also for installs outside WordPress.org such as Bedrock.
+		load_plugin_textdomain( 'ai-media-inspector', false, dirname( plugin_basename( PLUGIN_FILE ) ) . '/languages' );
 	}
 
 	/**

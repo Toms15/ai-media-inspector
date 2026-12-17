@@ -296,6 +296,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$html = $this->section( $image );
 		$this->assertStringContainsString( 'data-aimi-analysis', $html );
 		$this->assertStringContainsString( 'aria-live="polite"', $html );
+		$this->assertMatchesRegularExpression( '/data-aimi-rescan-url="[^"]*_locale=user"/', $html, 'Answers come in the user’s language, like the screen.' );
 		$this->assertStringNotContainsString( ' name=', $html, 'No input the modal or the edit form would submit.' );
 		$this->assertStringContainsString( '<button type="button" class="button" data-aimi-save aria-disabled="true">', $html, 'The select shows the stored choice: nothing to save yet.' );
 		$this->assertSame( '', $this->section( $pdf ) );

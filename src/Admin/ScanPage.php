@@ -106,7 +106,7 @@ final class ScanPage {
 			'resume' => '/resume',
 			'cancel' => '/cancel',
 		) as $action => $path ) {
-			$urls[ $action ] = esc_url_raw( rest_url( ScanController::NAMESPACE . '/scan' . $path ) );
+			$urls[ $action ] = esc_url_raw( AnalysisPanel::rest_url( ScanController::NAMESPACE . '/scan' . $path ) );
 		}
 		$strings = array(
 			'failed'     => __( 'The request failed. The scan has stopped in this window; press Resume to go on.', 'ai-media-inspector' ),

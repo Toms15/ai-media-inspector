@@ -38,6 +38,17 @@ final class AnalysisPanel {
 	public function __construct( private readonly AnalysisRepository $repository ) {}
 
 	/**
+	 * The URL of one of the plugin's admin REST routes, asking for the
+	 * user's own language: the HTML and messages it returns replace parts of
+	 * an admin screen shown in that language, not in the site's.
+	 *
+	 * @param string $route Route, such as `aimi/v1/scan`.
+	 */
+	public static function rest_url( string $route ): string {
+		return add_query_arg( '_locale', 'user', rest_url( $route ) );
+	}
+
+	/**
 	 * The whole section: read-only summary, manual choice, "Analyse again"
 	 * and a live region for the results of both actions. "Save choice" starts
 	 * unavailable (`aria-disabled`): the select shows the stored choice.
@@ -70,8 +81,8 @@ final class AnalysisPanel {
 				. '</div>'
 				. '<p class="aimi-analysis__message" role="status" aria-live="polite" data-aimi-message></p>'
 				. '</div>',
-			esc_url( rest_url( $base . '/rescan' ) ),
-			esc_url( rest_url( $base . '/manual-choice' ) ),
+			esc_url( self::rest_url( $base . '/rescan' ) ),
+			esc_url( self::rest_url( $base . '/manual-choice' ) ),
 			esc_attr( wp_create_nonce( 'wp_rest' ) ),
 			esc_attr__( 'Working…', 'ai-media-inspector' ),
 			esc_attr__( 'The request failed. Try again.', 'ai-media-inspector' ),
@@ -264,12 +275,12 @@ final class AnalysisPanel {
 
 		/* translators: %s: detector version. */
 		$lines[] = esc_html( sprintf( __( 'Detector version: %s', 'ai-media-inspector' ), $result->detector_version ) );
-		$lines[] = esc_html(
-			null === $result->rules_version
-				? __( 'Rules version: unknown', 'ai-media-inspector' )
-				/* translators: %s: version of the detection rules. */
-				: sprintf( __( 'Rules version: %s', 'ai-media-inspector' ), $result->rules_version )
-		);
+		if ( null === $result->rules_version ) {
+			$lines[] = esc_html__( 'Rules version: unknown', 'ai-media-inspector' );
+		} else {
+			/* translators: %s: version of the detection rules. */
+			$lines[] = esc_html( sprintf( __( 'Rules version: %s', 'ai-media-inspector' ), $result->rules_version ) );
+		}
 		if ( null !== $analysis->file ) {
 			/* translators: %s: path of the analysed file, relative to the uploads directory. */
 			$lines[] = esc_html( sprintf( __( 'Analysed file: %s', 'ai-media-inspector' ), $analysis->file ) );
