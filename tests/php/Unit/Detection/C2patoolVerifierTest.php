@@ -105,13 +105,13 @@ final class C2patoolVerifierTest extends TestCase {
 	/**
 	 * Fake bodies that must leave the signature not verified.
 	 *
-	 * @return array<string, array{string}>
+	 * @return array<string, array{0: string, 1?: string, 2?: float}>
 	 */
 	public static function failures(): array {
 		$report = (string) json_encode( self::report( array(), array(), 'Valid' ) );
 
 		return array(
-			'timeout'                => array( 'exec sleep 5' ),
+			'timeout'                => array( 'exec sleep 5', 'c2patool 0.29.1', 0.3 ),
 			'oversized output'       => array( 'head -c 5000 /dev/zero' ),
 			'malformed JSON'         => array( "echo '{\"validation_results\":'" ),
 			'no expected fields'     => array( "echo '{\"validation_state\":\"Trusted\"}'" ),
@@ -127,11 +127,12 @@ final class C2patoolVerifierTest extends TestCase {
 	 *
 	 * @param string $body    Shell body of the fake's check.
 	 * @param string $version What the fake prints for --version.
+	 * @param float  $timeout Seconds the fake may run.
 	 */
-	public function test_any_failure_leaves_the_signature_not_verified( string $body, string $version = 'c2patool 0.29.1' ): void {
+	public function test_any_failure_leaves_the_signature_not_verified( string $body, string $version = 'c2patool 0.29.1', float $timeout = 2.0 ): void {
 		$started = microtime( true );
 
-		$this->assertNull( $this->verifier( $body, $version )->verify( $this->dir . '/image.jpg' ) );
+		$this->assertNull( $this->verifier( $body, $version, timeout: $timeout )->verify( $this->dir . '/image.jpg' ) );
 		$this->assertLessThan( 3.0, microtime( true ) - $started, 'A hanging binary is killed at the time limit.' );
 	}
 
@@ -162,17 +163,19 @@ final class C2patoolVerifierTest extends TestCase {
 
 	/**
 	 * A verifier running a fake c2patool: `--version` prints $version, any
-	 * other call runs $body. Short limits keep the test fast.
+	 * other call runs $body. A small output cap keeps the test fast; only the
+	 * timeout case runs into its (short) time limit.
 	 *
 	 * @param string      $body     Shell body of a check.
 	 * @param string      $version  What `--version` prints.
 	 * @param string|null $settings Settings file; the test's own by default.
+	 * @param float       $timeout  Seconds a call may run.
 	 */
-	private function verifier( string $body, string $version = 'c2patool 0.29.1', ?string $settings = null ): C2patoolVerifier {
+	private function verifier( string $body, string $version = 'c2patool 0.29.1', ?string $settings = null, float $timeout = 2.0 ): C2patoolVerifier {
 		file_put_contents( $this->dir . '/version', $version . "\n" );
 		file_put_contents( $this->dir . '/body.sh', $body . "\n" );
 
-		return new C2patoolVerifier( $this->dir . '/c2patool', $settings ?? $this->dir . '/settings.json', 0.5, 1024 );
+		return new C2patoolVerifier( $this->dir . '/c2patool', $settings ?? $this->dir . '/settings.json', $timeout, 1024 );
 	}
 
 	/**
