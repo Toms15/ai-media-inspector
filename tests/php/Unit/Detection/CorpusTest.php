@@ -8,12 +8,15 @@ use AiMediaInspector\Detection\KnownGenerators;
 use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\Signal;
+use AiMediaInspector\Domain\SignatureCheck;
+use AiMediaInspector\Domain\SignatureState;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The PHP detector against the shared fixture corpus (ADR 0014): every image
  * in tests/corpus must give the Detection result in its JSON, on the Rules
- * version the corpus carries. See tests/corpus/README.md for the format.
+ * version the corpus carries; with an assumed Signature state, once that
+ * check is applied (ADR 0015). See tests/corpus/README.md for the format.
  */
 final class CorpusTest extends TestCase {
 
@@ -46,8 +49,13 @@ final class CorpusTest extends TestCase {
 		$this->assertIsArray( $case );
 		$result = ( new PhpDetector( new KnownGenerators( KnownGenerators::DEFAULTS ), '0.0.0' ) )->detect( dirname( $json ) . '/' . $case['file'] );
 
+		$assume = $case['assume'] ?? null;
+		if ( is_array( $assume ) ) {
+			$result = $result->verified( new SignatureCheck( SignatureState::from( (string) $assume['signature_state'] ), true === $assume['ingredient_failure'] ) );
+		}
+
 		$description = (string) $case['description'];
-		unset( $case['file'], $case['description'] );
+		unset( $case['file'], $case['description'], $case['assume'] );
 		$this->assertSame( self::canonical( $case ), self::canonical( self::actual( $result ) ), $description );
 		$this->assertSame( trim( (string) file_get_contents( self::CORPUS . '/RULES_VERSION' ) ), $result->rules_version ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local test file.
 	}
@@ -65,8 +73,8 @@ final class CorpusTest extends TestCase {
 		}
 
 		return array(
-			'status'          => $result->status->value,
-			'signals'         => array_map(
+			'status'             => $result->status->value,
+			'signals'            => array_map(
 				static fn( Signal $s ): array => array(
 					'kind'       => $s->kind->value,
 					'value'      => $s->value,
@@ -76,15 +84,16 @@ final class CorpusTest extends TestCase {
 				),
 				$result->signals
 			),
-			'tool'            => $result->tool,
-			'creation_date'   => $result->creation_date?->format( DATE_ATOM ),
-			'c2pa'            => array(
+			'tool'               => $result->tool,
+			'creation_date'      => $result->creation_date?->format( DATE_ATOM ),
+			'c2pa'               => array(
 				'presence'            => $result->c2pa_presence->value,
 				'readable'            => $result->c2pa_readable,
 				'remote_manifest_uri' => $result->remote_manifest_uri,
 			),
-			'signature_state' => $result->signature_state->value,
-			'error'           => $error,
+			'signature_state'    => $result->signature_state->value,
+			'ingredient_failure' => $result->ingredient_failure,
+			'error'              => $error,
 		);
 	}
 

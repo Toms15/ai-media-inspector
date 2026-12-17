@@ -156,7 +156,7 @@ final class AnalysisPanel {
 		}
 
 		// The deciding Signal and its confidence, when the stored Signals still give the stored status.
-		$verdict = StatusDerivation::derive( $result->signals, $result->signature_state );
+		$verdict = StatusDerivation::derive( $result->signals, $result->signature_state, $result->ingredient_failure );
 		$decided = $verdict->status === $result->status ? $verdict : null;
 		if ( null !== $decided?->signal ) {
 			$rows[ __( 'Signal type', 'ai-media-inspector' ) ] = esc_html( Wording::kind( $decided->signal->kind ) );
@@ -242,6 +242,20 @@ final class AnalysisPanel {
 					? __( 'Content Credentials: manifest store embedded in the file.', 'ai-media-inspector' )
 					: __( 'Content Credentials: manifest store embedded in the file but not readable (compressed or damaged); its signals may be missing.', 'ai-media-inspector' )
 			);
+		}
+
+		if ( null !== $result->verifier_version ) {
+			/* translators: %s: name and version of the signature verifier, such as "c2patool 0.29.1". */
+			$lines[] = esc_html( sprintf( __( 'Signature checked by %s, configured not to use the network.', 'ai-media-inspector' ), $result->verifier_version ) );
+		}
+
+		if ( $result->ingredient_failure ) {
+			$lines[] = esc_html__( 'Ingredient failure: the Content Credentials of an ingredient failed the signature check. AI signals from ingredients give “Needs review” at most.', 'ai-media-inspector' );
+		}
+
+		if ( array() !== $result->signature_failures ) {
+			/* translators: %s: comma-separated C2PA failure codes. */
+			$lines[] = sprintf( esc_html__( 'Signature check failures: %s', 'ai-media-inspector' ), '<code>' . esc_html( implode( ', ', $result->signature_failures ) ) . '</code>' );
 		}
 
 		if ( $analysis->is_provisional() ) {

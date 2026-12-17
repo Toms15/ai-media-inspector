@@ -1,0 +1,35 @@
+{
+    "file": "signature-invalid-xmp-edited.png",
+    "description": "An invalid signature beside an XMP Digital Source Type: the source outside C2PA stands.",
+    "assume": {
+        "signature_state": "invalid",
+        "ingredient_failure": false
+    },
+    "status": "edited",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "c2pa",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "invalid",
+    "ingredient_failure": false,
+    "error": null
+}

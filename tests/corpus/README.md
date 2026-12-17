@@ -49,10 +49,24 @@ One directory per image format (`jpeg`, `png`, `webp`, `heic`, `avif`) plus `oth
 | `c2pa.presence` | C2PA presence: `embedded`, `remote_reference`, `none`. |
 | `c2pa.readable` | `false` only when an embedded store could not be read. |
 | `c2pa.remote_manifest_uri` | The Remote manifest reference, exactly with `remote_reference`; otherwise `null`. |
-| `signature_state` | Without `c2patool`: `unsigned` with no C2PA presence, `not_verified` otherwise. |
+| `signature_state` | Without a Signature verifier: `unsigned` with no C2PA presence, `not_verified` otherwise. With `assume`: the assumed state. |
+| `ingredient_failure` | `true` only when `assume` says a Signature verifier found a failure only in an ingredient's manifest; `false` otherwise. |
 | `error` | Error kind, not the message: `null`; `failed` (the Analysis failed, with `status` `error`); `partial_read` (a container was damaged but an intact one gave an AI Signal, ADR 0008). |
 
-Byte lengths count UTF-8 bytes, not characters or UTF-16 code units: a cut that would split a character drops that whole character, so the result can be a few bytes shorter than the limit. The values are the stored vocabulary of the plugin, not class names. A Detector passes a case when every key but `file` and `description` is equal, Signals compared as an unordered list. The cases assume the default list of known generator names, with no filter applied.
+## Assumed signature (input)
+
+A case may carry an `assume` object, an **input** and not part of the result: what a Signature verifier (`c2patool`) would have said about the file's C2PA manifest (ADR 0015).
+
+```json
+"assume": {
+    "signature_state": "invalid",
+    "ingredient_failure": false
+}
+```
+
+`signature_state` is `valid`, `untrusted` or `invalid`, judged on the active manifest alone; `ingredient_failure` is `true` only beside `valid` or `untrusted`. A Detector passes such a case when its result, with that check applied, equals the expected one: the Signals stay, and the status is drawn again from them. With `invalid`, C2PA Signals decide nothing: a source outside C2PA giving `generated` or `edited` stands, otherwise the status is `review` (ADR 0007). With an ingredient failure, every Signal from an ingredient gives `review` at most. An `error` or `unsupported` status never changes, and a file without an embedded store is never verified. Cases without `assume` are checked as the Detector gives them.
+
+Byte lengths count UTF-8 bytes, not characters or UTF-16 code units: a cut that would split a character drops that whole character, so the result can be a few bytes shorter than the limit. The values are the stored vocabulary of the plugin, not class names. A Detector passes a case when every key but `file`, `description` and `assume` is equal, Signals compared as an unordered list. The cases assume the default list of known generator names, with no filter applied.
 
 ## Regenerating
 

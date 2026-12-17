@@ -20,6 +20,10 @@ use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
  * Detector on the corpus's Rules version must give. `bin/build-corpus.php`
  * writes them out; the tests read the written files, never this class.
  *
+ * A case may carry `assume`, the input a Signature verifier would give
+ * (Signature state, ingredient failure): the expected result is then the
+ * Detection result with that check applied (ADR 0015).
+ *
  * The expected results use only the stored vocabulary (`generated`, `xmp`,
  * `parent_of`...), never PHP names, so another implementation can read them.
  */
@@ -39,7 +43,7 @@ final class CorpusCases {
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	public static function all(): array {
-		return array_merge( self::xmp(), self::generators(), self::png_text(), self::without_marker(), self::damage(), self::c2pa(), self::c2pa_damage(), self::remote_references() );
+		return array_merge( self::xmp(), self::generators(), self::png_text(), self::without_marker(), self::damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
 	}
 
 	/**
@@ -328,6 +332,43 @@ final class CorpusCases {
 	}
 
 	/**
+	 * A Signature state assumed as input, as a Signature verifier would set
+	 * it (ADR 0007, ADR 0015). The rules are the same, so the Rules version
+	 * stays.
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function signatures(): array {
+		$png      = static fn( string $s ): string => F::png( F::chunk( 'caBX', $s ) );
+		$parent   = C::manifest( 'urn:c2pa:parent', array( C::actions( self::GENERATED ) ) );
+		$from     = self::dst( self::GENERATED, 'c2pa', 'parent_of' );
+		$camera   = C::store( C::manifest( 'urn:c2pa:cam', array( C::actions( self::CAPTURE ) ), array( 'claim_generator' => 'Camera Firmware 1.4' ) ) );
+		$verified = static fn( array $expected, string $state, bool $ingredient_failure = false ): array => array_merge(
+			array(
+				'assume' => array(
+					'signature_state'    => $state,
+					'ingredient_failure' => $ingredient_failure,
+				),
+			),
+			$expected,
+			array(
+				'signature_state'    => $state,
+				'ingredient_failure' => $ingredient_failure,
+			)
+		);
+		$embedded = static fn( string $status, array $signals, ?string $tool = self::TEST_TOOL ): array => self::expect( $status, $signals, $tool, c2pa: 'embedded' );
+
+		return array(
+			'png/signature-untrusted.png'                 => array( 'A valid signature from an issuer that could not be verified: C2PA still wins.', $png( C::store_with( self::GENERATED ) ), $verified( $embedded( 'generated', array( self::dst( self::GENERATED, 'c2pa' ) ) ), 'untrusted' ) ),
+			'png/signature-invalid.png'                   => array( 'An invalid signature: C2PA Signals are kept but decide nothing, so review.', $png( C::store_with( self::GENERATED ) ), $verified( $embedded( 'review', array( self::dst( self::GENERATED, 'c2pa' ) ) ), 'invalid' ) ),
+			'png/signature-invalid-xmp-edited.png'        => array( 'An invalid signature beside an XMP Digital Source Type: the source outside C2PA stands.', F::png( F::itxt( 'XML:com.adobe.xmp', F::xmp( 'compositeWithTrainedAlgorithmicMedia' ), false ), F::chunk( 'caBX', C::store_with( self::GENERATED ) ) ), $verified( $embedded( 'edited', array( self::dst( self::GENERATED, 'c2pa' ), self::dst( self::EDITED ) ) ), 'invalid' ) ),
+			'jpeg/signature-invalid-camera-capture.jpg'   => array( 'An invalid signature on a camera manifest without AI: review, never no_marker.', F::jpeg( ...C::jpeg_segments( $camera, 60 ) ), $verified( $embedded( 'review', array( self::dst( self::CAPTURE, 'c2pa' ) ), 'Camera Firmware 1.4' ), 'invalid' ) ),
+			'png/signature-ingredient-failure.png'        => array( 'An ingredient failure with a valid active manifest: the parentOf ingredient gives review at most.', $png( C::store( $parent, C::manifest( 'urn:c2pa:active', array( C::actions( null, 'c2pa.opened' ), C::ingredient( 'parentOf', 'urn:c2pa:parent' ) ) ) ) ), $verified( $embedded( 'review', array( $from ) ), 'valid', true ) ),
+			'png/signature-ingredient-failure-active.png' => array( 'An ingredient failure leaves the active manifest\'s own Signal deciding.', $png( C::store( $parent, C::manifest( 'urn:c2pa:active', array( C::actions( self::EDITED ), C::ingredient( 'parentOf', 'urn:c2pa:parent' ) ) ) ) ), $verified( $embedded( 'edited', array( self::dst( self::EDITED, 'c2pa' ), $from ) ), 'untrusted', true ) ),
+		);
+	}
+
+	/**
 	 * An expected Detection result, in the corpus JSON format (see tests/corpus/README.md).
 	 *
 	 * @param string                            $status   Detected status.
@@ -342,17 +383,18 @@ final class CorpusCases {
 	 */
 	private static function expect( string $status, array $signals = array(), ?string $tool = null, ?string $date = null, string $c2pa = 'none', bool $readable = true, ?string $uri = null, ?string $error = null ): array {
 		return array(
-			'status'          => $status,
-			'signals'         => $signals,
-			'tool'            => $tool,
-			'creation_date'   => $date,
-			'c2pa'            => array(
+			'status'             => $status,
+			'signals'            => $signals,
+			'tool'               => $tool,
+			'creation_date'      => $date,
+			'c2pa'               => array(
 				'presence'            => $c2pa,
 				'readable'            => $readable,
 				'remote_manifest_uri' => $uri,
 			),
-			'signature_state' => 'none' === $c2pa ? 'unsigned' : 'not_verified',
-			'error'           => $error,
+			'signature_state'    => 'none' === $c2pa ? 'unsigned' : 'not_verified',
+			'ingredient_failure' => false,
+			'error'              => $error,
 		);
 	}
 

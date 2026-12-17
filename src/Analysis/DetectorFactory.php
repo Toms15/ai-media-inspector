@@ -9,9 +9,12 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Analysis;
 
+use AiMediaInspector\Detection\C2patoolVerifier;
 use AiMediaInspector\Detection\KnownGenerators;
 use AiMediaInspector\Detection\PhpDetector;
+use AiMediaInspector\Detection\SignatureVerifier;
 
+use const AiMediaInspector\PLUGIN_FILE;
 use const AiMediaInspector\VERSION;
 
 defined( 'ABSPATH' ) || exit;
@@ -21,6 +24,19 @@ defined( 'ABSPATH' ) || exit;
  * `src/Detection` stays free of WordPress.
  */
 final class DetectorFactory {
+
+	/**
+	 * Name of the constant that points to the `c2patool` binary.
+	 */
+	public const C2PATOOL_CONSTANT = 'AIMI_C2PATOOL_PATH';
+
+	/**
+	 * The verifiers built in this request, by binary path: one per request,
+	 * so its version is read once.
+	 *
+	 * @var array<string, SignatureVerifier>
+	 */
+	private static array $verifiers = array();
 
 	/**
 	 * The PHP detector, with the filtered list of known generators.
@@ -38,5 +54,39 @@ final class DetectorFactory {
 		$names = apply_filters( 'aimi_known_generators', KnownGenerators::DEFAULTS );
 
 		return new PhpDetector( KnownGenerators::from_filter_result( $names ), VERSION );
+	}
+
+	/**
+	 * The `c2patool` Signature verifier, only when `AIMI_C2PATOOL_PATH`
+	 * names an executable file by an absolute path and processes can be
+	 * started; otherwise null, and every signature stays `not_verified`.
+	 * Built once per request and binary, so `--version` runs once.
+	 */
+	public static function signature_verifier(): ?SignatureVerifier {
+		$path = self::c2patool_path();
+		if ( null === $path || ! function_exists( 'proc_open' ) ) {
+			return null;
+		}
+
+		return self::$verifiers[ $path ] ??= new C2patoolVerifier( $path, self::c2patool_settings() );
+	}
+
+	/**
+	 * The configured `c2patool` path when it names an executable file by an
+	 * absolute path, else null.
+	 */
+	public static function c2patool_path(): ?string {
+		$path = defined( self::C2PATOOL_CONSTANT ) ? constant( self::C2PATOOL_CONSTANT ) : null;
+
+		return is_string( $path ) && C2patoolVerifier::is_executable_binary( $path ) ? $path : null;
+	}
+
+	/**
+	 * The plugin's own `c2patool` settings file (no network hosts, no remote
+	 * manifest fetch, no OCSP fetch, no identity decoding), alone in its
+	 * directory so no trust list is loaded beside it (ADR 0005).
+	 */
+	public static function c2patool_settings(): string {
+		return dirname( PLUGIN_FILE ) . '/config/c2patool/settings.json';
 	}
 }

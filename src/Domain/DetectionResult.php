@@ -88,6 +88,22 @@ final class DetectionResult {
 	public readonly ?string $error;
 
 	/**
+	 * Failure codes the Signature verifier reported, for the technical
+	 * details (SignatureCheck::codes()); empty unless a verifier ran.
+	 *
+	 * @var list<string>
+	 */
+	public readonly array $signature_failures;
+
+	/**
+	 * Name and version of the Signature verifier that set the Signature
+	 * state, beside the detector version; null when none did.
+	 *
+	 * @var string|null
+	 */
+	public readonly ?string $verifier_version;
+
+	/**
 	 * Builds a DetectionResult.
 	 *
 	 * @param Status                 $status           Detected status.
@@ -101,8 +117,11 @@ final class DetectionResult {
 	 * @param bool                   $c2pa_readable    False when an embedded store could not be read (Brotli-compressed, damaged, several stores); always true otherwise.
 	 * @param string|null            $remote_manifest_uri The Remote manifest reference (untrusted, never fetched), exactly with C2paPresence::RemoteReference.
 	 * @param string|null            $rules_version    Rules version the Detector follows; null when unknown.
+	 * @param bool                   $ingredient_failure Whether a Signature verifier found a failure only in an ingredient's manifest (ADR 0015).
+	 * @param string[]               $signature_failures Failure codes the Signature verifier reported.
+	 * @param string|null            $verifier_version Name and version of the Signature verifier, when one set the state.
 	 *
-	 * @throws InvalidArgumentException When the signature state, readability or URI contradicts C2PA presence, or the URI is not a valid reference.
+	 * @throws InvalidArgumentException When the signature state, readability or URI contradicts C2PA presence, the URI is not a valid reference, or verifier details come without a verified state.
 	 */
 	public function __construct(
 		public readonly Status $status,
@@ -116,6 +135,9 @@ final class DetectionResult {
 		public readonly bool $c2pa_readable = true,
 		public readonly ?string $remote_manifest_uri = null,
 		?string $rules_version = null,
+		public readonly bool $ingredient_failure = false,
+		array $signature_failures = array(),
+		?string $verifier_version = null,
 	) {
 		$unsigned = SignatureState::Unsigned === $signature_state;
 		$none     = C2paPresence::None === $c2pa_presence;
@@ -141,10 +163,69 @@ final class DetectionResult {
 			throw new InvalidArgumentException( 'A remote manifest URI must be an absolute https URI of at most 255 bytes.' );
 		}
 
+		$verified = SignatureCheck::is_verified( $signature_state );
+		if ( $verified && C2paPresence::Embedded !== $c2pa_presence ) {
+			throw new InvalidArgumentException( 'Only an embedded C2PA manifest store can be verified.' );
+		}
+
+		if ( $ingredient_failure && ( ! $verified || SignatureState::Invalid === $signature_state ) ) {
+			throw new InvalidArgumentException( 'An ingredient failure is recorded only beside an active manifest that validates.' );
+		}
+
+		$verifier_version = null === $verifier_version || '' === $verifier_version ? null : $verifier_version;
+		if ( ! $verified && ( null !== $verifier_version || array() !== $signature_failures ) ) {
+			throw new InvalidArgumentException( 'Verifier details come only with a verified signature state.' );
+		}
+
+		$this->signature_failures = SignatureCheck::codes( $signature_failures );
+		$this->verifier_version   = null === $verifier_version ? null : BoundedText::cut( $verifier_version, SignatureCheck::MAX_VERIFIER_VERSION_LENGTH );
+
 		$this->tool             = null === $tool ? null : BoundedText::cut( $tool, self::MAX_TOOL_LENGTH );
 		$this->detector_version = BoundedText::cut( $detector_version, self::MAX_DETECTOR_VERSION_LENGTH );
 		$this->error            = null === $error ? null : BoundedText::cut( $error, self::MAX_ERROR_LENGTH );
 		$this->rules_version    = null === $rules_version || '' === $rules_version ? null : BoundedText::cut( $rules_version, self::MAX_RULES_VERSION_LENGTH );
+	}
+
+	/**
+	 * This result with the Signature state a Signature verifier set (ADR
+	 * 0015): the Signals stay as they are, and the status is drawn again from
+	 * them, since an `invalid` manifest or an ingredient failure changes what
+	 * they may give (ADR 0007). An `error` or `unsupported` status stays, and
+	 * so does the error of a partial read. Without an embedded store there is
+	 * nothing to verify: the result comes back unchanged.
+	 *
+	 * @param SignatureCheck $check What the verifier concluded.
+	 */
+	public function verified( SignatureCheck $check ): self {
+		if ( C2paPresence::Embedded !== $this->c2pa_presence ) {
+			return $this;
+		}
+
+		$status = $this->status;
+		if ( Status::Error !== $status && Status::Unsupported !== $status ) {
+			$status = StatusDerivation::derive( $this->signals, $check->state, $check->ingredient_failure )->status;
+			// A partial read never ends in no_marker (ADR 0008).
+			if ( Status::NoMarker === $status && null !== $this->error ) {
+				$status = Status::Error;
+			}
+		}
+
+		return new self(
+			$status,
+			$this->signals,
+			$this->tool,
+			$this->creation_date,
+			$this->c2pa_presence,
+			$check->state,
+			$this->detector_version,
+			$this->error,
+			$this->c2pa_readable,
+			$this->remote_manifest_uri,
+			$this->rules_version,
+			$check->ingredient_failure,
+			$check->failures,
+			$check->verifier_version,
+		);
 	}
 
 	/**

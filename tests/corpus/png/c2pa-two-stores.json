@@ -11,5 +11,6 @@
         "remote_manifest_uri": null
     },
     "signature_state": "not_verified",
+    "ingredient_failure": false,
     "error": "failed"
 }

@@ -23,7 +23,8 @@ enum SignatureState: string {
 	case Unsigned = 'unsigned';
 
 	/**
-	 * A manifest is present but `c2patool` did not validate it.
+	 * A manifest is present but no Signature verifier validated it, as
+	 * always for a Remote manifest reference.
 	 */
 	case NotVerified = 'not_verified';
 
@@ -39,7 +40,9 @@ enum SignatureState: string {
 	case Untrusted = 'untrusted';
 
 	/**
-	 * Checked and invalid: C2PA does not win and the status is `review`.
+	 * The active manifest was checked and is invalid: C2PA Signals decide
+	 * nothing, and the status is `review` unless a source outside C2PA gives
+	 * `generated` or `edited` (ADR 0007).
 	 */
 	case Invalid = 'invalid';
 }

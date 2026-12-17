@@ -42,6 +42,9 @@ final class AnalysisCodec {
 	public const C2PA_READABLE       = '_aimi_c2pa_readable';
 	public const REMOTE_MANIFEST_URI = '_aimi_remote_manifest_uri';
 	public const SIGNATURE_STATE     = '_aimi_signature_state';
+	public const INGREDIENT_FAILURE  = '_aimi_ingredient_failure';
+	public const SIGNATURE_FAILURES  = '_aimi_signature_failures';
+	public const VERIFIER_VERSION    = '_aimi_verifier_version';
 	public const DETECTOR_VERSION    = '_aimi_detector_version';
 	public const RULES_VERSION       = '_aimi_rules_version';
 	public const ERROR               = '_aimi_error';
@@ -64,6 +67,9 @@ final class AnalysisCodec {
 		self::C2PA_READABLE,
 		self::REMOTE_MANIFEST_URI,
 		self::SIGNATURE_STATE,
+		self::INGREDIENT_FAILURE,
+		self::SIGNATURE_FAILURES,
+		self::VERIFIER_VERSION,
 		self::DETECTOR_VERSION,
 		self::RULES_VERSION,
 		self::ERROR,
@@ -97,9 +103,30 @@ final class AnalysisCodec {
 	 * @return array<string, string>
 	 */
 	public static function to_meta( Analysis $analysis ): array {
-		$result      = $analysis->result;
 		$fingerprint = $analysis->fingerprint;
-		$signals     = array();
+
+		return array_merge(
+			self::result_meta( $analysis->result ),
+			array(
+				self::FILE           => $analysis->file ?? '',
+				self::FILE_SIZE      => null === $fingerprint ? '' : (string) $fingerprint->size,
+				self::FILE_MTIME     => null === $fingerprint ? '' : (string) $fingerprint->mtime,
+				self::FILE_HASH      => null === $fingerprint ? '' : $fingerprint->hash,
+				self::ANALYSED_AT    => $analysis->analysed_at->setTimezone( new DateTimeZone( 'UTC' ) )->format( self::DATE_FORMAT ),
+				self::PROCESSED_ONLY => $analysis->processed_only ? '1' : '0',
+			)
+		);
+	}
+
+	/**
+	 * The post meta of a Detection result alone: every key in KEYS but the
+	 * file, fingerprint, date and provisional mark of its Analysis.
+	 *
+	 * @param DetectionResult $result Detection result to store.
+	 * @return array<string, string>
+	 */
+	public static function result_meta( DetectionResult $result ): array {
+		$signals = array();
 		foreach ( array_slice( $result->signals, 0, self::MAX_SIGNALS ) as $signal ) {
 			$signals[] = array(
 				'kind'       => $signal->kind->value,
@@ -119,15 +146,12 @@ final class AnalysisCodec {
 			self::C2PA_READABLE       => $result->c2pa_readable ? '1' : '0',
 			self::REMOTE_MANIFEST_URI => $result->remote_manifest_uri ?? '',
 			self::SIGNATURE_STATE     => $result->signature_state->value,
+			self::INGREDIENT_FAILURE  => $result->ingredient_failure ? '1' : '',
+			self::SIGNATURE_FAILURES  => array() === $result->signature_failures ? '' : (string) json_encode( $result->signature_failures, JSON_UNESCAPED_SLASHES ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Pure class without WordPress; codes are filtered ASCII.
+			self::VERIFIER_VERSION    => $result->verifier_version ?? '',
 			self::DETECTOR_VERSION    => $result->detector_version,
 			self::RULES_VERSION       => $result->rules_version ?? '',
 			self::ERROR               => $result->error ?? '',
-			self::FILE                => $analysis->file ?? '',
-			self::FILE_SIZE           => null === $fingerprint ? '' : (string) $fingerprint->size,
-			self::FILE_MTIME          => null === $fingerprint ? '' : (string) $fingerprint->mtime,
-			self::FILE_HASH           => null === $fingerprint ? '' : $fingerprint->hash,
-			self::ANALYSED_AT         => $analysis->analysed_at->setTimezone( new DateTimeZone( 'UTC' ) )->format( self::DATE_FORMAT ),
-			self::PROCESSED_ONLY      => $analysis->processed_only ? '1' : '0',
 		);
 	}
 
@@ -161,6 +185,9 @@ final class AnalysisCodec {
 				'0' !== $get( self::C2PA_READABLE ),
 				self::optional( $get( self::REMOTE_MANIFEST_URI ) ),
 				self::optional( $get( self::RULES_VERSION ) ),
+				'1' === $get( self::INGREDIENT_FAILURE ),
+				self::failures( $get( self::SIGNATURE_FAILURES ) ),
+				self::optional( $get( self::VERIFIER_VERSION ) ),
 			);
 		} catch ( Throwable ) {
 			return null;
@@ -205,6 +232,18 @@ final class AnalysisCodec {
 		}
 
 		return $signals;
+	}
+
+	/**
+	 * The stored failure codes; an empty list when absent or not a list.
+	 *
+	 * @param string $json Stored value.
+	 * @return array<mixed>
+	 */
+	private static function failures( string $json ): array {
+		$list = '' === $json ? null : json_decode( $json, true, 2 );
+
+		return is_array( $list ) ? $list : array();
 	}
 
 	/**
