@@ -44,11 +44,23 @@ final class AnalysisRepository {
 	public const SIGNATURE_PASS = '_aimi_signature_pass';
 
 	/**
+	 * Every `_aimi_*` key the plugin writes on an attachment: registered here
+	 * and removed on uninstall, so no key is left behind.
+	 */
+	public const META_KEYS = array(
+		...AnalysisCodec::KEYS,
+		self::MANUAL_CHOICE,
+		self::MANUAL_CHOICE_BY,
+		self::MANUAL_CHOICE_AT,
+		self::AWAITS_SOURCE_IMAGE,
+		self::SIGNATURE_PASS,
+	);
+
+	/**
 	 * Declares every key on attachments, hidden from the REST API.
 	 */
 	public static function register_meta(): void {
-		$keys = array_merge( AnalysisCodec::KEYS, array( self::MANUAL_CHOICE, self::MANUAL_CHOICE_BY, self::MANUAL_CHOICE_AT, self::AWAITS_SOURCE_IMAGE, self::SIGNATURE_PASS ) );
-		foreach ( $keys as $key ) {
+		foreach ( self::META_KEYS as $key ) {
 			register_post_meta(
 				'attachment',
 				$key,
