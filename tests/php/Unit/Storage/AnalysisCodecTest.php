@@ -75,6 +75,38 @@ final class AnalysisCodecTest extends TestCase {
 		$this->assertSame( Status::Generated, $read->result->status );
 	}
 
+	public function test_the_marks_of_a_rewritten_file_round_trip_and_are_absent_from_older_meta(): void {
+		$result   = new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '1.0.0' );
+		$print    = new FileFingerprint( 1, 2, str_repeat( 'ab', 32 ) );
+		$now      = new DateTimeImmutable();
+		$analysis = new Analysis( $result, 'a.jpg', $print, $now );
+		$review   = $analysis->to_review( 'a.webp', $print, $now );
+
+		$kept = AnalysisCodec::from_meta( AnalysisCodec::to_meta( $analysis->kept( 'a.jpg', $print, $now ) ) );
+		$this->assertSame( array( true, true, null, Status::Generated ), array( $kept?->file_changed, $kept?->rewritten, $kept?->earlier_status, $kept?->result->status ) );
+
+		$moved = AnalysisCodec::from_meta( AnalysisCodec::to_meta( $review ) );
+		$this->assertSame( array( true, Status::Generated, Status::Review ), array( $moved?->rewritten, $moved?->earlier_status, $moved?->result->status ) );
+		$this->assertSame( Status::Generated, $review->to_review( 'b.webp', $print, $now )->earlier_status, 'The first result is the one kept.' );
+
+		$own = AnalysisCodec::from_meta( AnalysisCodec::to_meta( new Analysis( $result, 'a.jpg', $print, $now, file_changed: true ) ) );
+		$this->assertSame( array( true, false ), array( $own?->file_changed, $own?->rewritten ) );
+
+		// An `error` over it keeps everything, a partial read's note included.
+		$partial = $analysis->to_review( 'a.webp', $print, $now );
+		$partial = new Analysis( $partial->result->with_status( Status::Review, 'Partial read: cut' ), 'a.webp', $print, $now, false, true, Status::Generated );
+		$error   = AnalysisCodec::from_meta( AnalysisCodec::to_meta( $partial->failed( 'Missing', $now ) ) );
+		$this->assertSame( array( Status::Error, 'Missing' ), array( $error?->result->status, $error?->result->error ) );
+		$this->assertNotNull( $error );
+		$this->assertSame( AnalysisCodec::to_meta( $partial ), AnalysisCodec::to_meta( $error->restored() ) );
+
+		// As 1.0.0 stored it: without the four keys.
+		$meta = AnalysisCodec::to_meta( $analysis );
+		unset( $meta[ AnalysisCodec::REWRITTEN ], $meta[ AnalysisCodec::EARLIER_STATUS ], $meta[ AnalysisCodec::FILE_CHANGED ], $meta[ AnalysisCodec::HELD ] );
+		$old = AnalysisCodec::from_meta( $meta );
+		$this->assertSame( array( false, false, null, Status::Generated ), array( $old?->file_changed, $old?->rewritten, $old?->earlier_status, $old?->result->status ) );
+	}
+
 	public function test_stores_every_key_as_a_bounded_string_and_no_manual_choice(): void {
 		$signals  = array_fill( 0, 40, new Signal( SignalKind::KnownGenerator, str_repeat( 'x', 300 ), Container::Exif, Confidence::Low ) );
 		$result   = new DetectionResult( Status::Review, $signals, null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' );

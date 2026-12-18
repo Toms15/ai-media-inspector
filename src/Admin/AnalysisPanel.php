@@ -13,6 +13,7 @@ use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\ManualChoiceRecord;
+use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Domain\StatusDerivation;
 use AiMediaInspector\Rest\AnalysisController;
@@ -267,6 +268,20 @@ final class AnalysisPanel {
 		if ( array() !== $result->signature_failures ) {
 			/* translators: %s: comma-separated C2PA failure codes. */
 			$lines[] = sprintf( esc_html__( 'Signature check failures: %s', 'ai-media-inspector' ), '<code>' . esc_html( implode( ', ', $result->signature_failures ) ) . '</code>' );
+		}
+
+		if ( null !== $analysis->held ) {
+			/* translators: %s: earlier status, such as "Generated with AI". */
+			$lines[] = esc_html( sprintf( __( 'The file cannot be read now. Earlier result: %s. It comes back when the file can be read again and the image is analysed. The details listed here come from the earlier analysis.', 'ai-media-inspector' ), Wording::detected( $analysis->held->status ) ) );
+		} elseif ( null !== $analysis->earlier_status ) {
+			/* translators: %s: earlier status, such as "Generated with AI". */
+			$lines[] = esc_html( sprintf( __( 'The image now points to a file other than the one analysed before, and no AI marker was found in it: a plugin may have converted the image, or it may be a different one. Earlier result: %s. The signals listed here come from the earlier file.', 'ai-media-inspector' ), Wording::detected( $analysis->earlier_status ) ) );
+		} elseif ( $analysis->rewritten ) {
+			$lines[] = esc_html__( 'This result was read from the original upload, before its file was changed, for example by a plugin that converts, resizes or compresses images. The markers listed here may no longer be in the file.', 'ai-media-inspector' );
+		}
+
+		if ( $analysis->file_changed && C2paPresence::Embedded === $result->c2pa_presence && SignatureState::NotVerified === $result->signature_state ) {
+			$lines[] = esc_html__( 'The file was changed after it was first read, so the signature of its Content Credentials could not be checked.', 'ai-media-inspector' );
 		}
 
 		if ( $analysis->is_provisional() ) {

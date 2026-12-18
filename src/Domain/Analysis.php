@@ -35,6 +35,16 @@ final class Analysis {
 	public readonly ?string $file;
 
 	/**
+	 * Whether the file was changed after it was first read, with no sign of a
+	 * replacement: its pixels may no longer match a manifest it carries, so
+	 * its signature is never checked. True for every $rewritten Analysis, and
+	 * also when the result is the changed file's own.
+	 *
+	 * @var bool
+	 */
+	public readonly bool $file_changed;
+
+	/**
 	 * Builds an Analysis.
 	 *
 	 * @param DetectionResult      $result         What the Detector found.
@@ -42,6 +52,10 @@ final class Analysis {
 	 * @param FileFingerprint|null $fingerprint    Size, mtime and hash of the file, or null when it could not be read.
 	 * @param DateTimeImmutable    $analysed_at    When the Analysis ran.
 	 * @param bool                 $processed_only Whether only a processed version of the upload (browser-made JPEG, `-scaled`) was available.
+	 * @param bool                 $rewritten      Whether $result was read before the file was changed: $file and $fingerprint are those of the changed file.
+	 * @param Status|null          $earlier_status Status read in an earlier file, when the attachment now points to another one with no marker and the status is `review` for that reason.
+	 * @param bool                 $file_changed   Whether the file was changed after it was first read.
+	 * @param DetectionResult|null $held           With an `error`, the earlier result to restore when the file can be read again: $file and $fingerprint are then still the earlier ones.
 	 */
 	public function __construct(
 		public readonly DetectionResult $result,
@@ -49,8 +63,58 @@ final class Analysis {
 		public readonly ?FileFingerprint $fingerprint,
 		public readonly DateTimeImmutable $analysed_at,
 		public readonly bool $processed_only = false,
+		public readonly bool $rewritten = false,
+		public readonly ?Status $earlier_status = null,
+		bool $file_changed = false,
+		public readonly ?DetectionResult $held = null,
 	) {
-		$this->file = null !== $file && '' !== $file && strlen( $file ) <= self::MAX_FILE_LENGTH ? $file : null;
+		$this->file_changed = $file_changed || $rewritten;
+		$this->file         = null !== $file && '' !== $file && strlen( $file ) <= self::MAX_FILE_LENGTH ? $file : null;
+	}
+
+	/**
+	 * This Analysis after its file was changed by something that is no
+	 * replacement, such as an optimizer: the result stays, the file and its
+	 * fingerprint are the current ones (ADR 0011). It is provisional only if
+	 * the result was: what the file is now says nothing about what was read.
+	 *
+	 * @param string|null       $file        Path of the file now.
+	 * @param FileFingerprint   $fingerprint What it looks like now.
+	 * @param DateTimeImmutable $analysed_at When the file was looked at again.
+	 */
+	public function kept( ?string $file, FileFingerprint $fingerprint, DateTimeImmutable $analysed_at ): self {
+		return new self( $this->result, $file, $fingerprint, $analysed_at, $this->processed_only, true, $this->earlier_status );
+	}
+
+	/**
+	 * This Analysis after its attachment was pointed to another file with no
+	 * marker, and nothing tells an optimized copy from a new image: `review`,
+	 * with the earlier status and Signals kept for the technical details.
+	 *
+	 * @param string|null       $file        Path of the file now.
+	 * @param FileFingerprint   $fingerprint What it looks like now.
+	 * @param DateTimeImmutable $analysed_at When the file was looked at again.
+	 */
+	public function to_review( ?string $file, FileFingerprint $fingerprint, DateTimeImmutable $analysed_at ): self {
+		return new self( $this->result->with_status( Status::Review, $this->result->error ), $file, $fingerprint, $analysed_at, $this->processed_only, true, $this->earlier_status ?? $this->result->status );
+	}
+
+	/**
+	 * The `error` of a file that cannot be read now, over everything known of
+	 * the image before (ADR 0011).
+	 *
+	 * @param string            $error       Why.
+	 * @param DateTimeImmutable $analysed_at When the file was looked at.
+	 */
+	public function failed( string $error, DateTimeImmutable $analysed_at ): self {
+		return new self( $this->result->with_status( Status::Error, $error ), $this->file, $this->fingerprint, $analysed_at, $this->processed_only, $this->rewritten, $this->earlier_status, $this->file_changed, $this->result );
+	}
+
+	/**
+	 * The Analysis as it was before failed(), or this one.
+	 */
+	public function restored(): self {
+		return null === $this->held ? $this : new self( $this->held, $this->file, $this->fingerprint, $this->analysed_at, $this->processed_only, $this->rewritten, $this->earlier_status, $this->file_changed );
 	}
 
 	/**

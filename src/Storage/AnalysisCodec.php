@@ -54,6 +54,10 @@ final class AnalysisCodec {
 	public const FILE_HASH           = '_aimi_file_hash';
 	public const ANALYSED_AT         = '_aimi_analysed_at';
 	public const PROCESSED_ONLY      = '_aimi_processed_only';
+	public const REWRITTEN           = '_aimi_rewritten';
+	public const EARLIER_STATUS      = '_aimi_earlier_status';
+	public const FILE_CHANGED        = '_aimi_file_changed';
+	public const HELD                = '_aimi_held';
 
 	/**
 	 * Every key an Analysis writes. A new Analysis replaces all of them.
@@ -79,6 +83,10 @@ final class AnalysisCodec {
 		self::FILE_HASH,
 		self::ANALYSED_AT,
 		self::PROCESSED_ONLY,
+		self::REWRITTEN,
+		self::EARLIER_STATUS,
+		self::FILE_CHANGED,
+		self::HELD,
 	);
 
 	/**
@@ -114,13 +122,17 @@ final class AnalysisCodec {
 				self::FILE_HASH      => null === $fingerprint ? '' : $fingerprint->hash,
 				self::ANALYSED_AT    => $analysis->analysed_at->setTimezone( new DateTimeZone( 'UTC' ) )->format( self::DATE_FORMAT ),
 				self::PROCESSED_ONLY => $analysis->processed_only ? '1' : '0',
+				self::REWRITTEN      => $analysis->rewritten ? '1' : '',
+				self::EARLIER_STATUS => $analysis->earlier_status->value ?? '',
+				self::FILE_CHANGED   => $analysis->file_changed ? '1' : '',
+				self::HELD           => null === $analysis->held ? '' : trim( $analysis->held->status->value . ' ' . $analysis->held->error ),
 			)
 		);
 	}
 
 	/**
 	 * The post meta of a Detection result alone: every key in KEYS but the
-	 * file, fingerprint, date and provisional mark of its Analysis.
+	 * file, fingerprint, date and marks of its Analysis.
 	 *
 	 * @param DetectionResult $result Detection result to store.
 	 * @return array<string, string>
@@ -193,12 +205,20 @@ final class AnalysisCodec {
 			return null;
 		}
 
+		// The status an `error` holds back, then its own error, if any: the rest of that result is stored as usual.
+		[ $held, $held_error ] = explode( ' ', $get( self::HELD ), 2 ) + array( '', null );
+		$held                  = Status::Error === $status ? Status::tryFrom( $held ) : null;
+
 		return new Analysis(
 			$result,
 			self::optional( $get( self::FILE ) ),
 			self::fingerprint( $get( self::FILE_SIZE ), $get( self::FILE_MTIME ), $get( self::FILE_HASH ) ),
 			$at,
 			'1' === $get( self::PROCESSED_ONLY ),
+			'1' === $get( self::REWRITTEN ),
+			Status::tryFrom( $get( self::EARLIER_STATUS ) ),
+			'1' === $get( self::FILE_CHANGED ),
+			null === $held ? null : $result->with_status( $held, $held_error ),
 		);
 	}
 

@@ -91,6 +91,17 @@ A C2PA manifest alone is **not** a sign of AI: cameras sign photos too. It is sh
 
 The plugin analyses the original file (`wp_get_original_image_path()`), before WordPress scales it. When only a processed copy was available (a browser-made JPEG of a HEIC, a `-scaled` copy), the result is **provisional** and is never shown or counted as a final "No marker found". When the file is replaced, the analysis becomes stale and is redone.
 
+#### Plugins that convert, resize or compress images
+
+These plugins often rewrite the file without its metadata. The plugin therefore reads every upload before they can change it, and keeps what it found:
+
+- **Changed during the upload:** the result read at the start stands.
+- **Changed later, with no marker left:** "Generated", "Edited" and "Needs review" stay, and so does the frontend label. The technical details say that the file was changed after it was read. If the image now points to another file (a conversion, or a crop that drops the metadata), the next analysis gives "Needs review" and the technical details show the earlier result.
+- **A marker in the changed file** gives that file its own result.
+- **A real replacement** (Enable Media Replace, `wp media replace`) is analysed as a new image, even when the image it replaces was never analysed.
+
+A manual choice always wins.
+
 ### Statuses
 
 | Code | Shown as |
@@ -312,7 +323,7 @@ Tested with **c2patool v0.29.1**; any version is accepted and recorded with each
 
 The signature is judged on the file's own (active) manifest: "Valid", "Valid, issuer not verified" (no trust list is configured, so this is the usual result) or "Invalid". An invalid signature stops the C2PA signals from deciding the status. A failure only in an ingredient's manifest is shown as an ingredient failure, and signals from ingredients then give "Needs review" at most.
 
-**WP-Cron.** The upload is never slowed down: the PHP analysis runs during the upload, and the signature check runs right after it in a single WP-Cron event. WP-Cron runs on page loads, and not at all with `DISABLE_WP_CRON` unless a system cron calls `wp-cron.php`. A check that WP-Cron never ran, or that died while running, is picked up by the next library scan ("not analysed yet or changed"), which runs the check inline, as does "Analyse again". A check that ran and failed (the binary exited with an error, timed out or printed an unusable report) is not retried by the scan: its signature stays "Not verified" until the image is analysed again ("Analyse again", or a scan of all images). A check skipped because the file changed after the upload is redone with the new analysis. After configuring the constant on a site with existing images, run a scan of all images to check their signatures.
+**WP-Cron.** The upload is never slowed down: the PHP analysis runs during the upload, and the signature check runs right after it in a single WP-Cron event. WP-Cron runs on page loads, and not at all with `DISABLE_WP_CRON` unless a system cron calls `wp-cron.php`. A check that WP-Cron never ran, or that died while running, is picked up by the next library scan ("not analysed yet or changed"), which runs the check inline, as does "Analyse again". A check that ran and failed (the binary exited with an error, timed out or printed an unusable report) is not retried by the scan: its signature stays "Not verified" until the image is analysed again ("Analyse again", or a scan of all images). The signature of a file changed after the upload is not checked until the file is replaced (see Limits). After configuring the constant on a site with existing images, run a scan of all images to check their signatures.
 
 ## Multisite
 
@@ -339,6 +350,9 @@ Deactivating the plugin deletes nothing.
 ## Limits
 
 - **No visual detection.** The plugin reads metadata only: it does not look at the pixels, does not detect invisible watermarks (such as Google's SynthID) and calls no external API. An image whose metadata was removed or never written shows "No marker found", which never means "not AI".
+- **Metadata already removed cannot be recovered.** A file stripped before the upload, or before this plugin was installed, shows "No marker found", unless the original is still on the server. Another plugin can also register its upload callback at the same priority and run first, and a few upload paths (XML-RPC, some importers) offer no earlier moment to read the file.
+- **Files overwritten outside WordPress.** If a different image is written over an AI image by FTP, say, the old AI status stays until a person changes it.
+- **Signatures of changed files** are not checked: once another plugin has changed the file, its C2PA signature is "Not verified", even if the manifest is still there. A signature checked before the change stays with the result it belongs to.
 - **Metadata can be wrong.** Markers can be added, removed or forged with ordinary tools. Without the verifier, C2PA signatures are not checked.
 - **Not an AI Act compliance guarantee.** The plugin helps a person disclose; it does not decide what must be disclosed.
 - **CSS backgrounds and images outside the core Image block** are handled by the theme, with `aimi_render_label()`. The automatic label covers the core Image block only (also inside a Gallery), not featured images, cover blocks, other blocks or page builders.
@@ -346,7 +360,7 @@ Deactivating the plugin deletes nothing.
 - **Themes tested.** The label on core Image blocks was checked on Twenty Twenty-Five (a block theme) only. Classic themes, and the lightbox hover rule of WordPress 6.6, were simulated in tests, not checked on a real install.
 - **WPML** is not integrated in 1.0 ([#15](https://github.com/Toms15/ai-media-inspector/issues/15)). Each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
 - **c2patool on upload depends on WP-Cron**: see [above](#optional-signature-verifier-c2patool). Without WP-Cron, signatures are checked by the next scan or by "Analyse again".
-- **Remote storage.** An image whose file is not on the server (for example offloaded to S3) gets "Analysis error" with a message saying so. The plugin never downloads it.
+- **Remote storage.** An image whose file is not on the server (for example offloaded to S3) gets "Analysis error" with a message saying so. The plugin never downloads it. An AI status found before is not lost: it comes back, under the rules above, when the file can be read again and the image is analysed.
 - **C2PA manifests compressed with Brotli** are reported as "present, not readable" and give no signal.
 - **Formats.** JPEG, PNG, WebP, AVIF and HEIC/HEIF only; anything else is "Unsupported format". No video or audio. The plugin never writes metadata into files.
 

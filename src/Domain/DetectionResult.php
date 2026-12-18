@@ -229,6 +229,38 @@ final class DetectionResult {
 	}
 
 	/**
+	 * Whether the status comes from an AI Marker in the file.
+	 */
+	public function has_marker(): bool {
+		return in_array( $this->status, array( Status::Generated, Status::Edited, Status::Review ), true );
+	}
+
+	/**
+	 * This result with another status and error, everything else unchanged.
+	 *
+	 * @param Status      $status Detected status.
+	 * @param string|null $error  Error, as in the constructor.
+	 */
+	public function with_status( Status $status, ?string $error ): self {
+		return new self(
+			$status,
+			$this->signals,
+			$this->tool,
+			$this->creation_date,
+			$this->c2pa_presence,
+			$this->signature_state,
+			$this->detector_version,
+			$error,
+			$this->c2pa_readable,
+			$this->remote_manifest_uri,
+			$this->rules_version,
+			$this->ingredient_failure,
+			$this->signature_failures,
+			$this->verifier_version,
+		);
+	}
+
+	/**
 	 * Whether $value counts as a Remote manifest reference: an absolute
 	 * `https` URI of at most MAX_REMOTE_MANIFEST_URI_LENGTH bytes. Anything
 	 * else (free text, `http`, too long) is treated as absent (ADR 0010).

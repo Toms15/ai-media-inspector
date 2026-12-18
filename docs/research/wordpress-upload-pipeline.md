@@ -300,6 +300,22 @@ In `prepareItem()` ([Gutenberg private-actions.ts L772](https://github.com/WordP
   - Call **`clearstatcache( true, $path )`** before `stat`/`filesize`/`filemtime`, because PHP caches stat results within a request. The replacer and our check run in the same request.
   - **Gap:** a plugin or FTP that overwrites bytes directly with no WordPress call fires no hook. Only a periodic sweep or an on-view stat check catches that.
 
+## 8. Do optimizers pass an existing attachment's file through the upload filters?
+
+Checked for #61 on 2026-12-18, in the sources of the stable WordPress.org releases. The plugin takes "the file went through the upload filters" as the sign of a replacement (ADR 0011), so a background optimizer doing the same would be mistaken for one. **None of them does.**
+
+| Plugin | Where it changes files | Upload filters on an existing attachment |
+|---|---|---|
+| Smush 4.4.1 | Background, started from `wp_generate_attachment_metadata` (10) and `add_attachment`; `update_attached_file` on conversion and restore | No: no call to the upload functions or filters |
+| Imagify 2.3.6 | Background, started from `wp_update_attachment_metadata` | No: none |
+| ShortPixel 6.6.3 | `wp_generate_attachment_metadata` (4 and 5), queue; `update_attached_file` in its converter | No. `media_handle_sideload()` (`OptimizeController::handleAction()`) saves the result of "remove background" or "scale image", asked for by a person, as a **new** attachment |
+| EWWW 8.9.4 | Callback on `wp_handle_upload` (10), `wp_generate_attachment_metadata` (8 and 15), queue; `update_attached_file` on conversion | No: it listens to the filter, never applies it |
+| Imsanity 2.9.4 | Callback on `wp_handle_upload` (10), bulk resize | No: same |
+
+Also searched, with the same result: QuickWebP 4.1.5 (callback on `wp_handle_upload_prefilter`), WebP Express 0.25.19 (callback on `wp_handle_upload`), Robin Image Optimizer 2.1.3 and TinyPNG 3.9.1 (no use).
+
+**Enable Media Replace 5.0.1** applies both filters, in this order: `wp_handle_upload_prefilter` on PHP's temporary file (form upload only), its own copy to the target (no `pre_move_uploaded_file`), `update_attached_file()`, `wp_handle_upload`, and `update_attached_file()` again if a callback returned another path, then `wp_generate_attachment_metadata()`. Its bulk operations (background removal, upscaling) go through the same `run()`, so they count as replacements too.
+
 ## Open questions
 
 1. **XMP/C2PA in the HEIC→JPEG conversion:** in the canvas mode the JPEG has no metadata at all (§4.4, settled). Still open: does the client-side vips conversion keep XMP or C2PA (JUMBF) boxes in the browser-made JPEG? The source states only "the source EXIF block carries over". Testing needed.
