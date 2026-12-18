@@ -119,13 +119,14 @@ final class Analyzer {
 	 */
 	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false, bool $uploading = false ): Analysis {
 		$previous = $this->repository->find( $attachment_id );
-		$replaced = $upload ? null : $this->replacement( $attachment_id, $previous, $attached );
+		$replaced = $upload ? null : $this->replacement( $attachment_id, $previous, $attached, $metadata );
 		$target   = $this->target( $attachment_id, $metadata, $replaced ?? $attached, $previous );
 		$new      = $upload || null !== $replaced;
+		$known    = ! $new && null !== $previous && ( null === $target || ! self::is_better( $target, $previous ) ) ? $previous : null; // What is known of the same image.
 		$now      = new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
 
 		if ( null === $target ) {
-			$analysis = new Analysis( self::error( self::NO_FILE ), null, null, $now );
+			$analysis = new Analysis( self::error( self::NO_FILE ), null, null, $now, file_changed: $known->file_changed ?? false );
 			$this->repository->save( $attachment_id, $analysis );
 			$this->signatures?->clear( $attachment_id );
 
@@ -138,17 +139,17 @@ final class Analyzer {
 
 		$fingerprint = Files::fingerprint( $target['path'] );
 		if ( null === $fingerprint ) {
-			$analysis = new Analysis( self::error( self::NOT_LOCAL ), $stored_file, null, $now, $processed );
+			$analysis = new Analysis( self::error( self::NOT_LOCAL ), $stored_file, null, $now, $processed, file_changed: $known->file_changed ?? false );
 		} elseif ( $new ) {
-			[ 'read' => $read, 'changed' => $changed ] = $this->uploads->claim( $attachment_id, $target['path'], $fingerprint );
+			[ 'read' => $read, 'changed' => $changed ] = $this->uploads->claim( $attachment_id, $target['path'], $fingerprint->hash );
 
 			$analysis = null !== $read && $read->result->has_marker()
 				? new Analysis( $read->result, $stored_file, $fingerprint, $now, $processed, $changed )
 				: new Analysis( $this->detect( $target['path'] ), $stored_file, $fingerprint, $now, $processed, file_changed: $changed );
 		} else {
-			$changed  = null !== $previous && ! self::is_better( $target, $previous ) && self::has_changed( $previous, $fingerprint );
-			$analysis = $changed && $previous->result->has_marker() && ( $previous->rewritten || $previous->fingerprint?->hash !== $fingerprint->hash )
-				? $this->after_rewrite( $uploading, $previous, $target['path'], $fingerprint, $now, $processed )
+			$changed  = null !== $known && self::has_changed( $known, $fingerprint );
+			$analysis = $changed && $known->result->has_marker() && ( $known->rewritten || $known->fingerprint?->hash !== $fingerprint->hash )
+				? $this->after_rewrite( $uploading, $known, $target['path'], $fingerprint, $now, $processed )
 				: new Analysis( $this->detect( $target['path'] ), $stored_file, $fingerprint, $now, $processed, file_changed: $changed );
 		}
 
@@ -168,24 +169,105 @@ final class Analyzer {
 	}
 
 	/**
+	 * The one rule for whose file is at a path (ADR 0011): a path belongs to
+	 * an attachment only while WordPress says so, as its attached file or as
+	 * the Original file its metadata names. A path an Analysis remembers is
+	 * no such claim: once WordPress points elsewhere, the name is free and
+	 * the next upload may have it. The attached file comes first.
+	 *
+	 * With $attached, about to be set, the path being left no longer counts,
+	 * unless core is swapping in its own `-scaled` or `-rotated` copy of it.
+	 *
+	 * @param int                       $attachment_id Attachment ID.
+	 * @param array<string, mixed>|null $metadata      Unsaved metadata, which counts instead of the stored one, or null.
+	 * @param string|null               $attached      Attached file being set.
+	 * @return list<string> Absolute paths.
+	 */
+	private function paths( int $attachment_id, ?array $metadata = null, ?string $attached = null ): array {
+		$file  = get_attached_file( $attachment_id, true );
+		$file  = is_string( $file ) ? $file : '';
+		$set   = null === $attached || '' === $attached ? $file : self::absolute( $attached );
+		$paths = $file === $set || self::is_core_copy( $set, $file ) ? array( $set, $file ) : array( $set );
+		$paths = array_merge( $paths, array_values( self::originals( $file, $metadata ?? wp_get_attachment_metadata( $attachment_id, true ) ) ) );
+
+		// For an image with no Original file of its own, core answers with the attached file, already judged above.
+		$original = null === $metadata ? (string) wp_get_original_image_path( $attachment_id, true ) : '';
+		if ( $original !== $file ) {
+			$paths[] = $original;
+		}
+
+		return array_values( array_unique( array_filter( $paths, static fn( string $path ): bool => '' !== $path ) ) );
+	}
+
+	/**
+	 * Whether the path the stored Analysis read still belongs to its
+	 * attachment, by the rule of paths(). If not, the Analysis stands only
+	 * while the file there is untouched, and whatever comes there later is
+	 * never read for this attachment.
+	 *
+	 * @param int                       $attachment_id Attachment ID.
+	 * @param Analysis                  $analysis      Stored Analysis.
+	 * @param array<string, mixed>|null $metadata      Unsaved metadata, or null.
+	 * @param string|null               $attached      Attached file being set.
+	 */
+	private function belongs( int $attachment_id, Analysis $analysis, ?array $metadata, ?string $attached ): bool {
+		return null !== $analysis->file
+			&& in_array( wp_normalize_path( self::absolute( $analysis->file ) ), array_map( 'wp_normalize_path', $this->paths( $attachment_id, $metadata, $attached ) ), true );
+	}
+
+	/**
+	 * Whether $copy is named as core names its `-scaled` or `-rotated` copy of $path.
+	 *
+	 * @param string $copy Path.
+	 * @param string $path Path it may be a copy of.
+	 */
+	private static function is_core_copy( string $copy, string $path ): bool {
+		$name = pathinfo( $path, PATHINFO_FILENAME );
+
+		return '' !== $name
+			&& dirname( $copy ) === dirname( $path )
+			&& in_array( pathinfo( $copy, PATHINFO_FILENAME ), array( $name . '-scaled', $name . '-rotated' ), true );
+	}
+
+	/**
+	 * The Original files $metadata names, best first. Only the file name
+	 * counts: metadata never points outside the attachment's directory.
+	 *
+	 * @param string $file     Absolute path of the attached file.
+	 * @param mixed  $metadata Attachment metadata.
+	 * @return array<string, string> Absolute paths by metadata key.
+	 */
+	private static function originals( string $file, $metadata ): array {
+		$paths = array();
+		foreach ( array( 'source_image', 'original_image' ) as $key ) {
+			if ( '' !== $file && is_array( $metadata ) && self::has_name( $metadata, $key ) ) {
+				$paths[ $key ] = path_join( dirname( $file ), wp_basename( (string) $metadata[ $key ] ) );
+			}
+		}
+
+		return $paths;
+	}
+
+	/**
 	 * The file that replaces an attachment's one: a path of the attachment
 	 * that went through the upload filters in this request, although the
 	 * attachment already had an Analysis. Enable Media Replace and
 	 * `wp media replace` do that; optimizers do not (ADR 0011).
 	 *
-	 * @param int           $attachment_id Attachment ID.
-	 * @param Analysis|null $previous      Stored Analysis.
-	 * @param string|null   $attached      Attached file being set.
+	 * @param int                       $attachment_id Attachment ID.
+	 * @param Analysis|null             $previous      Stored Analysis.
+	 * @param string|null               $attached      Attached file being set.
+	 * @param array<string, mixed>|null $metadata      Unsaved metadata, or null.
 	 * @return string|null Its absolute path, or null when there is no sign of a replacement.
 	 */
-	private function replacement( int $attachment_id, ?Analysis $previous, ?string $attached ): ?string {
+	private function replacement( int $attachment_id, ?Analysis $previous, ?string $attached, ?array $metadata ): ?string {
 		if ( null === $previous ) {
 			return null;
 		}
 
-		foreach ( array( $attached, get_attached_file( $attachment_id, true ), $previous->file ) as $file ) {
-			if ( is_string( $file ) && '' !== $file && $this->uploads->has( $attachment_id, self::absolute( $file ) ) ) {
-				return self::absolute( $file );
+		foreach ( $this->paths( $attachment_id, $metadata, $attached ) as $path ) {
+			if ( $this->uploads->has( $attachment_id, $path ) ) {
+				return $path;
 			}
 		}
 
@@ -360,7 +442,7 @@ final class Analyzer {
 		if (
 			null !== $attachment_id
 			&& null !== $this->repository->find( $attachment_id )
-			&& wp_normalize_path( (string) get_attached_file( $attachment_id, true ) ) === $from
+			&& wp_normalize_path( $this->paths( $attachment_id )[0] ?? '' ) === $from
 		) {
 			$this->analyse( $attachment_id, null, $path );
 		}
@@ -370,7 +452,8 @@ final class Analyzer {
 	 * Redoes the stored Analysis when its file was replaced or it is stale;
 	 * does nothing when none is stored (a new upload is analysed on
 	 * `add_attachment`). A file rewritten in place is read again itself, not
-	 * the `-scaled` copy that may be being set.
+	 * the `-scaled` copy that may be being set, as long as its path still
+	 * belongs to the attachment.
 	 *
 	 * @param int                       $attachment_id Attachment ID.
 	 * @param string|null               $attached      Attached file being set (from `update_attached_file`).
@@ -386,7 +469,7 @@ final class Analyzer {
 			$this->uploads->points( $attachment_id, self::absolute( $attached ) );
 		}
 
-		if ( null !== $this->replacement( $attachment_id, $analysis, $attached ) ) {
+		if ( null !== $this->replacement( $attachment_id, $analysis, $attached, $metadata ) ) {
 			$this->analyse( $attachment_id, $metadata, $attached );
 			return;
 		}
@@ -400,7 +483,7 @@ final class Analyzer {
 			return; // The new file is still to be written: the end of the upload looks again.
 		}
 
-		$in_place = ! $analysis->processed_only && self::is_local( $analysis );
+		$in_place = ! $analysis->processed_only && self::is_local( $analysis ) && $this->belongs( $attachment_id, $analysis, $metadata, $attached );
 		$this->analyse( $attachment_id, $metadata, $in_place ? $analysis->file : $attached, uploading: $uploading );
 	}
 
@@ -422,8 +505,8 @@ final class Analyzer {
 			return;
 		}
 
-		if ( null !== $this->replacement( $attachment_id, $analysis, null ) ) {
-			$this->analyse( $attachment_id );
+		if ( null !== $this->replacement( $attachment_id, $analysis, null, $metadata ) ) {
+			$this->analyse( $attachment_id, $metadata );
 			return;
 		}
 
@@ -536,19 +619,11 @@ final class Analyzer {
 			return null;
 		}
 
-		$unsaved  = null !== $metadata;
-		$stored   = $unsaved ? $metadata : wp_get_attachment_metadata( $attachment_id, true );
-		$metadata = is_array( $stored ) ? $stored : array();
-		$marked   = $previous?->result->has_marker() ?? false;
-		$passed   = false;
+		$unsaved = null !== $metadata;
+		$marked  = $previous?->result->has_marker() ?? false;
+		$passed  = false;
 
-		foreach ( array( 'source_image', 'original_image' ) as $key ) {
-			if ( ! self::has_name( $metadata, $key ) ) {
-				continue;
-			}
-
-			// Only the file name counts: metadata never points outside the attachment's directory.
-			$path = path_join( dirname( $file ), wp_basename( (string) $metadata[ $key ] ) );
+		foreach ( self::originals( $file, $metadata ?? wp_get_attachment_metadata( $attachment_id, true ) ) as $key => $path ) {
 			if ( $marked && null === Files::fingerprint( $path, false ) ) {
 				$passed = true;
 				continue;

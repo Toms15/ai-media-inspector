@@ -9,8 +9,6 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Analysis;
 
-use AiMediaInspector\Domain\FileFingerprint;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -47,7 +45,7 @@ final class UploadReads {
 	/**
 	 * Reads by the path the temporary file is about to be moved to.
 	 *
-	 * @var array<string, UploadRead|null>
+	 * @var array<string, array{read: UploadRead, hash: string}|null>
 	 */
 	private array $moving = array();
 
@@ -59,10 +57,10 @@ final class UploadReads {
 	private array $handling = array();
 
 	/**
-	 * Uploaded files by final path, each with what was read in it, what it
-	 * looked like when its upload ended, and the attachments that have it.
+	 * Uploaded files by final path, each with what was read in it, its hash
+	 * when its upload ended, and the attachments that have it.
 	 *
-	 * @var array<string, array{read: UploadRead|null, file: FileFingerprint|null, claimed: array<string, true>}>
+	 * @var array<string, array{read: UploadRead|null, hash: string|null, claimed: array<string, true>}>
 	 */
 	private array $uploaded = array();
 
@@ -119,19 +117,26 @@ final class UploadReads {
 	 * @param string $path      Where it goes.
 	 */
 	public function moves( string $temporary, string $path ): void {
-		$this->moving[ self::key( $path ) ] = $this->temporary[ self::key( $temporary ) ]['read'] ?? null;
+		$this->moving[ self::key( $path ) ] = $this->temporary[ self::key( $temporary ) ] ?? null;
 		unset( $this->temporary[ self::key( $temporary ) ] );
 	}
 
 	/**
-	 * First callback of `wp_handle_upload`. A replacer may copy the temporary
-	 * file itself, without core's move: the content then tells which one it is.
+	 * First callback of `wp_handle_upload`. The file must be the one that was
+	 * to be moved to $path: a move that failed leaves the path to another. A
+	 * replacer may copy the temporary file itself, without core's move: the
+	 * content then tells which one it is.
 	 *
 	 * @param string $path Uploaded file.
 	 */
 	public function handling_starts( string $path ): void {
-		$key  = self::key( $path );
-		$read = array_key_exists( $key, $this->moving ) ? $this->moving[ $key ] : $this->copied( $path );
+		$key = self::key( $path );
+		if ( array_key_exists( $key, $this->moving ) ) {
+			$moved = $this->moving[ $key ];
+			$read  = null !== $moved && Files::fingerprint( $path )?->hash === $moved['hash'] ? $moved['read'] : null;
+		} else {
+			$read = $this->copied( $path );
+		}
 		unset( $this->moving[ $key ] );
 		$this->handling[] = array(
 			'path' => $key,
@@ -155,7 +160,7 @@ final class UploadReads {
 
 		$this->uploaded[ self::key( $path ) ] = array(
 			'read'    => $read,
-			'file'    => null === $read ? null : Files::fingerprint( $path ),
+			'hash'    => null === $read ? null : Files::fingerprint( $path )?->hash,
 			'claimed' => array(),
 		);
 
@@ -202,15 +207,15 @@ final class UploadReads {
 	 * Gives the file at $path to an attachment: until its upload ends, what
 	 * changes it is part of the same upload. Every attachment created on the
 	 * path gets the same read. The path may have been used again for another
-	 * file, so the read is dropped, as anything doubtful is, when the file no
-	 * longer looks as it did when its upload ended.
+	 * file, so the read is dropped, as anything doubtful is, when the content
+	 * is no longer what it was when its upload ended.
 	 *
-	 * @param int                  $attachment_id Attachment ID.
-	 * @param string               $path          Absolute path.
-	 * @param FileFingerprint|null $file          What the file looks like.
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $path          Absolute path, which belongs to the attachment (ADR 0011).
+	 * @param string $hash          Content hash of the file now.
 	 * @return array{read: UploadRead|null, changed: bool} What was read in it at the start of the upload, if kept, and whether the file is, or may be, changed since.
 	 */
-	public function claim( int $attachment_id, string $path, ?FileFingerprint $file ): array {
+	public function claim( int $attachment_id, string $path, string $hash ): array {
 		$this->uploading( $attachment_id );
 		$key  = self::key( $path );
 		$read = $this->uploaded[ $key ]['read'] ?? null;
@@ -218,8 +223,7 @@ final class UploadReads {
 			$this->uploaded[ $key ]['claimed'][ self::attachment( $attachment_id ) ] = true;
 		}
 
-		$ended = $this->uploaded[ $key ]['file'] ?? null;
-		if ( null === $read || null === $file || null === $ended || ! $file->equals( $ended ) ) {
+		if ( null === $read || $hash !== $this->uploaded[ $key ]['hash'] ) {
 			return array(
 				'read'    => null,
 				'changed' => null !== $read,
@@ -228,7 +232,7 @@ final class UploadReads {
 
 		return array(
 			'read'    => $read,
-			'changed' => $read->hash !== $file->hash,
+			'changed' => $read->hash !== $hash,
 		);
 	}
 

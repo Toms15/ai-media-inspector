@@ -30,13 +30,4 @@ final class FileFingerprint {
 		public readonly int $mtime,
 		public readonly string $hash,
 	) {}
-
-	/**
-	 * Whether both describe a file that nothing touched in between.
-	 *
-	 * @param self $other Another fingerprint.
-	 */
-	public function equals( self $other ): bool {
-		return $this->size === $other->size && $this->mtime === $other->mtime && $this->hash === $other->hash;
-	}
 }

@@ -467,6 +467,171 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'before its file was changed', $this->summary( $id ) );
 	}
 
+	/**
+	 * An image converted to WebP, whose old file name the next upload takes.
+	 *
+	 * @return array<string, array{string|null, string|null, bool, string, Status}>
+	 */
+	public static function reused_names(): array {
+		$cases = array();
+		foreach ( array(
+			'other requests' => false,
+			'one process'    => true,
+		) as $when => $one_process ) {
+			foreach ( array( 'regenerated', 'pointed late', 'scanned' ) as $then ) {
+				$cases[ "plain, then AI; $when; $then" ] = array( null, self::GENERATED, $one_process, $then, Status::NoMarker );
+				$cases[ "AI, then plain; $when; $then" ] = array( self::GENERATED, null, $one_process, $then, Status::Review );
+			}
+		}
+
+		return $cases;
+	}
+
+	/**
+	 * A path belongs to an attachment only while WordPress says so (ADR 0011).
+	 *
+	 * @dataProvider reused_names
+	 *
+	 * @param string|null $first       Marker of the converted image.
+	 * @param string|null $second      Marker of the image that takes its name.
+	 * @param bool        $one_process Whether it all happens in one process.
+	 * @param string      $then        What makes the plugin look at the first image again.
+	 * @param Status      $status      Detected status the first image must have.
+	 */
+	public function test_an_image_never_takes_the_result_of_the_one_that_now_has_its_old_name( ?string $first, ?string $second, bool $one_process, string $then, Status $status ): void {
+		$next = fn() => $one_process ? null : $this->new_request();
+		$id   = $this->sideload( 'name.jpg', null === $first ? self::jpeg() : self::marked( $first ) );
+		$old  = (string) get_attached_file( $id );
+		$new  = $this->write( wp_basename( $old, '.jpg' ) . '.webp', self::webp() );
+		$next();
+		if ( 'pointed late' !== $then ) {
+			update_attached_file( $id, $new );
+		}
+		wp_delete_file( $old );
+
+		$next();
+		$other = $this->sideload( 'name.jpg', null === $second ? self::jpeg() : self::marked( $second ) );
+		$this->assertSame( $old, get_attached_file( $other ) );
+		touch( $old, time() + 60 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- Uploaded a minute later.
+
+		$next();
+		if ( 'pointed late' === $then ) {
+			update_attached_file( $id, $new );
+		}
+		if ( 'regenerated' === $then ) {
+			wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $new ) );
+		}
+		if ( 'scanned' === $then ) {
+			$this->assertTrue( Analyzer::create()->is_stale( $id ), 'The default Library scan takes it.' );
+		} else {
+			$this->assertSame( $status, $this->repository->detected_status( $id ) );
+		}
+
+		$this->assert_scans_keep( $id, $status, $new );
+		$this->assert_scans_keep( $other, null === $second ? Status::NoMarker : Status::Generated, $old );
+	}
+
+	/**
+	 * The same for the Original file of a large image.
+	 *
+	 * @testWith [false]
+	 *           [true]
+	 *
+	 * @param bool $one_process Whether it all happens in one process.
+	 */
+	public function test_a_large_image_never_takes_the_result_of_the_one_that_now_has_its_original_name( bool $one_process ): void {
+		add_filter( 'intermediate_image_sizes_advanced', '__return_empty_array' );
+		$next     = fn() => $one_process ? null : $this->new_request();
+		$id       = $this->sideload( 'large.jpg', self::large( false ) );
+		$scaled   = (string) get_attached_file( $id );
+		$original = (string) wp_get_original_image_path( $id );
+		$new      = $this->write( wp_basename( $original, '.jpg' ) . '.webp', self::webp( 'original' ) );
+		$next();
+		update_attached_file( $id, $this->write( wp_basename( $scaled, '.jpg' ) . '.webp', self::webp( 'scaled' ) ) );
+		$metadata                   = (array) wp_get_attachment_metadata( $id );
+		$metadata['original_image'] = wp_basename( $new );
+		wp_update_attachment_metadata( $id, $metadata );
+		wp_delete_file( $original );
+		wp_delete_file( $scaled );
+
+		$next();
+		$other = $this->sideload( wp_basename( $original ), self::marked( self::GENERATED ) );
+		$this->assertSame( $original, get_attached_file( $other ) );
+		touch( $original, time() + 60 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- Uploaded a minute later.
+
+		$next();
+		apply_filters( 'wp_generate_attachment_metadata', $metadata, $id, 'update' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as a thumbnail regeneration would.
+
+		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $id ) );
+		$this->assert_scans_keep( $id, Status::NoMarker, $new );
+	}
+
+	public function test_an_upload_that_could_not_be_moved_leaves_nothing_to_the_next_file_with_its_name(): void {
+		$path = '';
+		$fail = static function ( $move, array $file, string $to ) use ( &$path ) {
+			$path = $to;
+			wp_mkdir_p( $to ); // In the way of the move.
+			return $move;
+		};
+		add_filter( 'pre_move_uploaded_file', $fail, 10, 3 );
+		$this->assertInstanceOf( WP_Error::class, $this->try_sideload( 'unmoved.jpg', self::marked( self::GENERATED ) ) );
+		remove_filter( 'pre_move_uploaded_file', $fail );
+		rmdir( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test cleanup.
+
+		wp_upload_bits( 'unmoved.jpg', null, self::jpeg() ); // Fires `wp_handle_upload` alone.
+		$this->written[] = $path;
+		$id              = $this->insert( $path );
+
+		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $id ) );
+		$this->assert_scans_keep( $id, Status::NoMarker, $path );
+	}
+
+	/**
+	 * `add_attachment` is still part of the upload, and a new mtime alone is
+	 * no change.
+	 *
+	 * @testWith ["strip"]
+	 *           ["touch"]
+	 *
+	 * @param string $how What another plugin does there, before priority 10.
+	 */
+	public function test_a_rewrite_on_add_attachment_keeps_the_markers( string $how ): void {
+		if ( 'touch' === $how ) {
+			$this->rewrite_on( 'wp_handle_upload', 'strip' );
+		}
+		add_action(
+			'touch' === $how ? 'wp_insert_attachment_data' : 'add_attachment',
+			static function ( $data ) use ( $how ) {
+				$path = 'touch' === $how ? wp_get_upload_dir()['path'] . '/early.jpg' : (string) get_attached_file( (int) $data );
+				'touch' === $how ? touch( $path, time() + 300 ) : self::overwrite( $path, self::jpeg() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- Simulates another plugin.
+				return $data;
+			},
+			5
+		);
+
+		$id = $this->sideload( 'early.jpg', self::marked( self::GENERATED ) );
+
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
+		$this->assert_scans_keep( $id, Status::Generated, (string) get_attached_file( $id ) );
+	}
+
+	public function test_a_file_missing_for_a_while_is_still_known_as_changed(): void {
+		$pass = $this->mismatching_pass();
+		$this->new_request( $pass );
+		$id       = $this->sideload( 'away.jpg', self::signed( self::GENERATED ) );
+		$path     = (string) get_attached_file( $id );
+		$analyzer = $this->analyzer( $pass );
+		self::overwrite( $path, self::signed( self::GENERATED, 'recompressed' ) );
+		$analyzer->analyse( $id, verify: true );
+
+		rename( $path, $path . '.away' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Simulates a storage outage.
+		$this->assertSame( Status::Error, $analyzer->analyse( $id, verify: true )->result->status );
+		rename( $path . '.away', $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- Same.
+
+		$analyzer->analyse( $id, verify: true );
+		$this->assert_never_invalid( $id, Status::Generated, $analyzer, $pass, true );
+	}
+
 	public function test_every_attachment_created_on_the_uploaded_file_gets_its_result(): void {
 		$this->rewrite_on( 'wp_handle_upload', 'strip' );
 		$copy      = 0;
@@ -517,6 +682,22 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->assertStringEndsWith( '.webp', (string) get_attached_file( $id ) );
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
 		$this->assertSame( Status::Generated, Analyzer::create()->analyse( $id )->result->status, 'A rescan keeps it.' );
+	}
+
+	/**
+	 * Two scans give $status, read from $path.
+	 *
+	 * @param int    $id     Attachment ID.
+	 * @param Status $status Expected Detected status.
+	 * @param string $path   File the Analysis must be about.
+	 */
+	private function assert_scans_keep( int $id, Status $status, string $path ): void {
+		foreach ( array( 'first', 'second' ) as $scan ) {
+			$analysis = Analyzer::create()->analyse( $id );
+			$this->assertSame( $status, $analysis->result->status, "$scan scan" );
+			$this->assertSame( _wp_relative_upload_path( $path ), $analysis->file );
+			$this->assertFalse( Analyzer::create()->is_stale( $id ) );
+		}
 	}
 
 	/**
@@ -573,15 +754,17 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A marked JPEG above core's 2560 px threshold, so a `-scaled` copy is made.
+	 * A JPEG above core's 2560 px threshold, so a `-scaled` copy is made.
+	 *
+	 * @param bool $marked Whether it has an AI marker.
 	 */
-	private static function large(): string {
+	private static function large( bool $marked = true ): string {
 		$image = imagecreatetruecolor( 2600, 200 );
 		ob_start();
 		imagejpeg( $image );
 		$bytes = (string) ob_get_clean();
 
-		return "\xFF\xD8" . F::jpeg_exif( F::tiff( 'Camera' ) ) . F::jpeg_xmp( F::xmp( self::GENERATED ) ) . substr( $bytes, 2 );
+		return ! $marked ? $bytes : "\xFF\xD8" . F::jpeg_exif( F::tiff( 'Camera' ) ) . F::jpeg_xmp( F::xmp( self::GENERATED ) ) . substr( $bytes, 2 );
 	}
 
 	/**

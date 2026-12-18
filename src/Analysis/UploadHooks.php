@@ -78,7 +78,7 @@ final class UploadHooks {
 		add_filter( 'pre_move_uploaded_file', array( $this, 'on_move' ), PHP_INT_MIN, 3 );
 		add_filter( 'wp_handle_upload', array( $this, 'on_upload_start' ), PHP_INT_MIN );
 		add_filter( 'wp_handle_upload', array( $this, 'on_upload_end' ), PHP_INT_MAX );
-		add_action( 'add_attachment', array( $this, 'on_add_attachment' ) );
+		add_action( 'add_attachment', array( $this, 'on_add_attachment' ), PHP_INT_MIN );
 		add_filter( 'update_attached_file', array( $this, 'on_update_attached_file' ), 10, 2 );
 		add_filter( 'wp_generate_attachment_metadata', array( $this, 'on_generate_metadata' ), PHP_INT_MAX, 2 );
 		add_action( 'rest_after_insert_attachment', array( $this, 'on_rest_insert' ), 10, 3 );
@@ -205,7 +205,8 @@ final class UploadHooks {
 	}
 
 	/**
-	 * Analyses a new image attachment.
+	 * Analyses a new image attachment, before another plugin can rewrite the
+	 * file there: what it does later is still part of the upload.
 	 *
 	 * @param int $attachment_id New attachment.
 	 */

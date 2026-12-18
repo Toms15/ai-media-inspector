@@ -40,4 +40,27 @@ tests_add_filter(
 	}
 );
 
+// Locally the uploads directory is wp-env's own media library: the tests write to a directory of their own, removed at the end.
+$aimi_uploads = sys_get_temp_dir() . '/aimi-uploads-' . getmypid();
+tests_add_filter(
+	'upload_dir',
+	static function ( array $uploads ) use ( $aimi_uploads ): array {
+		$uploads['path']    = str_replace( $uploads['basedir'], $aimi_uploads, $uploads['path'] );
+		$uploads['basedir'] = $aimi_uploads;
+		return $uploads;
+	}
+);
+register_shutdown_function(
+	static function () use ( $aimi_uploads ): void {
+		if ( ! is_dir( $aimi_uploads ) ) {
+			return;
+		}
+		$files = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $aimi_uploads, FilesystemIterator::SKIP_DOTS ), RecursiveIteratorIterator::CHILD_FIRST );
+		foreach ( $files as $file ) {
+			$file->isDir() ? rmdir( $file->getPathname() ) : unlink( $file->getPathname() ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- Test cleanup.
+		}
+		rmdir( $aimi_uploads ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- Same.
+	}
+);
+
 require $aimi_tests_dir . '/includes/bootstrap.php';
