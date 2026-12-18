@@ -28,6 +28,7 @@ defined( 'ABSPATH' ) || exit;
  * - `wp_generate_attachment_metadata`: the Original file may now be known
  *   (`source_image`, `original_image`), a replacer re-ran it, or an
  *   optimizer rewrote the file there: it runs after every other callback;
+ * - `wp_update_attachment_metadata`: the last step of an upload;
  * - a REST upload from the block editor's upload queue (`generate_sub_sizes`
  *   sent in the body) with no marker: the file may be a browser-made JPEG,
  *   so the Analysis is provisional;
@@ -81,6 +82,7 @@ final class UploadHooks {
 		add_filter( 'update_attached_file', array( $this, 'on_update_attached_file' ), 10, 2 );
 		add_filter( 'wp_generate_attachment_metadata', array( $this, 'on_generate_metadata' ), PHP_INT_MAX, 2 );
 		add_action( 'rest_after_insert_attachment', array( $this, 'on_rest_insert' ), 10, 3 );
+		add_filter( 'wp_update_attachment_metadata', array( $this, 'on_save_metadata' ), PHP_INT_MAX, 2 );
 		add_filter( 'rest_request_before_callbacks', array( $this, 'on_rest_request' ), PHP_INT_MIN, 3 );
 		add_filter( 'rest_request_after_callbacks', array( $this, 'on_rest_response' ), 10, 3 );
 		add_action( SignaturePass::HOOK, array( $this, 'on_verify_signature' ) );
@@ -157,7 +159,15 @@ final class UploadHooks {
 	 */
 	public function on_upload_end( $upload ) {
 		if ( 0 === $this->sideloads ) {
-			self::safely( fn() => $this->analyzer->uploads->handling_ends( self::path( $upload, 'file' ) ) );
+			self::safely(
+				function () use ( $upload ): void {
+					$path = self::path( $upload, 'file' );
+					$from = $this->analyzer->uploads->handling_ends( $path );
+					if ( null !== $from ) {
+						$this->analyzer->replaced( $from, $path );
+					}
+				}
+			);
 		}
 
 		return $upload;
@@ -233,6 +243,23 @@ final class UploadHooks {
 	public function on_generate_metadata( $metadata, $attachment_id ) {
 		if ( is_array( $metadata ) ) {
 			self::safely( fn() => $this->analyzer->metadata_changed( (int) $attachment_id, $metadata ) );
+			$this->analyzer->uploads->metadata_generated( (int) $attachment_id );
+		}
+
+		return $metadata;
+	}
+
+	/**
+	 * Ends an upload when its generated metadata is saved, after the plugins
+	 * that rewrite the file there. Any other save is ignored.
+	 *
+	 * @param array<string, mixed>|mixed $metadata      Metadata about to be saved.
+	 * @param int|mixed                  $attachment_id Attachment ID.
+	 * @return array<string, mixed>|mixed The metadata, unchanged.
+	 */
+	public function on_save_metadata( $metadata, $attachment_id ) {
+		if ( is_array( $metadata ) ) {
+			self::safely( fn() => $this->analyzer->metadata_saved( (int) $attachment_id, $metadata ) );
 		}
 
 		return $metadata;
@@ -278,6 +305,10 @@ final class UploadHooks {
 		$match = self::client_side( $request );
 		if ( 'sideload' === ( $match['step'] ?? null ) ) {
 			$this->sideloads = max( 0, $this->sideloads - 1 );
+		}
+
+		if ( 'finalize' === ( $match['step'] ?? null ) ) {
+			$this->analyzer->uploads->ended( $match['id'] );
 		}
 
 		if ( null === $match || is_wp_error( $response ) ) {

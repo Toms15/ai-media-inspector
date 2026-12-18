@@ -93,8 +93,8 @@ final class SignaturePass {
 	 * @param Analysis $analysis      The Analysis just stored.
 	 */
 	public function schedule( int $attachment_id, Analysis $analysis ): void {
-		if ( $analysis->rewritten ) {
-			$this->rewritten( $attachment_id, $analysis );
+		if ( $analysis->file_changed ) {
+			$this->file_changed( $attachment_id, $analysis );
 			return;
 		}
 
@@ -118,8 +118,8 @@ final class SignaturePass {
 	 * @param string   $path          Absolute path of the file it read.
 	 */
 	public function verify( int $attachment_id, Analysis $analysis, string $path ): Analysis {
-		if ( $analysis->rewritten ) {
-			$this->rewritten( $attachment_id, $analysis );
+		if ( $analysis->file_changed ) {
+			$this->file_changed( $attachment_id, $analysis );
 			return $analysis;
 		}
 
@@ -230,16 +230,16 @@ final class SignaturePass {
 	}
 
 	/**
-	 * Settles the pass of an Analysis kept after its file was changed: the
-	 * manifest it read is gone, or no longer matches the pixels, so a check
-	 * now would judge the plugin that changed the file and could call a good
-	 * signature `invalid`. The Signature state stays what it was: the one
+	 * Settles the pass of an Analysis whose file was changed after it was
+	 * first read: the manifest is gone, or no longer matches the pixels, so a
+	 * check now would judge the plugin that changed the file and could call a
+	 * good signature `invalid`. The Signature state stays what it was: the one
 	 * checked before the change, or `not_verified`, with the pass skipped.
 	 *
 	 * @param int      $attachment_id Attachment ID.
-	 * @param Analysis $analysis      Analysis kept.
+	 * @param Analysis $analysis      Analysis of the changed file.
 	 */
-	private function rewritten( int $attachment_id, Analysis $analysis ): void {
+	private function file_changed( int $attachment_id, Analysis $analysis ): void {
 		if ( ! self::checkable( $analysis ) || ! $this->available() ) {
 			$this->clear( $attachment_id );
 		} elseif ( SignatureState::NotVerified === $analysis->result->signature_state ) {

@@ -22,7 +22,7 @@ final class UploadRead {
 	/**
 	 * Builds an UploadRead.
 	 *
-	 * @param DetectionResult $result Result, always with an AI status: any other is read again on `add_attachment`.
+	 * @param DetectionResult $result Result with an AI marker, which stands, or with an embedded manifest, of which only the hash matters.
 	 * @param string          $hash   Content hash of the file that was read.
 	 */
 	public function __construct(

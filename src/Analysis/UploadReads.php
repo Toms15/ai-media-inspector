@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Analysis;
 
-use AiMediaInspector\Storage\AnalysisCodec;
+use AiMediaInspector\Domain\FileFingerprint;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -59,18 +59,27 @@ final class UploadReads {
 	private array $handling = array();
 
 	/**
-	 * Uploaded files no attachment has claimed yet, by final path.
+	 * Uploaded files by final path, each with what was read in it, what it
+	 * looked like when its upload ended, and the attachments that have it.
 	 *
-	 * @var array<string, UploadRead|null>
+	 * @var array<string, array{read: UploadRead|null, file: FileFingerprint|null, claimed: array<string, true>}>
 	 */
 	private array $uploaded = array();
 
 	/**
-	 * Attachments whose file was uploaded in this request.
+	 * Attachments, already analysed, last pointed to a path.
 	 *
-	 * @var array<int, true>
+	 * @var array<string, string>
 	 */
-	private array $attachments = array();
+	private array $pointed = array();
+
+	/**
+	 * Attachments whose file is being uploaded, and whether their metadata
+	 * has been generated: the upload ends when it is saved.
+	 *
+	 * @var array<string, bool>
+	 */
+	private array $uploading = array();
 
 	/**
 	 * First callback of a `*_prefilter`: $read is what $path holds.
@@ -93,8 +102,8 @@ final class UploadReads {
 	 * @param string $path Temporary file.
 	 */
 	public function prefilter_ends( string $path ): void {
-		$read = self::close( $this->prefiltering, $path );
-		$hash = null === $read ? null : self::hash( $path );
+		$read = self::close( $this->prefiltering, $path )['read'] ?? null;
+		$hash = null === $read ? null : Files::fingerprint( $path )?->hash;
 		if ( null !== $read && null !== $hash ) {
 			$this->temporary[ self::key( $path ) ] = array(
 				'read' => $read,
@@ -134,56 +143,141 @@ final class UploadReads {
 	 * Last callback of `wp_handle_upload`: $path is the file now.
 	 *
 	 * @param string $path Uploaded file, or '' when a callback refused it.
+	 * @return string|null The path it had before the other callbacks, when known.
 	 */
-	public function handling_ends( string $path ): void {
-		$read = self::close( $this->handling, $path );
-		if ( '' !== $path ) {
-			$this->uploaded[ self::key( $path ) ] = $read;
+	public function handling_ends( string $path ): ?string {
+		$call = self::close( $this->handling, $path );
+		if ( '' === $path ) {
+			return null;
 		}
+
+		$read = $call['read'] ?? null;
+
+		$this->uploaded[ self::key( $path ) ] = array(
+			'read'    => $read,
+			'file'    => null === $read ? null : Files::fingerprint( $path ),
+			'claimed' => array(),
+		);
+
+		return $call['path'] ?? null;
 	}
 
 	/**
-	 * Whether $path went through the upload filters in this request and no
-	 * attachment has claimed it yet.
-	 *
-	 * @param string $path Absolute path.
-	 */
-	public function has( string $path ): bool {
-		return array_key_exists( self::key( $path ), $this->uploaded );
-	}
-
-	/**
-	 * Gives the file at $path to an attachment, and forgets it: what changes
-	 * it from now on in this request is part of the same upload.
+	 * Records that an attachment with an Analysis points to $path. Enable
+	 * Media Replace sets the path before it applies `wp_handle_upload`.
 	 *
 	 * @param int    $attachment_id Attachment ID.
 	 * @param string $path          Absolute path.
-	 * @return UploadRead|null What was read in it at the start of the upload, if kept.
 	 */
-	public function claim( int $attachment_id, string $path ): ?UploadRead {
-		$read = $this->uploaded[ self::key( $path ) ] ?? null;
-		unset( $this->uploaded[ self::key( $path ) ] );
-		$this->uploading( $attachment_id );
-
-		return $read;
+	public function points( int $attachment_id, string $path ): void {
+		$this->pointed[ self::key( $path ) ] = self::attachment( $attachment_id );
 	}
 
 	/**
-	 * Records that this request is (still) uploading an attachment's file.
+	 * Whether the attachment was pointed to $path in this request.
+	 *
+	 * @param string $path Absolute path.
+	 * @return int|null Its ID on the current site.
+	 */
+	public function pointed( string $path ): ?int {
+		[ $site, $id ] = explode( ':', $this->pointed[ self::key( $path ) ] ?? '0:0' );
+
+		return get_current_blog_id() === (int) $site ? (int) $id : null;
+	}
+
+	/**
+	 * Whether $path went through the upload filters in this request and the
+	 * attachment has not claimed it yet.
+	 *
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $path          Absolute path.
+	 */
+	public function has( int $attachment_id, string $path ): bool {
+		$entry = $this->uploaded[ self::key( $path ) ] ?? null;
+
+		return null !== $entry && ! isset( $entry['claimed'][ self::attachment( $attachment_id ) ] );
+	}
+
+	/**
+	 * Gives the file at $path to an attachment: until its upload ends, what
+	 * changes it is part of the same upload. Every attachment created on the
+	 * path gets the same read. The path may have been used again for another
+	 * file, so the read is dropped, as anything doubtful is, when the file no
+	 * longer looks as it did when its upload ended.
+	 *
+	 * @param int                  $attachment_id Attachment ID.
+	 * @param string               $path          Absolute path.
+	 * @param FileFingerprint|null $file          What the file looks like.
+	 * @return array{read: UploadRead|null, changed: bool} What was read in it at the start of the upload, if kept, and whether the file is, or may be, changed since.
+	 */
+	public function claim( int $attachment_id, string $path, ?FileFingerprint $file ): array {
+		$this->uploading( $attachment_id );
+		$key  = self::key( $path );
+		$read = $this->uploaded[ $key ]['read'] ?? null;
+		if ( isset( $this->uploaded[ $key ] ) ) {
+			$this->uploaded[ $key ]['claimed'][ self::attachment( $attachment_id ) ] = true;
+		}
+
+		$ended = $this->uploaded[ $key ]['file'] ?? null;
+		if ( null === $read || null === $file || null === $ended || ! $file->equals( $ended ) ) {
+			return array(
+				'read'    => null,
+				'changed' => null !== $read,
+			);
+		}
+
+		return array(
+			'read'    => $read,
+			'changed' => $read->hash !== $file->hash,
+		);
+	}
+
+	/**
+	 * Records that an attachment's file is being uploaded.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
 	public function uploading( int $attachment_id ): void {
-		$this->attachments[ $attachment_id ] = true;
+		$this->uploading[ self::attachment( $attachment_id ) ] = false;
 	}
 
 	/**
-	 * Whether the attachment's file is being uploaded in this request.
+	 * Whether the attachment's file is still being uploaded.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
 	public function is_uploading( int $attachment_id ): bool {
-		return isset( $this->attachments[ $attachment_id ] );
+		return isset( $this->uploading[ self::attachment( $attachment_id ) ] );
+	}
+
+	/**
+	 * Records that the metadata of an attachment being uploaded is generated:
+	 * saving it is the last step.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function metadata_generated( int $attachment_id ): void {
+		if ( $this->is_uploading( $attachment_id ) ) {
+			$this->uploading[ self::attachment( $attachment_id ) ] = true;
+		}
+	}
+
+	/**
+	 * Whether only saving the generated metadata is left.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function is_last_step( int $attachment_id ): bool {
+		return $this->uploading[ self::attachment( $attachment_id ) ] ?? false;
+	}
+
+	/**
+	 * Ends the upload: a later change in this process is a change of its own.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function ended( int $attachment_id ): void {
+		unset( $this->uploading[ self::attachment( $attachment_id ) ] );
 	}
 
 	/**
@@ -192,7 +286,7 @@ final class UploadReads {
 	 * @param string $path Uploaded file.
 	 */
 	private function copied( string $path ): ?UploadRead {
-		$hash = array() === $this->temporary ? null : self::hash( $path );
+		$hash = array() === $this->temporary ? null : Files::fingerprint( $path )?->hash;
 		foreach ( $this->temporary as $key => $entry ) {
 			if ( $hash === $entry['hash'] ) {
 				unset( $this->temporary[ $key ] );
@@ -211,13 +305,14 @@ final class UploadReads {
 	 *
 	 * @param list<array{path: string, read: UploadRead|null}> $open Open calls.
 	 * @param string                                           $path File at the end of the call.
+	 * @return array{path: string, read: UploadRead|null}|null
 	 */
-	private static function close( array &$open, string $path ): ?UploadRead {
+	private static function close( array &$open, string $path ): ?array {
 		for ( $i = count( $open ) - 1; $i >= 0; $i-- ) {
 			if ( self::key( $path ) === $open[ $i ]['path'] || 1 === count( $open ) ) {
-				$read = $open[ $i ]['read'];
+				$call = $open[ $i ];
 				$open = array_slice( $open, 0, $i );
-				return $read;
+				return $call;
 			}
 		}
 
@@ -227,14 +322,12 @@ final class UploadReads {
 	}
 
 	/**
-	 * Content hash of a local file, or null when it cannot be read.
+	 * An attachment as a key: IDs repeat across the sites of a network.
 	 *
-	 * @param string $path Absolute path.
+	 * @param int $attachment_id Attachment ID on the current site.
 	 */
-	private static function hash( string $path ): ?string {
-		$hash = ! wp_is_stream( $path ) && is_file( $path ) && is_readable( $path ) ? hash_file( AnalysisCodec::HASH_ALGORITHM, $path ) : false;
-
-		return false === $hash ? null : $hash;
+	private static function attachment( int $attachment_id ): string {
+		return get_current_blog_id() . ':' . $attachment_id;
 	}
 
 	/**

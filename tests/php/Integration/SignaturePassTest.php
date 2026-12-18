@@ -139,7 +139,7 @@ final class SignaturePassTest extends WP_UnitTestCase {
 		$analyzer->analyse( $failed, upload: true );
 		$analyzer->analyse( $passed, upload: true );
 
-		// The file is replaced and analysed again while the verifier runs.
+		// The file is rewritten and analysed again while the verifier runs.
 		$this->during = function ( string $path ) use ( $analyzer, $failed, $passed ): void {
 			file_put_contents( $path, self::signed() . 'replaced' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The file changes behind WordPress.
 			$analyzer->analyse( get_attached_file( $failed ) === $path ? $failed : $passed );
@@ -150,7 +150,7 @@ final class SignaturePassTest extends WP_UnitTestCase {
 		$analyzer->verify_signature( $passed );
 
 		foreach ( array( $failed, $passed ) as $id ) {
-			$this->assertSame( SignaturePass::PENDING, $this->pass()->state( $id )['state'] ?? null, 'The new Analysis keeps its own pass.' );
+			$this->assertSame( SignaturePass::SKIPPED, $this->pass()->state( $id )['state'] ?? null, 'The new Analysis keeps its own pass, skipped since the file was changed.' );
 			$this->assertSame( SignatureState::NotVerified, ( new AnalysisRepository() )->find( $id )?->result->signature_state, 'The old check is not stored on the new Analysis.' );
 		}
 	}

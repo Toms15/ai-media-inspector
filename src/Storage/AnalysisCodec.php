@@ -56,6 +56,7 @@ final class AnalysisCodec {
 	public const PROCESSED_ONLY      = '_aimi_processed_only';
 	public const REWRITTEN           = '_aimi_rewritten';
 	public const EARLIER_STATUS      = '_aimi_earlier_status';
+	public const FILE_CHANGED        = '_aimi_file_changed';
 
 	/**
 	 * Every key an Analysis writes. A new Analysis replaces all of them.
@@ -83,6 +84,7 @@ final class AnalysisCodec {
 		self::PROCESSED_ONLY,
 		self::REWRITTEN,
 		self::EARLIER_STATUS,
+		self::FILE_CHANGED,
 	);
 
 	/**
@@ -120,6 +122,7 @@ final class AnalysisCodec {
 				self::PROCESSED_ONLY => $analysis->processed_only ? '1' : '0',
 				self::REWRITTEN      => $analysis->rewritten ? '1' : '',
 				self::EARLIER_STATUS => $analysis->earlier_status->value ?? '',
+				self::FILE_CHANGED   => $analysis->file_changed ? '1' : '',
 			)
 		);
 	}
@@ -207,6 +210,7 @@ final class AnalysisCodec {
 			'1' === $get( self::PROCESSED_ONLY ),
 			'1' === $get( self::REWRITTEN ),
 			Status::tryFrom( $get( self::EARLIER_STATUS ) ),
+			'1' === $get( self::FILE_CHANGED ),
 		);
 	}
 

@@ -9,8 +9,10 @@ use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Analysis\DetectorFactory;
 use AiMediaInspector\Analysis\SignaturePass;
 use AiMediaInspector\Analysis\UploadHooks;
+use AiMediaInspector\Analysis\UploadReads;
 use AiMediaInspector\Detection\Detector;
 use AiMediaInspector\Detection\SignatureVerifier;
+use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\SignatureCheck;
 use AiMediaInspector\Domain\SignatureState;
@@ -208,10 +210,25 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		Analyzer::create()->analyse( $id );
 
 		self::overwrite( (string) get_attached_file( $id ), self::marked( self::EDITED ), 120 );
-		Analyzer::create()->analyse( $id );
+		foreach ( array( 'first', 'second' ) as $scan ) {
+			$this->assertSame( Status::Edited, Analyzer::create()->analyse( $id )->result->status, "$scan analysis" );
+			$this->assertStringNotContainsString( 'before its file was changed', $this->summary( $id ) );
+		}
+	}
 
-		$this->assertSame( Status::Edited, $this->repository->detected_status( $id ) );
-		$this->assertStringNotContainsString( 'before its file was changed', $this->summary( $id ) );
+	public function test_a_crop_gives_review_once_analysed_again_even_with_the_old_file_still_there(): void {
+		$id = $this->sideload( 'photo.jpg', self::marked( self::GENERATED ) );
+		$this->new_request();
+		$old = (string) get_attached_file( $id );
+
+		update_attached_file( $id, $this->write( 'photo-e1765000000.jpg', self::jpeg() ) );
+		$this->assertFileExists( $old );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ), 'The file that was read has not changed.' );
+
+		foreach ( array( 'first', 'second' ) as $scan ) {
+			$this->assertSame( Status::Review, Analyzer::create()->analyse( $id )->result->status, "$scan analysis" );
+		}
+		$this->assertStringContainsString( 'Earlier result: Generated with AI', $this->summary( $id ) );
 	}
 
 	public function test_an_analysed_file_gone_for_another_one_gives_review_and_shows_the_earlier_result(): void {
@@ -250,6 +267,19 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->replace_in_place( $id, self::marked( self::EDITED ) );
 		$this->assertSame( Status::Edited, $this->repository->detected_status( $id ) );
 		$this->assertFalse( Analyzer::create()->is_stale( $id ) );
+
+		// Or convert it, on either hook.
+		foreach ( array( 'wp_handle_upload', 'wp_generate_attachment_metadata' ) as $hook ) {
+			remove_all_filters( 'wp_handle_upload' );
+			remove_all_filters( 'wp_generate_attachment_metadata' );
+			$id = $this->sideload( 'replaced.jpg', self::jpeg() );
+			$this->new_request();
+			$this->rewrite_on( $hook, 'convert' );
+			$this->replace_in_place( $id, self::marked( self::GENERATED ) );
+			$this->assertStringEndsWith( '.webp', (string) get_attached_file( $id ) );
+			$this->assertSame( Status::Generated, $this->repository->detected_status( $id ), $hook );
+			$this->assertSame( Status::Generated, Analyzer::create()->analyse( $id )->result->status, "$hook, rescanned" );
+		}
 	}
 
 	public function test_wp_media_replace_gives_the_new_file_its_own_result(): void {
@@ -290,10 +320,236 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
 	}
 
-	public function test_the_signature_of_a_rewritten_file_is_never_called_invalid(): void {
+	/**
+	 * What a plugin does to an image large enough for a `-scaled` copy, when,
+	 * and the status it must leave.
+	 *
+	 * @return array<string, array{string, bool, Status}>
+	 */
+	public static function large_rewrites(): array {
+		return array(
+			'converted during the upload'               => array( 'convert', false, Status::Generated ),
+			'converted during the upload, JPEGs kept'   => array( 'convert, keep', false, Status::Generated ),
+			'original removed during the upload'        => array( 'remove', false, Status::Generated ),
+			'converted later'                           => array( 'convert', true, Status::Review ),
+			'original removed later'                    => array( 'remove', true, Status::Review ),
+			'original removed later, metadata not told' => array( 'remove, silent', true, Status::Review ),
+		);
+	}
+
+	/**
+	 * The Original file and its `-scaled` copy change together.
+	 *
+	 * @dataProvider large_rewrites
+	 *
+	 * @param string $how    What the plugin does.
+	 * @param bool   $later  Whether it does it in a later request.
+	 * @param Status $status Expected Detected status.
+	 */
+	public function test_a_large_image_keeps_its_result_when_its_original_goes( string $how, bool $later, Status $status ): void {
+		add_filter( 'intermediate_image_sizes_advanced', '__return_empty_array' );
+		$rewrite = function ( array $metadata, int $id ) use ( $how ): array {
+			$scaled   = (string) get_attached_file( $id );
+			$original = dirname( $scaled ) . '/' . $metadata['original_image'];
+			if ( str_starts_with( $how, 'convert' ) ) {
+				$metadata['original_image'] = wp_basename( $this->write( wp_basename( $original, '.jpg' ) . '.webp', self::webp( 'original' ) ) );
+				update_attached_file( $id, $this->write( wp_basename( $scaled, '.jpg' ) . '.webp', self::webp( 'scaled' ) ) );
+			} else {
+				self::overwrite( $scaled, self::jpeg() ); // Core's copy may keep the marker: this one was optimized.
+			}
+			if ( 'convert, keep' !== $how ) {
+				array_map( 'wp_delete_file', 'convert' === $how ? array( $original, $scaled ) : array( $original ) );
+			}
+			if ( 'remove' === $how ) {
+				unset( $metadata['original_image'] );
+			}
+			return $metadata;
+		};
+
+		if ( ! $later ) {
+			add_filter( 'wp_generate_attachment_metadata', $rewrite, 10, 2 );
+		}
+		$id = $this->sideload( 'large.jpg', self::large() );
+		if ( $later ) {
+			$this->assertStringEndsWith( '-scaled.jpg', (string) get_attached_file( $id ) );
+			$this->new_request();
+			$metadata = (array) wp_get_attachment_metadata( $id );
+			if ( 'remove, silent' === $how ) {
+				$rewrite( $metadata, $id );
+			} else {
+				add_filter( 'wp_generate_attachment_metadata', $rewrite, 10, 2 );
+				wp_update_attachment_metadata( $id, apply_filters( 'wp_generate_attachment_metadata', $metadata, $id, 'create' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as a thumbnail regeneration would.
+			}
+		}
+
+		if ( 'remove, silent' !== $how ) {
+			$this->assertSame( $status, $this->repository->detected_status( $id ) );
+			$this->assertFalse( Analyzer::create()->is_stale( $id ) );
+		}
+		foreach ( array( 'first', 'second' ) as $scan ) {
+			$analysis = Analyzer::create()->analyse( $id );
+			$this->assertSame( $status, $analysis->result->status, "$scan scan" );
+			$this->assertFalse( $analysis->is_provisional(), 'The result was not read from the processed copy.' );
+			$this->assertFalse( Analyzer::create()->is_stale( $id ) );
+		}
+		$this->assertStringContainsString( Status::Review === $status ? 'Earlier result: Generated with AI' : 'before its file was changed', $this->summary( $id ) );
+	}
+
+	/**
+	 * Signed images, and whether a plugin that rewrites the pixels copies the manifest.
+	 *
+	 * @return array<string, array{string, bool, Status}>
+	 */
+	public static function signed_images(): array {
+		return array(
+			'generated, manifest stripped' => array( self::GENERATED, false, Status::Generated ),
+			'generated, manifest kept'     => array( self::GENERATED, true, Status::Generated ),
+			'camera, manifest kept'        => array( 'digitalCapture', true, Status::NoMarker ),
+		);
+	}
+
+	/**
+	 * The verifier would blame the signature for what another plugin did.
+	 *
+	 * @dataProvider signed_images
+	 *
+	 * @param string $dst_code Digital Source Type code in the manifest.
+	 * @param bool   $kept     Whether the rewrite keeps the manifest.
+	 * @param Status $status   Expected Detected status.
+	 */
+	public function test_the_signature_of_a_rewritten_file_is_never_called_invalid( string $dst_code, bool $kept, Status $status ): void {
+		$pass     = $this->mismatching_pass();
+		$analyzer = $this->analyzer( $pass );
+		$signed   = self::signed( $dst_code );
+		$changed  = $kept ? self::signed( $dst_code, 'recompressed' ) : self::jpeg();
+
+		// During the upload, before and after the attachment exists.
+		foreach ( array( 'wp_handle_sideload_prefilter', 'wp_handle_upload', 'wp_generate_attachment_metadata' ) as $hook ) {
+			$this->new_request( $pass );
+			$this->rewrite_on( $hook, 'strip', 10, $changed );
+			$id = $this->sideload( 'signed.jpg', $signed );
+			remove_all_filters( $hook );
+			$this->assert_never_invalid( $id, $status, $analyzer, $pass, $kept || self::GENERATED === $dst_code );
+		}
+
+		// In a later request.
+		$this->new_request( $pass );
+		$id = $this->sideload( 'signed.jpg', $signed );
+		$this->assertTrue( $analyzer->signature_pending( $id ), 'An untouched file is still checked.' );
+		self::overwrite( (string) get_attached_file( $id ), $changed );
+		$analyzer->analyse( $id, verify: true );
+		$this->assert_never_invalid( $id, $status, $analyzer, $pass, true );
+	}
+
+	public function test_a_replacement_is_given_to_the_signature_verifier_again(): void {
+		$pass = $this->mismatching_pass();
+		$this->new_request( $pass );
+		$id = $this->sideload( 'signed.jpg', self::signed( self::GENERATED ) );
+		self::overwrite( (string) get_attached_file( $id ), self::signed( self::GENERATED, 'recompressed' ) );
+		$this->analyzer( $pass )->analyse( $id );
+		$this->assertFalse( $this->analyzer( $pass )->signature_pending( $id ) );
+
+		$this->new_request( $pass );
+		$this->replace_in_place( $id, self::signed( self::GENERATED, 'new image' ) );
+
+		$this->assertTrue( $this->analyzer( $pass )->signature_pending( $id ) );
+	}
+
+	public function test_a_path_used_again_never_hands_over_the_result_of_the_file_before(): void {
+		$this->rewrite_on( 'wp_handle_upload', 'strip' );
+		$lost = $this->sideload_file( 'reused.jpg', self::marked( self::GENERATED ) );
+		wp_delete_file( $lost );
+		self::overwrite( $lost, F::jpeg( self::frame(), F::segment( 0xFE, 'another image' ) ) );
+
+		$id = $this->insert( $lost );
+
+		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $id ) );
+		$this->assertStringNotContainsString( 'before its file was changed', $this->summary( $id ) );
+	}
+
+	public function test_every_attachment_created_on_the_uploaded_file_gets_its_result(): void {
+		$this->rewrite_on( 'wp_handle_upload', 'strip' );
+		$copy      = 0;
+		$duplicate = function ( int $id ) use ( &$copy ): void {
+			if ( 0 === $copy ) {
+				$copy = -1;
+				$copy = $this->insert( (string) get_attached_file( $id ) );
+			}
+		};
+		add_action( 'add_attachment', $duplicate, 5 );
+
+		$id = $this->sideload( 'translated.jpg', self::marked( self::GENERATED ) );
+
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $copy ) );
+	}
+
+	public function test_the_upload_ends_with_its_metadata_in_a_long_process(): void {
+		$id   = $this->sideload( 'import.jpg', self::marked( self::GENERATED ) );
+		$path = (string) get_attached_file( $id );
+
+		self::overwrite( $path, self::marked( self::EDITED ) );
+		update_attached_file( $id, $path );
+
+		$this->assertSame( Status::Edited, $this->repository->detected_status( $id ) );
+	}
+
+	public function test_an_upload_on_one_site_says_nothing_of_the_same_id_on_another(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+
+		$uploads = new UploadReads();
+		$uploads->uploading( 7 );
+		switch_to_blog( self::factory()->blog->create() );
+		$elsewhere = $uploads->is_uploading( 7 );
+		restore_current_blog();
+
+		$this->assertFalse( $elsewhere );
+		$this->assertTrue( $uploads->is_uploading( 7 ) );
+	}
+
+	public function test_a_conversion_while_the_metadata_is_saved_is_still_part_of_the_upload(): void {
+		$this->rewrite_on( 'wp_update_attachment_metadata', 'convert' );
+
+		$id = $this->sideload( 'saved.jpg', self::marked( self::GENERATED ) );
+
+		$this->assertStringEndsWith( '.webp', (string) get_attached_file( $id ) );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
+		$this->assertSame( Status::Generated, Analyzer::create()->analyse( $id )->result->status, 'A rescan keeps it.' );
+	}
+
+	/**
+	 * Runs the cron event and a scan on a rewritten image, and checks that
+	 * neither judged its signature.
+	 *
+	 * @param int           $id       Attachment ID.
+	 * @param Status        $status   Expected Detected status.
+	 * @param Analyzer      $analyzer Analyzer with $pass.
+	 * @param SignaturePass $pass     Signature verifier pass.
+	 * @param bool          $embedded Whether the result still has a manifest.
+	 */
+	private function assert_never_invalid( int $id, Status $status, Analyzer $analyzer, SignaturePass $pass, bool $embedded ): void {
+		do_action( SignaturePass::HOOK, $id ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- The plugin's own cron event.
+		$analyzer->analyse( $id, verify: true );
+
+		$result = $this->repository->find( $id )?->result;
+		$this->assertSame( $status, $result?->status );
+		$this->assertNotSame( SignatureState::Invalid, $result->signature_state );
+		$this->assertFalse( $analyzer->signature_pending( $id ), 'A scan does not pick it up for ever.' );
+		if ( $embedded && C2paPresence::Embedded === $result->c2pa_presence ) {
+			$this->assertSame( SignaturePass::SKIPPED, $pass->state( $id )['state'] ?? null );
+			$this->assertStringContainsString( 'the signature of its Content Credentials could not be checked', $this->summary( $id ) );
+		}
+	}
+
+	/**
+	 * A pass whose verifier finds that the pixels do not match the manifest.
+	 */
+	private function mismatching_pass(): SignaturePass {
 		$verifier = new class() implements SignatureVerifier {
 			/**
-			 * What a verifier would say of a rewritten file that kept its manifest.
+			 * What a verifier says of a rewritten file that kept its manifest.
 			 *
 			 * @param string $file_path File to check.
 			 */
@@ -302,21 +558,42 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 				return new SignatureCheck( SignatureState::Invalid, false, array( 'assertion.dataHash.mismatch' ), 'c2patool 0.29.1' );
 			}
 		};
-		$pass     = new SignaturePass( $this->repository, static fn(): SignatureVerifier => $verifier, static fn(): int => time() );
-		$this->new_request( $pass );
-		$this->rewrite_on( 'wp_generate_attachment_metadata', 'strip' );
 
-		$id       = $this->sideload( 'signed.jpg', F::jpeg( ...array_merge( C::jpeg_segments( C::store_with( F::DST_URI . self::GENERATED ) ), array( self::frame() ) ) ) );
-		$analyzer = $this->analyzer( $pass );
-		do_action( SignaturePass::HOOK, $id ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound, WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- The plugin's own cron event.
-		$analyzer->analyse( $id, verify: true );
+		return new SignaturePass( $this->repository, static fn(): SignatureVerifier => $verifier, static fn(): int => time() );
+	}
 
-		$result = $this->repository->find( $id )?->result;
-		$this->assertSame( SignatureState::NotVerified, $result?->signature_state );
-		$this->assertSame( Status::Generated, $result->status );
-		$this->assertSame( SignaturePass::SKIPPED, $pass->state( $id )['state'] ?? null );
-		$this->assertFalse( $analyzer->signature_pending( $id ), 'A scan does not pick it up for ever.' );
-		$this->assertStringContainsString( 'its signature could not be checked', $this->summary( $id ) );
+	/**
+	 * A JPEG with an embedded C2PA store.
+	 *
+	 * @param string $dst_code Digital Source Type code in the manifest.
+	 * @param string $pixels   Stands for the image data.
+	 */
+	private static function signed( string $dst_code, string $pixels = 'original' ): string {
+		return F::jpeg( ...array_merge( C::jpeg_segments( C::store_with( F::DST_URI . $dst_code ) ), array( self::frame(), F::segment( 0xFE, $pixels ) ) ) );
+	}
+
+	/**
+	 * A marked JPEG above core's 2560 px threshold, so a `-scaled` copy is made.
+	 */
+	private static function large(): string {
+		$image = imagecreatetruecolor( 2600, 200 );
+		ob_start();
+		imagejpeg( $image );
+		$bytes = (string) ob_get_clean();
+
+		return "\xFF\xD8" . F::jpeg_exif( F::tiff( 'Camera' ) ) . F::jpeg_xmp( F::xmp( self::GENERATED ) ) . substr( $bytes, 2 );
+	}
+
+	/**
+	 * Creates an attachment on a file already in the uploads directory.
+	 *
+	 * @param string $path File.
+	 */
+	private function insert( string $path ): int {
+		$id = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg' ), $path );
+		$this->assertIsInt( $id );
+
+		return $id;
 	}
 
 	/**
@@ -361,22 +638,23 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 	/**
 	 * Adds a plugin that strips the file's metadata on $hook.
 	 *
-	 * @param string $hook     Upload or metadata hook.
-	 * @param string $how      `strip` in place, or `convert` to a new path and format.
-	 * @param int    $priority Hook priority.
+	 * @param string      $hook     Upload or metadata hook.
+	 * @param string      $how      `strip` in place, or `convert` to a new path and format.
+	 * @param int         $priority Hook priority.
+	 * @param string|null $bytes    What `strip` writes; a plain JPEG when null.
 	 */
-	private function rewrite_on( string $hook, string $how, int $priority = 10 ): void {
+	private function rewrite_on( string $hook, string $how, int $priority = 10, ?string $bytes = null ): void {
 		add_filter(
 			$hook,
-			function ( array $data, $id = null ) use ( $hook, $how ): array {
-				$metadata = 'wp_generate_attachment_metadata' === $hook;
+			function ( array $data, $id = null ) use ( $hook, $how, $bytes ): array {
+				$metadata = str_ends_with( $hook, '_attachment_metadata' );
 				$key      = str_ends_with( $hook, '_prefilter' ) ? 'tmp_name' : 'file';
 				$path     = $metadata ? (string) get_attached_file( (int) $id ) : ( $data[ $key ] ?? null );
-				if ( null === $path ) {
-					return $data; // The upload already failed.
+				if ( null === $path || str_ends_with( $path, '.webp' ) ) {
+					return $data; // The upload already failed, or the file is already converted.
 				}
 				if ( 'strip' === $how ) {
-					self::overwrite( $path, self::jpeg() );
+					self::overwrite( $path, $bytes ?? self::jpeg() );
 					return $data;
 				}
 
@@ -425,7 +703,11 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 			'url'  => (string) wp_get_attachment_url( $id ),
 			'type' => 'image/jpeg',
 		);
-		apply_filters( 'wp_handle_upload', $upload, 'sideload' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Same.
+		$upload = apply_filters( 'wp_handle_upload', $upload, 'sideload' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Same.
+		if ( $path !== $upload['file'] ) {
+			$path = $upload['file'];
+			update_attached_file( $id, $path );
+		}
 		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $path ) );
 	}
 
@@ -444,15 +726,16 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Puts a plain JPEG through `wp_handle_sideload()`, without an attachment.
+	 * Puts a JPEG through `wp_handle_sideload()`, without an attachment.
 	 *
-	 * @param string $name File name.
+	 * @param string      $name  File name.
+	 * @param string|null $bytes Content; a plain JPEG when null.
 	 * @return string Its path.
 	 */
-	private function sideload_file( string $name ): string {
+	private function sideload_file( string $name, ?string $bytes = null ): string {
 		$file   = array(
 			'name'     => $name,
-			'tmp_name' => F::file( self::jpeg() ),
+			'tmp_name' => F::file( $bytes ?? self::jpeg() ),
 		);
 		$upload = wp_handle_sideload( $file, array( 'test_form' => false ) );
 		$path   = $upload['file'] ?? '';

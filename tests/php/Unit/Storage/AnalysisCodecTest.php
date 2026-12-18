@@ -80,20 +80,23 @@ final class AnalysisCodecTest extends TestCase {
 		$print    = new FileFingerprint( 1, 2, str_repeat( 'ab', 32 ) );
 		$now      = new DateTimeImmutable();
 		$analysis = new Analysis( $result, 'a.jpg', $print, $now );
-		$review   = $analysis->to_review( 'a.webp', $print, $now, false );
+		$review   = $analysis->to_review( 'a.webp', $print, $now );
 
-		$kept = AnalysisCodec::from_meta( AnalysisCodec::to_meta( $analysis->kept( 'a.jpg', $print, $now, false ) ) );
-		$this->assertSame( array( true, null, Status::Generated ), array( $kept?->rewritten, $kept?->earlier_status, $kept?->result->status ) );
+		$kept = AnalysisCodec::from_meta( AnalysisCodec::to_meta( $analysis->kept( 'a.jpg', $print, $now ) ) );
+		$this->assertSame( array( true, true, null, Status::Generated ), array( $kept?->file_changed, $kept?->rewritten, $kept?->earlier_status, $kept?->result->status ) );
 
 		$moved = AnalysisCodec::from_meta( AnalysisCodec::to_meta( $review ) );
 		$this->assertSame( array( true, Status::Generated, Status::Review ), array( $moved?->rewritten, $moved?->earlier_status, $moved?->result->status ) );
-		$this->assertSame( Status::Generated, $review->to_review( 'b.webp', $print, $now, false )->earlier_status, 'The first result is the one kept.' );
+		$this->assertSame( Status::Generated, $review->to_review( 'b.webp', $print, $now )->earlier_status, 'The first result is the one kept.' );
 
-		// As 1.0.0 stored it: without the two keys.
+		$own = AnalysisCodec::from_meta( AnalysisCodec::to_meta( new Analysis( $result, 'a.jpg', $print, $now, file_changed: true ) ) );
+		$this->assertSame( array( true, false ), array( $own?->file_changed, $own?->rewritten ) );
+
+		// As 1.0.0 stored it: without the three keys.
 		$meta = AnalysisCodec::to_meta( $analysis );
-		unset( $meta[ AnalysisCodec::REWRITTEN ], $meta[ AnalysisCodec::EARLIER_STATUS ] );
+		unset( $meta[ AnalysisCodec::REWRITTEN ], $meta[ AnalysisCodec::EARLIER_STATUS ], $meta[ AnalysisCodec::FILE_CHANGED ] );
 		$old = AnalysisCodec::from_meta( $meta );
-		$this->assertSame( array( false, null, Status::Generated ), array( $old?->rewritten, $old?->earlier_status, $old?->result->status ) );
+		$this->assertSame( array( false, false, null, Status::Generated ), array( $old?->file_changed, $old?->rewritten, $old?->earlier_status, $old?->result->status ) );
 	}
 
 	public function test_stores_every_key_as_a_bounded_string_and_no_manual_choice(): void {

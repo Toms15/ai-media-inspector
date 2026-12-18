@@ -277,8 +277,8 @@ final class AnalysisPanel {
 			$lines[] = esc_html__( 'This result was read from the original upload, before its file was changed, for example by a plugin that converts, resizes or compresses images. The markers listed here may no longer be in the file.', 'ai-media-inspector' );
 		}
 
-		if ( $analysis->rewritten && C2paPresence::Embedded === $result->c2pa_presence && SignatureState::NotVerified === $result->signature_state ) {
-			$lines[] = esc_html__( 'The file was changed after its Content Credentials were read, so its signature could not be checked.', 'ai-media-inspector' );
+		if ( $analysis->file_changed && C2paPresence::Embedded === $result->c2pa_presence && SignatureState::NotVerified === $result->signature_state ) {
+			$lines[] = esc_html__( 'The file was changed after it was first read, so the signature of its Content Credentials could not be checked.', 'ai-media-inspector' );
 		}
 
 		if ( $analysis->is_provisional() ) {
