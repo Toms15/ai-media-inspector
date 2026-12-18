@@ -33,7 +33,7 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 * When an optimizer later rewrites a file without its metadata, the AI status found before stays; a real replacement is analysed as a new image.
 * An "AI analysis" section in the media modal and on the attachment screen: status, signals, C2PA and signature state, technical details, "Analyse again".
 * A manual choice (automatic, generated, edited, not AI) that always wins over the analysis and records who made it and when.
-* A status column and filter in the Media Library list view.
+* Status icons over grid thumbnails and beside the status in the list view for images whose effective status is generated or edited, plus a status column and filter.
 * Media > AI analysis: counts per status and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export.
 * `wp aimi scan` for WP-CLI, with `--scope`, `--ids`, `--dry-run` and `--url` on a network.
 * A frontend label for images generated or edited with AI, never for those that only need review: added to core Image blocks (off by default) or printed by the theme with `aimi_render_label()`.

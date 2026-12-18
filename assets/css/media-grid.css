@@ -1,0 +1,44 @@
+/* Shared icon badge for the Media Library grid and list views. */
+.aimi-status-icon {
+	box-sizing: border-box;
+	display: grid;
+	width: 24px;
+	height: 24px;
+	place-items: center;
+	border-radius: 6px;
+	background: rgb(0 0 0 / 30%);
+	-webkit-backdrop-filter: blur(24px);
+	backdrop-filter: blur(24px);
+	color: #fff;
+	pointer-events: none;
+	vertical-align: middle;
+}
+
+.aimi-status-icon--grid {
+	position: absolute;
+	top: 6px;
+	right: 6px;
+	z-index: 2;
+}
+
+.aimi-status-icon--list {
+	display: inline-grid;
+	width: 14px;
+	height: 14px;
+	margin-right: 5px;
+	border-radius: 0;
+	background: transparent;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	vertical-align: -2px;
+}
+
+.aimi-status-icon--list img {
+	filter: brightness(0);
+}
+
+.aimi-status-icon img {
+	display: block;
+	width: 14px;
+	height: 14px;
+}

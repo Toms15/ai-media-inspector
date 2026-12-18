@@ -121,7 +121,7 @@ The **manual choice** (`auto`, `generated`, `edited`, `not_ai`) is stored apart 
 ### In the admin
 
 - **Single media item**: an "AI analysis" section in the Media Library modal and on the attachment edit screen, with the status, signal type, confidence, tool, creation date, C2PA and signature state, analysed file, analysis date, any error, a "Technical details" disclosure, the manual choice and an "Analyse again" button. It updates without reloading the page. It needs `upload_files` and `edit_post` on the attachment.
-- **Media Library list view**: an "AI analysis" column and a status filter.
+- **Media Library**: a status icon overlays grid thumbnails and appears beside the status in the list view for images whose effective status is "Generated with AI" or "Edited with AI"; the list view also has an "AI analysis" column and a status filter.
 - **Media > AI analysis > Scan** (`manage_options`): counts per status linked to the filtered library, and a Library scan in batches over REST, with progress, Pause, Resume and Cancel. The scan survives closing the page, is guarded by an expiring lock, and a problematic file never stops it. Scope: images not analysed yet or changed since (default), only errors, or all. A final report and a CSV export, protected against formula injection.
 - **Media > AI analysis > Settings** (`manage_options`): see [Settings](#settings).
 

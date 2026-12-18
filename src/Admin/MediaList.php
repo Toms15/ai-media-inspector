@@ -16,6 +16,8 @@ use AiMediaInspector\Storage\AnalysisCodec;
 use AiMediaInspector\Storage\AnalysisRepository;
 use WP_Query;
 
+use const AiMediaInspector\PLUGIN_FILE;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -75,7 +77,15 @@ final class MediaList {
 		}
 
 		$attachment_id = (int) $attachment_id;
-		echo esc_html( Wording::effective( $this->repository->effective_status( $attachment_id ) ) );
+		$status        = $this->repository->effective_status( $attachment_id );
+		if ( in_array( $status, array( EffectiveStatus::Generated, EffectiveStatus::Edited ), true ) ) {
+			printf(
+				'<span class="aimi-status-icon aimi-status-icon--list" aria-hidden="true">'
+				. '<img src="%s" alt=""></span>',
+				esc_url( plugins_url( 'assets/images/aimi-star-four-fill.svg', PLUGIN_FILE ) )
+			);
+		}
+		echo esc_html( Wording::effective( $status ) );
 		if ( ManualChoice::Auto !== $this->repository->manual_choice( $attachment_id )->choice ) {
 			echo '<br><span class="aimi-manual">' . esc_html__( 'Manual choice', 'ai-media-inspector' ) . '</span>';
 		}
