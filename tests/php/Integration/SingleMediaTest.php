@@ -6,6 +6,7 @@ namespace AiMediaInspector\Tests\Integration;
 
 use AiMediaInspector\Admin\AnalysisPanel;
 use AiMediaInspector\Admin\MediaList;
+use AiMediaInspector\Frontend\Label;
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\Confidence;
@@ -19,6 +20,7 @@ use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Storage\AnalysisRepository;
+use AiMediaInspector\Storage\SettingsStore;
 use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
 use DateTimeImmutable;
 use WP_Post;
@@ -159,6 +161,122 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'manual choice by', $data['html'] );
 	}
 
+	public function test_iptc_copy_writes_source_type_and_ai_system_to_new_jpeg_and_sizes(): void {
+		$source_id = $this->upload( 'iptc-source.jpg', self::real_jpeg() );
+		$source    = (string) get_attached_file( $source_id );
+		$before    = hash_file( 'sha256', $source );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$response = $this->call(
+			'POST',
+			$source_id,
+			'iptc-copy',
+			array(
+				'origin'        => 'edited',
+				'ai_system'     => 'ChatGPT',
+				'public_notice' => true,
+			)
+		);
+		$this->assertSame( 201, $response->get_status(), (string) wp_json_encode( $response->get_data() ) );
+		$new_id = (int) $response->get_data()['id'];
+		$this->assertNotSame( $source_id, $new_id );
+		$this->assertSame( $before, hash_file( 'sha256', $source ), 'The source attachment remains unchanged.' );
+		$this->assertSame( ManualChoice::Edited, $this->repository->manual_choice( $new_id )->choice );
+		$this->assertSame( '1', get_post_meta( $new_id, AnalysisRepository::PUBLIC_NOTICE, true ) );
+		$label = new Label( $this->repository, new SettingsStore() );
+		$this->assertSame( 'Edited with AI', $label->text( $new_id ), 'The opt-in public label follows the copy origin.' );
+
+		$metadata = wp_get_attachment_metadata( $new_id );
+		$this->assertIsArray( $metadata );
+		$main_file = get_attached_file( $new_id, true );
+		$this->assertIsString( $main_file );
+		$paths = array( $main_file );
+		$base  = dirname( (string) $paths[0] );
+		foreach ( (array) ( $metadata['sizes'] ?? array() ) as $size ) {
+			if ( isset( $size['file'] ) ) {
+				$paths[] = $base . '/' . $size['file'];
+			}
+		}
+		$this->assertNotEmpty( $metadata['sizes'] ?? array(), 'WordPress generated at least one size for the test image.' );
+		foreach ( $paths as $path ) {
+			$this->assertFileExists( $path );
+			$permissions = fileperms( $path );
+			$this->assertNotSame( 0, ( false === $permissions ? 0 : $permissions ) & 0444, 'The rewritten image remains readable by the web server.' );
+			$bytes = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local integration-test image.
+			$this->assertStringContainsString( 'compositeWithTrainedAlgorithmicMedia', (string) $bytes );
+			$this->assertStringContainsString( 'AISystemUsed', (string) $bytes );
+			$this->written[] = $path;
+		}
+
+		$quiet = $this->call(
+			'POST',
+			$source_id,
+			'iptc-copy',
+			array(
+				'origin'        => 'edited',
+				'public_notice' => false,
+			)
+		);
+		$this->assertSame( 201, $quiet->get_status(), (string) wp_json_encode( $quiet->get_data() ) );
+		$quiet_id = (int) $quiet->get_data()['id'];
+		$this->assertSame( '0', get_post_meta( $quiet_id, AnalysisRepository::PUBLIC_NOTICE, true ) );
+		$this->assertNull( $label->text( $quiet_id ), 'The copy does not get a frontend label when public notice is off.' );
+		$this->track_attachment_files( $quiet_id );
+
+		$no_ai = $this->call( 'POST', $new_id, 'iptc-copy', array( 'origin' => 'no_ai_declared' ) );
+		$this->assertSame( 201, $no_ai->get_status(), (string) wp_json_encode( $no_ai->get_data() ) );
+		$no_ai_id = (int) $no_ai->get_data()['id'];
+		$this->assertSame( ManualChoice::NotAi, $this->repository->manual_choice( $no_ai_id )->choice );
+		$no_ai_bytes = file_get_contents( (string) get_attached_file( $no_ai_id, true ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local integration-test image.
+		$this->assertStringNotContainsString( 'DigitalSourceType', (string) $no_ai_bytes );
+		$this->assertStringNotContainsString( 'AISystemUsed', (string) $no_ai_bytes );
+		$this->track_attachment_files( $no_ai_id );
+
+		$unknown = $this->call( 'POST', $new_id, 'iptc-copy', array( 'origin' => 'unknown' ) );
+		$this->assertSame( 201, $unknown->get_status(), (string) wp_json_encode( $unknown->get_data() ) );
+		$unknown_id = (int) $unknown->get_data()['id'];
+		$this->assertSame( ManualChoice::Auto, $this->repository->manual_choice( $unknown_id )->choice );
+		$this->track_attachment_files( $unknown_id );
+	}
+
+	public function test_iptc_copy_supports_png_images(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$png_id = $this->upload( 'iptc-source.png', self::real_png() );
+		$copy   = $this->call( 'POST', $png_id, 'iptc-copy', array( 'origin' => 'generated' ) );
+		$this->assertSame( 201, $copy->get_status(), (string) wp_json_encode( $copy->get_data() ) );
+		$new_id = (int) $copy->get_data()['id'];
+		$path   = (string) get_attached_file( $new_id, true );
+		$bytes  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local integration-test image.
+		$this->assertStringContainsString( 'trainedAlgorithmicMedia', (string) $bytes );
+		$this->written[] = $path;
+	}
+
+	public function test_iptc_copy_uses_the_same_attachment_permissions_as_analysis_edits(): void {
+		$id         = $this->attachment( self::factory()->user->create( array( 'role' => 'author' ) ) );
+		$subscriber = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$other      = self::factory()->user->create( array( 'role' => 'author' ) );
+
+		wp_set_current_user( 0 );
+		$this->assertSame( 401, $this->call( 'POST', $id, 'iptc-copy', array( 'origin' => 'generated' ) )->get_status() );
+		wp_set_current_user( $subscriber );
+		$this->assertSame( 403, $this->call( 'POST', $id, 'iptc-copy', array( 'origin' => 'generated' ) )->get_status() );
+		wp_set_current_user( $other );
+		$this->assertFalse( current_user_can( 'edit_post', $id ), 'The second author cannot edit the source attachment either.' );
+	}
+
+	public function test_iptc_copy_refuses_unsupported_formats_and_invalid_origins(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$webp = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'unsupported.webp',
+				'post_mime_type' => 'image/webp',
+			)
+		);
+
+		$this->assertSame( 415, $this->call( 'POST', $webp, 'iptc-copy', array( 'origin' => 'generated' ) )->get_status() );
+		$this->assertSame( 400, $this->call( 'POST', $webp, 'iptc-copy', array( 'origin' => 'made-up' ) )->get_status() );
+	}
+
 	public function test_rescan_analyses_the_file_again_and_keeps_the_manual_choice(): void {
 		$id = $this->upload( 'rescan.jpg', self::jpeg( null ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -246,6 +364,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( '<dt>Signal type</dt><dd>Digital Source Type</dd>', $html );
 		$this->assertStringContainsString( '<dt>Confidence</dt><dd>High</dd>', $html );
+		$this->assertStringContainsString( '<dt>IPTC Digital Source Type</dt><dd><code>http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</code></dd>', $html );
 		$this->assertStringContainsString( '<dt>Tool</dt><dd>&lt;script&gt;alert(1)&lt;/script&gt;</dd>', $html );
 		$this->assertStringContainsString( '<dt>Creation date</dt>', $html );
 		$this->assertStringContainsString( '<dt>C2PA</dt><dd>None found</dd>', $html );
@@ -295,10 +414,21 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$html = $this->section( $image );
 		$this->assertStringContainsString( 'data-aimi-analysis', $html );
+		$this->assertStringContainsString( 'data-aimi-iptc-url', $html );
+		$this->assertStringContainsString( 'data-aimi-origin', $html );
+		$this->assertStringContainsString( 'data-aimi-ai-system', $html );
 		$this->assertStringContainsString( 'aria-live="polite"', $html );
 		$this->assertMatchesRegularExpression( '/data-aimi-rescan-url="[^"]*_locale=user"/', $html, 'Answers come in the user’s language, like the screen.' );
 		$this->assertStringNotContainsString( ' name=', $html, 'No input the modal or the edit form would submit.' );
 		$this->assertStringContainsString( '<button type="button" class="button" data-aimi-save aria-disabled="true">', $html, 'The select shows the stored choice: nothing to save yet.' );
+		$this->assertStringContainsString( '<h3 id="aimi-iptc-title-', $html, 'IPTC controls have their own section.' );
+		$this->assertStringContainsString( 'aimi-analysis__iptc-fields', $html, 'IPTC fields have a clear vertical layout.' );
+
+		$generated = $this->attachment();
+		$this->store( $generated, self::result( Status::Generated ) );
+		$generated_html = $this->section( $generated );
+		$this->assertStringNotContainsString( 'data-aimi-origin', $generated_html, 'Do not offer a redundant IPTC copy for an automatically generated image.' );
+		$this->assertStringNotContainsString( 'Write IPTC metadata on a copy', $generated_html );
 		$this->assertSame( '', $this->section( $pdf ) );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
@@ -491,6 +621,26 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		return null === $dst_code ? F::jpeg( $frame ) : F::jpeg( F::jpeg_exif( F::tiff( 'Camera' ) ), F::jpeg_xmp( F::xmp( $dst_code ) ), $frame );
 	}
 
+	/** A valid image large enough for WordPress to generate a sub-size. */
+	private static function real_jpeg(): string {
+		$image = imagecreatetruecolor( 320, 240 );
+		ob_start();
+		imagejpeg( $image, null, 85 );
+		$bytes = (string) ob_get_clean();
+		imagedestroy( $image );
+		return $bytes;
+	}
+
+	/** A valid PNG used to verify unsupported-format handling. */
+	private static function real_png(): string {
+		$image = imagecreatetruecolor( 32, 24 );
+		ob_start();
+		imagepng( $image );
+		$bytes = (string) ob_get_clean();
+		imagedestroy( $image );
+		return $bytes;
+	}
+
 	/**
 	 * Uploads $bytes as a new attachment.
 	 *
@@ -507,5 +657,30 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->written[] = (string) get_attached_file( $id );
 
 		return $id;
+	}
+
+	/**
+	 * Tracks the original, WordPress source image and generated sizes for cleanup.
+	 *
+	 * @param int $attachment_id The attachment whose files will be removed.
+	 */
+	private function track_attachment_files( int $attachment_id ): void {
+		$main = get_attached_file( $attachment_id, true );
+		if ( ! is_string( $main ) ) {
+			return;
+		}
+		$this->written[] = $main;
+		$metadata        = wp_get_attachment_metadata( $attachment_id );
+		if ( ! is_array( $metadata ) ) {
+			return;
+		}
+		if ( isset( $metadata['original_image'] ) && is_string( $metadata['original_image'] ) ) {
+			$this->written[] = dirname( $main ) . '/' . $metadata['original_image'];
+		}
+		foreach ( (array) ( $metadata['sizes'] ?? array() ) as $size ) {
+			if ( is_array( $size ) && isset( $size['file'] ) && is_string( $size['file'] ) ) {
+				$this->written[] = dirname( $main ) . '/' . $size['file'];
+			}
+		}
 	}
 }

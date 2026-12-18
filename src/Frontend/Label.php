@@ -62,6 +62,9 @@ final class Label {
 	 * @param int $attachment_id Attachment ID.
 	 */
 	public function text( int $attachment_id ): ?string {
+		if ( '0' === get_post_meta( $attachment_id, AnalysisRepository::PUBLIC_NOTICE, true ) ) {
+			return null;
+		}
 		return $this->text_for( $this->status( $attachment_id ) );
 	}
 

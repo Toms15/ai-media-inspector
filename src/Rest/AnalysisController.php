@@ -13,6 +13,8 @@ use AiMediaInspector\Admin\AnalysisPanel;
 use AiMediaInspector\Admin\Wording;
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\IptcOrigin;
+use AiMediaInspector\Metadata\IptcXmpWriter;
 use AiMediaInspector\Storage\AnalysisRepository;
 use WP_Error;
 use WP_REST_Request;
@@ -67,6 +69,32 @@ final class AnalysisController {
 				'callback'            => array( $this, 'get_analysis' ),
 				'permission_callback' => array( $this, 'can_edit' ),
 				'args'                => $id,
+			)
+		);
+
+		register_rest_route(
+			self::NAMESPACE,
+			$base . '/iptc-copy',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'create_iptc_copy' ),
+				'permission_callback' => array( $this, 'can_edit' ),
+				'args'                => $id + array(
+					'origin'        => array(
+						'type'     => 'string',
+						'enum'     => array_column( IptcOrigin::cases(), 'value' ),
+						'required' => true,
+					),
+					'ai_system'     => array(
+						'type'              => 'string',
+						'required'          => false,
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'public_notice' => array(
+						'type'     => 'boolean',
+						'required' => false,
+					),
+				),
 			)
 		);
 
@@ -173,6 +201,133 @@ final class AnalysisController {
 		$message = sprintf( __( 'Manual choice saved. Status: %s.', 'ai-media-inspector' ), Wording::effective( $this->repository->effective_status( $attachment_id ) ) );
 
 		return new WP_REST_Response( $this->panel->data( $attachment_id, $message ) );
+	}
+
+	/**
+	 * Creates a new JPEG attachment copy, writes IPTC XMP on its original and
+	 * generated image sizes, and optionally sets the plugin's public label choice.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
+	 */
+	public function create_iptc_copy( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$source_id = self::id( $request );
+		$origin    = IptcOrigin::from( (string) $request->get_param( 'origin' ) );
+		$ai_system = wp_html_excerpt( sanitize_text_field( (string) $request->get_param( 'ai_system' ) ), 255, '' );
+		if ( null === $origin->digital_source_type() ) {
+			$ai_system = '';
+		}
+		$mime_type = get_post_mime_type( $source_id );
+		if ( ! in_array( $mime_type, array( 'image/jpeg', 'image/png' ), true ) ) {
+			return new WP_Error( 'aimi_iptc_unsupported', __( 'IPTC writing currently supports JPEG and PNG images. This image was not changed.', 'ai-media-inspector' ), array( 'status' => 415 ) );
+		}
+
+		$source = get_attached_file( $source_id, true );
+		$post   = get_post( $source_id );
+		if ( ! is_string( $source ) || ! is_file( $source ) || ! $post instanceof \WP_Post ) {
+			return new WP_Error( 'aimi_iptc_source_missing', __( 'The source image file is missing.', 'ai-media-inspector' ), array( 'status' => 400 ) );
+		}
+		$uploads = wp_upload_dir();
+		if ( ! empty( $uploads['error'] ) || ! wp_mkdir_p( $uploads['path'] ) ) {
+			return new WP_Error( 'aimi_iptc_upload_dir', __( 'The Media Library upload folder is not writable.', 'ai-media-inspector' ), array( 'status' => 500 ) );
+		}
+		$filename = wp_unique_filename( $uploads['path'], wp_basename( $source ) );
+		$target   = trailingslashit( $uploads['path'] ) . $filename;
+		if ( ! copy( $source, $target ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_copy -- Creates the requested copy in the Media Library.
+			return new WP_Error( 'aimi_iptc_copy_failed', __( 'The source image could not be copied.', 'ai-media-inspector' ), array( 'status' => 500 ) );
+		}
+
+		/* translators: %s: the source image title. */
+		$title  = sprintf( __( '%s (IPTC copy)', 'ai-media-inspector' ), $post->post_title );
+		$new_id = wp_insert_attachment(
+			array(
+				'post_mime_type' => $mime_type,
+				'post_title'     => $title,
+				'post_content'   => $post->post_content,
+				'post_excerpt'   => $post->post_excerpt,
+				'post_status'    => 'inherit',
+				'post_author'    => get_current_user_id(),
+			),
+			$target,
+			(int) $post->post_parent,
+			true
+		);
+		if ( is_wp_error( $new_id ) ) {
+			wp_delete_file( $target );
+			return $new_id;
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		// XMP shares JPEG's APP1 marker; PHP's EXIF reader warns on a non-EXIF
+		// APP1 segment when copying an image that already contains XMP.
+		$previous_handler = null;
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_set_error_handler -- Suppress only the known XMP/EXIF warning during core thumbnail generation; delegate all other warnings.
+		$previous_handler = set_error_handler(
+			static function ( int $severity, string $message, string $file, int $line ) use ( &$previous_handler ): bool {
+				if ( str_contains( $message, 'Incorrect APP1 Exif Identifier Code' ) ) {
+					return true;
+				}
+				return is_callable( $previous_handler ) ? (bool) $previous_handler( $severity, $message, $file, $line ) : false;
+			}
+		);
+		try {
+			$metadata = wp_generate_attachment_metadata( $new_id, $target );
+		} finally {
+			restore_error_handler();
+		}
+		if ( ! is_array( $metadata ) ) {
+			wp_delete_attachment( $new_id, true );
+			return new WP_Error( 'aimi_iptc_metadata_failed', __( 'WordPress could not generate image sizes for the copy.', 'ai-media-inspector' ), array( 'status' => 500 ) );
+		}
+		wp_update_attachment_metadata( $new_id, $metadata );
+
+		$paths = array( get_attached_file( $new_id, true ) );
+		$base  = dirname( (string) $paths[0] );
+		if ( isset( $metadata['original_image'] ) && is_string( $metadata['original_image'] ) ) {
+			$paths[] = trailingslashit( $base ) . wp_basename( $metadata['original_image'] );
+		}
+		foreach ( (array) ( $metadata['sizes'] ?? array() ) as $size ) {
+			if ( is_array( $size ) && isset( $size['file'] ) && is_string( $size['file'] ) ) {
+				$paths[] = trailingslashit( $base ) . wp_basename( $size['file'] );
+			}
+		}
+		try {
+			$writer = new IptcXmpWriter();
+			foreach ( array_unique( array_filter( $paths, 'is_string' ) ) as $path ) {
+				if ( is_file( $path ) ) {
+					$writer->write( $path, $origin->digital_source_type(), '' !== $ai_system ? $ai_system : null );
+				}
+			}
+		} catch ( \RuntimeException ) {
+			wp_delete_attachment( $new_id, true );
+			return new WP_Error( 'aimi_iptc_write_failed', __( 'The copy or one of its generated sizes could not be safely updated. No new attachment was kept.', 'ai-media-inspector' ), array( 'status' => 415 ) );
+		}
+		$this->analyzer->analyse( $new_id );
+
+		$choice = match ( $origin ) {
+			IptcOrigin::Generated => ManualChoice::Generated,
+			IptcOrigin::Edited    => ManualChoice::Edited,
+			IptcOrigin::NoAi      => ManualChoice::NotAi,
+			IptcOrigin::Unknown   => ManualChoice::Auto,
+		};
+		if ( IptcOrigin::Unknown !== $origin ) {
+			$this->repository->save_manual_choice( $new_id, $choice, get_current_user_id() );
+		}
+		update_post_meta( $new_id, AnalysisRepository::PUBLIC_NOTICE, true === $request->get_param( 'public_notice' ) ? '1' : '0' );
+
+		$message = null === $origin->digital_source_type()
+			? __( 'A new Media Library copy was created. No Digital Source Type value was written for this origin.', 'ai-media-inspector' )
+			: __( 'A new Media Library copy was created with IPTC metadata.', 'ai-media-inspector' );
+
+		return new WP_REST_Response(
+			array(
+				'id'         => $new_id,
+				'url'        => get_edit_post_link( $new_id, 'raw' ),
+				'open_label' => __( 'Open the new copy', 'ai-media-inspector' ),
+				'message'    => $message,
+			),
+			201
+		);
 	}
 
 	/**

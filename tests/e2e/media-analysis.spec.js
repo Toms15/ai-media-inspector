@@ -12,6 +12,7 @@ const JPEG = Buffer.from( [
 
 let id;
 let nonce;
+let copyId;
 
 test.beforeEach( async ( { request } ) => {
 	nonce = await ( await request.get( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text();
@@ -28,6 +29,10 @@ test.beforeEach( async ( { request } ) => {
 } );
 
 test.afterEach( async ( { request } ) => {
+	if ( copyId ) {
+		await request.delete( `/?rest_route=/wp/v2/media/${ copyId }&force=true`, { headers: { 'X-WP-Nonce': nonce } } );
+		copyId = null;
+	}
 	await request.delete( `/?rest_route=/wp/v2/media/${ id }&force=true`, { headers: { 'X-WP-Nonce': nonce } } );
 } );
 
@@ -116,4 +121,30 @@ test( 'media grid: status badge follows the effective status', async ( { page, r
 
 	await expect( badge ).toHaveCount( 0 );
 	await expect( thumbnail ).not.toHaveAttribute( 'aria-describedby' );
+} );
+
+test( 'media modal: create a marked copy and open it in the Media Library', async ( { page, request } ) => {
+	await page.goto( '/wp-admin/upload.php?mode=grid' );
+	await page.locator( `.attachment[data-id="${ id }"]` ).focus();
+	await page.keyboard.press( 'Enter' );
+
+	const section = page.locator( '.media-modal [data-aimi-analysis]' );
+	await section.getByLabel( 'Origin for the new copy' ).selectOption( 'edited' );
+	await section.getByLabel( 'AI system used (optional)' ).fill( 'ChatGPT' );
+	await section.getByLabel( 'Show the plugin’s AI label for this copy where enabled' ).check();
+	await section.getByRole( 'button', { name: 'Create IPTC copy in Media Library' } ).click();
+
+	const status = section.getByRole( 'status' );
+	await expect( status ).toContainText( 'A new Media Library copy was created with IPTC metadata.' );
+	const open = status.getByRole( 'link', { name: 'Open the new copy' } );
+	const href = await open.getAttribute( 'href' );
+	copyId = Number( href.match( /post=(\d+)/ )[ 1 ] );
+
+	const response = await request.get( `/?rest_route=/wp/v2/media/${ copyId }`, { headers: { 'X-WP-Nonce': nonce } } );
+	expect( response.ok() ).toBeTruthy();
+	const media = await response.json();
+	const image = await request.get( media.source_url );
+	const bytes = await image.body();
+	expect( bytes.includes( Buffer.from( 'compositeWithTrainedAlgorithmicMedia' ) ) ).toBeTruthy();
+	expect( bytes.includes( Buffer.from( 'AISystemUsed' ) ) ).toBeTruthy();
 } );

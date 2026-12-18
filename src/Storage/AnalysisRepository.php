@@ -31,6 +31,7 @@ final class AnalysisRepository {
 	public const MANUAL_CHOICE    = '_aimi_manual_choice';
 	public const MANUAL_CHOICE_BY = '_aimi_manual_choice_by';
 	public const MANUAL_CHOICE_AT = '_aimi_manual_choice_at';
+	public const PUBLIC_NOTICE    = '_aimi_public_notice';
 
 	/**
 	 * Set on a HEIC-derived queue upload whose provisional Analysis waits
@@ -57,6 +58,7 @@ final class AnalysisRepository {
 		self::MANUAL_CHOICE,
 		self::MANUAL_CHOICE_BY,
 		self::MANUAL_CHOICE_AT,
+		self::PUBLIC_NOTICE,
 		self::AWAITS_SOURCE_IMAGE,
 		self::SIGNATURE_PASS,
 	);

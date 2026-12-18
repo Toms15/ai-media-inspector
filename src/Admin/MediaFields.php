@@ -18,9 +18,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * One `attachment_fields_to_edit` field reaches both places: the Media
- * Library modal's compat fields and the attachment edit screen. The field
- * has no form input of its own, so neither the modal's compat save nor the
- * edit form ever submits it; the script talks to the REST API instead.
+ * Library modal's compat fields and the attachment edit screen. Its controls
+ * have no `name`, so neither the modal's compat save nor the edit form
+ * submits them; the script sends actions to the REST API.
  */
 final class MediaFields {
 

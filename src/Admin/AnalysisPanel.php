@@ -11,11 +11,14 @@ namespace AiMediaInspector\Admin;
 
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
+use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\IptcOrigin;
 use AiMediaInspector\Domain\ManualChoiceRecord;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Domain\StatusDerivation;
+use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Rest\AnalysisController;
 use AiMediaInspector\Storage\AnalysisRepository;
 use DateTimeImmutable;
@@ -24,10 +27,10 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Renders the section shown in the Media Library modal and on the attachment
- * edit screen, and the data the REST API returns for it. One renderer: the
- * REST API sends back the same read-only HTML, so the script never builds
- * markup from metadata (untrusted input) itself. Every value is escaped
- * here; the URI of a Remote manifest reference is plain text, never a link.
+ * edit screen, and the data the REST API returns for it. The summary is
+ * server-rendered, so the script never builds markup from metadata (untrusted
+ * input) itself. Every value is escaped here; the URI of a Remote manifest
+ * reference is plain text, never a link.
  */
 final class AnalysisPanel {
 
@@ -50,8 +53,8 @@ final class AnalysisPanel {
 	}
 
 	/**
-	 * The whole section: read-only summary, manual choice, "Analyse again"
-	 * and a live region for the results of both actions. "Save choice" starts
+	 * The whole section: summary, manual choice, "Analyse again", IPTC copy
+	 * controls and a live region for the results of the actions. "Save choice" starts
 	 * unavailable (`aria-disabled`): the select shows the stored choice.
 	 *
 	 * @param int $attachment_id Attachment ID.
@@ -70,9 +73,13 @@ final class AnalysisPanel {
 				esc_html( Wording::choice( $case ) )
 			);
 		}
+		$analysis      = $this->repository->find( $attachment_id );
+		$iptc_controls = null === $analysis || Status::Generated !== $analysis->result->status
+			? $this->iptc_controls( $attachment_id )
+			: '';
 
 		return sprintf(
-			'<div class="aimi-analysis" data-aimi-analysis data-aimi-rescan-url="%1$s" data-aimi-choice-url="%2$s" data-aimi-nonce="%3$s" data-aimi-busy="%4$s" data-aimi-failed="%5$s">'
+			'<div class="aimi-analysis" data-aimi-analysis data-aimi-rescan-url="%1$s" data-aimi-choice-url="%2$s" data-aimi-iptc-url="%14$s" data-aimi-nonce="%3$s" data-aimi-busy="%4$s" data-aimi-failed="%5$s">'
 				. '<div class="aimi-analysis__summary" data-aimi-summary>%6$s</div>'
 				. '<div class="aimi-analysis__actions">'
 				. '<label for="%7$s">%8$s</label> '
@@ -80,6 +87,7 @@ final class AnalysisPanel {
 				. '<button type="button" class="button" data-aimi-save aria-disabled="true">%10$s</button> '
 				. '<button type="button" class="button" data-aimi-rescan>%11$s</button>'
 				. '</div>'
+				. '%15$s'
 				. '<p class="aimi-analysis__message" role="status" aria-live="polite" data-aimi-message></p>'
 				. '</div>',
 			esc_url( self::rest_url( $base . '/rescan' ) ),
@@ -94,8 +102,61 @@ final class AnalysisPanel {
 			esc_html__( 'Save choice', 'ai-media-inspector' ),
 			esc_html__( 'Analyse again', 'ai-media-inspector' ),
 			esc_attr( $choice->value ),
-			esc_attr__( 'Not saved yet: press Save choice.', 'ai-media-inspector' )
+			esc_attr__( 'Not saved yet: press Save choice.', 'ai-media-inspector' ),
+			esc_url( self::rest_url( $base . '/iptc-copy' ) ),
+			$iptc_controls
 		);
+	}
+
+	/**
+	 * The IPTC copy workflow is separate from analysis controls and is only
+	 * available when automatic analysis has not already found generated media.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	private function iptc_controls( int $attachment_id ): string {
+		$origins = '<option value="" selected disabled>' . esc_html__( 'Select an origin', 'ai-media-inspector' ) . '</option>';
+		foreach ( IptcOrigin::cases() as $origin ) {
+			$origins .= sprintf( '<option value="%s">%s</option>', esc_attr( $origin->value ), esc_html( self::origin( $origin ) ) );
+		}
+
+		return sprintf(
+			'<section class="aimi-analysis__iptc" aria-labelledby="aimi-iptc-title-%1$d">'
+			. '<h3 id="aimi-iptc-title-%1$d">%2$s</h3>'
+			. '<p>%3$s</p>'
+			. '<div class="aimi-analysis__iptc-fields">'
+			. '<div><label for="aimi-origin-%1$d">%4$s</label><select id="aimi-origin-%1$d" data-aimi-origin>%5$s</select></div>'
+			. '<div><label for="aimi-ai-system-%1$d">%6$s</label><input id="aimi-ai-system-%1$d" type="text" maxlength="255" data-aimi-ai-system disabled></div>'
+			. '</div>'
+			. '<label class="aimi-analysis__iptc-notice"><input type="checkbox" data-aimi-public-notice disabled> %7$s</label>'
+			. '<button type="button" class="button button-primary" data-aimi-iptc-copy>%8$s</button>'
+			. '<p class="description">%9$s</p><p class="description">%10$s</p>'
+			. '</section>',
+			$attachment_id,
+			esc_html__( 'Write IPTC metadata on a copy', 'ai-media-inspector' ),
+			esc_html__( 'Create a separate Media Library file with the origin recorded in its metadata.', 'ai-media-inspector' ),
+			esc_html__( 'Origin for the new copy', 'ai-media-inspector' ),
+			$origins,
+			esc_html__( 'AI system used (optional)', 'ai-media-inspector' ),
+			esc_html__( 'Show the plugin’s AI label for this copy where enabled', 'ai-media-inspector' ),
+			esc_html__( 'Create IPTC copy in Media Library', 'ai-media-inspector' ),
+			esc_html__( 'No AI declared and Unknown have no matching Digital Source Type value, so that IPTC field is left empty.', 'ai-media-inspector' ),
+			esc_html__( 'Writing metadata changes the copy and may invalidate an embedded C2PA signature.', 'ai-media-inspector' )
+		);
+	}
+
+	/**
+	 * Localized origin names.
+	 *
+	 * @param IptcOrigin $origin Origin.
+	 */
+	private static function origin( IptcOrigin $origin ): string {
+		return match ( $origin ) {
+			IptcOrigin::Generated => __( 'Generated with AI', 'ai-media-inspector' ),
+			IptcOrigin::Edited    => __( 'Edited with AI', 'ai-media-inspector' ),
+			IptcOrigin::NoAi      => __( 'No AI declared', 'ai-media-inspector' ),
+			IptcOrigin::Unknown   => __( 'Unknown', 'ai-media-inspector' ),
+		};
 	}
 
 	/**
@@ -181,6 +242,15 @@ final class AnalysisPanel {
 		}
 		if ( null !== $result->creation_date ) {
 			$rows[ __( 'Creation date', 'ai-media-inspector' ) ] = esc_html( self::date( $result->creation_date ) );
+		}
+		$iptc_types = array();
+		foreach ( $result->signals as $signal ) {
+			if ( SignalKind::DigitalSourceType === $signal->kind && Container::Xmp === $signal->container && in_array( $signal->value, $iptc_types, true ) === false ) {
+				$iptc_types[] = $signal->value;
+			}
+		}
+		if ( array() !== $iptc_types ) {
+			$rows[ __( 'IPTC Digital Source Type', 'ai-media-inspector' ) ] = '<code>' . esc_html( implode( ', ', $iptc_types ) ) . '</code>';
 		}
 		$rows[ __( 'C2PA', 'ai-media-inspector' ) ]        = esc_html( Wording::c2pa( $result ) );
 		$rows[ __( 'Signature', 'ai-media-inspector' ) ]   = esc_html( Wording::signature( $result->signature_state ) );

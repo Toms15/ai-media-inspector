@@ -732,3 +732,93 @@ msgstr ""
 #: src/Rest/ScanController.php:237
 msgid "The scan is not in a state that allows this. Reload the page."
 msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "Select an origin"
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "Origin for the new copy"
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "AI system used (optional)"
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "Show the plugin’s AI label for this copy where enabled"
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "Create IPTC copy in Media Library"
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "No AI declared and Unknown have no matching Digital Source Type value, so that IPTC field is left empty."
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "Writing metadata changes the copy and may invalidate an embedded C2PA signature."
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "No AI declared"
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "Unknown"
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "IPTC writing currently supports JPEG and PNG images. This image was not changed."
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "The source image file is missing."
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "The Media Library upload folder is not writable."
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "The source image could not be copied."
+msgstr ""
+
+#. translators: %s: the source image title.
+#: src/Rest/AnalysisController.php
+#, php-format
+msgid "%s (IPTC copy)"
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "WordPress could not generate image sizes for the copy."
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "The copy or one of its generated sizes could not be safely updated. No new attachment was kept."
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "A new Media Library copy was created. No Digital Source Type value was written for this origin."
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "A new Media Library copy was created with IPTC metadata."
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "Open the new copy"
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "Write IPTC metadata on a copy"
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "Create a separate Media Library file with the origin recorded in its metadata."
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "IPTC Digital Source Type"
+msgstr ""
