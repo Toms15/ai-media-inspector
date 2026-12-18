@@ -98,7 +98,7 @@ These plugins often rewrite the file without its metadata. The plugin therefore 
 - **Changed during the upload:** the result read at the start stands.
 - **Changed later, with no marker left:** "Generated", "Edited" and "Needs review" stay, and so does the frontend label. The technical details say that the file was changed after it was read. If the image now points to another file (a conversion, or a crop that drops the metadata), the next analysis gives "Needs review" and the technical details show the earlier result.
 - **A marker in the changed file** gives that file its own result.
-- **A real replacement** (Enable Media Replace, `wp media replace`) is analysed as a new image.
+- **A real replacement** (Enable Media Replace, `wp media replace`) is analysed as a new image, even when the image it replaces was never analysed.
 
 A manual choice always wins.
 
