@@ -13,8 +13,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What a site's administrator chose: whether core Image blocks get the
- * Label, the Label texts, whether the minimal stylesheet loads, and whether
- * the plugin's data is deleted on uninstall. Stored per site, also on a
+ * Label, the Label texts, whether the minimal stylesheet loads, whether IPTC
+ * writing updates the original, and whether plugin data is deleted on uninstall. Stored per site, also on a
  * network (decision 6 in #1). An empty text means "the translated default".
  */
 final class Settings {
@@ -32,6 +32,7 @@ final class Settings {
 	 * @param string $edited_text    Label text for `edited`; '' for the default.
 	 * @param bool   $minimal_css    Load the minimal Label stylesheet.
 	 * @param bool   $delete_data    Delete the plugin's data on uninstall.
+	 * @param bool   $iptc_update_original Update the selected attachment instead of creating a copy.
 	 */
 	public function __construct(
 		public readonly bool $auto_label = false,
@@ -39,6 +40,7 @@ final class Settings {
 		string $edited_text = '',
 		public readonly bool $minimal_css = true,
 		public readonly bool $delete_data = false,
+		public readonly bool $iptc_update_original = false,
 	) {
 		$this->generated_text = self::text( $generated_text );
 		$this->edited_text    = self::text( $edited_text );
@@ -73,6 +75,7 @@ final class Settings {
 			is_string( $stored['edited_text'] ?? null ) ? $stored['edited_text'] : '',
 			self::flag( $stored['minimal_css'] ?? $defaults->minimal_css ),
 			self::flag( $stored['delete_data'] ?? $defaults->delete_data ),
+			self::flag( $stored['iptc_update_original'] ?? $defaults->iptc_update_original ),
 		);
 	}
 
@@ -91,21 +94,23 @@ final class Settings {
 			is_string( $input['edited_text'] ?? null ) ? $input['edited_text'] : '',
 			self::flag( $input['minimal_css'] ?? false ),
 			self::flag( $input['delete_data'] ?? false ),
+			self::flag( $input['iptc_update_original'] ?? false ),
 		);
 	}
 
 	/**
 	 * The settings as they are stored.
 	 *
-	 * @return array{auto_label: bool, generated_text: string, edited_text: string, minimal_css: bool, delete_data: bool}
+	 * @return array{auto_label: bool, generated_text: string, edited_text: string, minimal_css: bool, delete_data: bool, iptc_update_original: bool}
 	 */
 	public function to_option(): array {
 		return array(
-			'auto_label'     => $this->auto_label,
-			'generated_text' => $this->generated_text,
-			'edited_text'    => $this->edited_text,
-			'minimal_css'    => $this->minimal_css,
-			'delete_data'    => $this->delete_data,
+			'auto_label'           => $this->auto_label,
+			'generated_text'       => $this->generated_text,
+			'edited_text'          => $this->edited_text,
+			'minimal_css'          => $this->minimal_css,
+			'delete_data'          => $this->delete_data,
+			'iptc_update_original' => $this->iptc_update_original,
 		);
 	}
 

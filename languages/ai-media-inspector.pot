@@ -822,3 +822,43 @@ msgstr ""
 #: src/Admin/AnalysisPanel.php
 msgid "IPTC Digital Source Type"
 msgstr ""
+
+#: src/Admin/SettingsPage.php
+msgid "IPTC metadata"
+msgstr ""
+
+#: src/Admin/SettingsPage.php
+msgid "Update the original media file when writing IPTC metadata"
+msgstr ""
+
+#: src/Admin/SettingsPage.php
+msgid "Off by default: create a separate copy in the Media Library. When enabled, the original and its generated image sizes are changed directly; this can invalidate an embedded C2PA signature."
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "Write IPTC metadata to this media file"
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "The selected file and its generated sizes will be updated directly."
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php
+msgid "Update IPTC metadata"
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "The original or one of its generated sizes could not be safely updated. No changes were kept."
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "The original media file was updated. No Digital Source Type value was written for this origin."
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "The original media file and its generated sizes were updated with IPTC metadata."
+msgstr ""
+
+#: src/Rest/AnalysisController.php
+msgid "Open this media item"
+msgstr ""

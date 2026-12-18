@@ -63,8 +63,9 @@ final class Plugin {
 
 		$repository = new AnalysisRepository();
 		$analyzer   = Analyzer::create();
-		$panel      = new AnalysisPanel( $repository );
-		$controller = new AnalysisController( $analyzer, $repository, $panel );
+		$settings   = new SettingsStore();
+		$panel      = new AnalysisPanel( $repository, $settings );
+		$controller = new AnalysisController( $analyzer, $repository, $panel, $settings );
 
 		( new UploadHooks( $analyzer, $repository ) )->register();
 		add_action( 'rest_api_init', array( $controller, 'register_routes' ) );
@@ -79,7 +80,6 @@ final class Plugin {
 		$scan_page->register();
 		add_action( 'rest_api_init', array( new ScanController( $scanner, $scan_page ), 'register_routes' ) );
 
-		$settings      = new SettingsStore();
 		$settings_page = new SettingsPage( $settings );
 		$settings_page->register();
 		( new AdminPage( $scan_page, $settings_page ) )->register();

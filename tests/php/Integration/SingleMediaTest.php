@@ -18,6 +18,7 @@ use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\Settings;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Storage\AnalysisRepository;
 use AiMediaInspector\Storage\SettingsStore;
@@ -249,6 +250,46 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$bytes  = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local integration-test image.
 		$this->assertStringContainsString( 'trainedAlgorithmicMedia', (string) $bytes );
 		$this->written[] = $path;
+	}
+
+	public function test_iptc_setting_updates_the_original_and_generated_sizes(): void {
+		$id       = $this->upload( 'iptc-update-original.jpg', self::real_jpeg() );
+		$source   = (string) get_attached_file( $id, true );
+		$original = hash_file( 'sha256', $source );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		update_option( SettingsStore::OPTION, array_merge( ( new SettingsStore() )->get()->to_option(), array( 'iptc_update_original' => true ) ) );
+
+		try {
+			$response = $this->call(
+				'POST',
+				$id,
+				'iptc-copy',
+				array(
+					'origin'    => 'edited',
+					'ai_system' => 'ChatGPT',
+				)
+			);
+			$this->assertSame( 200, $response->get_status(), (string) wp_json_encode( $response->get_data() ) );
+			$this->assertSame( $id, (int) $response->get_data()['id'], 'The configured mode updates the existing attachment.' );
+			$this->assertNotSame( $original, hash_file( 'sha256', $source ), 'The original file now contains the declaration.' );
+			$this->assertSame( ManualChoice::Edited, $this->repository->manual_choice( $id )->choice );
+
+			$metadata = wp_get_attachment_metadata( $id );
+			$paths    = array( $source );
+			foreach ( (array) ( $metadata['sizes'] ?? array() ) as $size ) {
+				if ( isset( $size['file'] ) ) {
+					$paths[] = dirname( $source ) . '/' . $size['file'];
+				}
+			}
+			$this->assertNotEmpty( $metadata['sizes'] ?? array() );
+			foreach ( $paths as $path ) {
+				$bytes = file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a local integration-test image.
+				$this->assertStringContainsString( 'AISystemUsed', (string) $bytes );
+				$this->assertStringContainsString( 'ChatGPT', (string) $bytes );
+			}
+		} finally {
+			update_option( SettingsStore::OPTION, ( new Settings() )->to_option() );
+		}
 	}
 
 	public function test_iptc_copy_uses_the_same_attachment_permissions_as_analysis_edits(): void {

@@ -809,3 +809,43 @@ msgstr "Crea un file separato nella Libreria media con l’origine registrata ne
 #: src/Admin/AnalysisPanel.php
 msgid "IPTC Digital Source Type"
 msgstr "IPTC Digital Source Type"
+
+#: src/Admin/SettingsPage.php
+msgid "IPTC metadata"
+msgstr "Metadati IPTC"
+
+#: src/Admin/SettingsPage.php
+msgid "Update the original media file when writing IPTC metadata"
+msgstr "Aggiorna il file multimediale originale quando scrivi i metadati IPTC"
+
+#: src/Admin/SettingsPage.php
+msgid "Off by default: create a separate copy in the Media Library. When enabled, the original and its generated image sizes are changed directly; this can invalidate an embedded C2PA signature."
+msgstr "Disattivato per impostazione predefinita: crea una copia separata nella Libreria media. Se attivato, modifica direttamente l’originale e le dimensioni generate; questo può invalidare una firma C2PA incorporata."
+
+#: src/Admin/AnalysisPanel.php
+msgid "Write IPTC metadata to this media file"
+msgstr "Scrivi metadati IPTC in questo file multimediale"
+
+#: src/Admin/AnalysisPanel.php
+msgid "The selected file and its generated sizes will be updated directly."
+msgstr "Il file selezionato e le dimensioni generate verranno aggiornati direttamente."
+
+#: src/Admin/AnalysisPanel.php
+msgid "Update IPTC metadata"
+msgstr "Aggiorna metadati IPTC"
+
+#: src/Rest/AnalysisController.php
+msgid "The original or one of its generated sizes could not be safely updated. No changes were kept."
+msgstr "Non è stato possibile aggiornare in sicurezza l’originale o una delle sue dimensioni generate. Le modifiche sono state annullate."
+
+#: src/Rest/AnalysisController.php
+msgid "The original media file was updated. No Digital Source Type value was written for this origin."
+msgstr "Il file multimediale originale è stato aggiornato. Per questa origine non è stato scritto un valore Digital Source Type."
+
+#: src/Rest/AnalysisController.php
+msgid "The original media file and its generated sizes were updated with IPTC metadata."
+msgstr "Il file multimediale originale e le dimensioni generate sono stati aggiornati con i metadati IPTC."
+
+#: src/Rest/AnalysisController.php
+msgid "Open this media item"
+msgstr "Apri questo elemento multimediale"

@@ -21,6 +21,7 @@ use AiMediaInspector\Domain\StatusDerivation;
 use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Rest\AnalysisController;
 use AiMediaInspector\Storage\AnalysisRepository;
+use AiMediaInspector\Storage\SettingsStore;
 use DateTimeImmutable;
 
 defined( 'ABSPATH' ) || exit;
@@ -38,8 +39,12 @@ final class AnalysisPanel {
 	 * Builds the panel.
 	 *
 	 * @param AnalysisRepository $repository Stored Analyses and Manual choices.
+	 * @param SettingsStore|null $settings   Per-site plugin settings.
 	 */
-	public function __construct( private readonly AnalysisRepository $repository ) {}
+	public function __construct(
+		private readonly AnalysisRepository $repository,
+		private readonly ?SettingsStore $settings = null,
+	) {}
 
 	/**
 	 * The URL of one of the plugin's admin REST routes, asking for the
@@ -115,7 +120,8 @@ final class AnalysisPanel {
 	 * @param int $attachment_id Attachment ID.
 	 */
 	private function iptc_controls( int $attachment_id ): string {
-		$origins = '<option value="" selected disabled>' . esc_html__( 'Select an origin', 'ai-media-inspector' ) . '</option>';
+		$update_original = ( $this->settings ?? new SettingsStore() )->get()->iptc_update_original;
+		$origins         = '<option value="" selected disabled>' . esc_html__( 'Select an origin', 'ai-media-inspector' ) . '</option>';
 		foreach ( IptcOrigin::cases() as $origin ) {
 			$origins .= sprintf( '<option value="%s">%s</option>', esc_attr( $origin->value ), esc_html( self::origin( $origin ) ) );
 		}
@@ -133,15 +139,15 @@ final class AnalysisPanel {
 			. '<p class="description">%9$s</p><p class="description">%10$s</p>'
 			. '</section>',
 			$attachment_id,
-			esc_html__( 'Write IPTC metadata on a copy', 'ai-media-inspector' ),
-			esc_html__( 'Create a separate Media Library file with the origin recorded in its metadata.', 'ai-media-inspector' ),
+			esc_html( $update_original ? __( 'Write IPTC metadata to this media file', 'ai-media-inspector' ) : __( 'Write IPTC metadata on a copy', 'ai-media-inspector' ) ),
+			esc_html( $update_original ? __( 'The selected file and its generated sizes will be updated directly.', 'ai-media-inspector' ) : __( 'Create a separate Media Library file with the origin recorded in its metadata.', 'ai-media-inspector' ) ),
 			esc_html__( 'Origin for the new copy', 'ai-media-inspector' ),
 			$origins,
 			esc_html__( 'AI system used (optional)', 'ai-media-inspector' ),
 			esc_html__( 'Show the plugin’s AI label for this copy where enabled', 'ai-media-inspector' ),
-			esc_html__( 'Create IPTC copy in Media Library', 'ai-media-inspector' ),
+			esc_html( $update_original ? __( 'Update IPTC metadata', 'ai-media-inspector' ) : __( 'Create IPTC copy in Media Library', 'ai-media-inspector' ) ),
 			esc_html__( 'No AI declared and Unknown have no matching Digital Source Type value, so that IPTC field is left empty.', 'ai-media-inspector' ),
-			esc_html__( 'Writing metadata changes the copy and may invalidate an embedded C2PA signature.', 'ai-media-inspector' )
+			esc_html__( 'Writing metadata changes the file and may invalidate an embedded C2PA signature.', 'ai-media-inspector' )
 		);
 	}
 

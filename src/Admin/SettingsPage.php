@@ -72,7 +72,16 @@ final class SettingsPage {
 			__( 'Load the minimal label style', 'ai-media-inspector' ),
 			__( 'Turn it off to style the label in the theme.', 'ai-media-inspector' )
 		);
-
+		echo '</tbody></table>';
+		echo '<h2>' . esc_html__( 'IPTC metadata', 'ai-media-inspector' ) . '</h2>';
+		echo '<table class="form-table" role="presentation"><tbody>';
+		$this->checkbox(
+			$name( 'iptc_update_original' ),
+			'aimi-iptc-update-original',
+			$settings->iptc_update_original,
+			__( 'Update the original media file when writing IPTC metadata', 'ai-media-inspector' ),
+			__( 'Off by default: create a separate copy in the Media Library. When enabled, the original and its generated image sizes are changed directly; this can invalidate an embedded C2PA signature.', 'ai-media-inspector' )
+		);
 		echo '</tbody></table>';
 		echo '<h2>' . esc_html__( 'Uninstall', 'ai-media-inspector' ) . '</h2>';
 		echo '<table class="form-table" role="presentation"><tbody>';
