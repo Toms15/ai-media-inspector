@@ -29,7 +29,8 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 
 = Features =
 
-* Analysis of every new upload, on the original file before WordPress scales it.
+* Analysis of every new upload, on the original file before WordPress scales it and before other plugins convert, resize or compress it.
+* When an optimizer later rewrites a file without its metadata, the AI status found before stays; a real replacement is analysed as a new image.
 * An "AI analysis" section in the media modal and on the attachment screen: status, signals, C2PA and signature state, technical details, "Analyse again".
 * A manual choice (automatic, generated, edited, not AI) that always wins over the analysis and records who made it and when.
 * A status column and filter in the Media Library list view.
@@ -57,6 +58,8 @@ The plugin sends nothing to any external service and never downloads files. Prom
 = Limits =
 
 * No visual detection: pixels are not examined, invisible watermarks (such as SynthID) are not detected, and no external API is called.
+* Metadata removed before the upload, or before this plugin was installed, cannot be recovered unless the original file is still on the server. Another plugin may still run first on upload.
+* A different image written over an AI image outside WordPress (by FTP, say) keeps the old AI status until a person changes it.
 * Images used as CSS backgrounds or outside the core Image block must be labelled by the theme, with `aimi_render_label()`.
 * WPML is not integrated yet: each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
 * Files kept only on remote storage (such as S3) are not downloaded: they get an analysis error.

@@ -75,19 +75,27 @@ _Avoid_: Override (in UI text)
 The Manual choice when it is not `auto`, otherwise the Detected status; a `no_marker` from a Provisional analysis is `provisional` instead, so it is never shown, filtered or counted as a final `no_marker` (ADR 0012). Labels and counts use it.
 
 **Analysis**:
-One run of a Detector on one attachment's file, stored as `_aimi_*` post meta with the path of the file it read, that file's size, mtime and hash, the detector version and the Rules version (ADR 0011). An Analysis stored before the Rules version was recorded shows it as unknown.
+One run of a Detector on one attachment's file, stored as `_aimi_*` post meta with the path of the file it read, that file's size, mtime and hash (for a Rewritten file, those of the file now on disk), the detector version and the Rules version (ADR 0011). An Analysis stored before the Rules version was recorded shows it as unknown.
 _Avoid_: Check, inspection
 
 **Stale analysis**:
-An Analysis whose file (the one it read, ADR 0011) has since changed or is gone, judged on size and mtime after `clearstatcache()` (the hash is recomputed only when the file is analysed again); `update_attached_file` is only a signal to check. A Provisional analysis is also stale once the Original file is known. It must be redone. The detector version and the Rules version never make an Analysis stale, and neither does a missing Rules version; after an update, a "scan all" can be run by hand.
+An Analysis whose file (the one it read, ADR 0011) has since changed or is gone, judged on size and mtime after `clearstatcache()` (the hash is recomputed only when the file is analysed again); `update_attached_file` is only a signal to check. A Provisional analysis is also stale once the Original file is known. It must be redone, but a result with a Marker can outlive the redo: see Rewritten file. The detector version and the Rules version never make an Analysis stale, and neither does a missing Rules version; after an update, a "scan all" can be run by hand.
 _Avoid_: Outdated, expired
+
+**Rewritten file**:
+A file changed after its Markers were read, by something that is no Replacement: usually a plugin that converts, resizes or compresses images and drops the metadata. With no Marker of its own, it keeps the earlier result, marked as read before the change; if the attachment now points to another path after the upload, the result is `review` instead (ADR 0011).
+_Avoid_: Optimized file, stripped file
+
+**Replacement**:
+A new image put in the place of an attachment's file, recognized because the new file passes through the WordPress upload filters. It is analysed as a new image, and the earlier result is dropped.
+_Avoid_: Rewrite, update
 
 **Earlier-rules analysis**:
 An Analysis made under a Rules version lower than the current one, or with none recorded. It stays valid and is not a Stale analysis; it is worth redoing because newer rules may find more.
 _Avoid_: Stale analysis, outdated analysis
 
 **Original file**:
-The file as uploaded, before WordPress scaled it or an optimizer rewrote it (`wp_get_original_image_path()`). When only a processed version is available, the Analysis says so.
+The file as uploaded, before WordPress scaled it (`wp_get_original_image_path()`). An optimizer may have rewritten it in place: see Rewritten file. When only a processed version is available, the Analysis says so.
 
 **Provisional analysis**:
 An Analysis that read only a processed version of the upload, or may have: a browser-made JPEG of a HEIC, an upload from the block editor's upload queue with no marker before `/finalize`, or a `-scaled` copy with no Original file. Its result, `no_marker` above all, is never shown or counted as final; it becomes final when the Original file is analysed, or when `/finalize` shows there was no HEIC original; a HEIC-derived upload (`convert_format` sent) becomes final only once its HEIC is analysed (ADR 0011).

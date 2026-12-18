@@ -91,6 +91,17 @@ A C2PA manifest alone is **not** a sign of AI: cameras sign photos too. It is sh
 
 The plugin analyses the original file (`wp_get_original_image_path()`), before WordPress scales it. When only a processed copy was available (a browser-made JPEG of a HEIC, a `-scaled` copy), the result is **provisional** and is never shown or counted as a final "No marker found". When the file is replaced, the analysis becomes stale and is redone.
 
+#### Plugins that convert, resize or compress images
+
+These plugins often rewrite the file without its metadata. The plugin therefore reads every upload before they can change it, and keeps what it found:
+
+- **Changed during the upload:** the result read at the start stands.
+- **Changed later, with no marker left:** "Generated", "Edited" and "Needs review" stay, and so does the frontend label. The technical details say that the file was changed after it was read. If the image was also moved to another file, the status becomes "Needs review" and the technical details show the earlier result.
+- **A marker in the changed file** gives that file its own result.
+- **A real replacement** (Enable Media Replace, `wp media replace`) is analysed as a new image.
+
+A manual choice always wins.
+
 ### Statuses
 
 | Code | Shown as |
@@ -339,6 +350,9 @@ Deactivating the plugin deletes nothing.
 ## Limits
 
 - **No visual detection.** The plugin reads metadata only: it does not look at the pixels, does not detect invisible watermarks (such as Google's SynthID) and calls no external API. An image whose metadata was removed or never written shows "No marker found", which never means "not AI".
+- **Metadata already removed cannot be recovered.** A file stripped before the upload, or before this plugin was installed, shows "No marker found", unless the original is still on the server. Another plugin can also register its upload callback at the same priority and run first, and a few upload paths (XML-RPC, some importers) offer no earlier moment to read the file.
+- **Files overwritten outside WordPress.** If a different image is written over an AI image by FTP, say, the old AI status stays until a person changes it.
+- **Signatures of changed files** are not checked: once another plugin has changed the file, its C2PA signature stays "Not verified", or as it was checked before the change.
 - **Metadata can be wrong.** Markers can be added, removed or forged with ordinary tools. Without the verifier, C2PA signatures are not checked.
 - **Not an AI Act compliance guarantee.** The plugin helps a person disclose; it does not decide what must be disclosed.
 - **CSS backgrounds and images outside the core Image block** are handled by the theme, with `aimi_render_label()`. The automatic label covers the core Image block only (also inside a Gallery), not featured images, cover blocks, other blocks or page builders.
