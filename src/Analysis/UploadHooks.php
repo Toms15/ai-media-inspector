@@ -28,7 +28,8 @@ defined( 'ABSPATH' ) || exit;
  * - `wp_generate_attachment_metadata`: the Original file may now be known
  *   (`source_image`, `original_image`), a replacer re-ran it, or an
  *   optimizer rewrote the file there: it runs after every other callback;
- * - `wp_update_attachment_metadata`: the last step of an upload;
+ * - `wp_update_attachment_metadata`: the last step of an upload, or a
+ *   replacement whose file was set without `update_attached_file`;
  * - a REST upload from the block editor's upload queue (`generate_sub_sizes`
  *   sent in the body) with no marker: the file may be a browser-made JPEG,
  *   so the Analysis is provisional;
@@ -219,6 +220,7 @@ final class UploadHooks {
 	 */
 	public function on_add_attachment( $attachment_id ): void {
 		$attachment_id = (int) $attachment_id;
+		$this->analyzer->uploads->created( $attachment_id );
 		if ( ! str_starts_with( (string) get_post_mime_type( $attachment_id ), 'image/' ) ) {
 			return;
 		}
@@ -269,7 +271,8 @@ final class UploadHooks {
 
 	/**
 	 * Ends an upload when its generated metadata is saved, after the plugins
-	 * that rewrite the file there. Any other save is ignored.
+	 * that rewrite the file there, and notices a file replaced meanwhile.
+	 * Any other save is ignored.
 	 *
 	 * @param array<string, mixed>|mixed $metadata      Metadata about to be saved.
 	 * @param int|mixed                  $attachment_id Attachment ID.

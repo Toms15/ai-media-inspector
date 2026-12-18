@@ -65,7 +65,7 @@ final class UploadReads {
 	private array $uploaded = array();
 
 	/**
-	 * Attachments, already analysed, last pointed to a path.
+	 * Attachments last pointed to a path.
 	 *
 	 * @var array<string, string>
 	 */
@@ -85,6 +85,13 @@ final class UploadReads {
 	 * @var array<string, int[]>
 	 */
 	private array $sharing = array();
+
+	/**
+	 * Attachments created in this request.
+	 *
+	 * @var array<string, true>
+	 */
+	private array $created = array();
 
 	/**
 	 * First callback of a `*_prefilter`: $read is what $path holds.
@@ -175,14 +182,33 @@ final class UploadReads {
 	}
 
 	/**
-	 * Records that an attachment with an Analysis points to $path. Enable
-	 * Media Replace sets the path before it applies `wp_handle_upload`.
+	 * Records that an attachment points to $path. Enable Media Replace sets
+	 * the path before it applies `wp_handle_upload`.
 	 *
 	 * @param int    $attachment_id Attachment ID.
 	 * @param string $path          Absolute path.
 	 */
 	public function points( int $attachment_id, string $path ): void {
 		$this->pointed[ self::key( $path ) ] = self::attachment( $attachment_id );
+	}
+
+	/**
+	 * Records an attachment created in this request: its file is a new
+	 * upload, never a replacement.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function created( int $attachment_id ): void {
+		$this->created[ self::attachment( $attachment_id ) ] = true;
+	}
+
+	/**
+	 * Whether the attachment was created in this request.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function is_created( int $attachment_id ): bool {
+		return isset( $this->created[ self::attachment( $attachment_id ) ] );
 	}
 
 	/**

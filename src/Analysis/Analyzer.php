@@ -300,8 +300,10 @@ final class Analyzer {
 	/**
 	 * The file that replaces an attachment's one: a path of the attachment
 	 * that went through the upload filters in this request, although the
-	 * attachment already had an Analysis. Enable Media Replace and
-	 * `wp media replace` do that; optimizers do not (ADR 0011).
+	 * attachment was there before. Enable Media Replace and `wp media replace`
+	 * do that; optimizers do not (ADR 0011). With no Analysis, an attachment
+	 * was there before if it was not created in this request and already has
+	 * a file: core sets the file of a new one before `add_attachment`.
 	 *
 	 * @param int                       $attachment_id Attachment ID.
 	 * @param Analysis|null             $previous      Stored Analysis.
@@ -310,7 +312,11 @@ final class Analyzer {
 	 * @return string|null Its absolute path, or null when there is no sign of a replacement.
 	 */
 	private function replacement( int $attachment_id, ?Analysis $previous, ?string $attached, ?array $metadata ): ?string {
-		if ( null === $previous ) {
+		if ( null === $previous && (
+			$this->uploads->is_created( $attachment_id )
+			|| '' === (string) get_attached_file( $attachment_id, true )
+			|| ! str_starts_with( (string) get_post_mime_type( $attachment_id ), 'image/' )
+		) ) {
 			return null;
 		}
 
@@ -497,16 +503,16 @@ final class Analyzer {
 		$attachment_id = $this->uploads->pointed( $from );
 		if (
 			null !== $attachment_id
-			&& null !== $this->repository->find( $attachment_id )
 			&& wp_normalize_path( $this->paths( $attachment_id )[0] ?? '' ) === $from
+			&& null !== $this->replacement( $attachment_id, $this->repository->find( $attachment_id ), $path, null )
 		) {
 			$this->analyse( $attachment_id, null, $path );
 		}
 	}
 
 	/**
-	 * Redoes the stored Analysis when its file was replaced or it is stale;
-	 * does nothing when none is stored (a new upload is analysed on
+	 * Analyses a file that was replaced, and redoes a stale Analysis. Does
+	 * nothing else when none is stored (a new upload is analysed on
 	 * `add_attachment`). A file rewritten in place is read again itself, not
 	 * the `-scaled` copy that may be being set, as long as its path still
 	 * belongs to the attachment.
@@ -517,11 +523,7 @@ final class Analyzer {
 	 */
 	public function recheck( int $attachment_id, ?string $attached = null, ?array $metadata = null ): void {
 		$analysis = $this->repository->find( $attachment_id )?->restored();
-		if ( null === $analysis ) {
-			return;
-		}
-
-		if ( null !== $attached ) {
+		if ( null !== $attached && ( null !== $analysis || '' !== (string) get_attached_file( $attachment_id, true ) ) ) { // Not one being created.
 			$this->uploads->points( $attachment_id, self::absolute( $attached ) );
 		}
 
@@ -530,7 +532,7 @@ final class Analyzer {
 			return;
 		}
 
-		if ( ! $this->is_stale( $attachment_id, $attached ) ) {
+		if ( null === $analysis || ! $this->is_stale( $attachment_id, $attached ) ) {
 			return;
 		}
 
@@ -557,12 +559,12 @@ final class Analyzer {
 	 */
 	public function metadata_changed( int $attachment_id, array $metadata ): void {
 		$analysis = $this->repository->find( $attachment_id )?->restored();
-		if ( null === $analysis ) {
+		if ( null !== $this->replacement( $attachment_id, $analysis, null, $metadata ) ) {
+			$this->analyse( $attachment_id, $metadata );
 			return;
 		}
 
-		if ( null !== $this->replacement( $attachment_id, $analysis, null, $metadata ) ) {
-			$this->analyse( $attachment_id, $metadata );
+		if ( null === $analysis ) {
 			return;
 		}
 
@@ -586,7 +588,8 @@ final class Analyzer {
 
 	/**
 	 * Follows an upload to its end: its generated metadata is being saved,
-	 * after the last callback that could still rewrite the file.
+	 * after the last callback that could still rewrite the file. Any other
+	 * save only shows a replacement not seen before.
 	 *
 	 * @param int                  $attachment_id Attachment ID.
 	 * @param array<string, mixed> $metadata      Metadata about to be saved.
@@ -595,6 +598,8 @@ final class Analyzer {
 		if ( $this->uploads->is_last_step( $attachment_id ) ) {
 			$this->metadata_changed( $attachment_id, $metadata );
 			$this->uploads->ended( $attachment_id );
+		} elseif ( null !== $this->replacement( $attachment_id, $this->repository->find( $attachment_id ), null, $metadata ) ) {
+			$this->analyse( $attachment_id, $metadata );
 		}
 	}
 

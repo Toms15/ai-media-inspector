@@ -692,6 +692,139 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->assertEquals( $before, $this->repository->find( $other ), 'An attachment on another file is left alone.' );
 	}
 
+	/**
+	 * How a replacer works, and the hook on which the new file is stripped.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function replacers(): array {
+		return array(
+			'Enable Media Replace, stripped on upload'   => array( 'emr', 'wp_handle_upload' ),
+			'Enable Media Replace, stripped on metadata' => array( 'emr', 'wp_generate_attachment_metadata' ),
+			'wp media replace, stripped on upload'       => array( 'cli', 'wp_handle_upload' ),
+			'wp media replace, stripped on metadata'     => array( 'cli', 'wp_generate_attachment_metadata' ),
+			'only the metadata is saved through core'    => array( 'metadata', 'wp_handle_upload' ),
+		);
+	}
+
+	/**
+	 * Any image older than the plugin, until a scan.
+	 *
+	 * @dataProvider replacers
+	 *
+	 * @param string $how   Who replaces the file.
+	 * @param string $strip Hook on which an optimizer strips the new file.
+	 */
+	public function test_a_replacement_of_an_image_never_analysed_keeps_the_markers( string $how, string $strip ): void {
+		$id = $this->sideload( 'old.jpg', self::jpeg() );
+		$this->forget( $id );
+		$this->new_request();
+		$this->rewrite_on( $strip, 'strip' );
+
+		$path = (string) get_attached_file( $id );
+		if ( 'emr' === $how ) {
+			$this->replace_in_place( $id, self::marked( self::GENERATED ) );
+		} else {
+			$old  = $path;
+			$path = $this->sideload_file( 'old-new.jpg', self::marked( self::GENERATED ) );
+			wp_delete_file( $old );
+			if ( 'cli' === $how ) {
+				update_attached_file( $id, $path );
+				wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $path ) );
+			} else {
+				update_post_meta( $id, '_wp_attached_file', _wp_relative_upload_path( $path ) );
+				wp_update_attachment_metadata( $id, array( 'file' => _wp_relative_upload_path( $path ) ) );
+			}
+		}
+
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
+		$this->assert_scans_keep( $id, Status::Generated, $path );
+	}
+
+	public function test_a_replacement_of_an_image_never_analysed_reaches_the_others_on_its_file(): void {
+		$id   = $this->sideload( 'shared.jpg', self::marked( self::GENERATED ) );
+		$path = (string) get_attached_file( $id );
+		$copy = $this->insert( $path );
+		$this->forget( $copy );
+		$this->new_request();
+
+		$this->replace_in_place( $copy, self::jpeg() );
+
+		foreach ( array( $id, $copy ) as $each ) {
+			$this->assertSame( Status::NoMarker, $this->repository->detected_status( $each ) );
+			$this->assert_scans_keep( $each, Status::NoMarker, $path );
+		}
+	}
+
+	public function test_new_uploads_are_never_taken_for_replacements(): void {
+		$lookups = 0;
+		add_filter(
+			'query',
+			static function ( string $query ) use ( &$lookups ): string {
+				$lookups += str_contains( $query, 'SELECT DISTINCT f.post_id' ) ? 1 : 0; // Only a Replacement looks for the others on its file.
+				return $query;
+			}
+		);
+		$copy      = 0;
+		$duplicate = function ( int $id ) use ( &$copy ): void {
+			if ( 0 === $copy ) {
+				$copy = -1;
+				$copy = $this->insert( (string) get_attached_file( $id ) );
+				wp_update_attachment_metadata( $copy, array( 'file' => get_post_meta( $id, '_wp_attached_file', true ) ) );
+			}
+		};
+		add_action( 'add_attachment', $duplicate );
+
+		// Classic form, with a duplicate made on the way.
+		$_FILES['classic'] = array(
+			'name'     => 'classic.jpg',
+			'tmp_name' => F::file( self::marked( self::GENERATED ) ),
+			'type'     => 'image/jpeg',
+			'error'    => 0,
+			'size'     => 1,
+		);
+		$classic           = media_handle_upload(
+			'classic',
+			0,
+			array(),
+			array(
+				'test_form' => false,
+				'action'    => 'wp_handle_mock_upload',
+			)
+		);
+		unset( $_FILES['classic'] );
+		$this->assertIsInt( $classic );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $classic ) );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $copy ) );
+
+		// REST, then the block editor with a HEIC that arrives after its JPEG.
+		$rest = $this->rest_upload( 'rest.jpg', array() );
+		$this->assertFalse( $this->repository->find( $rest )?->is_provisional() );
+		$heic = $this->rest_upload(
+			'phone.jpg',
+			array(
+				'generate_sub_sizes' => 'false',
+				'convert_format'     => 'true',
+			)
+		);
+		$this->assertTrue( $this->repository->find( $heic )?->is_provisional() );
+		$this->new_request();
+		$sideload = new WP_REST_Request( 'POST', '/wp/v2/media/' . $heic . '/sideload' );
+		apply_filters( 'rest_request_before_callbacks', null, array(), $sideload ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as the REST server would.
+		$source = $this->sideload_file( 'phone-source.jpg', self::marked( self::GENERATED ) );
+		apply_filters( 'rest_request_after_callbacks', rest_ensure_response( array() ), array(), $sideload ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Same.
+		$metadata = array_merge( (array) wp_get_attachment_metadata( $heic ), array( 'source_image' => wp_basename( $source ) ) );
+		wp_update_attachment_metadata( $heic, apply_filters( 'wp_generate_attachment_metadata', $metadata, $heic, 'update' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as /finalize would.
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $heic ) );
+
+		// A file that is no image has no Analysis, and gets none when its metadata is saved.
+		$document = wp_insert_attachment( array( 'post_mime_type' => 'application/pdf' ), $this->sideload_file( 'document.jpg' ) );
+		wp_update_attachment_metadata( $document, array( 'file' => 'document.jpg' ) );
+		$this->assertNull( $this->repository->find( $document ) );
+
+		$this->assertSame( 0, $lookups );
+	}
+
 	public function test_a_failed_search_for_shared_attachments_never_blocks_the_replacement(): void {
 		$id = $this->sideload( 'shared.jpg', self::marked( self::GENERATED ) );
 		$this->new_request();
@@ -915,6 +1048,44 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->assertStringEndsWith( '.webp', (string) get_attached_file( $id ) );
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
 		$this->assertSame( Status::Generated, Analyzer::create()->analyse( $id )->result->status, 'A rescan keeps it.' );
+	}
+
+	/**
+	 * Makes an image one that was never analysed, as before the plugin was installed.
+	 *
+	 * @param int $id Attachment ID.
+	 */
+	private function forget( int $id ): void {
+		assert( $id > 0 );
+		foreach ( AnalysisRepository::META_KEYS as $key ) {
+			delete_post_meta( $id, $key );
+		}
+		$this->assertNull( $this->repository->find( $id ) );
+	}
+
+	/**
+	 * Uploads a plain JPEG through `POST /wp/v2/media`.
+	 *
+	 * @param string                $name   File name.
+	 * @param array<string, string> $fields Body fields.
+	 */
+	private function rest_upload( string $name, array $fields ): int {
+		$user = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$this->assertIsInt( $user );
+		wp_set_current_user( $user );
+		if ( is_multisite() ) {
+			grant_super_admin( $user );
+		}
+
+		$request = new WP_REST_Request( 'POST', '/wp/v2/media' );
+		$request->set_header( 'Content-Type', 'image/jpeg' );
+		$request->set_header( 'Content-Disposition', 'attachment; filename=' . $name );
+		$request->set_body( self::jpeg() );
+		$request->set_body_params( $fields );
+		$response = rest_get_server()->dispatch( $request );
+		$this->assertSame( 201, $response->get_status() );
+
+		return (int) $response->get_data()['id'];
 	}
 
 	/**
