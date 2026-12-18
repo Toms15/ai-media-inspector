@@ -92,7 +92,7 @@ final class UninstallTest extends WP_UnitTestCase {
 			)
 		);
 		$result     = new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' );
-		$repository->save( $id, new Analysis( $result, 'x.jpg', null, new DateTimeImmutable(), true ) );
+		$repository->save( $id, new Analysis( $result, 'x.jpg', null, new DateTimeImmutable(), true, true, Status::Generated ) );
 		$repository->save_manual_choice( $id, ManualChoice::Edited, 1 );
 		$repository->set_awaits_source_image( $id, true );
 		update_post_meta( $id, AnalysisRepository::SIGNATURE_PASS, SignaturePass::PENDING );

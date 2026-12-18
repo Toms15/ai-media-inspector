@@ -214,7 +214,7 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		touch( $path, time() + 60 ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_touch -- Same.
 		$this->assertTrue( $this->analyzer->is_stale( $id ) );
 
-		update_attached_file( $id, $path );
+		$this->analyzer->recheck( $id, $path ); // As `update_attached_file` does in a later request.
 
 		$this->assertSame( Status::Edited, $this->repository->detected_status( $id ) );
 		$this->assertFalse( $this->analyzer->is_stale( $id ) );

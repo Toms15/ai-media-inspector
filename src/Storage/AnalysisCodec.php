@@ -54,6 +54,8 @@ final class AnalysisCodec {
 	public const FILE_HASH           = '_aimi_file_hash';
 	public const ANALYSED_AT         = '_aimi_analysed_at';
 	public const PROCESSED_ONLY      = '_aimi_processed_only';
+	public const REWRITTEN           = '_aimi_rewritten';
+	public const EARLIER_STATUS      = '_aimi_earlier_status';
 
 	/**
 	 * Every key an Analysis writes. A new Analysis replaces all of them.
@@ -79,6 +81,8 @@ final class AnalysisCodec {
 		self::FILE_HASH,
 		self::ANALYSED_AT,
 		self::PROCESSED_ONLY,
+		self::REWRITTEN,
+		self::EARLIER_STATUS,
 	);
 
 	/**
@@ -114,13 +118,15 @@ final class AnalysisCodec {
 				self::FILE_HASH      => null === $fingerprint ? '' : $fingerprint->hash,
 				self::ANALYSED_AT    => $analysis->analysed_at->setTimezone( new DateTimeZone( 'UTC' ) )->format( self::DATE_FORMAT ),
 				self::PROCESSED_ONLY => $analysis->processed_only ? '1' : '0',
+				self::REWRITTEN      => $analysis->rewritten ? '1' : '',
+				self::EARLIER_STATUS => $analysis->earlier_status->value ?? '',
 			)
 		);
 	}
 
 	/**
 	 * The post meta of a Detection result alone: every key in KEYS but the
-	 * file, fingerprint, date and provisional mark of its Analysis.
+	 * file, fingerprint, date and marks of its Analysis.
 	 *
 	 * @param DetectionResult $result Detection result to store.
 	 * @return array<string, string>
@@ -199,6 +205,8 @@ final class AnalysisCodec {
 			self::fingerprint( $get( self::FILE_SIZE ), $get( self::FILE_MTIME ), $get( self::FILE_HASH ) ),
 			$at,
 			'1' === $get( self::PROCESSED_ONLY ),
+			'1' === $get( self::REWRITTEN ),
+			Status::tryFrom( $get( self::EARLIER_STATUS ) ),
 		);
 	}
 

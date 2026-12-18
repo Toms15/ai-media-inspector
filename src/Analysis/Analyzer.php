@@ -57,6 +57,7 @@ final class Analyzer {
 	 * @param AnalysisRepository $repository Where Analyses are stored.
 	 * @param Closure            $detector   Builds the Detector for each Analysis, so filters apply at run time.
 	 * @param SignaturePass|null $signatures The Signature verifier pass, or null for none.
+	 * @param UploadReads        $uploads    The files uploaded in this request, filled by the upload hooks.
 	 *
 	 * @phpstan-param Closure(): Detector $detector
 	 */
@@ -64,6 +65,7 @@ final class Analyzer {
 		private readonly AnalysisRepository $repository,
 		private readonly Closure $detector,
 		private readonly ?SignaturePass $signatures = null,
+		public readonly UploadReads $uploads = new UploadReads(),
 	) {}
 
 	/**
@@ -77,21 +79,49 @@ final class Analyzer {
 	}
 
 	/**
+	 * Reads an upload's temporary file before other plugins can change it.
+	 * Null when there is nothing to keep: with no AI marker, or when the file
+	 * cannot be read, `add_attachment` analyses the uploaded file as usual.
+	 *
+	 * @param string $path Temporary file.
+	 */
+	public function read_upload( string $path ): ?UploadRead {
+		if ( '' === $path || wp_is_stream( $path ) || ! is_file( $path ) || ! is_readable( $path ) ) {
+			return null;
+		}
+
+		try {
+			$result = ( $this->detector )()->detect( $path );
+		} catch ( Throwable ) {
+			return null;
+		}
+
+		$hash = $result->has_marker() ? hash_file( AnalysisCodec::HASH_ALGORITHM, $path ) : false;
+
+		return false === $hash ? null : new UploadRead( $result, $hash );
+	}
+
+	/**
 	 * Analyses an attachment's file now and stores the result, replacing the
-	 * previous Analysis but never the Manual choice. The Signature verifier,
+	 * previous Analysis but never the Manual choice. An earlier result with
+	 * an AI marker outlives a rewrite of its file, unless the new file has a
+	 * marker of its own or is a replacement (ADR 0011). The Signature verifier,
 	 * when configured, runs on it at once with $verify (Library scan, analyse
 	 * again), otherwise in a WP-Cron event after the request (upload, file
 	 * replaced), so the upload never waits for it (decision 4 in #1).
 	 *
 	 * @param int                       $attachment_id Attachment ID.
-	 * @param array<string, mixed>|null $metadata      Attachment metadata not saved yet (from a filter), or null to read the stored one.
-	 * @param string|null               $attached      Attached file being set (from `update_attached_file`), read instead of the Original file.
+	 * @param array<string, mixed>|null $metadata      Attachment metadata not saved yet (from a filter) that names a better Original file, or null to read the stored one.
+	 * @param string|null               $attached      File to read instead of the Original file, such as the attached file being set.
 	 * @param bool                      $upload        Whether this is the first Analysis of a new upload, whose attached file is the uploaded file itself.
 	 * @param bool                      $verify        Whether to run the Signature verifier now rather than in WP-Cron.
+	 * @param bool                      $uploading     Whether an upload hook asks while the file is still being uploaded: an earlier result with a marker then stands.
 	 */
-	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false ): Analysis {
-		$target   = $this->target( $attachment_id, $metadata, $attached );
+	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false, bool $uploading = false ): Analysis {
 		$previous = $this->repository->find( $attachment_id );
+		$replaced = $upload ? null : $this->replacement( $attachment_id, $previous, $attached );
+		$target   = $this->target( $attachment_id, $metadata, $replaced ?? $attached );
+		$new      = $upload || null !== $replaced;
 		$now      = new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
 
 		if ( null === $target ) {
@@ -103,21 +133,22 @@ final class Analyzer {
 		}
 
 		$stored_file = self::relative( $target['path'] );
-		$processed   = ! $upload && ! $target['original']
+		$processed   = ! $new && ! $target['original']
 			&& ( self::is_scaled( $target['path'] ) || ( null !== $previous && $previous->processed_only && $previous->file === $stored_file ) );
 
 		$fingerprint = self::fingerprint( $target['path'] );
+		$read        = $new ? $this->uploads->claim( $attachment_id, $target['path'] ) : null;
 		if ( null === $fingerprint ) {
-			$result = self::error( self::NOT_LOCAL );
+			$analysis = new Analysis( self::error( self::NOT_LOCAL ), $stored_file, null, $now, $processed );
+		} elseif ( null !== $read ) {
+			$analysis = new Analysis( $read->result, $stored_file, $fingerprint, $now, $processed, $read->hash !== $fingerprint->hash );
 		} else {
-			try {
-				$result = ( $this->detector )()->detect( $target['path'] );
-			} catch ( Throwable ) {
-				$result = self::error( self::FAILED );
-			}
+			$earlier  = $new || null !== $metadata ? null : $this->outlives( $previous, $target, $stored_file, $fingerprint );
+			$analysis = null === $earlier
+				? new Analysis( $this->detect( $target['path'] ), $stored_file, $fingerprint, $now, $processed )
+				: $this->after_rewrite( $uploading, $earlier, $target['path'], $fingerprint, $now, $processed );
 		}
 
-		$analysis = new Analysis( $result, $stored_file, $fingerprint, $now, $processed );
 		$this->repository->save( $attachment_id, $analysis );
 
 		if ( null === $this->signatures ) {
@@ -131,6 +162,109 @@ final class Analyzer {
 		$this->signatures->schedule( $attachment_id, $analysis );
 
 		return $analysis;
+	}
+
+	/**
+	 * The file that replaces an attachment's one: a path of the attachment
+	 * that went through the upload filters in this request, although the
+	 * attachment already had an Analysis. Enable Media Replace and
+	 * `wp media replace` do that; optimizers do not (ADR 0011).
+	 *
+	 * @param int           $attachment_id Attachment ID.
+	 * @param Analysis|null $previous      Stored Analysis.
+	 * @param string|null   $attached      Attached file being set.
+	 * @return string|null Its absolute path, or null when there is no sign of a replacement.
+	 */
+	private function replacement( int $attachment_id, ?Analysis $previous, ?string $attached ): ?string {
+		if ( null === $previous ) {
+			return null;
+		}
+
+		foreach ( array( $attached, get_attached_file( $attachment_id, true ), $previous->file ) as $file ) {
+			if ( is_string( $file ) && '' !== $file && $this->uploads->has( self::absolute( $file ) ) ) {
+				return self::absolute( $file );
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * The stored Analysis, when its result may outlive a change of its file:
+	 * it has an AI marker and the file about to be read is not the one it
+	 * read. Null when the file must simply be analysed: the same bytes, or
+	 * the Original file named by the metadata while the file read before was
+	 * only a processed version, or is another one still in place (a HEIC
+	 * beside its browser-made JPEG).
+	 *
+	 * @param Analysis|null                       $previous    Stored Analysis.
+	 * @param array{path: string, original: bool} $target      File about to be read.
+	 * @param string                              $stored_file Its path as stored.
+	 * @param FileFingerprint                     $fingerprint What it looks like.
+	 */
+	private function outlives( ?Analysis $previous, array $target, string $stored_file, FileFingerprint $fingerprint ): ?Analysis {
+		if ( null === $previous || ! $previous->result->has_marker() ) {
+			return null;
+		}
+
+		if ( $target['original'] && $previous->file !== $stored_file && ( $previous->processed_only || self::is_local( $previous ) ) ) {
+			return null;
+		}
+
+		return $previous->rewritten || $previous->fingerprint?->hash !== $fingerprint->hash ? $previous : null;
+	}
+
+	/**
+	 * The Analysis of a file changed after $earlier was read, with no sign of
+	 * a replacement. During the upload $earlier stands; so it does when the
+	 * file is the one already looked at. Otherwise a marker in the new file
+	 * wins; without one, $earlier stands for the same path, and becomes
+	 * `review` when the attachment points to another file.
+	 *
+	 * @param bool              $uploading     Whether the file is still being uploaded.
+	 * @param Analysis          $earlier       Stored Analysis.
+	 * @param string            $path          Absolute path of the file now.
+	 * @param FileFingerprint   $fingerprint   What it looks like.
+	 * @param DateTimeImmutable $now           Current time.
+	 * @param bool              $processed     Whether it is only a processed version.
+	 */
+	private function after_rewrite( bool $uploading, Analysis $earlier, string $path, FileFingerprint $fingerprint, DateTimeImmutable $now, bool $processed ): Analysis {
+		$file = self::relative( $path );
+		if ( $uploading || $earlier->fingerprint?->hash === $fingerprint->hash ) {
+			return $earlier->kept( $file, $fingerprint, $now, $processed );
+		}
+
+		$result = $this->detect( $path );
+		if ( $result->has_marker() ) {
+			return new Analysis( $result, $file, $fingerprint, $now, $processed );
+		}
+
+		// A path too long to keep is unknown: not a sign that the attachment moved.
+		return null === $earlier->file || $file === $earlier->file
+			? $earlier->kept( $file, $fingerprint, $now, $processed )
+			: $earlier->to_review( $file, $fingerprint, $now, $processed );
+	}
+
+	/**
+	 * What the Detector finds in a file; an `error` when it fails.
+	 *
+	 * @param string $path Absolute path.
+	 */
+	private function detect( string $path ): DetectionResult {
+		try {
+			return ( $this->detector )()->detect( $path );
+		} catch ( Throwable ) {
+			return self::error( self::FAILED );
+		}
+	}
+
+	/**
+	 * Whether the file an Analysis read is still there.
+	 *
+	 * @param Analysis $analysis Stored Analysis.
+	 */
+	private static function is_local( Analysis $analysis ): bool {
+		return null !== $analysis->file && null !== self::fingerprint( self::absolute( $analysis->file ), false );
 	}
 
 	/**
@@ -205,16 +339,27 @@ final class Analyzer {
 	}
 
 	/**
-	 * Redoes the stored Analysis when it is stale; does nothing when none is
-	 * stored (a new upload is analysed on `add_attachment`).
+	 * Redoes the stored Analysis when its file was replaced or it is stale;
+	 * does nothing when none is stored (a new upload is analysed on
+	 * `add_attachment`). A file rewritten in place is read again itself, not
+	 * the `-scaled` copy that may be being set.
 	 *
 	 * @param int         $attachment_id Attachment ID.
 	 * @param string|null $attached      Attached file being set (from `update_attached_file`).
 	 */
 	public function recheck( int $attachment_id, ?string $attached = null ): void {
-		if ( $this->is_stale( $attachment_id, $attached ) ) {
+		$analysis = $this->repository->find( $attachment_id );
+		if ( null !== $this->replacement( $attachment_id, $analysis, $attached ) ) {
 			$this->analyse( $attachment_id, null, $attached );
+			return;
 		}
+
+		if ( null === $analysis || ! $this->is_stale( $attachment_id, $attached ) ) {
+			return;
+		}
+
+		$in_place = ! $analysis->processed_only && self::is_local( $analysis );
+		$this->analyse( $attachment_id, null, $in_place ? $analysis->file : $attached, uploading: $this->uploads->is_uploading( $attachment_id ) );
 	}
 
 	/**
@@ -233,6 +378,11 @@ final class Analyzer {
 	public function metadata_changed( int $attachment_id, array $metadata ): void {
 		$analysis = $this->repository->find( $attachment_id );
 		if ( null === $analysis ) {
+			return;
+		}
+
+		if ( null !== $this->replacement( $attachment_id, $analysis, null ) ) {
+			$this->analyse( $attachment_id );
 			return;
 		}
 

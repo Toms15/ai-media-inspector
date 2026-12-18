@@ -12,6 +12,7 @@ namespace AiMediaInspector\Analysis;
 use AiMediaInspector\Detection\SignatureVerifier;
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
+use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Storage\AnalysisRepository;
 use Closure;
 
@@ -92,6 +93,11 @@ final class SignaturePass {
 	 * @param Analysis $analysis      The Analysis just stored.
 	 */
 	public function schedule( int $attachment_id, Analysis $analysis ): void {
+		if ( $analysis->rewritten ) {
+			$this->rewritten( $attachment_id, $analysis );
+			return;
+		}
+
 		if ( ! self::checkable( $analysis ) || ! $this->available() ) {
 			$this->clear( $attachment_id );
 			return;
@@ -112,6 +118,11 @@ final class SignaturePass {
 	 * @param string   $path          Absolute path of the file it read.
 	 */
 	public function verify( int $attachment_id, Analysis $analysis, string $path ): Analysis {
+		if ( $analysis->rewritten ) {
+			$this->rewritten( $attachment_id, $analysis );
+			return $analysis;
+		}
+
 		$verifier = ( $this->verifier )();
 		if ( null === $verifier || ! self::checkable( $analysis ) ) {
 			$this->clear( $attachment_id );
@@ -140,8 +151,7 @@ final class SignaturePass {
 	}
 
 	/**
-	 * Records that the pass was skipped: the file changed after the
-	 * Analysis, which is stale and will be redone with its own pass.
+	 * Records that the pass was skipped: the file changed after it was read.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
@@ -217,6 +227,24 @@ final class SignaturePass {
 				)
 			)
 		);
+	}
+
+	/**
+	 * Settles the pass of an Analysis kept after its file was changed: the
+	 * manifest it read is gone, or no longer matches the pixels, so a check
+	 * now would judge the plugin that changed the file and could call a good
+	 * signature `invalid`. The Signature state stays what it was: the one
+	 * checked before the change, or `not_verified`, with the pass skipped.
+	 *
+	 * @param int      $attachment_id Attachment ID.
+	 * @param Analysis $analysis      Analysis kept.
+	 */
+	private function rewritten( int $attachment_id, Analysis $analysis ): void {
+		if ( ! self::checkable( $analysis ) || ! $this->available() ) {
+			$this->clear( $attachment_id );
+		} elseif ( SignatureState::NotVerified === $analysis->result->signature_state ) {
+			$this->skip( $attachment_id );
+		}
 	}
 
 	/**

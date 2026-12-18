@@ -75,6 +75,27 @@ final class AnalysisCodecTest extends TestCase {
 		$this->assertSame( Status::Generated, $read->result->status );
 	}
 
+	public function test_the_marks_of_a_rewritten_file_round_trip_and_are_absent_from_older_meta(): void {
+		$result   = new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '1.0.0' );
+		$print    = new FileFingerprint( 1, 2, str_repeat( 'ab', 32 ) );
+		$now      = new DateTimeImmutable();
+		$analysis = new Analysis( $result, 'a.jpg', $print, $now );
+		$review   = $analysis->to_review( 'a.webp', $print, $now, false );
+
+		$kept = AnalysisCodec::from_meta( AnalysisCodec::to_meta( $analysis->kept( 'a.jpg', $print, $now, false ) ) );
+		$this->assertSame( array( true, null, Status::Generated ), array( $kept?->rewritten, $kept?->earlier_status, $kept?->result->status ) );
+
+		$moved = AnalysisCodec::from_meta( AnalysisCodec::to_meta( $review ) );
+		$this->assertSame( array( true, Status::Generated, Status::Review ), array( $moved?->rewritten, $moved?->earlier_status, $moved?->result->status ) );
+		$this->assertSame( Status::Generated, $review->to_review( 'b.webp', $print, $now, false )->earlier_status, 'The first result is the one kept.' );
+
+		// As 1.0.0 stored it: without the two keys.
+		$meta = AnalysisCodec::to_meta( $analysis );
+		unset( $meta[ AnalysisCodec::REWRITTEN ], $meta[ AnalysisCodec::EARLIER_STATUS ] );
+		$old = AnalysisCodec::from_meta( $meta );
+		$this->assertSame( array( false, null, Status::Generated ), array( $old?->rewritten, $old?->earlier_status, $old?->result->status ) );
+	}
+
 	public function test_stores_every_key_as_a_bounded_string_and_no_manual_choice(): void {
 		$signals  = array_fill( 0, 40, new Signal( SignalKind::KnownGenerator, str_repeat( 'x', 300 ), Container::Exif, Confidence::Low ) );
 		$result   = new DetectionResult( Status::Review, $signals, null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' );

@@ -42,6 +42,8 @@ final class Analysis {
 	 * @param FileFingerprint|null $fingerprint    Size, mtime and hash of the file, or null when it could not be read.
 	 * @param DateTimeImmutable    $analysed_at    When the Analysis ran.
 	 * @param bool                 $processed_only Whether only a processed version of the upload (browser-made JPEG, `-scaled`) was available.
+	 * @param bool                 $rewritten      Whether $result was read before the file was changed: $file and $fingerprint are those of the changed file.
+	 * @param Status|null          $earlier_status Status read in an earlier file, when the attachment now points to another one with no marker and the status is `review` for that reason.
 	 */
 	public function __construct(
 		public readonly DetectionResult $result,
@@ -49,8 +51,38 @@ final class Analysis {
 		public readonly ?FileFingerprint $fingerprint,
 		public readonly DateTimeImmutable $analysed_at,
 		public readonly bool $processed_only = false,
+		public readonly bool $rewritten = false,
+		public readonly ?Status $earlier_status = null,
 	) {
 		$this->file = null !== $file && '' !== $file && strlen( $file ) <= self::MAX_FILE_LENGTH ? $file : null;
+	}
+
+	/**
+	 * This Analysis after its file was changed by something that is no
+	 * replacement, such as an optimizer: the result stays, the file and its
+	 * fingerprint are the current ones (ADR 0011).
+	 *
+	 * @param string|null       $file           Path of the file now.
+	 * @param FileFingerprint   $fingerprint    What it looks like now.
+	 * @param DateTimeImmutable $analysed_at    When the file was looked at again.
+	 * @param bool              $processed_only Whether only a processed version of the upload is available.
+	 */
+	public function kept( ?string $file, FileFingerprint $fingerprint, DateTimeImmutable $analysed_at, bool $processed_only ): self {
+		return new self( $this->result, $file, $fingerprint, $analysed_at, $processed_only, true, $this->earlier_status );
+	}
+
+	/**
+	 * This Analysis after its attachment was pointed to another file with no
+	 * marker, and nothing tells an optimized copy from a new image: `review`,
+	 * with the earlier status and Signals kept for the technical details.
+	 *
+	 * @param string|null       $file           Path of the file now.
+	 * @param FileFingerprint   $fingerprint    What it looks like now.
+	 * @param DateTimeImmutable $analysed_at    When the file was looked at again.
+	 * @param bool              $processed_only Whether only a processed version of the upload is available.
+	 */
+	public function to_review( ?string $file, FileFingerprint $fingerprint, DateTimeImmutable $analysed_at, bool $processed_only ): self {
+		return new self( $this->result->with_status( Status::Review ), $file, $fingerprint, $analysed_at, $processed_only, true, $this->earlier_status ?? $this->result->status );
 	}
 
 	/**
