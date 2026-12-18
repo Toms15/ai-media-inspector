@@ -16,7 +16,7 @@ The attached file moves under an Analysis without the image changing: core swaps
 - A result read early reaches an attachment only on a path that belongs to it, and only if the content is still the one that was uploaded (ADR 0004).
 - The Signature verifier runs on the stored path only while the Analysis is not stale, so never on another image's file.
 
-A Library scan asks the same questions through `is_stale()` and `analyse()`. **Limit**: if a plugin deletes a file and never updates WordPress's own records, a later upload that takes the name is, for WordPress too, the file of both attachments.
+A Library scan asks the same questions through `is_stale()` and `analyse()`. **Limit**: if a plugin deletes a file and never updates WordPress's own records, a later upload that takes the name is, for WordPress too, the file of both attachments. The usual case is an `original_image` deleted to save space while the metadata still names it: the next upload can take that name.
 
 **A changed file with no marker (#61).** Background optimization is ordinary and often strips metadata, so a changed file that has lost its marker does not prove the image changed. When the stored result is `generated`, `edited` or `review`, the changed file has no AI marker and nobody made a Manual choice (which always wins):
 
@@ -27,9 +27,23 @@ A Library scan asks the same questions through `is_stale()` and `analyse()`. **L
 | The attachment now points to another file, no sign of which case it is, whether the analysed file is gone or still there (a crop, say) | `review`, with the earlier status and Signals in the technical details |
 | Signs of a replacement | The new file is analysed as a new image, `no_marker` included |
 
-After the upload, a changed file with an AI marker of its own gets its own result. A file that cannot be read at all is still `error`. `review` for every later change was rejected: it never shows the Label, so many images declared as AI would lose theirs until a person confirmed each one.
+After the upload, a changed file with an AI marker of its own gets its own result. A changed file the Detector can open but reads only in part, or fails on, counts as one with no marker of its own.
+
+**An `error` covers an earlier result, it does not erase it.** The stored result may be the only copy of the marker, so a volume not mounted during one scan must not lose it. While there is no readable file the status is `error`, with no Label. When the earlier result was `generated`, `edited` or `review`, everything known stays under the `error` (Signals, path, fingerprint, marks), and `_aimi_held` holds the status to restore, with its partial-read note if it had one. Such an Analysis is stale as soon as there is a file to read, so the default Library scan takes it; the table above then applies as if the `error` had never been there: same content or same path, kept; a marker of its own, its own result; another path, `review`. A Replacement drops it. Each writer of an `error`:
+
+| Writer | Earlier AI result |
+| --- | --- |
+| The attachment has no file | Kept under the `error` |
+| The file is missing, unreadable or on remote storage | Kept under the `error` |
+| The Detector fails on, or finds damage in, the very file already read | Kept under the `error`; every default scan tries again |
+| The same on a file changed since | No `error`: the table above applies |
+| Any of them on a new upload or a Replacement | None: it is another image |
+
+An earlier result with no marker is not kept, since the file is simply read again; only `_aimi_file_changed` survives. `review` for every later change was rejected: it never shows the Label, so many images declared as AI would lose theirs until a person confirmed each one.
 
 **The sign of a replacement** is that a path that belongs to the attachment went through `wp_handle_upload` in this request although the attachment already had an Analysis. Enable Media Replace 5.0.1 and `wp media replace` do that; the optimizers checked do not (`docs/research/wordpress-upload-pipeline.md` §8). Enable Media Replace calls `update_attached_file` before that filter, so the earlier result is kept for a moment; the last `wp_handle_upload` callback then finds the attachment already pointed to that path and analyses the new file at once, before any optimizer works on its metadata.
+
+**A replaced file that other attachments share.** Translation plugins create one attachment per language on the same file, and only the request that replaces it knows it is a replacement. So the new Analysis is also stored on every other attachment of the site that the replaced path belongs to, as attached or as Original file, and again if the file changes before the upload ends. Their Manual choices stay. The search is one query, only on a Replacement, limited to 100 attachments; if it fails, the replacement goes on and the others stay as they were. It knows nothing of any translation plugin (#15).
 
 **What is stored.** The result is the earlier one; path, size, mtime and hash are those of the file now on disk, so the Analysis is not stale and the default Library scan leaves it alone. `_aimi_rewritten` says the two do not belong together, and the technical details say so. A kept result is provisional only if it was when it was read: the file it now sits beside, a `-scaled` copy for example, says nothing about that. A forced scan finds the mark and the same hash and keeps the result without running the Detector again; its Rules version stays that of the earlier result, since the original is gone. `_aimi_earlier_status` holds the earlier status behind a `review` for a moved file. `_aimi_file_changed` says the file was changed after it was first read, also when the result is the changed file's own; only a Replacement, or the arrival of a better Original file, clears it: an `error` while the file cannot be read does not. Analyses stored by 1.0.0 have none of these keys and load unchanged.
 

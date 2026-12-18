@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-18T11:05:57+00:00\n"
+"POT-Creation-Date: 2026-12-18T11:40:11+00:00\n"
 "Project-Id-Version: AI Media Inspector 1.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
 "X-Domain: ai-media-inspector\n"
@@ -186,71 +186,77 @@ msgstr ""
 #. translators: %s: earlier status, such as "Generated with AI".
 #: src/Admin/AnalysisPanel.php:275
 #, php-format
+msgid "The file cannot be read now. Earlier result: %s. It comes back when the file can be read again and the image is analysed. The details listed here come from the earlier analysis."
+msgstr ""
+
+#. translators: %s: earlier status, such as "Generated with AI".
+#: src/Admin/AnalysisPanel.php:278
+#, php-format
 msgid "The image now points to a file other than the one analysed before, and no AI marker was found in it: a plugin may have converted the image, or it may be a different one. Earlier result: %s. The signals listed here come from the earlier file."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:277
+#: src/Admin/AnalysisPanel.php:280
 msgid "This result was read from the original upload, before its file was changed, for example by a plugin that converts, resizes or compresses images. The markers listed here may no longer be in the file."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:281
+#: src/Admin/AnalysisPanel.php:284
 msgid "The file was changed after it was first read, so the signature of its Content Credentials could not be checked."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:285
+#: src/Admin/AnalysisPanel.php:288
 msgid "Only a processed version of the upload was analysed (a browser-made copy or a scaled-down copy). The result becomes final when the original file is analysed."
 msgstr ""
 
 #. translators: %s: detector version.
-#: src/Admin/AnalysisPanel.php:289
+#: src/Admin/AnalysisPanel.php:292
 #, php-format
 msgid "Detector version: %s"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:291
+#: src/Admin/AnalysisPanel.php:294
 msgid "Rules version: unknown"
 msgstr ""
 
 #. translators: %s: version of the detection rules.
-#: src/Admin/AnalysisPanel.php:294
+#: src/Admin/AnalysisPanel.php:297
 #, php-format
 msgid "Rules version: %s"
 msgstr ""
 
 #. translators: %s: path of the analysed file, relative to the uploads directory.
-#: src/Admin/AnalysisPanel.php:298
+#: src/Admin/AnalysisPanel.php:301
 #, php-format
 msgid "Analysed file: %s"
 msgstr ""
 
 #. translators: %s: size of the analysed file, formatted.
-#: src/Admin/AnalysisPanel.php:303
+#: src/Admin/AnalysisPanel.php:306
 #, php-format
 msgid "Size: %s"
 msgstr ""
 
 #. translators: %s: SHA-256 hash of the analysed file, shortened on screen.
-#: src/Admin/AnalysisPanel.php:305
+#: src/Admin/AnalysisPanel.php:308
 #, php-format
 msgid "SHA-256: %s"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:310
+#: src/Admin/AnalysisPanel.php:313
 msgid "Technical details"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:358
+#: src/Admin/AnalysisPanel.php:361
 msgid "an unknown user"
 msgstr ""
 
 #. translators: %s: name of the person who made the choice.
-#: src/Admin/AnalysisPanel.php:362
+#: src/Admin/AnalysisPanel.php:365
 #, php-format
 msgid "(manual choice by %s)"
 msgstr ""
 
 #. translators: 1: name of the person who made the choice, 2: date and time.
-#: src/Admin/AnalysisPanel.php:366
+#: src/Admin/AnalysisPanel.php:369
 #, php-format
 msgid "(manual choice by %1$s on %2$s)"
 msgstr ""

@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Media Inspector 1.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
-"POT-Creation-Date: 2026-12-18T11:05:57+00:00\n"
+"POT-Creation-Date: 2026-12-18T11:40:11+00:00\n"
 "PO-Revision-Date: 2026-12-18 00:00+0000\n"
 "Last-Translator: Tommaso Costantini\n"
 "Language-Team: Italiano\n"
@@ -179,71 +179,77 @@ msgstr "Errori del controllo della firma: %s"
 #. translators: %s: earlier status, such as "Generated with AI".
 #: src/Admin/AnalysisPanel.php:275
 #, php-format
+msgid "The file cannot be read now. Earlier result: %s. It comes back when the file can be read again and the image is analysed. The details listed here come from the earlier analysis."
+msgstr "Ora il file non può essere letto. Risultato precedente: %s. Torna quando il file è di nuovo leggibile e l’immagine viene analizzata. I dettagli elencati qui vengono dall’analisi precedente."
+
+#. translators: %s: earlier status, such as "Generated with AI".
+#: src/Admin/AnalysisPanel.php:278
+#, php-format
 msgid "The image now points to a file other than the one analysed before, and no AI marker was found in it: a plugin may have converted the image, or it may be a different one. Earlier result: %s. The signals listed here come from the earlier file."
 msgstr "L’immagine ora rimanda a un file diverso da quello analizzato in precedenza, in cui non è stato trovato nessun marcatore IA: un plugin potrebbe averla convertita, oppure potrebbe essere un’altra immagine. Esito precedente: %s. I segnali elencati qui provengono dal file precedente."
 
-#: src/Admin/AnalysisPanel.php:277
+#: src/Admin/AnalysisPanel.php:280
 msgid "This result was read from the original upload, before its file was changed, for example by a plugin that converts, resizes or compresses images. The markers listed here may no longer be in the file."
 msgstr "Questo esito è stato letto dal file caricato in origine, prima che venisse modificato, per esempio da un plugin che converte, ridimensiona o comprime le immagini. I marcatori elencati qui potrebbero non essere più nel file."
 
-#: src/Admin/AnalysisPanel.php:281
+#: src/Admin/AnalysisPanel.php:284
 msgid "The file was changed after it was first read, so the signature of its Content Credentials could not be checked."
 msgstr "Il file è stato modificato dopo la prima lettura, quindi non è stato possibile controllare la firma delle sue Content Credentials."
 
-#: src/Admin/AnalysisPanel.php:285
+#: src/Admin/AnalysisPanel.php:288
 msgid "Only a processed version of the upload was analysed (a browser-made copy or a scaled-down copy). The result becomes final when the original file is analysed."
 msgstr "È stata analizzata solo una versione elaborata del file caricato (una copia creata dal browser o ridimensionata). L’esito diventa definitivo quando viene analizzato il file originale."
 
 #. translators: %s: detector version.
-#: src/Admin/AnalysisPanel.php:289
+#: src/Admin/AnalysisPanel.php:292
 #, php-format
 msgid "Detector version: %s"
 msgstr "Versione del detector: %s"
 
-#: src/Admin/AnalysisPanel.php:291
+#: src/Admin/AnalysisPanel.php:294
 msgid "Rules version: unknown"
 msgstr "Versione delle regole: sconosciuta"
 
 #. translators: %s: version of the detection rules.
-#: src/Admin/AnalysisPanel.php:294
+#: src/Admin/AnalysisPanel.php:297
 #, php-format
 msgid "Rules version: %s"
 msgstr "Versione delle regole: %s"
 
 #. translators: %s: path of the analysed file, relative to the uploads directory.
-#: src/Admin/AnalysisPanel.php:298
+#: src/Admin/AnalysisPanel.php:301
 #, php-format
 msgid "Analysed file: %s"
 msgstr "File analizzato: %s"
 
 #. translators: %s: size of the analysed file, formatted.
-#: src/Admin/AnalysisPanel.php:303
+#: src/Admin/AnalysisPanel.php:306
 #, php-format
 msgid "Size: %s"
 msgstr "Dimensione: %s"
 
 #. translators: %s: SHA-256 hash of the analysed file, shortened on screen.
-#: src/Admin/AnalysisPanel.php:305
+#: src/Admin/AnalysisPanel.php:308
 #, php-format
 msgid "SHA-256: %s"
 msgstr "SHA-256: %s"
 
-#: src/Admin/AnalysisPanel.php:310
+#: src/Admin/AnalysisPanel.php:313
 msgid "Technical details"
 msgstr "Dettagli tecnici"
 
-#: src/Admin/AnalysisPanel.php:358
+#: src/Admin/AnalysisPanel.php:361
 msgid "an unknown user"
 msgstr "un utente sconosciuto"
 
 #. translators: %s: name of the person who made the choice.
-#: src/Admin/AnalysisPanel.php:362
+#: src/Admin/AnalysisPanel.php:365
 #, php-format
 msgid "(manual choice by %s)"
 msgstr "(scelta manuale di %s)"
 
 #. translators: 1: name of the person who made the choice, 2: date and time.
-#: src/Admin/AnalysisPanel.php:366
+#: src/Admin/AnalysisPanel.php:369
 #, php-format
 msgid "(manual choice by %1$s on %2$s)"
 msgstr "(scelta manuale di %1$s il %2$s)"
