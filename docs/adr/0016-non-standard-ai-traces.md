@@ -1,0 +1,34 @@
+# AI traces outside IPTC and C2PA: structured ones can decide, free text only asks for a review
+
+Status: accepted (grilling of 2026-12-18), for 1.1.0 with Rules version 1.1; not implemented yet. Until then ADR 0007 and ADR 0008 describe the code as it is.
+
+Many tools declare AI use outside Digital Source Type and C2PA, so files that plainly say it end as `no_marker`. From Rules version 1.1 the Detector also reads the traces below. The line is drawn by **structure**: a machine-written, recognisable structure may give `generated`; a name or a phrase that a person could have typed gives `review` at most.
+
+| Trace | Gives |
+|---|---|
+| Generation parameters in EXIF, only with a recognisable structure (`Steps:` together with `Seed:`, or ComfyUI's JSON) | `generated`, medium confidence |
+| Generation parameters in PNG text: the current keywords, plus InvokeAI's and NovelAI's own | `generated`, medium confidence |
+| AIGC label (GB 45438-2025) | `generated`, medium confidence, when it states generated content with certainty; `review` when uncertain or unreadable |
+| IPTC AI fields (AI system used, prompt) filled in | `review`: they say AI was used, not whether the image was generated or edited |
+| Known generator in a software field, with a longer built-in list | `review` |
+| AI mention in free text (description, title, credit, instructions, comments) | `review` |
+| Prompt writer's name alone, watermark declared in a C2PA manifest, Remote manifest reference | Nothing: information only (ADR 0010 stands) |
+
+**Precedence**, replacing the ladder of ADR 0007, from the highest: Digital Source Type in the C2PA active manifest > Digital Source Type in XMP > a certain AIGC label > generation parameters (PNG or EXIF) > C2PA ingredients > IPTC AI fields and an uncertain AIGC label > known generator in a software field > AI mention in free text. An uncertain AIGC label sits low so that its `review` cannot hide parameters that give `generated`. As in ADR 0007, only Signals that indicate AI compete: `digitalCapture` beside a filled-in AI system field gives `review`.
+
+**PNG keeps its lighter test**: a non-blank `parameters` chunk is enough, because that keyword belongs to these tools, while EXIF `UserComment` is a general field. The evidence asked for differs, the outcome does not.
+
+**Two lists of names.** Software fields give context, so ambiguous names (FLUX, Runway, Kling, Gemini, Firefly, Recraft, Seedream, Grok) are added there, under the existing filter. Free text matches only unambiguous names (Midjourney, Stable Diffusion, DALL-E/DALL·E, ChatGPT, ComfyUI, Automatic1111, InvokeAI, NovelAI, Adobe Firefly, Leonardo.Ai, Google Gemini), under a filter of its own: "imagen" is Spanish for "image", and Gemini, Runway or Leonardo are ordinary words and names. Free text also matches a short, filterable list of English and Italian phrases ("AI generated", "generata con IA"). A phrase immediately negated ("not AI generated") is ignored: no Marker, and no proof of `not_ai`.
+
+**Reading and privacy.** `Steps:` and `Seed:` come after the prompt, so the 64-byte head of ADR 0008 is not enough in EXIF: such text is read into memory up to 64 KiB. It is never stored or shown. A Signal keeps only the field and the name or phrase matched, never the prompt or the surrounding text.
+
+**Damage in free text is not damage to the file.** Text over the cap is read up to it, and unreadable text is skipped and noted in the technical details; otherwise reading more fields would turn files that are readable today into `error`. Damage to the file's structure still follows ADR 0008.
+
+**Open until the primary sources are read**: the exact field names of the AIGC label, the IPTC AI fields, InvokeAI and NovelAI, and where ComfyUI writes in EXIF. If the sources do not settle which AIGC values state generated content with certainty, the AIGC label gives `review` at most.
+
+## Considered options
+
+- **Every non-standard trace gives `review` at most**: simpler, but it contradicts the PNG rule already in force and sends files with full generation parameters to a person for nothing.
+- **One list of names for every field**: simpler, but it either misses real tools in software fields or raises false alarms in captions.
+- **Reading watermarks in the pixels (Adobe TrustMark)**: about 240 MB of models and a native runtime, unfit for a WordPress plugin. It may suit the standalone tool (ADR 0014).
+- **`.c2pa` sidecar files, fetching remote manifests, IPTC metadata copied inside a C2PA manifest**: left out of 1.1.0; the last may return if real files declare AI only there.

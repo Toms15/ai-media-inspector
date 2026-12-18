@@ -5,12 +5,32 @@ A WordPress plugin that looks for AI-generation markers in image metadata, recor
 ## Language
 
 **Marker**:
-Something in an image file's metadata that says the image was generated or edited with AI: an IPTC Digital Source Type, generation parameters, or a known generator name.
+Something in an image file's metadata that says the image was generated or edited with AI: an IPTC Digital Source Type, generation parameters, an AIGC label, an IPTC AI field, a Known generator name, or an AI mention.
 _Avoid_: Watermark, tag, flag
 
 **Signal**:
 One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, and a C2PA `c2pa.ai-disclosure` assertion, may be kept as a Signal for the technical details; they never decide the status.
 _Avoid_: Hit, match, finding
+
+**Known generator**:
+An AI image tool whose name is found in a field that states the software used. It asks for a Review and never confirms AI.
+_Avoid_: AI software, detected tool
+
+**AI mention**:
+An unambiguous AI tool name, or a phrase such as "AI generated", found in free text a person may have typed: a description, title, credit, instruction or comment. It asks for a Review and never confirms AI; a negated phrase is not one, and does not mean "not AI" either (ADR 0016).
+_Avoid_: Known generator (that one is in a software field), hint
+
+**AIGC label**:
+The machine-readable declaration of AI-generated content that Chinese providers write under GB 45438-2025. Separate from both IPTC and C2PA.
+_Avoid_: Label (alone: that is the frontend notice), Chinese watermark
+
+**IPTC AI field**:
+An IPTC property that records how AI was used, such as the AI system or the prompt. It says AI was used, not whether the image was generated or edited.
+_Avoid_: Digital Source Type (a different property)
+
+**Confirmation**:
+An AI Signal that agrees with an image already `generated` or `edited` by its Digital Source Type in IPTC or C2PA. Without such a declaration it is simply another AI trace.
+_Avoid_: Proof
 
 **Container**:
 The structure inside the file a Signal was read from: JPEG APP1/APP11/APP13 segments, PNG chunks, WebP chunks, ISOBMFF boxes and items.
@@ -23,6 +43,10 @@ _Avoid_: Source, origin
 **C2PA manifest**:
 A Content Credentials record embedded in the file (JUMBF). A file's **C2PA presence** is `embedded` when it carries a manifest store, `remote_reference` when it carries only a Remote manifest reference, `none` otherwise; an embedded store always wins over a reference, even when unreadable (ADR 0010). Either says the file carries provenance, **not** that it is AI: cameras sign photos too. The **active manifest** (the last one in the store) describes the file itself; **ingredients** describe the files it was made from. A store can be present but **unreadable**: some manifest in it is Brotli-compressed, or the store is damaged or one of several. Presence is still reported. A compressed manifest gives no Signal, while a readable active manifest beside it still gives its own; the store as a whole is still called unreadable (ADR 0009).
 _Avoid_: Signature (for the manifest as a whole), certificate
+
+**Provenance combination**:
+Which of the two standards a file carries: IPTC and C2PA, IPTC only, C2PA only, or neither. IPTC counts with any Digital Source Type, and C2PA counts embedded or as a Remote manifest reference. It says the metadata is there, **not** that it declares AI (ADR 0017).
+_Avoid_: Marking, AI metadata
 
 **Remote manifest reference**:
 An XMP `dcterms:provenance` URI pointing at a C2PA manifest stored outside the file, such as Adobe's cloud. It counts only as an absolute `https` URI of at most 255 bytes, and only when no manifest store is embedded. Information only: never fetched, never a Signal, never changes the Detected status, and shown as plain text, never as a link. Its Signature state is `not_verified` (ADR 0010).
@@ -57,6 +81,10 @@ _Avoid_: Check, inspection
 **Stale analysis**:
 An Analysis whose file (the one it read, ADR 0011) has since changed or is gone, judged on size and mtime after `clearstatcache()` (the hash is recomputed only when the file is analysed again); `update_attached_file` is only a signal to check. A Provisional analysis is also stale once the Original file is known. It must be redone. The detector version and the Rules version never make an Analysis stale, and neither does a missing Rules version; after an update, a "scan all" can be run by hand.
 _Avoid_: Outdated, expired
+
+**Earlier-rules analysis**:
+An Analysis made under a Rules version lower than the current one, or with none recorded. It stays valid and is not a Stale analysis; it is worth redoing because newer rules may find more.
+_Avoid_: Stale analysis, outdated analysis
 
 **Original file**:
 The file as uploaded, before WordPress scaled it or an optimizer rewrote it (`wp_get_original_image_path()`). When only a processed version is available, the Analysis says so.
