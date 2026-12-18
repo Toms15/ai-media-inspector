@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AiMediaInspector\Tests\Integration;
 
 use AiMediaInspector\Admin\AnalysisPanel;
+use AiMediaInspector\Admin\MediaList;
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Analysis\DetectorFactory;
 use AiMediaInspector\Analysis\SignaturePass;
@@ -14,9 +15,12 @@ use AiMediaInspector\Detection\Detector;
 use AiMediaInspector\Detection\SignatureVerifier;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\EffectiveStatus;
+use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\SignatureCheck;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Scan\LibraryScanner;
 use AiMediaInspector\Storage\AnalysisRepository;
 use AiMediaInspector\Tests\Fixtures\C2paFixtures as C;
 use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
@@ -632,6 +636,235 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->assert_never_invalid( $id, Status::Generated, $analyzer, $pass, true );
 	}
 
+	/**
+	 * A shared image, the one that replaces it, what an optimizer then does.
+	 *
+	 * @return array<string, array{string|null, string|null, string|null, bool, Status}>
+	 */
+	public static function shared_replacements(): array {
+		return array(
+			'AI, replaced by plain'                       => array( self::GENERATED, null, null, false, Status::NoMarker ),
+			'plain, replaced by AI, stripped on upload'   => array( null, self::GENERATED, 'wp_handle_upload', false, Status::Generated ),
+			'plain, replaced by AI, stripped on metadata' => array( null, self::GENERATED, 'wp_generate_attachment_metadata', false, Status::Generated ),
+			'AI, large, original replaced by plain'       => array( self::GENERATED, null, null, true, Status::NoMarker ),
+		);
+	}
+
+	/**
+	 * Translation plugins create one attachment per language on one file.
+	 *
+	 * @dataProvider shared_replacements
+	 *
+	 * @param string|null $before Marker of the shared image.
+	 * @param string|null $after  Marker of the new image.
+	 * @param string|null $strip  Hook on which an optimizer strips the new image.
+	 * @param bool        $large  Whether the attached file is a `-scaled` copy.
+	 * @param Status      $status Detected status of every attachment on the file.
+	 */
+	public function test_a_replacement_reaches_every_attachment_on_the_same_file( ?string $before, ?string $after, ?string $strip, bool $large, Status $status ): void {
+		$id      = $this->sideload( 'shared.jpg', null === $before ? self::jpeg() : self::marked( $before ) );
+		$path    = (string) get_attached_file( $id );
+		$shared  = $this->insert( $path );
+		$decided = $this->insert( $path );
+		$this->repository->save_manual_choice( $decided, ManualChoice::Edited, 1 );
+		if ( $large ) {
+			$scaled = $this->write( 'shared-scaled.jpg', self::jpeg() );
+			foreach ( array( $id, $shared, $decided ) as $each ) {
+				update_attached_file( $each, $scaled );
+				wp_update_attachment_metadata( $each, array( 'original_image' => wp_basename( $path ) ) );
+			}
+		}
+		$other  = $this->sideload( 'shared-1.jpg', self::marked( self::EDITED ) );
+		$before = $this->repository->find( $other );
+
+		$this->new_request();
+		if ( null !== $strip ) {
+			$this->rewrite_on( $strip, 'strip' );
+		}
+		$this->replace_in_place( $id, null === $after ? self::plain( 'new' ) : self::marked( $after ), $path );
+
+		foreach ( array( $id, $shared, $decided ) as $each ) {
+			$this->assertSame( $status, $this->repository->detected_status( $each ) );
+			$this->assertFalse( Analyzer::create()->is_stale( $each ) );
+			$this->assert_scans_keep( $each, $status, $path );
+		}
+		$this->assertSame( EffectiveStatus::Edited, $this->repository->effective_status( $decided ), 'The Manual choice stays.' );
+		$this->assertEquals( $before, $this->repository->find( $other ), 'An attachment on another file is left alone.' );
+	}
+
+	public function test_a_failed_search_for_shared_attachments_never_blocks_the_replacement(): void {
+		$id = $this->sideload( 'shared.jpg', self::marked( self::GENERATED ) );
+		$this->new_request();
+		$fail = static function ( string $query ): string {
+			if ( str_contains( $query, 'original_image' ) ) {
+				throw new \RuntimeException( 'Query failure' );
+			}
+			return $query;
+		};
+		add_filter( 'query', $fail );
+		$this->replace_in_place( $id, self::jpeg() );
+		remove_filter( 'query', $fail );
+
+		$this->assertSame( Status::NoMarker, $this->repository->detected_status( $id ) );
+		$this->assertFalse( Analyzer::create()->is_stale( $id ) );
+	}
+
+	/**
+	 * What comes back after the file was missing, and the status it must give.
+	 *
+	 * @return array<string, array{string, Status}>
+	 */
+	public static function returns(): array {
+		return array(
+			'the same file'          => array( 'same', Status::Generated ),
+			'a rewritten file'       => array( 'rewritten', Status::Generated ),
+			'one with its marker'    => array( 'marked', Status::Edited ),
+			'another path'           => array( 'moved', Status::Review ),
+			'a replacement'          => array( 'replaced', Status::NoMarker ),
+			'the attached file meta' => array( 'meta', Status::Generated ),
+		);
+	}
+
+	/**
+	 * A missing file is an `error`, but what was known of the image is not lost.
+	 *
+	 * @dataProvider returns
+	 *
+	 * @param string $what   What comes back.
+	 * @param Status $status Detected status then.
+	 */
+	public function test_a_missing_file_is_an_error_until_one_is_back( string $what, Status $status ): void {
+		$id    = $this->sideload( 'volume.jpg', self::marked( self::GENERATED ) );
+		$path  = (string) get_attached_file( $id );
+		$meta  = get_post_meta( $id, '_wp_attached_file', true );
+		$plain = self::jpeg();
+		$this->new_request();
+		self::overwrite( $path, $plain );
+		Analyzer::create()->analyse( $id );
+		$scanner = LibraryScanner::create( Analyzer::create(), $this->repository );
+		$errors  = $scanner->count( ScanScope::Errors );
+
+		if ( 'meta' === $what ) {
+			assert( $id > 0 );
+			delete_post_meta( $id, '_wp_attached_file' );
+		} else {
+			wp_delete_file( $path );
+		}
+		$this->assertSame( 'meta' !== $what, Analyzer::create()->is_stale( $id ) );
+		foreach ( array( 'first', 'second', 'third' ) as $scan ) {
+			$this->assertSame( Status::Error, Analyzer::create()->analyse( $id, verify: true )->result->status, "$scan scan" );
+			$this->assertSame( EffectiveStatus::Error, $this->repository->effective_status( $id ), 'So no Label.' );
+			$this->assertFalse( Analyzer::create()->is_stale( $id ), 'Nothing to read yet.' );
+		}
+		$this->assertStringContainsString( 'Earlier result: Generated with AI', $this->summary( $id ) );
+		$this->assertStringNotContainsString( 'before its file was changed', $this->summary( $id ) );
+		$this->assertSame( $errors + 1, $scanner->count( ScanScope::Errors ) );
+		$filtered = array(
+			'post_type'   => 'attachment',
+			'post_status' => 'inherit',
+			'fields'      => 'ids',
+			'meta_query'  => MediaList::meta_query( EffectiveStatus::Error ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- The filter under test.
+		);
+		$this->assertContains( $id, get_posts( $filtered ) );
+
+		$this->new_request();
+		if ( 'meta' === $what ) {
+			update_post_meta( $id, '_wp_attached_file', $meta );
+		} elseif ( 'moved' === $what ) {
+			$path = dirname( $path ) . '/volume.webp';
+			update_attached_file( $id, $path ); // Before the file is written.
+			$this->assertSame( Status::Error, $this->repository->detected_status( $id ) );
+			self::overwrite( $path, self::webp() );
+		} elseif ( 'replaced' === $what ) {
+			$this->replace_in_place( $id, $plain );
+		} else {
+			self::overwrite(
+				$path,
+				match ( $what ) {
+				'same'      => $plain,
+				'rewritten' => self::plain( 'again' ),
+				default     => self::marked( self::EDITED ),
+				}
+			);
+		}
+
+		$this->assertSame( 'replaced' !== $what, Analyzer::create()->is_stale( $id ), 'The default scan takes it.' );
+		$this->assertContains( $id, 'replaced' === $what ? array( $id ) : $scanner->ids_after( ScanScope::Errors, $id - 1, 1 ) );
+		$this->assert_scans_keep( $id, $status, $path );
+		$this->assertSame( $errors, $scanner->count( ScanScope::Errors ) );
+		$this->assertStringNotContainsString( 'cannot be read', $this->summary( $id ) );
+	}
+
+	public function test_a_converter_that_moves_the_attachment_before_writing_the_file_gives_review(): void {
+		$id   = $this->sideload( 'order.jpg', self::marked( self::GENERATED ) );
+		$path = (string) get_attached_file( $id );
+		$new  = dirname( $path ) . '/order.webp';
+		$this->new_request();
+
+		wp_delete_file( $path );
+		update_attached_file( $id, $new );
+		$this->assertSame( Status::Error, $this->repository->detected_status( $id ) );
+		$this->write( 'order.webp', self::webp() );
+
+		$this->assertTrue( Analyzer::create()->is_stale( $id ) );
+		$this->assert_scans_keep( $id, Status::Review, $new );
+
+		// The same for what `review` remembers.
+		wp_delete_file( $new );
+		$this->assertSame( Status::Error, Analyzer::create()->analyse( $id )->result->status );
+		self::overwrite( $new, self::webp() );
+		$this->assert_scans_keep( $id, Status::Review, $new );
+		$this->assertStringContainsString( 'Earlier result: Generated with AI', $this->summary( $id ) );
+	}
+
+	public function test_a_detector_failure_does_not_lose_the_earlier_result(): void {
+		$id   = $this->sideload( 'failure.jpg', self::marked( self::GENERATED ) );
+		$path = (string) get_attached_file( $id );
+		$fail = new Analyzer(
+			$this->repository,
+			static function (): Detector {
+				throw new \RuntimeException( 'Detector failure' );
+			}
+		);
+
+		$this->assertSame( Status::Error, $fail->analyse( $id )->result->status );
+		self::overwrite( $path, self::jpeg() );
+
+		$this->assert_scans_keep( $id, Status::Generated, $path );
+	}
+
+	public function test_a_manual_choice_made_while_the_file_is_missing_stays(): void {
+		$id   = $this->sideload( 'choice.jpg', self::marked( self::GENERATED ) );
+		$path = (string) get_attached_file( $id );
+		wp_delete_file( $path );
+		Analyzer::create()->analyse( $id );
+		$this->repository->save_manual_choice( $id, ManualChoice::NotAi, 1 );
+		$this->assertSame( EffectiveStatus::NotAi, $this->repository->effective_status( $id ) );
+
+		self::overwrite( $path, self::jpeg() );
+
+		$this->assert_scans_keep( $id, Status::Generated, $path );
+		$this->assertSame( EffectiveStatus::NotAi, $this->repository->effective_status( $id ) );
+	}
+
+	public function test_an_attachment_whose_file_is_set_on_add_attachment_is_analysed_then(): void {
+		$path = $this->write( 'late.jpg', self::marked( self::GENERATED ) );
+		$seen = array();
+		add_action(
+			'add_attachment',
+			function ( int $id ) use ( $path, &$seen ): void {
+				$seen[] = $this->repository->detected_status( $id );
+				update_attached_file( $id, $path );
+			},
+			5
+		);
+
+		$id = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg' ) );
+
+		$this->assertSame( array( Status::NotScanned ), $seen, 'No error for a file that is still to come.' );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
+	}
+
 	public function test_every_attachment_created_on_the_uploaded_file_gets_its_result(): void {
 		$this->rewrite_on( 'wp_handle_upload', 'strip' );
 		$copy      = 0;
@@ -868,11 +1101,12 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 	 * Media Replace fires, in its order: it copies the upload itself, and
 	 * `wp_handle_upload` comes only after `update_attached_file`.
 	 *
-	 * @param int    $id    Attachment ID.
-	 * @param string $bytes New file.
+	 * @param int         $id    Attachment ID.
+	 * @param string      $bytes New file.
+	 * @param string|null $path  File replaced; the attached one when null.
 	 */
-	private function replace_in_place( int $id, string $bytes ): void {
-		$path = (string) get_attached_file( $id );
+	private function replace_in_place( int $id, string $bytes, ?string $path = null ): void {
+		$path = $path ?? (string) get_attached_file( $id );
 		$file = array(
 			'name'     => 'new.jpg',
 			'tmp_name' => F::file( $bytes ),
@@ -976,6 +1210,15 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 	 */
 	private static function webp( string $data = 'data' ): string {
 		return F::webp( F::riff_chunk( 'VP8 ', $data ) );
+	}
+
+	/**
+	 * A JPEG with no metadata but a comment, so its content is its own.
+	 *
+	 * @param string $comment Comment.
+	 */
+	private static function plain( string $comment ): string {
+		return F::jpeg( self::frame(), F::segment( 0xFE, $comment ) );
 	}
 
 	/**

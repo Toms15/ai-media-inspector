@@ -44,6 +44,11 @@ final class AnalysisRepository {
 	public const SIGNATURE_PASS = '_aimi_signature_pass';
 
 	/**
+	 * Most attachments looked up on one file: far more than one per language.
+	 */
+	private const MAX_SHARING = 100;
+
+	/**
 	 * Every `_aimi_*` key the plugin writes on an attachment: registered here
 	 * and removed on uninstall, so no key is left behind.
 	 */
@@ -109,6 +114,42 @@ final class AnalysisRepository {
 			// update_post_meta() unslashes; keep backslashes in stored values.
 			update_post_meta( $attachment_id, $key, wp_slash( $value ) );
 		}
+	}
+
+	/**
+	 * Attachments of this site whose attached file is $file, or whose metadata
+	 * names it as an Original file in the same directory. One query, for the
+	 * rare case of a replaced file, with at most MAX_SHARING results. Names
+	 * are compared as the database does: the caller checks each path.
+	 *
+	 * @param string $file Path as `_wp_attached_file` holds it.
+	 * @return int[] Attachment IDs, ascending.
+	 */
+	public function sharing( string $file ): array {
+		global $wpdb;
+
+		$name      = wp_basename( $file );
+		$directory = substr( $file, 0, -strlen( $name ) );
+		$named     = static fn( string $key ): string => '%' . $wpdb->esc_like( serialize( $key ) . serialize( $name ) ) . '%'; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- As core stores it; only strings, only to search.
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No core query finds a name inside the metadata; the answer must be the current one.
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT f.post_id FROM {$wpdb->postmeta} f
+				INNER JOIN {$wpdb->posts} p ON p.ID = f.post_id AND p.post_type = 'attachment'
+				LEFT JOIN {$wpdb->postmeta} m ON m.post_id = f.post_id AND m.meta_key = '_wp_attachment_metadata'
+				WHERE f.meta_key = '_wp_attached_file'
+				AND ( f.meta_value = %s OR ( f.meta_value LIKE %s AND ( m.meta_value LIKE %s OR m.meta_value LIKE %s ) ) )
+				ORDER BY f.post_id LIMIT %d",
+				$file,
+				$wpdb->esc_like( $directory ) . '%',
+				$named( 'original_image' ),
+				$named( 'source_image' ),
+				self::MAX_SHARING
+			)
+		);
+
+		return array_map( 'intval', $ids );
 	}
 
 	/**

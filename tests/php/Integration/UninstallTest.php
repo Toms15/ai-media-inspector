@@ -28,7 +28,7 @@ final class UninstallTest extends WP_UnitTestCase {
 
 		$this->uninstall();
 
-		$this->assertSame( 'generated', get_post_meta( $id, '_aimi_status', true ) );
+		$this->assertSame( 'generated', get_post_meta( $id, '_aimi_held', true ) );
 		$this->assertSame( 'edited', get_post_meta( $id, '_aimi_manual_choice', true ) );
 		foreach ( Uninstaller::OPTIONS as $option ) {
 			$this->assertNotFalse( get_option( $option ), $option );
@@ -67,7 +67,7 @@ final class UninstallTest extends WP_UnitTestCase {
 
 		$this->uninstall();
 
-		$this->assertSame( 'generated', get_post_meta( $kept, '_aimi_status', true ), 'The main site kept its data.' );
+		$this->assertSame( 'generated', get_post_meta( $kept, '_aimi_held', true ), 'The main site kept its data.' );
 		$this->assertNotFalse( get_option( SettingsStore::OPTION ) );
 
 		switch_to_blog( $site );
@@ -92,7 +92,8 @@ final class UninstallTest extends WP_UnitTestCase {
 			)
 		);
 		$result     = new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' );
-		$repository->save( $id, new Analysis( $result, 'x.jpg', null, new DateTimeImmutable(), true, true, Status::Generated ) );
+		$analysis   = new Analysis( $result, 'x.jpg', null, new DateTimeImmutable(), true, true, Status::Generated );
+		$repository->save( $id, $analysis->failed( 'Missing', new DateTimeImmutable() ) );
 		$repository->save_manual_choice( $id, ManualChoice::Edited, 1 );
 		$repository->set_awaits_source_image( $id, true );
 		update_post_meta( $id, AnalysisRepository::SIGNATURE_PASS, SignaturePass::PENDING );

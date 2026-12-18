@@ -249,12 +249,12 @@ final class SignaturePass {
 
 	/**
 	 * Whether the verifier has something to check: a local file that was
-	 * read, with an embedded manifest store.
+	 * read and still can be, with an embedded manifest store.
 	 *
 	 * @param Analysis $analysis Analysis.
 	 */
 	private static function checkable( Analysis $analysis ): bool {
-		return C2paPresence::Embedded === $analysis->result->c2pa_presence && null !== $analysis->fingerprint && null !== $analysis->file;
+		return null === $analysis->held && C2paPresence::Embedded === $analysis->result->c2pa_presence && null !== $analysis->fingerprint && null !== $analysis->file;
 	}
 
 	/**

@@ -57,6 +57,13 @@ final class UploadHooks {
 	private int $sideloads = 0;
 
 	/**
+	 * New image attachments, by site and ID, that have no file yet.
+	 *
+	 * @var array<string, true>
+	 */
+	private array $fileless = array();
+
+	/**
 	 * Builds the hooks.
 	 *
 	 * @param Analyzer           $analyzer   Runs Analyses.
@@ -216,18 +223,28 @@ final class UploadHooks {
 			return;
 		}
 
+		if ( '' === (string) get_attached_file( $attachment_id, true ) ) {
+			$this->fileless[ get_current_blog_id() . ':' . $attachment_id ] = true; // Another plugin may set the file in a moment.
+			return;
+		}
+
 		self::safely( fn() => $this->analyzer->analyse( $attachment_id, upload: true ) );
 	}
 
 	/**
-	 * Re-checks a stored Analysis when the attached file is set.
+	 * Re-checks a stored Analysis when the attached file is set, or analyses
+	 * a new attachment that got its file only now.
 	 *
 	 * @param string|mixed $file          Attached file being set.
 	 * @param int|mixed    $attachment_id Attachment ID.
 	 * @return string|mixed The file, unchanged.
 	 */
 	public function on_update_attached_file( $file, $attachment_id ) {
-		if ( is_string( $file ) ) {
+		$key = get_current_blog_id() . ':' . (int) $attachment_id;
+		if ( is_string( $file ) && '' !== $file && isset( $this->fileless[ $key ] ) ) {
+			unset( $this->fileless[ $key ] );
+			self::safely( fn() => $this->analyzer->analyse( (int) $attachment_id, null, $file, upload: true ) );
+		} elseif ( is_string( $file ) ) {
 			self::safely( fn() => $this->analyzer->recheck( (int) $attachment_id, $file ) );
 		}
 

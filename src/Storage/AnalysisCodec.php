@@ -57,6 +57,7 @@ final class AnalysisCodec {
 	public const REWRITTEN           = '_aimi_rewritten';
 	public const EARLIER_STATUS      = '_aimi_earlier_status';
 	public const FILE_CHANGED        = '_aimi_file_changed';
+	public const HELD                = '_aimi_held';
 
 	/**
 	 * Every key an Analysis writes. A new Analysis replaces all of them.
@@ -85,6 +86,7 @@ final class AnalysisCodec {
 		self::REWRITTEN,
 		self::EARLIER_STATUS,
 		self::FILE_CHANGED,
+		self::HELD,
 	);
 
 	/**
@@ -123,6 +125,7 @@ final class AnalysisCodec {
 				self::REWRITTEN      => $analysis->rewritten ? '1' : '',
 				self::EARLIER_STATUS => $analysis->earlier_status->value ?? '',
 				self::FILE_CHANGED   => $analysis->file_changed ? '1' : '',
+				self::HELD           => null === $analysis->held ? '' : trim( $analysis->held->status->value . ' ' . $analysis->held->error ),
 			)
 		);
 	}
@@ -202,6 +205,10 @@ final class AnalysisCodec {
 			return null;
 		}
 
+		// The status an `error` holds back, then its own error, if any: the rest of that result is stored as usual.
+		[ $held, $held_error ] = explode( ' ', $get( self::HELD ), 2 ) + array( '', null );
+		$held                  = Status::Error === $status ? Status::tryFrom( $held ) : null;
+
 		return new Analysis(
 			$result,
 			self::optional( $get( self::FILE ) ),
@@ -211,6 +218,7 @@ final class AnalysisCodec {
 			'1' === $get( self::REWRITTEN ),
 			Status::tryFrom( $get( self::EARLIER_STATUS ) ),
 			'1' === $get( self::FILE_CHANGED ),
+			null === $held ? null : $result->with_status( $held, $held_error ),
 		);
 	}
 

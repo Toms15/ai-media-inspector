@@ -236,11 +236,12 @@ final class DetectionResult {
 	}
 
 	/**
-	 * This result with another status, everything else unchanged.
+	 * This result with another status and error, everything else unchanged.
 	 *
-	 * @param Status $status Detected status.
+	 * @param Status      $status Detected status.
+	 * @param string|null $error  Error, as in the constructor.
 	 */
-	public function with_status( Status $status ): self {
+	public function with_status( Status $status, ?string $error ): self {
 		return new self(
 			$status,
 			$this->signals,
@@ -249,7 +250,7 @@ final class DetectionResult {
 			$this->c2pa_presence,
 			$this->signature_state,
 			$this->detector_version,
-			$this->error,
+			$error,
 			$this->c2pa_readable,
 			$this->remote_manifest_uri,
 			$this->rules_version,

@@ -118,7 +118,7 @@ final class Analyzer {
 	 * @param bool                      $uploading     Whether an upload hook asks while the file is still being uploaded: an earlier result with a marker then stands.
 	 */
 	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false, bool $uploading = false ): Analysis {
-		$previous = $this->repository->find( $attachment_id );
+		$previous = $this->repository->find( $attachment_id )?->restored();
 		$replaced = $upload ? null : $this->replacement( $attachment_id, $previous, $attached, $metadata );
 		$target   = $this->target( $attachment_id, $metadata, $replaced ?? $attached, $previous );
 		$new      = $upload || null !== $replaced;
@@ -126,7 +126,7 @@ final class Analyzer {
 		$now      = new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
 
 		if ( null === $target ) {
-			$analysis = new Analysis( self::error( self::NO_FILE ), null, null, $now, file_changed: $known->file_changed ?? false );
+			$analysis = self::hold( $previous, new Analysis( self::error( self::NO_FILE ), null, null, $now, file_changed: $known->file_changed ?? false ) );
 			$this->repository->save( $attachment_id, $analysis );
 			$this->signatures?->clear( $attachment_id );
 
@@ -153,7 +153,14 @@ final class Analyzer {
 				: new Analysis( $this->detect( $target['path'] ), $stored_file, $fingerprint, $now, $processed, file_changed: $changed );
 		}
 
+		if ( ! $new ) {
+			$analysis = self::hold( $previous, $analysis );
+		}
+
 		$this->repository->save( $attachment_id, $analysis );
+		if ( null !== $replaced || $uploading ) {
+			$this->share( $attachment_id, $analysis, $target['path'], null !== $replaced );
+		}
 
 		if ( null === $this->signatures ) {
 			return $analysis;
@@ -166,6 +173,48 @@ final class Analyzer {
 		$this->signatures->schedule( $attachment_id, $analysis );
 
 		return $analysis;
+	}
+
+	/**
+	 * An `error` never discards an earlier result with an AI marker: it only
+	 * covers it until the file can be read (ADR 0011).
+	 *
+	 * @param Analysis|null $previous Earlier Analysis of the attachment, not replaced.
+	 * @param Analysis      $analysis New Analysis.
+	 */
+	private static function hold( ?Analysis $previous, Analysis $analysis ): Analysis {
+		return Status::Error === $analysis->result->status && null !== $previous && $previous->result->has_marker()
+			? $previous->failed( (string) $analysis->result->error, $analysis->analysed_at )
+			: $analysis;
+	}
+
+	/**
+	 * Gives the Analysis of a file that replaced another to every other
+	 * attachment on that file (a translation plugin has one per language):
+	 * only this request knows that it is a replacement (ADR 0011). What
+	 * changes the file until the upload ends reaches them too. The Manual
+	 * choices stay, and a failure here never undoes the replacement.
+	 *
+	 * @param int      $attachment_id Attachment whose file was replaced.
+	 * @param Analysis $analysis      Its Analysis, already stored.
+	 * @param string   $path          Absolute path of the file.
+	 * @param bool     $replaced      Whether the file has just been replaced; otherwise the upload goes on.
+	 */
+	private function share( int $attachment_id, Analysis $analysis, string $path, bool $replaced ): void {
+		try {
+			if ( $replaced ) {
+				$this->uploads->shares( $attachment_id, $path, array_diff( $this->repository->sharing( self::relative( $path ) ), array( $attachment_id ) ) );
+			}
+
+			foreach ( $this->uploads->sharing( $attachment_id ) as $id ) {
+				if ( $this->belongs( $id, $analysis, null, null ) ) {
+					$this->repository->save( $id, $analysis );
+					$this->signatures?->schedule( $id, $analysis );
+				}
+			}
+		} catch ( Throwable ) {
+			return; // The others stay as they are.
+		}
 	}
 
 	/**
@@ -400,20 +449,27 @@ final class Analyzer {
 	 * Whether the stored Analysis must be redone: the file it read changed
 	 * or is gone (size and mtime after `clearstatcache()`, decision 3 in
 	 * #1), or it read a processed version and the Original file is now known.
-	 * The detector version never makes it stale. False when none is stored.
+	 * An `error` that covers an earlier result is stale as soon as there is a
+	 * file to read. The detector version never makes it stale. False when
+	 * none is stored.
 	 *
 	 * @param int         $attachment_id Attachment ID.
 	 * @param string|null $attached      Attached file being set: unknown path only when the stored one is too, and never a stand-in for it.
 	 */
 	public function is_stale( int $attachment_id, ?string $attached = null ): bool {
-		$analysis = $this->repository->find( $attachment_id );
-		if ( null === $analysis ) {
+		$stored = $this->repository->find( $attachment_id );
+		if ( null === $stored ) {
 			return false;
 		}
+		$analysis = $stored->restored();
 
 		// With no stored path, look at the Original file, not at a `-scaled` copy being set.
 		$target = $this->target( $attachment_id, null, null === $analysis->file ? null : $attached, $analysis );
 		$path   = null === $analysis->file ? $target['path'] ?? null : self::absolute( $analysis->file );
+
+		if ( null !== $stored->held ) {
+			return null !== $target && null !== Files::fingerprint( $target['path'], false );
+		}
 
 		if ( $analysis->processed_only && null !== $target && $target['original'] && $target['path'] !== $path ) {
 			return true;
@@ -460,7 +516,7 @@ final class Analyzer {
 	 * @param array<string, mixed>|null $metadata      Metadata about to be saved, or null to read the stored one.
 	 */
 	public function recheck( int $attachment_id, ?string $attached = null, ?array $metadata = null ): void {
-		$analysis = $this->repository->find( $attachment_id );
+		$analysis = $this->repository->find( $attachment_id )?->restored();
 		if ( null === $analysis ) {
 			return;
 		}
@@ -500,7 +556,7 @@ final class Analyzer {
 	 * @param array<string, mixed> $metadata      Metadata about to be saved.
 	 */
 	public function metadata_changed( int $attachment_id, array $metadata ): void {
-		$analysis = $this->repository->find( $attachment_id );
+		$analysis = $this->repository->find( $attachment_id )?->restored();
 		if ( null === $analysis ) {
 			return;
 		}

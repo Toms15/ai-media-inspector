@@ -270,7 +270,10 @@ final class AnalysisPanel {
 			$lines[] = sprintf( esc_html__( 'Signature check failures: %s', 'ai-media-inspector' ), '<code>' . esc_html( implode( ', ', $result->signature_failures ) ) . '</code>' );
 		}
 
-		if ( null !== $analysis->earlier_status ) {
+		if ( null !== $analysis->held ) {
+			/* translators: %s: earlier status, such as "Generated with AI". */
+			$lines[] = esc_html( sprintf( __( 'The file cannot be read now. Earlier result: %s. It comes back when the file can be read again and the image is analysed. The details listed here come from the earlier analysis.', 'ai-media-inspector' ), Wording::detected( $analysis->held->status ) ) );
+		} elseif ( null !== $analysis->earlier_status ) {
 			/* translators: %s: earlier status, such as "Generated with AI". */
 			$lines[] = esc_html( sprintf( __( 'The image now points to a file other than the one analysed before, and no AI marker was found in it: a plugin may have converted the image, or it may be a different one. Earlier result: %s. The signals listed here come from the earlier file.', 'ai-media-inspector' ), Wording::detected( $analysis->earlier_status ) ) );
 		} elseif ( $analysis->rewritten ) {

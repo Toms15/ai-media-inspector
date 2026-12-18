@@ -80,6 +80,13 @@ final class UploadReads {
 	private array $uploading = array();
 
 	/**
+	 * Other attachments on the file being uploaded for an attachment.
+	 *
+	 * @var array<string, int[]>
+	 */
+	private array $sharing = array();
+
+	/**
 	 * First callback of a `*_prefilter`: $read is what $path holds.
 	 *
 	 * @param string          $path Temporary file.
@@ -237,6 +244,33 @@ final class UploadReads {
 	}
 
 	/**
+	 * Records the other attachments on the file that replaced an attachment's
+	 * one: they have it too, and follow it until its upload ends.
+	 *
+	 * @param int    $attachment_id  Attachment whose file was replaced.
+	 * @param string $path           Absolute path of the new file.
+	 * @param int[]  $attachment_ids The others.
+	 */
+	public function shares( int $attachment_id, string $path, array $attachment_ids ): void {
+		$this->sharing[ self::attachment( $attachment_id ) ] = $attachment_ids;
+		foreach ( $attachment_ids as $id ) {
+			if ( isset( $this->uploaded[ self::key( $path ) ] ) ) {
+				$this->uploaded[ self::key( $path ) ]['claimed'][ self::attachment( $id ) ] = true;
+			}
+		}
+	}
+
+	/**
+	 * The other attachments on the file being uploaded for this one.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return int[]
+	 */
+	public function sharing( int $attachment_id ): array {
+		return $this->sharing[ self::attachment( $attachment_id ) ] ?? array();
+	}
+
+	/**
 	 * Records that an attachment's file is being uploaded.
 	 *
 	 * @param int $attachment_id Attachment ID.
@@ -281,7 +315,7 @@ final class UploadReads {
 	 * @param int $attachment_id Attachment ID.
 	 */
 	public function ended( int $attachment_id ): void {
-		unset( $this->uploading[ self::attachment( $attachment_id ) ] );
+		unset( $this->uploading[ self::attachment( $attachment_id ) ], $this->sharing[ self::attachment( $attachment_id ) ] );
 	}
 
 	/**

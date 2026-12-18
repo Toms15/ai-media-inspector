@@ -92,9 +92,17 @@ final class AnalysisCodecTest extends TestCase {
 		$own = AnalysisCodec::from_meta( AnalysisCodec::to_meta( new Analysis( $result, 'a.jpg', $print, $now, file_changed: true ) ) );
 		$this->assertSame( array( true, false ), array( $own?->file_changed, $own?->rewritten ) );
 
-		// As 1.0.0 stored it: without the three keys.
+		// An `error` over it keeps everything, a partial read's note included.
+		$partial = $analysis->to_review( 'a.webp', $print, $now );
+		$partial = new Analysis( $partial->result->with_status( Status::Review, 'Partial read: cut' ), 'a.webp', $print, $now, false, true, Status::Generated );
+		$error   = AnalysisCodec::from_meta( AnalysisCodec::to_meta( $partial->failed( 'Missing', $now ) ) );
+		$this->assertSame( array( Status::Error, 'Missing' ), array( $error?->result->status, $error?->result->error ) );
+		$this->assertNotNull( $error );
+		$this->assertSame( AnalysisCodec::to_meta( $partial ), AnalysisCodec::to_meta( $error->restored() ) );
+
+		// As 1.0.0 stored it: without the four keys.
 		$meta = AnalysisCodec::to_meta( $analysis );
-		unset( $meta[ AnalysisCodec::REWRITTEN ], $meta[ AnalysisCodec::EARLIER_STATUS ], $meta[ AnalysisCodec::FILE_CHANGED ] );
+		unset( $meta[ AnalysisCodec::REWRITTEN ], $meta[ AnalysisCodec::EARLIER_STATUS ], $meta[ AnalysisCodec::FILE_CHANGED ], $meta[ AnalysisCodec::HELD ] );
 		$old = AnalysisCodec::from_meta( $meta );
 		$this->assertSame( array( false, false, null, Status::Generated ), array( $old?->file_changed, $old?->rewritten, $old?->earlier_status, $old?->result->status ) );
 	}

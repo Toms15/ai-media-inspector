@@ -265,7 +265,7 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 
 		$this->assertSame( Status::Error, $analysis->result->status );
 		$this->assertSame( Analyzer::NOT_LOCAL, $analysis->result->error );
-		$this->assertNull( $analysis->fingerprint );
+		$this->assertSame( Status::Generated, $analysis->held?->status, 'What was known is kept aside.' );
 		$this->assertSame( 0, $requests, 'No download is attempted.' );
 	}
 
