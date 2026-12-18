@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Media Inspector 1.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
-"POT-Creation-Date: 2026-12-18T10:48:25+00:00\n"
+"POT-Creation-Date: 2026-12-18T11:05:57+00:00\n"
 "PO-Revision-Date: 2026-12-18 00:00+0000\n"
 "Last-Translator: Tommaso Costantini\n"
 "Language-Team: Italiano\n"
@@ -187,8 +187,8 @@ msgid "This result was read from the original upload, before its file was change
 msgstr "Questo esito è stato letto dal file caricato in origine, prima che venisse modificato, per esempio da un plugin che converte, ridimensiona o comprime le immagini. I marcatori elencati qui potrebbero non essere più nel file."
 
 #: src/Admin/AnalysisPanel.php:281
-msgid "The file was changed after its Content Credentials were read, so its signature could not be checked."
-msgstr "Il file è stato modificato dopo la lettura delle sue Content Credentials, quindi non è stato possibile controllarne la firma."
+msgid "The file was changed after it was first read, so the signature of its Content Credentials could not be checked."
+msgstr "Il file è stato modificato dopo la prima lettura, quindi non è stato possibile controllare la firma delle sue Content Credentials."
 
 #: src/Admin/AnalysisPanel.php:285
 msgid "Only a processed version of the upload was analysed (a browser-made copy or a scaled-down copy). The result becomes final when the original file is analysed."

@@ -83,7 +83,7 @@ An Analysis whose file (the one it read, ADR 0011) has since changed or is gone,
 _Avoid_: Outdated, expired
 
 **Rewritten file**:
-A file changed after its Markers were read, by something that is no Replacement: usually a plugin that converts, resizes or compresses images and drops the metadata. With no Marker of its own, it keeps the earlier result, marked as read before the change; if the attachment now points to another path after the upload, the result is `review` instead (ADR 0011).
+A file changed after its Markers were read, by something that is no Replacement: usually a plugin that converts, resizes or compresses images and drops the metadata. With no Marker of its own, it keeps the earlier result, marked as read before the change; if the attachment is pointed to another file after the upload, the result is `review` instead, even when the old file is still there (ADR 0011). Its signature is never checked.
 _Avoid_: Optimized file, stripped file
 
 **Replacement**:
