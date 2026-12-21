@@ -185,7 +185,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$this->assertSame( $sections[1], $links[1], 'The contents link to every section, in order.' );
 		$this->assertSame( 5, substr_count( $html, '<h2' ), 'One h2 per section.' );
 
-		$this->assertStringContainsString( '<ul aria-labelledby="aimi-how-formats"><li>JPEG</li><li>PNG</li><li>WebP</li><li>AVIF</li><li>HEIC/HEIF</li></ul>', $html );
+		$this->assertStringContainsString( '<ul class="aimi-how__format-list" role="list" aria-labelledby="aimi-how-formats"><li>JPEG</li><li>PNG</li><li>WebP</li><li>AVIF</li><li>HEIC/HEIF</li></ul>', $html );
 		$this->assertLessThan( strpos( $html, '<section' ), strpos( $html, 'aimi-how__formats' ), 'The formats come before the first section.' );
 
 		$this->assertSame( count( SignalKind::cases() ), substr_count( $html, '<div class="aimi-how__card">' ), 'One card per kind.' );
@@ -196,7 +196,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<li class="aimi-how__tag">Confidence up to High</li>', $html );
 		$this->assertStringContainsString( 'Information only: never changes the status', $html );
 		$this->assertStringContainsString( 'Only the field’s name, never its text', $html );
-		$this->assertSame( 6, substr_count( (string) strstr( (string) strstr( $html, '<ol class="aimi-how__steps">' ), '</ol>', true ), '<li>' ), 'The six steps of the ladder.' );
+		$this->assertSame( 6, substr_count( (string) strstr( (string) strstr( $html, '<ol class="aimi-how__steps" role="list">' ), '</ol>', true ), '<li>' ), 'The six steps of the ladder.' );
 		foreach ( array( 'C2PA: yes', 'C2PA: no', 'IPTC: yes', 'IPTC: no' ) as $header ) {
 			$this->assertStringContainsString( 'scope="' . ( str_starts_with( $header, 'C2PA' ) ? 'col' : 'row' ) . '">' . $header . '</th>', $html );
 		}

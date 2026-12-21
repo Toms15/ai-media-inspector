@@ -98,7 +98,7 @@ final class HowItWorksPage {
 		}
 
 		printf(
-			'<div class="aimi-how__formats"><p class="aimi-how__formats-title" id="aimi-how-formats">%1$s</p><ul aria-labelledby="aimi-how-formats">%2$s</ul><p>%3$s</p></div>',
+			'<div class="aimi-how__formats"><p class="aimi-how__formats-title" id="aimi-how-formats">%1$s</p><ul class="aimi-how__format-list" role="list" aria-labelledby="aimi-how-formats">%2$s</ul><p>%3$s</p></div>',
 			esc_html__( 'Formats read', 'ai-media-inspector' ),
 			$formats, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 			/* translators: %s: the status of a file in any other format, "Unsupported format". */
@@ -135,7 +135,7 @@ final class HowItWorksPage {
 			$containers = array_map( static fn( Container $c ): string => Wording::container( $c ), $rule->containers );
 
 			printf(
-				'<div class="aimi-how__card"><h3>%1$s</h3><ul class="aimi-how__outcome" aria-label="%2$s">%3$s</ul><p>%4$s</p><dl>'
+				'<div class="aimi-how__card"><h3>%1$s</h3><ul class="aimi-how__outcome" role="list" aria-label="%2$s">%3$s</ul><p>%4$s</p><dl>'
 					. '<dt>%5$s</dt><dd><p>%6$s</p><p>%7$s</p></dd><dt>%8$s</dt><dd><p>%9$s</p></dd></dl></div>',
 				esc_html( Wording::kind( $kind ) ),
 				esc_attr__( 'What it leads to', 'ai-media-inspector' ),
@@ -246,7 +246,7 @@ final class HowItWorksPage {
 		);
 
 		printf(
-			'<ol class="aimi-how__steps">%1$s</ol><ul>%2$s</ul></section>',
+			'<ol class="aimi-how__steps" role="list">%1$s</ol><ul>%2$s</ul></section>',
 			$steps, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 			$rules // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in items().
 		);
