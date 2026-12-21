@@ -99,6 +99,15 @@ Use `aimi_render_label( $attachment_id )`, which returns escaped HTML or an empt
 
 It stays, unless "Delete this site's data when the plugin is deleted" is on in Media > AI analysis > Settings. On a network, each site follows its own setting.
 
+== Screenshots ==
+
+1. Media Library grid: a star marks images generated with AI, a magic wand images edited with AI. Images without an icon may still be AI: "No marker found" does not mean "not AI".
+2. The "AI analysis" section in the media modal: status, signals, C2PA presence (provenance information, signature not verified) and technical details.
+3. A manual choice for an image with no marker, with who made it and when. No scan overwrites it.
+4. The Media Library list view, with the "AI analysis" column and the status filter.
+5. Media > AI analysis: images by status and the final report of a Library scan.
+6. The frontend label on a core Image block, for an image generated with AI.
+
 == Changelog ==
 
 = 1.0.1 =
