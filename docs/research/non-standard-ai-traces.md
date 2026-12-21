@@ -177,17 +177,19 @@ NovelAI's verifier maps WebP EXIF to the PNG names ("matches buildEXIFMetadata i
 
 ## 5. Shape tests and the 64 KiB cap
 
-ADR 0016 reads text only up to 64 KiB. ComfyUI's `prompt`/`workflow` JSON and InvokeAI's `invokeai_workflow`/`invokeai_graph` can be longer, so a value cut at the cap will not parse as JSON. A full parse must not be the only test, or a file with complete parameters falls through. What #47 and #51 should accept when the value was cut at the cap:
+ADR 0016 reads EXIF text only up to 64 KiB. ComfyUI's `prompt`/`workflow` JSON and InvokeAI's `invokeai_workflow`/`invokeai_graph` can be longer, so a value cut at the cap will not parse as JSON. A full parse must not be the only test, or a file with complete parameters falls through. This section covers EXIF (`UserComment`, ComfyUI's WebP/AVIF tags) and the traces new in 1.1 (AIGC, InvokeAI, NovelAI). What #47, #50 and #51 should accept when the value was cut at the cap:
 
 | Trace | Accept past the cap |
 |---|---|
-| ComfyUI EXIF (WebP, AVIF) and PNG `prompt` | `prompt:{` (EXIF) or a leading `{` (PNG), plus the key `"class_type"` within the bytes read |
+| ComfyUI EXIF (WebP, AVIF) | `prompt:{` plus the key `"class_type"` within the bytes read |
 | `invokeai_metadata`, `invokeai_workflow`, `invokeai_graph`, `invokeai`, `sd-metadata` | The keyword plus a leading `{` (after trimming whitespace) |
-| A1111 infotext (`parameters`, `UserComment`) | `Steps:` and `Seed:` within the bytes read; they sit on the last line, after the prompt, so a prompt longer than the cap hides them: no Signal then |
+| A1111 infotext in EXIF `UserComment` | `Steps:` and `Seed:` within the bytes read; they sit on the last line, after the prompt, so a prompt longer than the cap hides them: no Signal then |
 | NovelAI `Comment` | `"steps"` and `"seed"` (or `"signed_hash"`) as keys within the bytes read, plus `Software` = `NovelAI` in PNG |
 | AIGC label | `"Label"` with its value within the bytes read; if `Label` is not found, `review` |
 
-Values that fit under the cap keep the full-parse test of §3 and §4.
+PNG `parameters`, `prompt` and `workflow` keep ADR 0008's test on the first 64 bytes (ADR 0016: PNG keeps its lighter test).
+
+Values under the cap keep the full-parse test of §4 (EXIF).
 
 ## Not confirmed
 
