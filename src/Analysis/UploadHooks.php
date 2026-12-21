@@ -287,10 +287,12 @@ final class UploadHooks {
 	 * @return array<string, mixed>|mixed The metadata, unchanged.
 	 */
 	public function on_save_metadata( $metadata, $attachment_id ) {
-		if ( is_array( $metadata ) && $this->adopts_file( (int) $attachment_id, $metadata ) ) {
-			$this->analyzer->uploads->ended( (int) $attachment_id );
-		} elseif ( is_array( $metadata ) ) {
-			self::safely( fn() => $this->analyzer->metadata_saved( (int) $attachment_id, $metadata ) );
+		if ( is_array( $metadata ) ) {
+			if ( $this->adopts_file( (int) $attachment_id, $metadata ) ) {
+				$this->analyzer->uploads->ended( (int) $attachment_id );
+			} else {
+				self::safely( fn() => $this->analyzer->metadata_saved( (int) $attachment_id, $metadata ) );
+			}
 		}
 
 		return $metadata;

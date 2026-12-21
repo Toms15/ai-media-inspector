@@ -956,11 +956,16 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$id = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg' ) );
 		update_post_meta( $id, '_wp_attached_file', _wp_relative_upload_path( $path ) );
 		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $path ) );
+		$saved = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg' ) );
+		update_post_meta( $saved, '_wp_attached_file', _wp_relative_upload_path( $path ) );
+		wp_update_attachment_metadata( $saved, array( 'file' => _wp_relative_upload_path( $path ) ) );
 		$never = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg' ) );
 		wp_update_attachment_metadata( $never, array() );
 
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
 		$this->assertSame( 1, $analyses[ $id ] ?? 0, 'Analysed once.' );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $saved ), 'Metadata only saved, never generated.' );
+		$this->assertSame( 1, $analyses[ $saved ] ?? 0, 'Analysed once, metadata only saved.' );
 		$this->assertSame( Status::NotScanned, $this->repository->detected_status( $never ), 'No error for a file that never came.' );
 	}
 
