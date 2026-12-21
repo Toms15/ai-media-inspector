@@ -8,8 +8,8 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-21T09:48:05+00:00\n"
-"Project-Id-Version: AI Media Inspector 1.0.0\n"
+"POT-Creation-Date: 2026-12-21T14:02:30+00:00\n"
+"Project-Id-Version: AI Media Inspector 1.0.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
 "X-Domain: ai-media-inspector\n"
 "X-Generator: WP-CLI 3.0.1\n"
@@ -90,7 +90,7 @@ msgstr ""
 #: src/Admin/SettingsPage.php:66
 #: src/Admin/Wording.php:41
 #: src/Admin/Wording.php:70
-#: src/Frontend/Label.php:137
+#: src/Frontend/Label.php:143
 msgid "Generated with AI"
 msgstr ""
 
@@ -99,7 +99,7 @@ msgstr ""
 #: src/Admin/SettingsPage.php:67
 #: src/Admin/Wording.php:42
 #: src/Admin/Wording.php:71
-#: src/Frontend/Label.php:138
+#: src/Frontend/Label.php:144
 msgid "Edited with AI"
 msgstr ""
 
@@ -778,12 +778,12 @@ msgstr ""
 msgid "The scan is not in a state that allows this. Check Media > AI analysis."
 msgstr ""
 
-#: src/Frontend/Label.php:125
+#: src/Frontend/Label.php:131
 #, php-format
 msgid "Generated with %s"
 msgstr ""
 
-#: src/Frontend/Label.php:127
+#: src/Frontend/Label.php:133
 #, php-format
 msgid "Edited with %s"
 msgstr ""

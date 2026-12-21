@@ -2,9 +2,9 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: AI Media Inspector 1.0.0\n"
+"Project-Id-Version: AI Media Inspector 1.0.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
-"POT-Creation-Date: 2026-12-21T09:48:05+00:00\n"
+"POT-Creation-Date: 2026-12-21T14:02:30+00:00\n"
 "PO-Revision-Date: 2026-12-21 00:00+0000\n"
 "Last-Translator: Tommaso Costantini\n"
 "Language-Team: Italiano\n"
@@ -85,13 +85,13 @@ msgstr "Scegli un’origine"
 
 #: src/Admin/AnalysisPanel.php:135 src/Admin/AnalysisPanel.php:403
 #: src/Admin/SettingsPage.php:66 src/Admin/Wording.php:41
-#: src/Admin/Wording.php:70 src/Frontend/Label.php:137
+#: src/Admin/Wording.php:70 src/Frontend/Label.php:143
 msgid "Generated with AI"
 msgstr "Generata con IA"
 
 #: src/Admin/AnalysisPanel.php:135 src/Admin/AnalysisPanel.php:403
 #: src/Admin/SettingsPage.php:67 src/Admin/Wording.php:42
-#: src/Admin/Wording.php:71 src/Frontend/Label.php:138
+#: src/Admin/Wording.php:71 src/Frontend/Label.php:144
 msgid "Edited with AI"
 msgstr "Modificata con IA"
 
@@ -762,12 +762,12 @@ msgstr "La scansione è in esecuzione in un’altra finestra o da WP-CLI. Attend
 msgid "The scan is not in a state that allows this. Check Media > AI analysis."
 msgstr "La scansione non è in uno stato che lo consente. Controlla Media > Analisi IA."
 
-#: src/Frontend/Label.php:125
+#: src/Frontend/Label.php:131
 #, php-format
 msgid "Generated with %s"
 msgstr "Generata con %s"
 
-#: src/Frontend/Label.php:127
+#: src/Frontend/Label.php:133
 #, php-format
 msgid "Edited with %s"
 msgstr "Modificata con %s"
