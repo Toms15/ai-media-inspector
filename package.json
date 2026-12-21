@@ -21,7 +21,8 @@
 		"test:multisite": "wp-env run cli --env-cwd=wp-content/plugins/ai-media-inspector env AIMI_TESTSUITE=integration WP_MULTISITE=1 vendor/bin/phpunit --testsuite integration",
 		"test:e2e": "playwright test",
 		"test:wp": "npm run plugin-check && npm run test:integration && npm run test:multisite && npm run test:e2e",
-		"test": "npm run check && npm run test:wp"
+		"test": "npm run check && npm run test:wp",
+		"wporg-assets": "node bin/wporg-assets/render.mjs"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.66.0",
