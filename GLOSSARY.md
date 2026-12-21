@@ -9,7 +9,7 @@ Something in an image file's metadata that says the image was generated or edite
 _Avoid_: Watermark, tag, flag
 
 **Signal**:
-One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, and a C2PA `c2pa.ai-disclosure` assertion, may be kept as a Signal for the technical details; they never decide the status.
+One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, a C2PA `c2pa.ai-disclosure` assertion, and an IPTC AI Prompt Writer Name or AI System Version Used may be kept as a Signal for the technical details; they never decide the status.
 _Avoid_: Hit, match, finding
 
 **Known generator**:
@@ -25,7 +25,7 @@ The machine-readable declaration of AI-generated content that Chinese providers 
 _Avoid_: Label (alone: that is the frontend notice), Chinese watermark
 
 **IPTC AI field**:
-An IPTC property that records how AI was used, such as the AI system or the prompt. It says AI was used, not whether the image was generated or edited.
+An IPTC property that records how AI was used. Only AI System Used and AI Prompt Information are Markers: they say AI was used, not whether the image was generated or edited. AI Prompt Writer Name and AI System Version Used are information only (ADR 0016).
 _Avoid_: Digital Source Type (a different property)
 
 **Confirmation**:

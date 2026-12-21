@@ -38,7 +38,7 @@ Many tools declare AI use outside Digital Source Type and C2PA, so files that pl
 - `AISystemUsed` or `AIPromptInformation` filled in gives an `iptc_ai_field` Signal: `review`, low confidence, ranked below C2PA ingredients and above a known generator. `AIPromptWriterName` and `AISystemVersionUsed` give an `iptc_ai_information` Signal, information only like a C2PA AI disclosure: the version names no system, so it carries no AI claim of its own (research's proposal, confirmed by the owner on 2026-12-21).
 - A Signal's value is the field's local name, never its text: the prompt is dropped while the XMP is read, and so are the system's and the prompt writer's names.
 
-**Open until the primary sources are read**: the exact field names of the AIGC label, the IPTC AI fields, InvokeAI and NovelAI, and where ComfyUI writes in EXIF. If the sources do not settle which AIGC values state generated content with certainty, the AIGC label gives `review` at most.
+**Open until the primary sources are read**: the exact field names of the AIGC label. If the sources do not settle which AIGC values state generated content with certainty, the AIGC label gives `review` at most.
 
 ## Considered options
 

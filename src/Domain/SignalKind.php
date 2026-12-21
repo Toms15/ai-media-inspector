@@ -29,15 +29,15 @@ enum SignalKind: string {
 	case GenerationParameters = 'generation_parameters';
 
 	/**
-	 * A known generator's name in a software or creator-tool field.
-	 */
-	case KnownGenerator = 'known_generator';
-
-	/**
 	 * An IPTC AI field that says AI was used: AI System Used or AI Prompt
 	 * Information, filled in. The value is the field's name, never its text.
 	 */
 	case IptcAiField = 'iptc_ai_field';
+
+	/**
+	 * A known generator's name in a software or creator-tool field.
+	 */
+	case KnownGenerator = 'known_generator';
 
 	/**
 	 * An IPTC AI field that carries no AI claim of its own: AI Prompt Writer
