@@ -66,6 +66,19 @@ The distributed plugin has no `vendor/`: `src/autoload.php` loads the classes. O
 
 `.wordpress-org/` holds the files for the plugin's WordPress.org page (banners, icons, `screenshot-<n>.png`); it is left out of the plugin. It may be missing (git keeps no empty folders): then the deploy leaves the plugin's WordPress.org `assets/` as it is, so banners or icons uploaded there by hand survive. Once the folder exists, it is mirrored to `assets/` (a `.gitkeep` left out).
 
+## WordPress.org assets
+
+The icon, banners and screenshots in `.wordpress-org/` are made by two scripts in `bin/wporg-assets/`, run by hand and committed with their output. Neither runs in CI.
+
+| Command | Needs | What it does |
+| --- | --- | --- |
+| `npm run wporg-assets` | Playwright's Chromium, ImageMagick (`magick`) | Renders `icon.svg` and `banner.svg` of `bin/wporg-assets/` to `icon.svg`, `icon-256x256.png`, `icon-128x128.png`, `banner-1544x500.png` and `banner-772x250.png` |
+| `npm run screenshots` | wp-env | Takes `screenshot-1.png` … `screenshot-6.png`, in the order of the readme's `== Screenshots ==` |
+
+- The banner's `<text>` elements are drawn with the stroke lettering of `lettering.mjs`, not with a font, so a re-render gives the same PNGs anywhere; a character it lacks stops the render. The banners are reduced to 256 colours; the icons keep full alpha.
+- WordPress.org writes the plugin name over the banner's bottom-left corner: keep it empty. Every image shows an inspection, never a verdict: no check marks, shields, "verified", robots or C2PA/Content Credentials logo, and nothing that reads as "no marker means not AI" or as AI Act compliance.
+- `npm run screenshots` **empties the wp-env site's Media Library and deletes its posts**, switches the admin to English, turns on the Label for Image blocks and uses Twenty Twenty-Five while it runs. The images are drawn on a canvas (landscapes and patterns, no people) and carry the metadata of a case of the fixture corpus (`tests/corpus`). The browser reaches only the local site. When a screenshot changes, update its caption in `readme.txt` and `README.md`.
+
 ## Releasing to WordPress.org
 
 `.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/ai-media-inspector`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/`, when it exists, goes to `assets/` (a mirror: a file removed here is removed there; without the folder `assets/` is not touched). Nothing else triggers a deploy; the workflow has no `pull_request` trigger.
