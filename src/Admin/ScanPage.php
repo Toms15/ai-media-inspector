@@ -203,8 +203,9 @@ final class ScanPage {
 
 	/**
 	 * Images per Effective status, each linked to the list view filtered by
-	 * it, and the number of Earlier-rules analyses when there are any (ADR 0017). Counts read
-	 * the Effective status, as the column and filter do.
+	 * it, and the number of Earlier-rules analyses when there are any
+	 * (ADR 0017). Counts read the Effective status, as the column and
+	 * filter do.
 	 */
 	public function summary(): string {
 		$rows = '';

@@ -563,8 +563,9 @@ final class LibraryScanner {
 	 * and value; whether only Earlier-rules analyses count (an Analysis
 	 * whose Rules version is lower than the current one, or missing,
 	 * ADR 0017), with the status, Rewritten file and Rules version keys: a
-	 * Rewritten file's kept result is not one, it cannot be redone (ADR 0011). Then the Rules
-	 * versions that are not earlier, one placeholder each.
+	 * Rewritten file's kept result is not one, it cannot be redone
+	 * (ADR 0011). Then the Rules versions that are not earlier, one
+	 * placeholder each.
 	 *
 	 * @param ScanScope $scope Scope.
 	 * @return array{list<int|string>, non-empty-list<string>}
