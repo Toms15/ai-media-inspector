@@ -270,6 +270,88 @@ function bannerCL() { // C (layers) with the icon's lens reading the metadata la
   ${label(380, 'C2PA manifest', 'read, provenance only')}`;
 }
 
+// ── Banner round 2: better layers, all with icon D ──────────────────────────
+function bgClean(id) { // background rows kept top-left only, away from labels and the plugin name
+  return `<defs><linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="${C.paper}"/><stop offset="1" stop-color="${C.pale}"/></linearGradient></defs>
+  <rect width="1544" height="500" fill="url(#${id})"/>${rows(70, 64, 5, .045)}`;
+}
+function iso(cx, y, hw, hh) { // point on an isometric plane: s along top→right, t along top→left, both 0..1
+  return (s, t) => [cx + hw * (s - t), y - hh + hh * (s + t)];
+}
+function isoRow(P, t, s0, s1, w, fill) {
+  const [x0, y0] = P(s0, t), [x1, y1] = P(s1, t);
+  return `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="${fill}" stroke-width="${w}" stroke-linecap="round"/>`;
+}
+function lens(cx, cy, r) {
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${C.white}" stroke="${C.deep}" stroke-width="${r*.17}"/>${lensRows(cx, cy, r, r*.17)}
+  <line x1="${cx+r*.74}" y1="${cy+r*.74}" x2="${cx+r*1.32}" y2="${cy+r*1.32}" stroke="${C.deep}" stroke-width="${r*.27}" stroke-linecap="round"/>`;
+}
+function sideLabel(x, y, dot, t, sub) {
+  return `<circle cx="${x+18}" cy="${y-10}" r="8" fill="${dot}"/>
+  <text x="${x}" y="${y-2}" text-anchor="end" font-family="${sans}" font-size="27" font-weight="700" fill="${C.deep}">${t}</text>
+  <text x="${x}" y="${y+26}" text-anchor="end" font-family="${sans}" font-size="20" fill="${C.mid}">${sub}</text>`;
+}
+function bannerG() { // Exploded stack: separate thin planes, pixels greyed out, the lens reads the metadata plane.
+  const id = 'g' + (uid++);
+  const cx = 1150, hw = 196, hh = 64, ys = [120, 250, 380];
+  const rh = y => `M${cx} ${y-hh} L${cx+hw} ${y} L${cx} ${y+hh} L${cx-hw} ${y} Z`;
+  const Pm = iso(cx, ys[1], hw, hh), Pc = iso(cx, ys[2], hw, hh);
+  let meta = '', c2pa = '';
+  [[.22, .2, .62, C.amber], [.36, .2, .5, C.deep], [.5, .2, .58, C.deep], [.64, .2, .44, C.deep]].forEach(([t, a, b, f]) => meta += isoRow(Pm, t, a, b, 9, f));
+  [[.3, .25, .55, C.amber], [.45, .25, .45, C.deep], [.6, .25, .5, C.deep]].forEach(([t, a, b, f]) => c2pa += isoRow(Pc, t, a, b, 8, f));
+  return `${bgClean(id + 'g')}
+  ${[cx-hw, cx+hw].map(x => `<line x1="${x}" y1="${ys[0]}" x2="${x}" y2="${ys[2]}" stroke="${C.deep}" stroke-width="2" stroke-dasharray="4 8" opacity=".35"/>`).join('')}
+  <line x1="${cx}" y1="${ys[0]+hh}" x2="${cx}" y2="${ys[2]+hh}" stroke="${C.deep}" stroke-width="2" stroke-dasharray="4 8" opacity=".35"/>
+  <path d="${rh(ys[2])}" fill="#fbe6bd" stroke="${C.amber}" stroke-width="4" stroke-linejoin="round"/>${c2pa}
+  <path d="${rh(ys[1])}" fill="${C.white}" stroke="${C.mid}" stroke-width="4" stroke-linejoin="round"/>${meta}
+  <clipPath id="${id}t"><path d="${rh(ys[0])}"/></clipPath>
+  <g opacity=".55"><path d="${rh(ys[0])}" fill="${C.pale}" stroke="${C.deep}" stroke-width="3" stroke-dasharray="10 8" stroke-linejoin="round"/>
+    <g clip-path="url(#${id}t)"><circle cx="1214" cy="96" r="18" fill="${C.amber}"/><path d="M930 200 L1056 108 L1116 148 L1166 118 L1370 200 Z" fill="${C.soft}"/></g></g>
+  ${lens(1330, 236, 62)}
+  ${sideLabel(880, ys[0], '#b9c4c2', 'Pixels', 'not analysed')}
+  ${sideLabel(880, ys[1], C.mid, 'XMP · IPTC · PNG text', 'read')}
+  ${sideLabel(880, ys[2], C.amber, 'C2PA manifest', 'read, provenance only')}`;
+}
+function card(x, y, w, h, rot, fill, stroke, inner) {
+  return `<g transform="rotate(${rot} ${x+w/2} ${y+h/2})"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="20" fill="${fill}" stroke="${stroke}" stroke-width="4"/>${inner}</g>`;
+}
+function cardTitle(x, y, t, sub, col) {
+  return `<text x="${x}" y="${y}" font-family="${sans}" font-size="24" font-weight="700" fill="${C.deep}">${t}</text>
+  <text x="${x}" y="${y+26}" font-family="${sans}" font-size="18" fill="${col}">${sub}</text>`;
+}
+function flatRows(x, y, ws, first) {
+  return ws.map((w, i) => `<rect x="${x}" y="${y + i*26}" width="${w}" height="11" rx="5.5" fill="${i === 0 ? first : C.deep}" opacity="${i === 0 ? 1 : .8}"/>`).join('');
+}
+function bannerH() { // Fanned cards, front view: pixels and C2PA behind, metadata in front under the lens.
+  const id = 'h' + (uid++);
+  return `${bgClean(id + 'g')}
+  <clipPath id="${id}p"><rect x="830" y="120" width="300" height="230" rx="20"/></clipPath>
+  ${card(830, 120, 300, 230, -9, C.pale, C.soft, `
+    <g opacity=".6" clip-path="url(#${id}p)"><circle cx="1060" cy="230" r="20" fill="${C.amber}"/><path d="M820 360 L930 250 L990 300 L1040 260 L1140 360 Z" fill="${C.soft}"/></g>
+    ${cardTitle(852, 160, 'Pixels', 'not analysed', C.mid)}`)}
+  ${card(1215, 110, 300, 230, 9, '#fbe6bd', C.amber, `${cardTitle(1334, 150, 'C2PA', 'provenance only', '#9a6a12')}${flatRows(1334, 212, [150, 110, 130], C.amber)}`)}
+  ${card(1000, 150, 320, 250, 0, C.white, C.mid, `${cardTitle(1024, 192, 'XMP · IPTC · PNG text', 'read', C.mid)}${flatRows(1024, 250, [230, 170, 200, 120], C.amber)}`)}
+  ${lens(1276, 342, 58)}`;
+}
+function bannerI() { // Photo with a peeled corner: under the pixels, the metadata sheet the plugin reads.
+  const id = 'i' + (uid++);
+  return `${bgClean(id + 'g')}
+  <rect x="990" y="120" width="430" height="300" rx="22" fill="${C.white}" stroke="${C.mid}" stroke-width="4"/>
+  ${flatRows(1300, 160, [90, 70, 84, 60, 80, 70, 90], C.amber)}
+  ${flatRows(1030, 392, [], C.amber)}
+  <clipPath id="${id}p"><path d="M880 92 Q880 70 902 70 L1290 70 Q1312 70 1312 92 L1312 236 L1176 372 L902 372 Q880 372 880 350 Z"/></clipPath>
+  <g clip-path="url(#${id}p)">
+    <rect x="880" y="70" width="432" height="302" fill="${C.pale}"/>
+    <circle cx="1210" cy="150" r="34" fill="${C.amber}"/>
+    <path d="M860 390 L1030 210 L1120 300 L1190 240 L1330 390 Z" fill="${C.soft}"/>
+  </g>
+  <path d="M1312 236 L1176 372 L1222 262 Z" fill="${C.white}" stroke="${C.soft}" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M1312 236 L1222 262 L1176 372" fill="none" stroke="${C.deep}" stroke-width="2" opacity=".15"/>
+  ${lens(1300, 330, 66)}
+  <text x="860" y="460" text-anchor="end" font-family="${sans}" font-size="26" font-weight="700" fill="${C.deep}" opacity="0">.</text>
+  <text x="1420" y="462" text-anchor="end" font-family="${sans}" font-size="22" fill="${C.mid}">Reads the metadata, not the pixels</text>`;
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────
 const VARIANTS = {
   A: { name: 'Lente sui dati', icon: iconA, banner: bannerA,
@@ -291,7 +373,16 @@ VARIANTS.E = { name: 'Mix · A a tratto + livelli', icon: iconE, banner: bannerC
 VARIANTS.F = { name: 'Mix · A essenziale + livelli', icon: iconF, banner: bannerCL,
   why: 'Toglie la cornice della foto: solo paesaggio e una lente più grande con tre righe. Meno elementi, quindi la più leggibile a 32 px.',
   risk: 'Senza cornice la "foto" è meno evidente: si legge più come "lente sui dati" che come "immagine".' };
-const KEYS = ['D', 'E', 'F', 'all', 'A', 'B', 'C'];
+VARIANTS.G = { name: 'D + livelli staccati', icon: iconD, banner: bannerG,
+  why: 'Tre piani sottili e separati, con guide tratteggiate. I pixel sono grigi e tratteggiati (non analizzati); metadati e C2PA sono pieni e hanno righe di dati sul piano. La lente legge il piano dei metadati invece di coprirlo.',
+  risk: 'Ancora isometrico: è il più fedele a C, ma resta il più tecnico dei tre.' };
+VARIANTS.H = { name: 'D + schede a ventaglio', icon: iconD, banner: bannerH,
+  why: 'Gli stessi tre livelli come schede viste di fronte: pixel e C2PA dietro, metadati davanti sotto la lente. Più leggero e leggibile anche nel banner piccolo.',
+  risk: 'Perde l\'idea di "strati dello stesso file": sembrano tre documenti separati.' };
+VARIANTS.I = { name: 'D + angolo sollevato', icon: iconD, banner: bannerI,
+  why: 'Una sola foto con l\'angolo sollevato: sotto ci sono i metadati, e la lente li legge. Riprende direttamente l\'icona D; la scritta dice in una riga cosa fa il plugin.',
+  risk: 'Non nomina XMP, IPTC e C2PA: dice meno di G e H sul "cosa legge".' };
+const KEYS = ['banners', 'G', 'H', 'I', 'D', 'all', 'E', 'F', 'A', 'B', 'C'];
 const svg = (inner, w, h, vb = '0 0 256 256') => `<svg width="${w}" height="${h}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}</svg>`;
 
 function sizes(icon) {
@@ -323,11 +414,15 @@ function allPage() {
     <div class="banner" style="margin-top:14px">${svg(VARIANTS[k].banner(), '100%', '100%', '0 0 1544 500')}</div></div>`).join('')}</div>`;
 }
 
-function current() { const v = new URLSearchParams(location.search).get('variant'); return KEYS.includes(v) ? v : 'all'; }
+function bannersPage() {
+  return `<h1>Banner dei livelli, seconda versione</h1><p class="lead">Tutti con l'icona D. Prima il banner D attuale, poi le tre nuove versioni, a grandezza di pagina con il nome sovrapposto.</p>
+  ${['D', 'G', 'H', 'I'].map(k => `<h2>${k} · ${VARIANTS[k].name}</h2><div class="page"><div class="banner">${svg(VARIANTS[k].banner(), '100%', '100%', '0 0 1544 500')}<div class="name">AI Media Inspector</div></div></div>`).join('')}`;
+}
+function current() { const v = new URLSearchParams(location.search).get('variant'); return KEYS.includes(v) ? v : 'banners'; }
 function render() {
   const k = current();
-  document.getElementById('app').innerHTML = k === 'all' ? allPage() : variantPage(k);
-  document.getElementById('label').textContent = k === 'all' ? 'all (confronto)' : `${k} (${VARIANTS[k].name})`;
+  document.getElementById('app').innerHTML = k === 'all' ? allPage() : k === 'banners' ? bannersPage() : variantPage(k);
+  document.getElementById('label').textContent = k === 'all' ? 'all (confronto icone)' : k === 'banners' ? 'banners (confronto banner)' : `${k} (${VARIANTS[k].name})`;
 }
 function go(step) {
   const i = (KEYS.indexOf(current()) + step + KEYS.length) % KEYS.length;
