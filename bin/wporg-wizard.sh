@@ -234,8 +234,9 @@ WORKTREE=""
 TAG_RULESET="Release tags"
 BRANCH_RULESET="Release branches and main"
 
-# fail "msg" stops the wizard with an error.
-fail() { printf '\n'; warn "$1"; printf '\n'; exit 1; }
+# fail "msg" stops the wizard with an error. It writes to stderr, so the
+# message still shows when fail runs inside a command substitution.
+fail() { { printf '\n'; warn "$1"; printf '\n'; } >&2; exit 1; }
 
 # need CMD fails unless CMD is installed.
 need() { command -v "$1" >/dev/null 2>&1 || fail "$1 is required: install it and re-run."; }
@@ -308,9 +309,10 @@ follow_run() {
 
 # docs_only PR succeeds if every file pull request PR changed matches the
 # paths-ignore of ci.yml ('**.md', 'docs/**', 'LICENSE'), the changes CI skips.
+# A renamed file counts by both names, so moving code into docs/ isn't docs-only.
 docs_only() {
   local files file
-  files=$(gh api "repos/$REPO/pulls/$1/files" --paginate --jq '.[].filename') \
+  files=$(gh api "repos/$REPO/pulls/$1/files" --paginate --jq '.[] | .filename, (.previous_filename // empty)') \
     || fail "couldn't read the files of #$1: check 'gh auth status' and re-run."
   [[ -n "$files" ]] || return 1
   while IFS= read -r file; do
