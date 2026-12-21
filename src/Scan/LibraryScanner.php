@@ -60,6 +60,13 @@ final class LibraryScanner {
 	public const POST_STATUSES = array( 'inherit', 'private' );
 
 	/**
+	 * Stored Rules versions not lower than the current one, once read.
+	 *
+	 * @var non-empty-list<string>|null
+	 */
+	private ?array $current_rules = null;
+
+	/**
 	 * Builds the scanner.
 	 *
 	 * @param Analyzer           $analyzer   Runs and stores Analyses.
@@ -390,7 +397,7 @@ final class LibraryScanner {
 			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $rules and $in are one placeholder per value, filled by the spreads below; read once.
 			$rows = $wpdb->get_col(
 				$wpdb->prepare(
-					"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND ( %d = 0 OR ( EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value <> '') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value IN ({$rules})) ) ) AND p.ID IN ({$in}) ORDER BY p.ID ASC",
+					"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND ( %d = 0 OR ( EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value <> '') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = '1') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value IN ({$rules})) ) ) AND p.ID IN ({$in}) ORDER BY p.ID ASC",
 					...array_merge( $args, $current, $chunk )
 				)
 			);
@@ -415,7 +422,7 @@ final class LibraryScanner {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $rules is one placeholder per value, filled by the spread; a count over posts and post meta, nothing to cache between batches.
 		$count = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND ( %d = 0 OR ( EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value <> '') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value IN ({$rules})) ) )",
+				"SELECT COUNT(*) FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND ( %d = 0 OR ( EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value <> '') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = '1') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value IN ({$rules})) ) )",
 				...array_merge( $args, $current )
 			)
 		);
@@ -441,7 +448,7 @@ final class LibraryScanner {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $rules is one placeholder per value, filled by the spread; keyset paging by ID, each page is read once.
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND ( %d = 0 OR ( EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value <> '') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value IN ({$rules})) ) ) AND p.ID > %d ORDER BY p.ID ASC LIMIT %d",
+				"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND ( %d = 0 OR ( EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value <> '') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = '1') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value IN ({$rules})) ) ) AND p.ID > %d ORDER BY p.ID ASC LIMIT %d",
 				...array_merge( $args, $current, array( max( 0, $cursor ), max( 1, $limit ) ) )
 			)
 		);
@@ -555,7 +562,8 @@ final class LibraryScanner {
 	 * MIME pattern; whether only `error` Analyses count, with that meta key
 	 * and value; whether only Earlier-rules analyses count (an Analysis
 	 * whose Rules version is lower than the current one, or missing,
-	 * ADR 0017), with the status and Rules version keys. Then the Rules
+	 * ADR 0017), with the status, Rewritten file and Rules version keys: a
+	 * Rewritten file's kept result is not one, it cannot be redone (ADR 0011). Then the Rules
 	 * versions that are not earlier, one placeholder each.
 	 *
 	 * @param ScanScope $scope Scope.
@@ -574,6 +582,7 @@ final class LibraryScanner {
 				Status::Error->value,
 				$earlier ? 1 : 0,
 				AnalysisCodec::STATUS,
+				AnalysisCodec::REWRITTEN,
 				AnalysisCodec::RULES_VERSION,
 			),
 			$earlier ? $this->current_rules() : array( PhpDetector::RULES_VERSION ),
@@ -584,14 +593,19 @@ final class LibraryScanner {
 	 * The stored Rules versions that are not lower than the current one,
 	 * the current one always among them: an Analysis with any other value,
 	 * or none, is an Earlier-rules analysis. Versions compare as versions,
-	 * so 1.10 is above 1.9.
+	 * so 1.10 is above 1.9. Read once per scanner: a scan only ever writes
+	 * the current version, so the set cannot lose a member meanwhile.
 	 *
 	 * @return non-empty-list<string>
 	 */
 	private function current_rules(): array {
 		global $wpdb;
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A handful of distinct values on an indexed key, read once per query.
+		if ( null !== $this->current_rules ) {
+			return $this->current_rules;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Distinct values on an indexed key, read once per scanner (one request, or one WP-CLI run).
 		$stored = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", AnalysisCodec::RULES_VERSION ) );
 
 		$current = array( PhpDetector::RULES_VERSION );
@@ -600,6 +614,8 @@ final class LibraryScanner {
 				$current[] = $version;
 			}
 		}
+
+		$this->current_rules = $current;
 
 		return $current;
 	}

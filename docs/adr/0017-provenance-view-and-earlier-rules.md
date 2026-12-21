@@ -6,7 +6,7 @@ People need to find images by the standard metadata they carry, whatever the sta
 
 **Stored, not searched for.** IPTC presence and the recognised AI tool are stored with the Analysis in their own post meta: the first is otherwise only inside the Signals' JSON, and the stored "tool" is the first software found, which may be Photoshop.
 
-**Earlier-rules analyses.** An Analysis with a lower Rules version, or none, is shown as "to analyse again" in the new counts and filters, never as "neither": it was not asked the question. ADR 0011 still holds: the Rules version never makes an Analysis stale, nothing is scanned automatically, and the status and Label stay as they are until someone runs a Library scan. A scan scope for these images, on the page and in WP-CLI, joins the three of ADR 0013.
+**Earlier-rules analyses.** An Analysis with a lower Rules version, or none, is shown as "to analyse again" in the new counts and filters, never as "neither": it was not asked the question. A Rewritten file's kept result is not one: it cannot be redone (ADR 0011). ADR 0011 still holds: the Rules version never makes an Analysis stale, nothing is scanned automatically, and the status and Label stay as they are until someone runs a Library scan. A scan scope for these images, on the page and in WP-CLI, joins the three of ADR 0013.
 
 **Wording that must not overclaim.**
 - The page lists what needs attention (to review, errors, never analysed, earlier rules) and, when there is nothing, "No image waiting for review". There is no green "all clear": no marker does not prove no AI.

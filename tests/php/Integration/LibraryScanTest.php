@@ -123,10 +123,19 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$current    = $this->upload( 'current.jpg' );
 		$older      = $this->upload( 'older.jpg' );
 		$unknown    = $this->upload( 'unknown.jpg' );
+		$empty      = $this->upload( 'empty.jpg' );
+		$garbled    = $this->upload( 'garbled.jpg' );
 		$newer      = $this->upload( 'newer.jpg' );
 		$never      = $this->upload( 'never.jpg' );
+		$rewritten  = $this->upload( 'rewritten.jpg' );
 		update_post_meta( $older, AnalysisCodec::RULES_VERSION, '1.0' );
+		// A Rewritten file's kept result cannot be redone (ADR 0011): not in the scope.
+		update_post_meta( $rewritten, AnalysisCodec::RULES_VERSION, '1.0' );
+		update_post_meta( $rewritten, AnalysisCodec::REWRITTEN, '1' );
+		// max() only narrows the ID to a positive int for PHPStan; uploads always have one.
 		delete_post_meta( max( 1, $unknown ), AnalysisCodec::RULES_VERSION );
+		update_post_meta( $empty, AnalysisCodec::RULES_VERSION, '' );
+		update_post_meta( $garbled, AnalysisCodec::RULES_VERSION, 'abc' );
 		update_post_meta( $newer, AnalysisCodec::RULES_VERSION, PhpDetector::RULES_VERSION . '0' );
 		foreach ( AnalysisCodec::KEYS as $key ) {
 			delete_post_meta( max( 1, $never ), $key );
@@ -134,30 +143,31 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$repository->save_manual_choice( $older, ManualChoice::NotAi, 1 );
 
 		$scanner = $this->scanner();
-		$this->assertSame( 2, $scanner->count( ScanScope::EarlierRules ) );
-		$this->assertSame( array( $older, $unknown ), $scanner->ids_after( ScanScope::EarlierRules, 0, 10 ), 'Lower or missing, never a higher one or an image never analysed.' );
-		$this->assertStringContainsString( 'Analysed with earlier detection rules: 2 images.', $this->page()->summary() );
+		$this->assertSame( 4, $scanner->count( ScanScope::EarlierRules ) );
+		$this->assertSame( array( $older, $unknown, $empty, $garbled ), $scanner->ids_after( ScanScope::EarlierRules, 0, 10 ), 'Lower, missing, empty or unparseable, never a higher one, a Rewritten file or an image never analysed.' );
+		$this->assertStringContainsString( 'Analysed with earlier detection rules: 4 images.', $this->page()->summary() );
 
 		// Not stale (ADR 0011): the default scan leaves them as they are.
 		$this->assertSame( array( $never ), iterator_to_array( $scanner->planned( ScanScope::Pending ), false ) );
-		$this->assertSame( array( $older, $unknown ), iterator_to_array( $scanner->planned( ScanScope::EarlierRules ), false ) );
+		$this->assertSame( array( $older, $unknown, $empty, $garbled ), iterator_to_array( $scanner->planned( ScanScope::EarlierRules ), false ) );
 		$this->assertSame( '1.0', $repository->find( $older )?->result->rules_version );
 
 		// Pause, resume under a new holder, the lock and cancel work as for the other scopes.
 		$job = $scanner->start( ScanScope::EarlierRules, 'tab-a' );
-		$this->assertSame( 2, $job->total );
+		$this->assertSame( 4, $job->total );
 		$this->assertSame( $older, $scanner->run_batch( 'tab-a', 1 )->cursor );
 		$scanner->pause( 'tab-a' );
 		$scanner->resume( 'tab-b' );
 		$this->assertConflict( ScanConflict::LOCKED, fn() => $scanner->run_batch( 'tab-a' ) );
 		$job = $scanner->run_batch( 'tab-b' );
-		$this->assertSame( array( ScanState::Completed, 2, 2 ), array( $job->state, $job->examined, $job->analysed ) );
+		$this->assertSame( array( ScanState::Completed, 4, 4 ), array( $job->state, $job->examined, $job->analysed ) );
 		$this->assertFalse( $scanner->held_by_other( null ), 'A finished scan releases the lock.' );
 
 		$this->assertSame( PhpDetector::RULES_VERSION, $repository->find( $older )->result->rules_version );
 		$this->assertSame( PhpDetector::RULES_VERSION, $repository->find( $unknown )?->result->rules_version );
 		$this->assertSame( ManualChoice::NotAi, $repository->manual_choice( $older )->choice, 'A Manual choice is never changed.' );
 		$this->assertSame( 0, $scanner->count( ScanScope::EarlierRules ) );
+		$this->assertStringNotContainsString( 'earlier detection rules', $this->page()->summary(), 'No sentence when there is nothing to rescan.' );
 
 		$scanner->start( ScanScope::EarlierRules, 'tab-b' );
 		$this->assertSame( ScanState::Cancelled, $scanner->cancel()->state );
@@ -354,10 +364,29 @@ final class LibraryScanTest extends WP_UnitTestCase {
 
 	public function test_counts_link_to_the_filtered_library_and_read_the_effective_status(): void {
 		$declared = $this->upload( 'declared.jpg' );
-		$this->upload( 'plain.jpg' );
+		$plain    = $this->upload( 'plain.jpg' );
 		( new AnalysisRepository() )->save_manual_choice( $declared, ManualChoice::Generated, 1 );
+		update_post_meta( $plain, AnalysisCodec::RULES_VERSION, '1.0' );
 
 		$html = $this->page()->summary();
+
+		// Escaped HTML and translations with quotes or brackets reach the script as valid JSON.
+		$quoted = static fn( string $text ): string => str_starts_with( $text, 'Analysed with earlier' ) ? 'Analizzate con "regole" <vecchie>: %s.' : $text;
+		add_filter( 'ngettext', $quoted );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		if ( is_multisite() ) {
+			grant_super_admin( get_current_user_id() );
+		}
+		ob_start();
+		$this->page()->render();
+		$rendered = (string) ob_get_clean();
+		$this->assertSame( 1, preg_match( '/data-aimi-state="([^"]*)"/', $rendered, $match ) );
+		$attribute = $match[1] ?? '';
+		$state     = json_decode( html_entity_decode( $attribute, ENT_QUOTES | ENT_HTML5 ), true );
+		$this->assertIsArray( $state );
+		$this->assertStringContainsString( 'Analizzate con &quot;regole&quot; &lt;vecchie&gt;: 1.', (string) $state['summary'] );
+		$this->assertSame( $this->page()->summary(), $state['summary'] );
+		remove_filter( 'ngettext', $quoted );
 
 		$this->assertMatchesRegularExpression( '#<a href="[^"]*upload\.php\?mode=list&\#038;post_mime_type=image&\#038;aimi_status=generated">Generated with AI</a></th><td>1</td>#', $html );
 		$this->assertMatchesRegularExpression( '#aimi_status=no_marker">No marker found</a></th><td>1</td>#', $html );
