@@ -91,7 +91,7 @@ A new image put in the place of an attachment's file, recognized because the new
 _Avoid_: Rewrite, update
 
 **Earlier-rules analysis**:
-An Analysis made under a Rules version lower than the current one, or with none recorded. It stays valid and is not a Stale analysis; it is worth redoing because newer rules may find more.
+An Analysis made under a Rules version lower than the current one, or with none recorded. It stays valid and is not a Stale analysis; it is worth redoing because newer rules may find more. A Rewritten file's kept result is not one: it cannot be redone (ADR 0011).
 _Avoid_: Stale analysis, outdated analysis
 
 **Original file**:

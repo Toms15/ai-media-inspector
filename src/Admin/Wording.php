@@ -185,9 +185,10 @@ final class Wording {
 	 */
 	public static function scan_scope( ScanScope $scope ): string {
 		return match ( $scope ) {
-			ScanScope::Pending => __( 'Images not analysed yet, or changed since their analysis (recommended)', 'ai-media-inspector' ),
-			ScanScope::Errors  => __( 'Only images whose analysis ended with an error', 'ai-media-inspector' ),
-			ScanScope::All     => __( 'All images, including those already analysed', 'ai-media-inspector' ),
+			ScanScope::Pending      => __( 'Images not analysed yet, or changed since their analysis (recommended)', 'ai-media-inspector' ),
+			ScanScope::Errors       => __( 'Only images whose analysis ended with an error', 'ai-media-inspector' ),
+			ScanScope::EarlierRules => __( 'Only images analysed with earlier detection rules', 'ai-media-inspector' ),
+			ScanScope::All          => __( 'All images, including those already analysed', 'ai-media-inspector' ),
 		};
 	}
 

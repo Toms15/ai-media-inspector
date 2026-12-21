@@ -134,7 +134,7 @@ The **manual choice** (`auto`, `generated`, `edited`, `not_ai`) is stored apart 
 - **Media Library grid view**: a status icon over the thumbnail of each image whose effective status is "Generated with AI" (a four-pointed star) or "Edited with AI" (a magic wand), read by screen readers with the thumbnail. It follows a manual choice without reloading the page.
 - **Marker writing**: see [below](#marker-writing).
 - **Media Library list view**: an "AI analysis" column and a status filter.
-- **Media > AI analysis > Scan** (`manage_options`): counts per status linked to the filtered library, and a Library scan in batches over REST, with progress, Pause, Resume and Cancel. The scan survives closing the page, is guarded by an expiring lock, and a problematic file never stops it. Scope: images not analysed yet or changed since (default), only errors, or all. A final report and a CSV export, protected against formula injection.
+- **Media > AI analysis > Scan** (`manage_options`): counts per status linked to the filtered library, and a Library scan in batches over REST, with progress, Pause, Resume and Cancel. The scan survives closing the page, is guarded by an expiring lock, and a problematic file never stops it. Scope: images not analysed yet or changed since (default), only errors, only images analysed with earlier detection rules, or all. The page shows how many images were analysed with earlier rules; they keep their status until scanned again, and nothing is scanned automatically. A final report and a CSV export, protected against formula injection.
 - **Media > AI analysis > Settings** (`manage_options`): see [Settings](#settings).
 
 ### Marker writing
@@ -347,12 +347,12 @@ With the minimal style on, `.aimi-label-wrap` (an inline block as wide as the im
 ## WP-CLI
 
 ```sh
-wp aimi scan [--scope=<pending|errors|all>] [--ids=<ids>] [--dry-run]
+wp aimi scan [--scope=<pending|errors|earlier-rules|all>] [--ids=<ids>] [--dry-run]
 ```
 
 Runs the same Library scan as the admin page, under the same lock.
 
-- `--scope`: `pending` (default: not analysed yet or changed since), `errors`, or `all`.
+- `--scope`: `pending` (default: not analysed yet or changed since), `errors`, `earlier-rules` (analysed under a lower Rules version, or none recorded), or `all`.
 - `--ids`: only these image attachments, comma-separated; `--scope` still applies. It runs once, outside the page's scan job (which it leaves as it is), still under the lock.
 - `--dry-run`: lists what would be analysed; analyses and saves nothing, and takes no lock.
 

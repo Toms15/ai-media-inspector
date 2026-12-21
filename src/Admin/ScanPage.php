@@ -136,10 +136,10 @@ final class ScanPage {
 				. '<p>%19$s</p>'
 				. '<p><a class="button" href="%20$s">%21$s</a></p>'
 				. '</div>',
-			esc_attr( (string) wp_json_encode( $urls ) ),
+			esc_attr( self::json_attribute( $urls ) ),
 			esc_attr( wp_create_nonce( 'wp_rest' ) ),
-			esc_attr( (string) wp_json_encode( $state ) ),
-			esc_attr( (string) wp_json_encode( $strings ) ),
+			esc_attr( self::json_attribute( $state ) ),
+			esc_attr( self::json_attribute( $strings ) ),
 			esc_html__( 'Images by status', 'ai-media-inspector' ),
 			$this->summary(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in summary().
 			esc_html__( 'Library scan', 'ai-media-inspector' ),
@@ -158,6 +158,17 @@ final class ScanPage {
 			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . self::REPORT_ACTION ), self::REPORT_ACTION ) ),
 			esc_html__( 'Download the report (CSV)', 'ai-media-inspector' )
 		);
+	}
+
+	/**
+	 * $value as JSON safe in an HTML attribute: quotes, ampersands and angle
+	 * brackets become \u escapes, so no entity in escaped HTML or a
+	 * translation is decoded into the JSON by the browser.
+	 *
+	 * @param mixed $value Value to encode.
+	 */
+	private static function json_attribute( mixed $value ): string {
+		return (string) wp_json_encode( $value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 	}
 
 	/**
@@ -192,7 +203,9 @@ final class ScanPage {
 
 	/**
 	 * Images per Effective status, each linked to the list view filtered by
-	 * it. Counts read the Effective status, as the column and filter do.
+	 * it, and the number of Earlier-rules analyses when there are any
+	 * (ADR 0017). Counts read the Effective status, as the column and
+	 * filter do.
 	 */
 	public function summary(): string {
 		$rows = '';
@@ -228,11 +241,25 @@ final class ScanPage {
 			);
 		}
 
+		$earlier = $this->scanner->count( ScanScope::EarlierRules );
+
 		return sprintf(
-			'<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>',
+			'<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>%s',
 			esc_html__( 'Status', 'ai-media-inspector' ),
 			esc_html__( 'Images', 'ai-media-inspector' ),
-			$rows
+			$rows,
+			0 === $earlier ? '' : '<p>' . esc_html(
+				sprintf(
+					/* translators: %s: number of images. */
+					_n(
+						'Analysed with earlier detection rules: %s image. Its status stays as it is until a scan analyses it again; nothing is scanned automatically.',
+						'Analysed with earlier detection rules: %s images. Their status stays as it is until a scan analyses them again; nothing is scanned automatically.',
+						$earlier,
+						'ai-media-inspector'
+					),
+					number_format_i18n( $earlier )
+				)
+			) . '</p>'
 		);
 	}
 

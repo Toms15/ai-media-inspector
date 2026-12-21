@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace AiMediaInspector\Scan;
 
 use AiMediaInspector\Analysis\Analyzer;
+use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\ScanJob;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\ScanState;
@@ -57,6 +58,13 @@ final class LibraryScanner {
 	 * list shows them. The SQL below spells the same list.
 	 */
 	public const POST_STATUSES = array( 'inherit', 'private' );
+
+	/**
+	 * Stored Rules versions not lower than the current one, once read.
+	 *
+	 * @var non-empty-list<string>|null
+	 */
+	private ?array $current_rules = null;
 
 	/**
 	 * Builds the scanner.
@@ -380,20 +388,17 @@ final class LibraryScanner {
 		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => $id > 0 ) ) );
 		sort( $ids );
 
-		[ $mime, $errors_only, $key, $value ] = self::filters( $scope );
+		[ $args, $current ] = $this->filters( $scope );
+		$rules              = implode( ',', array_fill( 0, count( $current ), '%s' ) );
 
 		$found = array();
 		foreach ( array_chunk( $ids, 500 ) as $chunk ) {
 			$in = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
-			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $in is one %d placeholder per ID, filled by the spread below; read once.
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $rules and $in are one placeholder per value, filled by the spreads below; read once.
 			$rows = $wpdb->get_col(
 				$wpdb->prepare(
-					"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND p.ID IN ({$in}) ORDER BY p.ID ASC",
-					$mime,
-					$errors_only,
-					$key,
-					$value,
-					...$chunk
+					"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND ( %d = 0 OR ( EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value <> '') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = '1') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value IN ({$rules})) ) ) AND p.ID IN ({$in}) ORDER BY p.ID ASC",
+					...array_merge( $args, $current, $chunk )
 				)
 			);
 			// phpcs:enable
@@ -411,18 +416,19 @@ final class LibraryScanner {
 	public function count( ScanScope $scope ): int {
 		global $wpdb;
 
-		[ $mime, $errors_only, $key, $value ] = self::filters( $scope );
+		[ $args, $current ] = $this->filters( $scope );
+		$rules              = implode( ',', array_fill( 0, count( $current ), '%s' ) );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- A count over posts and post meta; nothing to cache between batches.
-		return (int) $wpdb->get_var(
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $rules is one placeholder per value, filled by the spread; a count over posts and post meta, nothing to cache between batches.
+		$count = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) )",
-				$mime,
-				$errors_only,
-				$key,
-				$value
+				"SELECT COUNT(*) FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND ( %d = 0 OR ( EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value <> '') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = '1') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value IN ({$rules})) ) )",
+				...array_merge( $args, $current )
 			)
 		);
+		// phpcs:enable
+
+		return $count;
 	}
 
 	/**
@@ -436,20 +442,17 @@ final class LibraryScanner {
 	public function ids_after( ScanScope $scope, int $cursor, int $limit ): array {
 		global $wpdb;
 
-		[ $mime, $errors_only, $key, $value ] = self::filters( $scope );
+		[ $args, $current ] = $this->filters( $scope );
+		$rules              = implode( ',', array_fill( 0, count( $current ), '%s' ) );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Keyset paging by ID; each page is read once.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $rules is one placeholder per value, filled by the spread; keyset paging by ID, each page is read once.
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND p.ID > %d ORDER BY p.ID ASC LIMIT %d",
-				$mime,
-				$errors_only,
-				$key,
-				$value,
-				max( 0, $cursor ),
-				max( 1, $limit )
+				"SELECT p.ID FROM {$wpdb->posts} p WHERE p.post_type = 'attachment' AND p.post_mime_type LIKE %s AND p.post_status IN ('inherit', 'private') AND ( %d = 0 OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = %s) ) AND ( %d = 0 OR ( EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value <> '') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value = '1') AND NOT EXISTS (SELECT 1 FROM {$wpdb->postmeta} m WHERE m.post_id = p.ID AND m.meta_key = %s AND m.meta_value IN ({$rules})) ) ) AND p.ID > %d ORDER BY p.ID ASC LIMIT %d",
+				...array_merge( $args, $current, array( max( 0, $cursor ), max( 1, $limit ) ) )
 			)
 		);
+		// phpcs:enable
 
 		return array_values( array_map( 'intval', $ids ) );
 	}
@@ -555,20 +558,66 @@ final class LibraryScanner {
 	}
 
 	/**
-	 * Query values of image attachments (inherit or private) in $scope: the MIME
-	 * pattern, whether only `error` Analyses count, and that meta key and value.
+	 * Query values of image attachments (inherit or private) in $scope: the
+	 * MIME pattern; whether only `error` Analyses count, with that meta key
+	 * and value; whether only Earlier-rules analyses count (an Analysis
+	 * whose Rules version is lower than the current one, or missing,
+	 * ADR 0017), with the status, Rewritten file and Rules version keys: a
+	 * Rewritten file's kept result is not one, it cannot be redone
+	 * (ADR 0011). Then the Rules versions that are not earlier, one
+	 * placeholder each.
 	 *
 	 * @param ScanScope $scope Scope.
-	 * @return array{string, int, string, string}
+	 * @return array{list<int|string>, non-empty-list<string>}
 	 */
-	private static function filters( ScanScope $scope ): array {
+	private function filters( ScanScope $scope ): array {
 		global $wpdb;
 
+		$earlier = ScanScope::EarlierRules === $scope;
+
 		return array(
-			$wpdb->esc_like( 'image/' ) . '%',
-			ScanScope::Errors === $scope ? 1 : 0,
-			AnalysisCodec::STATUS,
-			Status::Error->value,
+			array(
+				$wpdb->esc_like( 'image/' ) . '%',
+				ScanScope::Errors === $scope ? 1 : 0,
+				AnalysisCodec::STATUS,
+				Status::Error->value,
+				$earlier ? 1 : 0,
+				AnalysisCodec::STATUS,
+				AnalysisCodec::REWRITTEN,
+				AnalysisCodec::RULES_VERSION,
+			),
+			$earlier ? $this->current_rules() : array( PhpDetector::RULES_VERSION ),
 		);
+	}
+
+	/**
+	 * The stored Rules versions that are not lower than the current one,
+	 * the current one always among them: an Analysis with any other value,
+	 * or none, is an Earlier-rules analysis. Versions compare as versions,
+	 * so 1.10 is above 1.9. Read once per scanner: a scan only ever writes
+	 * the current version, so the set cannot lose a member meanwhile.
+	 *
+	 * @return non-empty-list<string>
+	 */
+	private function current_rules(): array {
+		global $wpdb;
+
+		if ( null !== $this->current_rules ) {
+			return $this->current_rules;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Distinct values on an indexed key, read once per scanner (one request, or one WP-CLI run).
+		$stored = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", AnalysisCodec::RULES_VERSION ) );
+
+		$current = array( PhpDetector::RULES_VERSION );
+		foreach ( $stored as $version ) {
+			if ( is_string( $version ) && '' !== $version && PhpDetector::RULES_VERSION !== $version && version_compare( $version, PhpDetector::RULES_VERSION, '>=' ) ) {
+				$current[] = $version;
+			}
+		}
+
+		$this->current_rules = $current;
+
+		return $current;
 	}
 }

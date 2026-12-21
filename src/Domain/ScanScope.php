@@ -27,6 +27,12 @@ enum ScanScope: string {
 	case Errors = 'errors';
 
 	/**
+	 * Images whose Analysis was made under a lower Rules version, or none
+	 * recorded: Earlier-rules analyses (ADR 0017). They are not stale.
+	 */
+	case EarlierRules = 'earlier-rules';
+
+	/**
 	 * Every image, up to date or not (after a detector update, say).
 	 */
 	case All = 'all';
