@@ -1,6 +1,6 @@
 {
     "file": "exif-usercomment-utf16le.jpg",
-    "description": "UNICODE UserComment in UTF-16LE in a little-endian TIFF.",
+    "description": "UNICODE UserComment in UTF-16LE without a byte order mark in a big-endian TIFF: the file's byte order fails, the other one is read.",
     "status": "generated",
     "signals": [
         {

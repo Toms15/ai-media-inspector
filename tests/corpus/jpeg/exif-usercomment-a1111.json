@@ -1,6 +1,6 @@
 {
     "file": "exif-usercomment-a1111.jpg",
-    "description": "A1111 infotext in UserComment, UNICODE in UTF-16BE as the Stable Diffusion web UIs write it.",
+    "description": "A1111 infotext in UserComment, UNICODE in UTF-16BE as the Stable Diffusion web UIs write it, behind a byte order mark that wins over the little-endian TIFF.",
     "status": "generated",
     "signals": [
         {
