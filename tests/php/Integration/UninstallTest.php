@@ -39,6 +39,7 @@ final class UninstallTest extends WP_UnitTestCase {
 	public function test_the_option_removes_every_aimi_key_and_option(): void {
 		$id = $this->site_with_data( true );
 		add_post_meta( $id, '_other_plugin', 'kept' );
+		$this->assertSame( '["Midjourney"]', get_post_meta( $id, '_aimi_ai_tools', true ) );
 
 		$this->uninstall();
 
@@ -91,7 +92,7 @@ final class UninstallTest extends WP_UnitTestCase {
 				'post_mime_type' => 'image/jpeg',
 			)
 		);
-		$result     = new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' );
+		$result     = new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0', ai_tools: array( 'Midjourney' ) );
 		$analysis   = new Analysis( $result, 'x.jpg', null, new DateTimeImmutable(), true, true, Status::Generated );
 		$repository->save( $id, $analysis->failed( 'Missing', new DateTimeImmutable() ) );
 		$repository->save_manual_choice( $id, ManualChoice::Edited, 1 );

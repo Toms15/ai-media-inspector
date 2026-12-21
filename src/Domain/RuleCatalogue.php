@@ -44,7 +44,7 @@ final class RuleCatalogue {
 				array( Container::Xmp ),
 				array( Status::Review ),
 				Confidence::Low,
-				StoredValue::FieldName
+				StoredValue::FieldNameAndTool
 			),
 			SignalKind::KnownGenerator       => new Rule(
 				array( Container::Xmp, Container::Exif, Container::Iptc, Container::PngText, Container::C2pa ),

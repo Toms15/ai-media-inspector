@@ -56,7 +56,9 @@ final class XmpParser {
 	/**
 	 * The IPTC 2025.1 AI fields, as "namespace URI local name" => local name,
 	 * in the order they are reported. Only whether each is filled in is kept,
-	 * never its text: one of them holds the prompt (ADR 0016).
+	 * never its text: one of them holds the prompt (ADR 0016). The text of
+	 * AI_SYSTEM alone is handed to the detector, which looks for listed names
+	 * in it and drops it.
 	 */
 	private const AI_FIELDS = array(
 		'http://iptc.org/std/Iptc4xmpExt/2008-02-29/ AISystemUsed'        => 'AISystemUsed',
@@ -64,6 +66,11 @@ final class XmpParser {
 		'http://iptc.org/std/Iptc4xmpExt/2008-02-29/ AISystemVersionUsed' => 'AISystemVersionUsed',
 		'http://iptc.org/std/Iptc4xmpExt/2008-02-29/ AIPromptWriterName'  => 'AIPromptWriterName',
 	);
+
+	/**
+	 * The AI field that names a system.
+	 */
+	private const AI_SYSTEM = 'AISystemUsed';
 
 	/**
 	 * The free-text properties read, as "namespace URI local name" => local
@@ -117,7 +124,7 @@ final class XmpParser {
 			}
 		}
 
-		return new XmpFacts( $values['dst'] ?? array(), $software, $date, $guid, $values['provenance'] ?? array(), $ai, $texts );
+		return new XmpFacts( $values['dst'] ?? array(), $software, $date, $guid, $values['provenance'] ?? array(), $ai, $texts, $values['ai_system'] ?? array() );
 	}
 
 	/**
@@ -276,13 +283,18 @@ final class XmpParser {
 
 	/**
 	 * Records $field under `ai_fields` when any of its values is not blank;
-	 * the values themselves are dropped.
+	 * the values themselves are dropped, except those of AI_SYSTEM, added
+	 * under `ai_system`.
 	 *
 	 * @param array<string, list<string>> $values Values found, by key.
 	 * @param string                      $field  Local name of an IPTC AI field.
 	 * @param string[]                    $found  Its raw values.
 	 */
 	private static function add_presence( array &$values, string $field, array $found ): void {
+		foreach ( self::AI_SYSTEM === $field ? $found : array() as $value ) {
+			self::add( $values, 'ai_system', $value );
+		}
+
 		foreach ( $found as $value ) {
 			if ( '' !== trim( $value ) && ! in_array( $field, $values['ai_fields'] ?? array(), true ) ) {
 				$values['ai_fields'][] = $field;

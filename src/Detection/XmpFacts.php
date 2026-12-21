@@ -26,6 +26,7 @@ final class XmpFacts {
 	 * @param string[]                    $provenance           dcterms:provenance values, in document order.
 	 * @param string[]                    $iptc_ai_fields       Local names of the IPTC AI fields filled in (AISystemUsed...); never their text.
 	 * @param list<array{string, string}> $free_text Free text a person may have typed: local name of the field, text.
+	 * @param string[]                    $ai_systems           Iptc4xmpExt:AISystemUsed values, only to look for listed names in them; never stored.
 	 */
 	public function __construct(
 		public readonly array $digital_source_types = array(),
@@ -35,5 +36,6 @@ final class XmpFacts {
 		public readonly array $provenance = array(),
 		public readonly array $iptc_ai_fields = array(),
 		public readonly array $free_text = array(),
+		public readonly array $ai_systems = array(),
 	) {}
 }

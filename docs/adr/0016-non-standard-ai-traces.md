@@ -36,7 +36,7 @@ Many tools declare AI use outside Digital Source Type and C2PA, so files that pl
 
 - They are matched by namespace URI and local name, case-sensitive, never by prefix, wherever the XMP parser already looks (attribute, element text, `rdf:Alt`/`rdf:Bag`/`rdf:Seq` items), in the main packet and in Extended XMP. A field counts as filled in when one of its values is not blank.
 - `AISystemUsed` or `AIPromptInformation` filled in gives an `iptc_ai_field` Signal: `review`, low confidence, ranked below C2PA ingredients and above a known generator. `AIPromptWriterName` and `AISystemVersionUsed` give an `iptc_ai_information` Signal, information only like a C2PA AI disclosure: the version names no system, so it carries no AI claim of its own (research's proposal, confirmed by the owner on 2026-12-21).
-- A Signal's value is the field's local name, never its text: the prompt is dropped while the XMP is read, and so are the system's and the prompt writer's names.
+- A Signal's value is the field's local name, never its text: the prompt is dropped while the XMP is read, and so is the prompt writer's name. The system's name is only compared with the list for software fields (the field names an AI system, so ambiguous names count there), and just the names matched are kept, as AI tools (#56, ADR 0017).
 
 **Amendment: AI mentions (#49, Rules version 1.1).** What counts as free text, a match and a negation:
 

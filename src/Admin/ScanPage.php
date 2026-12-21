@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Admin;
 
+use AiMediaInspector\Analysis\DetectorFactory;
 use AiMediaInspector\Domain\CsvLine;
 use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\ProvenanceFilter;
@@ -17,6 +18,7 @@ use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\ScanState;
 use AiMediaInspector\Rest\ScanController;
 use AiMediaInspector\Scan\LibraryScanner;
+use AiMediaInspector\Storage\AiToolsQuery;
 use AiMediaInspector\Storage\AnalysisRepository;
 use AiMediaInspector\Storage\ProvenanceQuery;
 use WP_Query;
@@ -29,7 +31,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The Scan tab of Media > AI analysis (`manage_options`, AdminPage): images
  * per Effective status and per Provenance combination, each count linked to
- * the Media Library filtered by it, and the Library scan with its progress,
+ * the Media Library filtered by it, the AI tools mentioned most, and the
+ * Library scan with its progress,
  * final report and CSV export. As in the single-media section, every piece
  * of HTML is rendered and escaped here; the script only swaps it in and moves
  * focus (ADR 0012, ADR 0013). Nothing is scanned until someone presses
@@ -46,6 +49,11 @@ final class ScanPage {
 	 * `admin-post.php` action and nonce action of the CSV export.
 	 */
 	public const REPORT_ACTION = 'aimi_scan_report';
+
+	/**
+	 * AI tools listed.
+	 */
+	private const TOP_TOOLS = 10;
 
 	/**
 	 * Images read per query while writing the CSV export.
@@ -205,8 +213,9 @@ final class ScanPage {
 
 	/**
 	 * Images per Effective status, each linked to the list view filtered by
-	 * it, the number of Earlier-rules analyses when there are any, and the
-	 * images per Provenance combination (ADR 0017). Status counts read the
+	 * it, the number of Earlier-rules analyses when there are any, the images
+	 * per Provenance combination and the AI tools mentioned most (ADR 0017).
+	 * Status counts read the
 	 * Effective status, as the column and filter do.
 	 */
 	public function summary(): string {
@@ -249,7 +258,42 @@ final class ScanPage {
 					number_format_i18n( $earlier )
 				)
 			) . '</p>'
-		) . self::provenance( $provenance );
+		) . self::provenance( $provenance ) . self::ai_tools( ( new AiToolsQuery( DetectorFactory::known_generators() ) )->top( self::TOP_TOOLS ), $earlier );
+	}
+
+	/**
+	 * The AI tools mentioned in most images. No count is a link: there is no
+	 * filter by tool (ADR 0017). Earlier-rules analyses are in no count.
+	 *
+	 * @param array<array-key, int> $tools   Images per tool, in order.
+	 * @param int                   $earlier Number of Earlier-rules analyses.
+	 */
+	private static function ai_tools( array $tools, int $earlier ): string {
+		$rows = '';
+		foreach ( $tools as $tool => $count ) {
+			$rows .= sprintf( '<tr><th scope="row">%s</th><td>%s</td></tr>', esc_html( (string) $tool ), esc_html( number_format_i18n( $count ) ) );
+		}
+
+		return sprintf(
+			'<h2>%s</h2><p>%s</p>%s%s',
+			esc_html__( 'AI tools mentioned in the metadata', 'ai-media-inspector' ),
+			esc_html__( 'The ten names found in most images, among the AI tools the plugin knows. A name does not prove that the tool was used. An image counts once for each tool it names; for an image changed by another plugin after it was read, the names are those found before the change.', 'ai-media-inspector' ),
+			'' === $rows
+				? '<p>' . esc_html__( 'No AI tool name was found in the images analysed so far. This does not mean that no AI was used.', 'ai-media-inspector' ) . '</p>'
+				: sprintf(
+					'<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>',
+					esc_html__( 'AI tool', 'ai-media-inspector' ),
+					esc_html__( 'Images', 'ai-media-inspector' ),
+					$rows
+				),
+			0 === $earlier ? '' : sprintf(
+				'<p><a href="%s">%s</a>: %s. %s</p>',
+				esc_url( self::list_url( MediaList::PROVENANCE_FILTER, ProvenanceFilter::EarlierRules->value ) ),
+				esc_html( Wording::provenance( ProvenanceFilter::EarlierRules ) ),
+				esc_html( number_format_i18n( $earlier ) ),
+				esc_html__( 'Analysed with earlier detection rules, which did not record the AI tools as these do: they are not counted here.', 'ai-media-inspector' )
+			)
+		);
 	}
 
 	/**

@@ -27,5 +27,8 @@
     },
     "signature_state": "unsigned",
     "ingredient_failure": false,
-    "error": null
+    "error": null,
+    "ai_tools": [
+        "NovelAI"
+    ]
 }

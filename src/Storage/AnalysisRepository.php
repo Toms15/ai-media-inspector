@@ -176,12 +176,22 @@ final class AnalysisRepository {
 
 		$current = array( PhpDetector::RULES_VERSION );
 		foreach ( $stored as $version ) {
-			if ( is_string( $version ) && '' !== $version && PhpDetector::RULES_VERSION !== $version && version_compare( $version, PhpDetector::RULES_VERSION, '>=' ) ) {
+			if ( is_string( $version ) && PhpDetector::RULES_VERSION !== $version && self::is_current_rules( $version ) ) {
 				$current[] = $version;
 			}
 		}
 
 		return $current;
+	}
+
+	/**
+	 * Whether a stored Rules version, '' when none, is not lower than the
+	 * current one.
+	 *
+	 * @param string $version Stored Rules version.
+	 */
+	public static function is_current_rules( string $version ): bool {
+		return '' !== $version && version_compare( $version, PhpDetector::RULES_VERSION, '>=' );
 	}
 
 	/**

@@ -25,6 +25,11 @@ final class DetectionResult {
 	public const MAX_TOOL_LENGTH = 100;
 
 	/**
+	 * Most AI tools kept.
+	 */
+	public const MAX_AI_TOOLS = 16;
+
+	/**
 	 * Longest detector version kept, in bytes.
 	 */
 	public const MAX_DETECTOR_VERSION_LENGTH = 32;
@@ -113,6 +118,16 @@ final class DetectionResult {
 	public readonly bool $iptc_present;
 
 	/**
+	 * AI tools the metadata names, among those of the plugin's lists: each
+	 * once, sorted, cut to MAX_TOOL_LENGTH, at most MAX_AI_TOOLS. Apart from
+	 * $tool, the first software found, which may be an editor (ADR 0017). A
+	 * name does not prove the tool was used.
+	 *
+	 * @var list<string>
+	 */
+	public readonly array $ai_tools;
+
+	/**
 	 * Builds a DetectionResult.
 	 *
 	 * @param Status                 $status           Detected status.
@@ -131,6 +146,7 @@ final class DetectionResult {
 	 * @param string|null            $verifier_version Name and version of the Signature verifier, when one set the state.
 	 * @param SkippedText[]          $skipped_text     Free-text fields that could not be read, for the technical details (ADR 0016).
 	 * @param bool|null              $iptc_present     Whether the XMP carries a Digital Source Type, as stored; null to tell from $signals.
+	 * @param string[]               $ai_tools         AI tools named in the metadata, as the plugin's lists name them.
 	 *
 	 * @throws InvalidArgumentException When the signature state, readability or URI contradicts C2PA presence, the URI is not a valid reference, or verifier details come without a verified state.
 	 */
@@ -151,6 +167,7 @@ final class DetectionResult {
 		?string $verifier_version = null,
 		public readonly array $skipped_text = array(),
 		?bool $iptc_present = null,
+		array $ai_tools = array(),
 	) {
 		$unsigned = SignatureState::Unsigned === $signature_state;
 		$none     = C2paPresence::None === $c2pa_presence;
@@ -194,6 +211,10 @@ final class DetectionResult {
 		$this->verifier_version   = null === $verifier_version ? null : BoundedText::cut( $verifier_version, SignatureCheck::MAX_VERIFIER_VERSION_LENGTH );
 
 		$this->iptc_present = $iptc_present ?? self::has_iptc( $signals );
+
+		$ai_tools = array_unique( array_map( static fn( string $name ): string => BoundedText::cut( $name, self::MAX_TOOL_LENGTH ), $ai_tools ) );
+		sort( $ai_tools, SORT_STRING );
+		$this->ai_tools = array_slice( $ai_tools, 0, self::MAX_AI_TOOLS );
 
 		$this->tool             = null === $tool ? null : BoundedText::cut( $tool, self::MAX_TOOL_LENGTH );
 		$this->detector_version = BoundedText::cut( $detector_version, self::MAX_DETECTOR_VERSION_LENGTH );
@@ -242,6 +263,7 @@ final class DetectionResult {
 			$check->verifier_version,
 			$this->skipped_text,
 			$this->iptc_present,
+			$this->ai_tools,
 		);
 	}
 
@@ -276,6 +298,7 @@ final class DetectionResult {
 			$this->verifier_version,
 			$this->skipped_text,
 			$this->iptc_present,
+			$this->ai_tools,
 		);
 	}
 

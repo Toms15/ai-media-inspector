@@ -57,7 +57,10 @@ final class CorpusTest extends TestCase {
 
 		$description = (string) $case['description'];
 		unset( $case['file'], $case['description'], $case['assume'] );
-		$case += array( 'skipped_text' => array() );
+		$case += array(
+			'skipped_text' => array(),
+			'ai_tools'     => array(),
+		);
 		$this->assertSame( self::canonical( $case ), self::canonical( self::actual( $result ) ), $description );
 		$this->assertSame( trim( (string) file_get_contents( self::CORPUS . '/RULES_VERSION' ) ), $result->rules_version ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local test file.
 	}
@@ -87,6 +90,7 @@ final class CorpusTest extends TestCase {
 				$result->signals
 			),
 			'tool'               => $result->tool,
+			'ai_tools'           => $result->ai_tools,
 			'creation_date'      => $result->creation_date?->format( DATE_ATOM ),
 			'c2pa'               => array(
 				'presence'            => $result->c2pa_presence->value,

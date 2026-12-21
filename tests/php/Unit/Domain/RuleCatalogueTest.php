@@ -114,7 +114,7 @@ final class RuleCatalogueTest extends TestCase {
 
 	public function test_field_names_are_stored_never_their_text(): void {
 		foreach ( self::corpus_signals() as $signal ) {
-			if ( StoredValue::FieldName === RuleCatalogue::rule( $signal->kind )->stored ) {
+			if ( in_array( RuleCatalogue::rule( $signal->kind )->stored, array( StoredValue::FieldName, StoredValue::FieldNameAndTool ), true ) ) {
 				$this->assertMatchesRegularExpression( '/^[A-Za-z][A-Za-z0-9_-]{0,39}$/', $signal->value, $signal->kind->value );
 			}
 		}

@@ -53,6 +53,8 @@ One directory per image format (`jpeg`, `png`, `webp`, `heic`, `avif`) plus `oth
 | `ingredient_failure` | `true` only when `assume` says a Signature verifier found a failure only in an ingredient's manifest; `false` otherwise. |
 | `error` | Error kind, not the message: `null`; `failed` (the Analysis failed, with `status` `error`); `partial_read` (a container was damaged but an intact one gave an AI Signal, ADR 0008). |
 
+`ai_tools` lists the AI tools the metadata names (ADR 0017), in any order, each once and under one name: `DALL·E` is `DALL-E`, `Firefly` is `Adobe Firefly`, `Gemini` is `Google Gemini`, `RunwayML` is `Runway`. They are the known generators named in a software field or in IPTC AI System Used, and the tool names, not the phrases, among the AI mentions; at most 16. It is separate from `tool`, the first software found, which may be an editor. It is written only when there are some: without the key, a Detector must report none.
+
 `skipped_text` lists the free-text fields that could not be read and were skipped, in any order, each with its `container` and `field` (ADR 0016). It is written only when there are some: without the key, a Detector must report none.
 
 ## Assumed signature (input)
