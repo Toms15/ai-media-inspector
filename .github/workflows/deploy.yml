@@ -1,0 +1,103 @@
+name: Deploy to WordPress.org
+
+# Pushing a version tag (1.2.3, no "v") publishes that release to the
+# plugin's WordPress.org SVN repository: the distributable built by
+# `npm run zip` to trunk/ and tags/<version>/, and .wordpress-org/ to assets/.
+# The tagged commit must be on main or on a release/* branch.
+#
+# Running the workflow by hand (Actions > Deploy to WordPress.org > Run
+# workflow) is a dry run: it builds, checks the version and prepares the SVN
+# working copy, lists what a commit would send, and never commits. Until the
+# plugin's SVN repository exists, the dry run prepares against an empty local
+# repository instead. See "Releasing to WordPress.org" in docs/development.md.
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to dry-run (default: the Version header of ai-media-inspector.php)'
+        required: false
+        type: string
+
+# One release at a time, and never cancel one halfway through. Dry runs queue
+# in a group of their own, so one never replaces a release waiting its turn.
+# GitHub keeps one waiting run per group: push one release tag at a time.
+concurrency:
+  group: deploy-wordpress-org-${{ github.event_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# Third-party actions are pinned to commit SHAs (tag in the trailing comment).
+# SVN_USERNAME and SVN_PASSWORD are secrets of the wordpress-org environment,
+# which only version tags may deploy to; a tag push runs in it, a dry run does
+# not. They reach only the commit step, which runs only on a tag push of a
+# commit on main or release/* (this workflow has no pull_request trigger);
+# bin/wporg-svn.sh never prints them.
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: ${{ github.event_name == 'push' && 'wordpress-org' || '' }}
+    env:
+      SVN_URL: https://plugins.svn.wordpress.org/ai-media-inspector
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history, so the tagged commit can be checked against
+          # main and the release/* branches.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tagged commit is on main or a release branch
+        if: github.event_name == 'push'
+        run: bash bin/require-release-branch.sh "$GITHUB_SHA" origin
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install Subversion
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq subversion
+      - name: Pick the version
+        id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$EVENT" = push ]; then
+            version="$TAG"
+          elif [ -n "$INPUT_VERSION" ]; then
+            version="$INPUT_VERSION"
+          else
+            version="$(sed -n 's/^[ *]*Version:[[:space:]]*//p' ai-media-inspector.php | head -n 1 | tr -d '[:space:]')"
+          fi
+          echo "Version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build the distributable zip
+        run: npm run zip
+      - name: Use an empty local repository for a dry run before the plugin is approved
+        if: github.event_name != 'push'
+        run: |
+          if ! svn info --non-interactive "$SVN_URL" > /dev/null 2>&1; then
+            echo "::warning title=Dry run::$SVN_URL does not exist yet; preparing against an empty local repository."
+            svnadmin create "$RUNNER_TEMP/wporg-svn-repo"
+            svn mkdir --quiet --message 'Empty plugin repository' "file://$RUNNER_TEMP/wporg-svn-repo/trunk" "file://$RUNNER_TEMP/wporg-svn-repo/tags" "file://$RUNNER_TEMP/wporg-svn-repo/assets"
+            echo "SVN_URL=file://$RUNNER_TEMP/wporg-svn-repo" >> "$GITHUB_ENV"
+          fi
+      - name: Check the version and prepare the SVN working copy
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: bash bin/wporg-svn.sh prepare build/ai-media-inspector.zip "$SVN_URL" "$VERSION" "$RUNNER_TEMP/wporg-svn"
+      - name: Commit to WordPress.org
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+        run: bash bin/wporg-svn.sh commit "$RUNNER_TEMP/wporg-svn" "$VERSION"
