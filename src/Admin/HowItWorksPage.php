@@ -9,94 +9,170 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Admin;
 
+use AiMediaInspector\Detection\ImageFormat;
 use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\Container;
+use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\Precedence;
+use AiMediaInspector\Domain\Rule;
 use AiMediaInspector\Domain\RuleCatalogue;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
-use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Domain\StoredValue;
+
+use const AiMediaInspector\PLUGIN_FILE;
+use const AiMediaInspector\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The How it works tab (`upload_files`, ADR 0019): what the plugin reads,
- * what each Marker leads to, the precedence ladder, the four Provenance
- * combinations and what the plugin cannot tell. Rules, not data: it reads
- * nothing from the site. The Marker table comes from the Rule catalogue;
- * every match here is exhaustive, so a new kind without its words fails
- * PHPStan as the catalogue does.
+ * The How it works tab (`upload_files`, ADR 0019): the formats read, a
+ * card per Signal kind, the precedence ladder, what gives Needs review, the
+ * four Provenance combinations and what the plugin cannot tell, beside a
+ * table of contents. Rules, not data: it reads nothing from the site. The
+ * formats come from the detector's ImageFormat and the cards from the Rule
+ * catalogue; every match here is exhaustive, so a new kind or format
+ * without its words fails PHPStan as the catalogue does.
  */
 final class HowItWorksPage {
 
+	public const HANDLE = 'aimi-how-it-works';
+
 	/**
-	 * Prints the tab.
+	 * Loads the tab's stylesheet; AdminPage calls it on this tab only.
+	 */
+	public function enqueue(): void {
+		wp_enqueue_style( self::HANDLE, plugins_url( 'assets/css/how-it-works.css', PLUGIN_FILE ), array(), VERSION );
+	}
+
+	/**
+	 * Prints the tab: a table of contents beside the sections, which become
+	 * one column, contents first, on narrow screens.
 	 */
 	public function render(): void {
 		if ( ! current_user_can( 'upload_files' ) ) {
 			return;
 		}
 
-		echo '<div class="aimi-rules">';
-		echo '<p>' . esc_html__( 'When an image is uploaded, or analysed again in a scan, the plugin reads the metadata stored in its file and looks for Markers: things that say the image was generated or edited with AI. This page describes the rules it follows. It shows nothing from this site.', 'ai-media-inspector' ) . '</p>';
+		$sections = array(
+			'markers'    => __( 'What is read', 'ai-media-inspector' ),
+			'precedence' => __( 'When there are several Markers', 'ai-media-inspector' ),
+			'review'     => __( 'What gives Needs review', 'ai-media-inspector' ),
+			'provenance' => __( 'Provenance combinations', 'ai-media-inspector' ),
+			'limits'     => __( 'What it cannot tell', 'ai-media-inspector' ),
+		);
 
-		self::markers();
-		self::precedence();
-		self::provenance();
-		self::limits();
+		$links = '';
+		foreach ( $sections as $id => $title ) {
+			$links .= sprintf( '<li><a href="#aimi-how-%1$s">%2$s</a></li>', esc_attr( $id ), esc_html( $title ) );
+		}
 
-		/* translators: %s: version of the detection rules, such as "1.1". */
-		echo '<p>' . esc_html( sprintf( __( 'Rules version: %s', 'ai-media-inspector' ), PhpDetector::RULES_VERSION ) ) . '</p>';
-		echo '</div>';
+		printf(
+			'<div class="aimi-how"><nav class="aimi-how__toc" aria-labelledby="aimi-how-toc-title"><p class="aimi-how__toc-title" id="aimi-how-toc-title">%1$s</p><ol>%2$s</ol><p class="aimi-how__version">%3$s</p></nav><div class="aimi-how__doc">',
+			esc_html__( 'On this page', 'ai-media-inspector' ),
+			$links, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+			/* translators: %s: version of the detection rules, such as "1.1". */
+			esc_html( sprintf( __( 'Rules version: %s', 'ai-media-inspector' ), PhpDetector::RULES_VERSION ) )
+		);
+
+		echo '<p class="aimi-how__lead">' . esc_html__( 'When an image is uploaded, or analysed again in a scan, the plugin reads the metadata stored in its file and looks for Markers: things that say the image was generated or edited with AI. This page describes the rules it follows. It shows nothing from this site.', 'ai-media-inspector' ) . '</p>';
+		self::formats();
+
+		self::markers( $sections['markers'] );
+		self::precedence( $sections['precedence'] );
+		self::review( $sections['review'] );
+		self::provenance( $sections['provenance'] );
+		self::limits( $sections['limits'] );
+
+		echo '</div></div>';
 	}
 
 	/**
-	 * The Marker table, one row per Signal kind of the Rule catalogue.
+	 * The formats the detector reads, from its own list, and what happens
+	 * to any other.
 	 */
-	private static function markers(): void {
-		$rows = '';
+	private static function formats(): void {
+		$formats = '';
+		foreach ( ImageFormat::cases() as $format ) {
+			$formats .= '<li>' . esc_html( Wording::format( $format ) ) . '</li>';
+		}
+
+		printf(
+			'<div class="aimi-how__formats"><p class="aimi-how__formats-title" id="aimi-how-formats">%1$s</p><ul aria-labelledby="aimi-how-formats">%2$s</ul><p>%3$s</p></div>',
+			esc_html__( 'Formats read', 'ai-media-inspector' ),
+			$formats, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+			/* translators: %s: the status of a file in any other format, "Unsupported format". */
+			esc_html( sprintf( __( 'Any other format is shown as “%s”.', 'ai-media-inspector' ), Wording::effective( EffectiveStatus::Unsupported ) ) )
+		);
+	}
+
+	/**
+	 * Opens a section: its anchor, its one `h2` and its lead sentence.
+	 *
+	 * @param string $id    Section id, without the prefix.
+	 * @param string $title Section title.
+	 * @param string $lead  Lead sentence.
+	 */
+	private static function open_section( string $id, string $title, string $lead ): void {
+		printf(
+			'<section class="aimi-how__section" id="aimi-how-%1$s" aria-labelledby="aimi-how-%1$s-title"><h2 id="aimi-how-%1$s-title">%2$s</h2><p class="aimi-how__lead">%3$s</p>',
+			esc_attr( $id ),
+			esc_html( $title ),
+			esc_html( $lead )
+		);
+	}
+
+	/**
+	 * One card per Signal kind of the Rule catalogue.
+	 *
+	 * @param string $title Section title.
+	 */
+	private static function markers( string $title ): void {
+		self::open_section( 'markers', $title, __( 'Each Marker found becomes a Signal, listed in the technical details of the image; information-only Signals are not Markers and never change the status.', 'ai-media-inspector' ) );
+
 		foreach ( SignalKind::cases() as $kind ) {
 			$rule       = RuleCatalogue::rule( $kind );
 			$containers = array_map( static fn( Container $c ): string => Wording::container( $c ), $rule->containers );
 
-			if ( $rule->decides() && null !== $rule->confidence ) {
-				$statuses = array_map( static fn( Status $s ): string => Wording::detected( $s ), $rule->statuses );
-				$leads_to = sprintf(
-					/* translators: 1: one or more statuses, such as "Generated with AI", 2: confidence, such as "Medium". */
-					__( '%1$s, with confidence up to %2$s.', 'ai-media-inspector' ),
-					wp_sprintf_l( '%l', $statuses ),
-					Wording::confidence( $rule->confidence )
-				);
-			} else {
-				$leads_to = __( 'Information only: shown in the technical details, never changes the status.', 'ai-media-inspector' );
-			}
-
-			$rows .= sprintf(
-				'<tr><th scope="row">%1$s</th><td><p>%2$s</p><p>%3$s</p></td><td><p>%4$s</p><p>%5$s</p></td><td><p>%6$s</p></td></tr>',
+			printf(
+				'<div class="aimi-how__card"><h3>%1$s</h3><ul class="aimi-how__outcome" aria-label="%2$s">%3$s</ul><p>%4$s</p><dl>'
+					. '<dt>%5$s</dt><dd><p>%6$s</p><p>%7$s</p></dd><dt>%8$s</dt><dd><p>%9$s</p></dd></dl></div>',
 				esc_html( Wording::kind( $kind ) ),
+				esc_attr__( 'What it leads to', 'ai-media-inspector' ),
+				self::outcome( $rule ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in outcome().
+				esc_html( self::note( $kind ) ),
+				esc_html__( 'Where it is read', 'ai-media-inspector' ),
 				/* translators: %s: list of containers, such as "XMP and C2PA manifest". */
 				esc_html( sprintf( __( 'Read from: %s.', 'ai-media-inspector' ), wp_sprintf_l( '%l', $containers ) ) ),
 				esc_html( self::where( $kind ) ),
-				esc_html( $leads_to ),
-				esc_html( self::note( $kind ) ),
+				esc_html__( 'What is stored', 'ai-media-inspector' ),
 				esc_html( self::stored( $rule->stored ) )
 			);
 		}
 
-		printf(
-			'<h2 id="aimi-rules-markers">%1$s</h2>'
-				. '<p>%2$s</p>'
-				. '<table class="widefat striped aimi-rules__markers" aria-labelledby="aimi-rules-markers">'
-				. '<thead><tr><th scope="col">%3$s</th><th scope="col">%4$s</th><th scope="col">%5$s</th><th scope="col">%6$s</th></tr></thead>'
-				. '<tbody>%7$s</tbody></table>',
-			esc_html__( 'What is read', 'ai-media-inspector' ),
-			esc_html__( 'Formats read: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Each Marker found becomes a Signal, listed in the technical details of the image. Some Signals are kept only as information for the technical details: they are not Markers and never change the status.', 'ai-media-inspector' ),
-			esc_html__( 'Signal kind', 'ai-media-inspector' ),
-			esc_html__( 'Where it is read', 'ai-media-inspector' ),
-			esc_html__( 'What it leads to', 'ai-media-inspector' ),
-			esc_html__( 'What is stored', 'ai-media-inspector' ),
-			$rows // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+		echo '</section>';
+	}
+
+	/**
+	 * What a kind leads to, as list items in words: each status it can
+	 * give and its highest confidence, or Information only.
+	 *
+	 * @param Rule $rule Rule.
+	 */
+	private static function outcome( Rule $rule ): string {
+		if ( ! $rule->decides() || null === $rule->confidence ) {
+			return '<li class="aimi-how__tag aimi-how__tag--info">' . esc_html__( 'Information only: never changes the status', 'ai-media-inspector' ) . '</li>';
+		}
+
+		$tags = '';
+		foreach ( $rule->statuses as $status ) {
+			$tags .= sprintf( '<li class="aimi-how__tag aimi-how__tag--%1$s">%2$s</li>', esc_attr( $status->value ), esc_html( Wording::detected( $status ) ) );
+		}
+
+		return $tags . sprintf(
+			'<li class="aimi-how__tag">%s</li>',
+			/* translators: %s: confidence, such as "Medium". */
+			esc_html( sprintf( __( 'Confidence up to %s', 'ai-media-inspector' ), Wording::confidence( $rule->confidence ) ) )
 		);
 	}
 
@@ -149,36 +225,54 @@ final class HowItWorksPage {
 	}
 
 	/**
-	 * The precedence ladder and what gives Needs review.
+	 * The precedence ladder, as a numbered stepper.
+	 *
+	 * @param string $title Section title.
 	 */
-	private static function precedence(): void {
+	private static function precedence( string $title ): void {
+		self::open_section( 'precedence', $title, __( 'The highest step decides the status, from the first:', 'ai-media-inspector' ) );
+
 		$steps = '';
 		foreach ( Precedence::cases() as $step ) {
 			$steps .= '<li>' . esc_html( self::step( $step ) ) . '</li>';
 		}
 
-		$rules = array(
-			__( 'Only Markers that indicate AI take part: a Digital Source Type such as digitalCapture beside a filled-in IPTC AI field still gives Needs review.', 'ai-media-inspector' ),
-			__( 'Within the same step, Generated with AI comes before Edited with AI, which comes before Needs review.', 'ai-media-inspector' ),
-			__( 'A Manual choice always comes before all of them, and no scan changes it.', 'ai-media-inspector' ),
-		);
-
-		$review = array(
-			__( 'A Known generator name or an IPTC AI field, without a Marker from a higher step.', 'ai-media-inspector' ),
-			__( 'The Digital Source Type values composite and virtualRecording.', 'ai-media-inspector' ),
-			__( 'A Marker in a C2PA ingredient whose relationship to the file cannot be told.', 'ai-media-inspector' ),
-			__( 'A C2PA manifest whose signature a signature verifier found invalid, unless a source outside C2PA gives Generated with AI or Edited with AI. After a failure only in an ingredient’s manifest, every Marker from an ingredient gives Needs review at most.', 'ai-media-inspector' ),
-			__( 'An image that now points to a different file with no Marker, when the file read before had one.', 'ai-media-inspector' ),
+		$rules = self::items(
+			array(
+				__( 'Only Markers that indicate AI take part: a Digital Source Type such as digitalCapture beside a filled-in IPTC AI field still gives Needs review.', 'ai-media-inspector' ),
+				__( 'Within the same step, Generated with AI comes before Edited with AI, which comes before Needs review.', 'ai-media-inspector' ),
+				__( 'A Manual choice always comes before all of them, and no scan changes it.', 'ai-media-inspector' ),
+			)
 		);
 
 		printf(
-			'<h2>%1$s</h2><p>%2$s</p><ol>%3$s</ol><ul>%4$s</ul><h3>%5$s</h3><ul>%6$s</ul>',
-			esc_html__( 'When there are several Markers', 'ai-media-inspector' ),
-			esc_html__( 'The highest step decides the status, from the first:', 'ai-media-inspector' ),
+			'<ol class="aimi-how__steps">%1$s</ol><ul>%2$s</ul></section>',
 			$steps, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
-			self::items( $rules ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in items().
-			esc_html__( 'What gives Needs review rather than Generated or Edited with AI', 'ai-media-inspector' ),
-			self::items( $review ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in items().
+			$rules // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in items().
+		);
+	}
+
+	/**
+	 * What gives Needs review rather than Generated or Edited with AI.
+	 *
+	 * @param string $title Section title.
+	 */
+	private static function review( string $title ): void {
+		self::open_section( 'review', $title, __( 'These cases give Needs review rather than Generated or Edited with AI, so that a person looks at the image:', 'ai-media-inspector' ) );
+
+		$items = self::items(
+			array(
+				__( 'A Known generator name or an IPTC AI field, without a Marker from a higher step.', 'ai-media-inspector' ),
+				__( 'The Digital Source Type values composite and virtualRecording.', 'ai-media-inspector' ),
+				__( 'A Marker in a C2PA ingredient whose relationship to the file cannot be told.', 'ai-media-inspector' ),
+				__( 'A C2PA manifest whose signature a signature verifier found invalid, unless a source outside C2PA gives Generated with AI or Edited with AI. After a failure only in an ingredient’s manifest, every Marker from an ingredient gives Needs review at most.', 'ai-media-inspector' ),
+				__( 'An image that now points to a different file with no Marker, when the file read before had one.', 'ai-media-inspector' ),
+			)
+		);
+
+		printf(
+			'<ul>%s</ul></section>',
+			$items // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in items().
 		);
 	}
 
@@ -199,19 +293,25 @@ final class HowItWorksPage {
 	}
 
 	/**
-	 * The four Provenance combinations (ADR 0017).
+	 * The four Provenance combinations (ADR 0017), as a 2×2 matrix of IPTC
+	 * yes/no by C2PA yes/no.
+	 *
+	 * @param string $title Section title.
 	 */
-	private static function provenance(): void {
-		$rows = '';
-		foreach ( array(
-			__( 'IPTC and C2PA', 'ai-media-inspector' ) => __( 'The file carries both standards.', 'ai-media-inspector' ),
-			__( 'IPTC only', 'ai-media-inspector' )     => __( 'The file carries a Digital Source Type in its XMP and no C2PA.', 'ai-media-inspector' ),
-			__( 'C2PA only', 'ai-media-inspector' )     => __( 'The file carries C2PA and no Digital Source Type in its XMP.', 'ai-media-inspector' ),
-			__( 'Neither', 'ai-media-inspector' )       => __( 'The file carries neither standard. This does not mean the image is not AI.', 'ai-media-inspector' ),
-		) as $combination => $meaning ) {
-			$rows .= sprintf( '<tr><th scope="row">%s</th><td>%s</td></tr>', esc_html( $combination ), esc_html( $meaning ) );
-		}
+	private static function provenance( string $title ): void {
+		self::open_section( 'provenance', $title, __( 'Which of the two provenance standards a file carries is a separate question from its status.', 'ai-media-inspector' ) );
 
+		$cell = static fn( string $name, string $meaning, string $modifier = '' ): string => sprintf(
+			'<td%1$s><strong>%2$s</strong><br>%3$s</td>',
+			'' === $modifier ? '' : ' class="aimi-how__matrix-' . esc_attr( $modifier ) . '"',
+			esc_html( $name ),
+			esc_html( $meaning )
+		);
+
+		$cells  = $cell( __( 'IPTC and C2PA', 'ai-media-inspector' ), __( 'The file carries both standards.', 'ai-media-inspector' ) )
+			. $cell( __( 'IPTC only', 'ai-media-inspector' ), __( 'The file carries a Digital Source Type in its XMP and no C2PA.', 'ai-media-inspector' ) );
+		$second = $cell( __( 'C2PA only', 'ai-media-inspector' ), __( 'The file carries C2PA and no Digital Source Type in its XMP.', 'ai-media-inspector' ) )
+			. $cell( __( 'Neither', 'ai-media-inspector' ), __( 'The file carries neither standard. This does not mean the image is not AI.', 'ai-media-inspector' ), 'neither' );
 		$counts = self::items(
 			array(
 				__( 'IPTC counts when the file’s XMP carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC.', 'ai-media-inspector' ),
@@ -220,25 +320,31 @@ final class HowItWorksPage {
 		);
 
 		printf(
-			'<h2 id="aimi-rules-provenance">%1$s</h2>'
-				. '<p>%2$s</p>'
-				. '<table class="widefat striped aimi-rules__provenance" aria-labelledby="aimi-rules-provenance">'
-				. '<thead><tr><th scope="col">%3$s</th><th scope="col">%4$s</th></tr></thead><tbody>%5$s</tbody></table>'
-				. '<ul>%6$s</ul>',
-			esc_html__( 'Provenance combinations', 'ai-media-inspector' ),
-			esc_html__( 'Which of the two provenance standards a file carries is a separate question from its status. It says the metadata is there, not that it declares AI: cameras and editing software write it too.', 'ai-media-inspector' ),
-			esc_html__( 'Combination', 'ai-media-inspector' ),
-			esc_html__( 'Meaning', 'ai-media-inspector' ),
-			$rows, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
+			'<p>%1$s</p><table class="aimi-how__matrix"><caption class="screen-reader-text">%2$s</caption>'
+				. '<thead><tr><td></td><th scope="col">%3$s</th><th scope="col">%4$s</th></tr></thead>'
+				. '<tbody><tr><th scope="row">%5$s</th>%7$s</tr><tr><th scope="row">%6$s</th>%8$s</tr></tbody></table>'
+				. '<ul>%9$s</ul></section>',
+			esc_html__( 'It says the metadata is there, not that it declares AI: cameras and editing software write it too.', 'ai-media-inspector' ),
+			esc_html__( 'Provenance combinations: IPTC in the rows, C2PA in the columns', 'ai-media-inspector' ),
+			esc_html__( 'C2PA: yes', 'ai-media-inspector' ),
+			esc_html__( 'C2PA: no', 'ai-media-inspector' ),
+			esc_html__( 'IPTC: yes', 'ai-media-inspector' ),
+			esc_html__( 'IPTC: no', 'ai-media-inspector' ),
+			$cells, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in $cell.
+			$second, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in $cell.
 			$counts // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in items().
 		);
 	}
 
 	/**
 	 * What the plugin cannot tell (ADR 0019).
+	 *
+	 * @param string $title Section title.
 	 */
-	private static function limits(): void {
-		$limits = self::items(
+	private static function limits( string $title ): void {
+		self::open_section( 'limits', $title, __( 'A status is only as good as the metadata the file still carries.', 'ai-media-inspector' ) );
+
+		$items = self::items(
 			array(
 				__( 'It reads metadata only. It never looks at the pixels, so it cannot see invisible watermarks such as SynthID, and it never uses the network.', 'ai-media-inspector' ),
 				__( 'Metadata is easily lost: many apps, sites and image optimisation plugins remove it. An image made with AI can carry no Marker at all.', 'ai-media-inspector' ),
@@ -250,9 +356,8 @@ final class HowItWorksPage {
 		);
 
 		printf(
-			'<h2>%1$s</h2><ul>%2$s</ul>',
-			esc_html__( 'What it cannot tell', 'ai-media-inspector' ),
-			$limits // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in items().
+			'<ul>%s</ul></section>',
+			$items // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in items().
 		);
 	}
 

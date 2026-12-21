@@ -1,0 +1,277 @@
+/* Media > AI analysis > How it works. Every status and confidence is written out; colour and borders only repeat it. */
+
+.aimi-how {
+	display: grid;
+	grid-template-columns: 13rem minmax(0, 1fr);
+	gap: 2rem;
+	max-width: 74rem;
+	margin-top: 1rem;
+}
+
+/* Table of contents: stays in view beside the sections. */
+.aimi-how__toc {
+	position: sticky;
+	top: 48px; /* Below the admin bar. */
+	align-self: start;
+	padding-left: 0.875rem;
+	border-left: 3px solid #c3c4c7;
+}
+
+.aimi-how__toc-title {
+	margin-top: 0;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	font-size: 12px;
+	color: #50575e;
+}
+
+.aimi-how__toc ol {
+	margin: 0 0 0 1.25em;
+}
+
+.aimi-how__toc li {
+	margin-bottom: 0.6em;
+}
+
+.aimi-how__version {
+	margin-top: 1.5em;
+	color: #50575e;
+}
+
+.aimi-how__doc {
+	max-width: 48rem;
+}
+
+.aimi-how__doc p,
+.aimi-how__doc li,
+.aimi-how__doc dd {
+	font-size: 14px;
+	line-height: 1.6;
+}
+
+.aimi-how__doc ul:not([class]) {
+	list-style: disc;
+	margin-left: 1.5em;
+}
+
+.aimi-how__lead {
+	max-width: 70ch;
+	font-size: 15px !important;
+	color: #3c434a;
+}
+
+/* Formats read: in view at the top of the page. */
+.aimi-how__formats {
+	margin: 1.25em 0;
+	padding: 0.75em 1em;
+	border: 1px solid #c3c4c7;
+	border-left: 4px solid var(--wp-admin-theme-color, #2271b1);
+	background: #fff;
+}
+
+.aimi-how__formats-title {
+	margin: 0 0 0.5em;
+	font-weight: 600;
+}
+
+.aimi-how__formats ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+	margin: 0 !important;
+	list-style: none !important;
+}
+
+.aimi-how__formats li {
+	margin: 0;
+	padding: 0.125em 0.75em;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	font-weight: 600;
+	font-size: 15px;
+}
+
+.aimi-how__formats p:last-child {
+	margin-bottom: 0;
+}
+
+/* Sections. */
+.aimi-how__section {
+	scroll-margin-top: 48px;
+}
+
+.aimi-how__section h2 {
+	margin-top: 1.8em;
+	padding-bottom: 6px;
+	border-bottom: 1px solid #dcdcde;
+	font-size: 1.4em;
+}
+
+/* A card per Signal kind. */
+.aimi-how__card {
+	margin: 1em 0;
+	padding: 0.25em 1em 0.75em;
+	border: 1px solid #c3c4c7;
+	background: #fff;
+}
+
+.aimi-how__card h3 {
+	margin: 0.75em 0 0.25em;
+}
+
+.aimi-how__card dl {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
+	column-gap: 1rem;
+	margin: 0;
+}
+
+.aimi-how__card dt {
+	margin-top: 0.4em;
+	font-weight: 600;
+}
+
+.aimi-how__card dd {
+	margin: 0.4em 0 0;
+}
+
+.aimi-how__card dd p {
+	margin: 0 0 0.4em;
+}
+
+.aimi-how__outcome {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0.5em 0;
+}
+
+.aimi-how__tag {
+	margin: 0;
+	padding: 2px 10px;
+	border: 1px solid #8c8f94;
+	border-radius: 999px;
+	background: #f6f7f7;
+	font-size: 12px !important;
+	line-height: 20px !important;
+}
+
+.aimi-how__tag--generated,
+.aimi-how__tag--edited {
+	border-width: 2px;
+	padding: 1px 9px;
+	font-weight: 600;
+}
+
+.aimi-how__tag--info {
+	border-style: dashed;
+	background: transparent;
+}
+
+/* The precedence ladder as a numbered stepper. */
+.aimi-how__steps {
+	counter-reset: aimi-step;
+	list-style: none;
+	margin: 1em 0;
+	padding: 0;
+}
+
+.aimi-how__steps li {
+	counter-increment: aimi-step;
+	position: relative;
+	margin: 0;
+	padding: 4px 0 18px 44px;
+	min-height: 28px;
+}
+
+.aimi-how__steps li::before {
+	content: counter(aimi-step);
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 28px;
+	height: 28px;
+	border: 2px solid var(--wp-admin-theme-color, #2271b1);
+	border-radius: 50%;
+	background: #fff;
+	text-align: center;
+	line-height: 28px;
+	font-weight: 600;
+}
+
+.aimi-how__steps li:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	top: 34px;
+	bottom: 2px;
+	left: 15px;
+	width: 2px;
+	background: #c3c4c7;
+}
+
+/* Provenance: IPTC yes/no by C2PA yes/no. */
+.aimi-how__matrix {
+	width: 100%;
+	max-width: 45rem;
+	margin: 1em 0;
+	border-collapse: collapse;
+	background: #fff;
+}
+
+.aimi-how__matrix th,
+.aimi-how__matrix td {
+	padding: 10px 12px;
+	border: 1px solid #c3c4c7;
+	text-align: left;
+	vertical-align: top;
+}
+
+.aimi-how__matrix th {
+	background: #f6f7f7;
+	white-space: nowrap;
+}
+
+.aimi-how__matrix thead td {
+	border: 0;
+	background: transparent;
+}
+
+.aimi-how__matrix td.aimi-how__matrix-neither {
+	border-style: dashed;
+}
+
+/* One column below 960px, the table of contents on top. */
+@media screen and (max-width: 960px) {
+	.aimi-how {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+
+	.aimi-how__toc {
+		position: static;
+	}
+}
+
+@media screen and (max-width: 782px) {
+	.aimi-how__card dl {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.aimi-how__matrix th {
+		white-space: normal;
+	}
+}
+
+/* High contrast: keep every border and the step numbers. */
+@media (forced-colors: active) {
+	.aimi-how__tag,
+	.aimi-how__formats li,
+	.aimi-how__steps li::before {
+		border-color: CanvasText;
+	}
+
+	.aimi-how__steps li:not(:last-child)::after {
+		background: CanvasText;
+	}
+}

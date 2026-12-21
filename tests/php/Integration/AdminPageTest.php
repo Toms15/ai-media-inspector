@@ -47,6 +47,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 	public function tear_down(): void {
 		unset( $_GET['tab'], $_GET['settings-updated'] );
 		wp_dequeue_style( ScanPage::HANDLE );
+		wp_dequeue_style( HowItWorksPage::HANDLE );
 		$_SERVER['REQUEST_URI']    = $this->request_uri;
 		$GLOBALS['current_screen'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Back to no admin screen.
 		parent::tear_down();
@@ -60,7 +61,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $slugs( 'options-general.php' ), 'No entry under Settings.' );
 	}
 
-	public function test_the_scan_assets_load_only_on_the_scan_tab(): void {
+	public function test_each_tab_loads_only_its_own_assets(): void {
 		$this->build_admin_menu();
 		require_once ABSPATH . 'wp-admin/includes/screen.php';
 		require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
@@ -69,10 +70,18 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$_GET['tab'] = 'settings';
 		do_action( 'admin_enqueue_scripts', 'media_page_' . AdminPage::SLUG ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as the page would.
 		$this->assertFalse( wp_style_is( ScanPage::HANDLE ), 'Not on the Settings tab.' );
+		$this->assertFalse( wp_style_is( HowItWorksPage::HANDLE ), 'Not on the Settings tab.' );
+
+		$_GET['tab'] = 'how-it-works';
+		do_action( 'admin_enqueue_scripts', 'media_page_' . AdminPage::SLUG ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as the page would.
+		$this->assertTrue( wp_style_is( HowItWorksPage::HANDLE ), 'On the How it works tab.' );
+		$this->assertFalse( wp_style_is( ScanPage::HANDLE ), 'Not on the How it works tab.' );
+		wp_dequeue_style( HowItWorksPage::HANDLE );
 
 		unset( $_GET['tab'] );
 		do_action( 'admin_enqueue_scripts', 'media_page_' . AdminPage::SLUG ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as the page would.
 		$this->assertTrue( wp_style_is( ScanPage::HANDLE ), 'On the Scan tab.' );
+		$this->assertFalse( wp_style_is( HowItWorksPage::HANDLE ), 'Not on the Scan tab.' );
 	}
 
 	public function test_the_plugins_screen_links_to_the_settings_tab(): void {
@@ -166,18 +175,33 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->render() );
 	}
 
-	public function test_how_it_works_has_a_row_per_signal_kind_and_says_what_it_cannot_tell(): void {
+	public function test_how_it_works_has_a_contents_nav_the_formats_a_card_per_kind_and_its_limits(): void {
 		$html = $this->how_it_works();
 
-		$this->assertSame( count( SignalKind::cases() ), substr_count( $html, '<tr><th scope="row">' ) - 4, 'One row per kind, besides the four Provenance combinations.' );
+		$this->assertMatchesRegularExpression( '#<nav class="aimi-how__toc" aria-labelledby="aimi-how-toc-title"><p class="aimi-how__toc-title" id="aimi-how-toc-title">On this page</p>#', $html );
+		preg_match_all( '#<li><a href="\#(aimi-how-[a-z]+)">#', $html, $links );
+		preg_match_all( '#<section class="aimi-how__section" id="(aimi-how-[a-z]+)" aria-labelledby="\1-title"><h2 id="\1-title">[^<]+</h2><p class="aimi-how__lead">[^<]+</p>#', $html, $sections );
+		$this->assertCount( 5, $sections[1], 'Each section opens with its one h2 and a lead sentence.' );
+		$this->assertSame( $sections[1], $links[1], 'The contents link to every section, in order.' );
+		$this->assertSame( 5, substr_count( $html, '<h2' ), 'One h2 per section.' );
+
+		$this->assertStringContainsString( '<ul aria-labelledby="aimi-how-formats"><li>JPEG</li><li>PNG</li><li>WebP</li><li>AVIF</li><li>HEIC/HEIF</li></ul>', $html );
+		$this->assertLessThan( strpos( $html, '<section' ), strpos( $html, 'aimi-how__formats' ), 'The formats come before the first section.' );
+
+		$this->assertSame( count( SignalKind::cases() ), substr_count( $html, '<div class="aimi-how__card">' ), 'One card per kind.' );
 		foreach ( SignalKind::cases() as $kind ) {
-			$this->assertStringContainsString( '<tr><th scope="row">' . esc_html( Wording::kind( $kind ) ) . '</th>', $html, $kind->value );
+			$this->assertStringContainsString( '<div class="aimi-how__card"><h3>' . esc_html( Wording::kind( $kind ) ) . '</h3>', $html, $kind->value );
 		}
-		$this->assertStringContainsString( '<th scope="col">Signal kind</th><th scope="col">Where it is read</th><th scope="col">What it leads to</th><th scope="col">What is stored</th>', $html );
+		$this->assertStringContainsString( '<li class="aimi-how__tag aimi-how__tag--generated">Generated with AI</li>', $html );
+		$this->assertStringContainsString( '<li class="aimi-how__tag">Confidence up to High</li>', $html );
+		$this->assertStringContainsString( 'Information only: never changes the status', $html );
 		$this->assertStringContainsString( 'Only the field’s name, never its text', $html );
-		$this->assertSame( 6, substr_count( (string) strstr( (string) strstr( $html, '<ol>' ), '</ol>', true ), '<li>' ), 'The six steps of the ladder.' );
+		$this->assertSame( 6, substr_count( (string) strstr( (string) strstr( $html, '<ol class="aimi-how__steps">' ), '</ol>', true ), '<li>' ), 'The six steps of the ladder.' );
+		foreach ( array( 'C2PA: yes', 'C2PA: no', 'IPTC: yes', 'IPTC: no' ) as $header ) {
+			$this->assertStringContainsString( 'scope="' . ( str_starts_with( $header, 'C2PA' ) ? 'col' : 'row' ) . '">' . $header . '</th>', $html );
+		}
 		foreach ( array( 'IPTC and C2PA', 'IPTC only', 'C2PA only', 'Neither' ) as $combination ) {
-			$this->assertStringContainsString( '<tr><th scope="row">' . $combination . '</th>', $html );
+			$this->assertStringContainsString( '<strong>' . $combination . '</strong>', $html );
 		}
 		foreach ( array( 'SynthID', 'never uses the network', '“No marker found” never means the image is not AI.', 'Only a Manual choice', 'It does not guarantee compliance' ) as $words ) {
 			$this->assertStringContainsString( $words, $html );
