@@ -64,11 +64,11 @@ Plugin Check floats on purpose (`plugin-check.latest-stable.zip` in `.wp-env.jso
 
 The distributed plugin has no `vendor/`: `src/autoload.php` loads the classes. On Bedrock, `composer require` uses Composer's autoloader instead.
 
-`.wordpress-org/` holds the files for the plugin's WordPress.org page (banners, icons, `screenshot-<n>.png`); it is left out of the plugin. It may be missing: git keeps no empty folders, and the deploy treats a missing folder as empty.
+`.wordpress-org/` holds the files for the plugin's WordPress.org page (banners, icons, `screenshot-<n>.png`); it is left out of the plugin. It may be missing (git keeps no empty folders): then the deploy leaves the plugin's WordPress.org `assets/` as it is, so banners or icons uploaded there by hand survive. Once the folder exists, it is mirrored to `assets/` (a `.gitkeep` left out).
 
 ## Releasing to WordPress.org
 
-`.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/ai-media-inspector`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/` goes to `assets/` (a mirror: a file removed here is removed there). Nothing else triggers a deploy; the workflow has no `pull_request` trigger.
+`.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/ai-media-inspector`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/`, when it exists, goes to `assets/` (a mirror: a file removed here is removed there; without the folder `assets/` is not touched). Nothing else triggers a deploy; the workflow has no `pull_request` trigger.
 
 ### The `wordpress-org` environment
 
@@ -86,6 +86,12 @@ The deploy needs the credentials of the WordPress.org account with commit access
 Don't store them as repository secrets as well: those would be readable by a workflow on any branch.
 
 A tag push runs in that environment; a dry run doesn't. Only the commit step receives the secrets, and only on a tag push; `bin/wporg-svn.sh` passes the password to `svn` on stdin, doesn't cache it, and prints neither.
+
+**Who can release.** The real boundary is who can push a `*.*.*` tag and who can push to `release/*`: a tag runs the `deploy.yml` and `bin/require-release-branch.sh` of the commit it points to, so someone who can push a tag and a branch could bring their own versions of both. The tag rule of the environment and the branch check don't stop that. Close it on GitHub:
+
+- a tag ruleset (Settings > Rules > Rulesets, target tags `*.*.*`) that lets only the maintainers create, update or delete release tags;
+- the same protection on `release/*` as on `main` (pull requests and passing CI before a merge, no force pushes);
+- optionally, **Required reviewers** on the `wordpress-org` environment, so every deploy waits for a maintainer's approval before it gets the secrets.
 
 ### To release
 
