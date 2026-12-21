@@ -200,6 +200,8 @@ echo aimi_render_label( $id ); // Escaped by the plugin.
 echo '</div>';
 ```
 
+To tie the label to its image for screen readers, as the automatic label on Image blocks does, wrap `aimi_render_label()` in an element with a unique `id` and `aria-hidden="true"`, and add that `id` to the image's `aria-describedby` (for example through the `$attr` argument of `wp_get_attachment_image()`).
+
 ## Hooks and filters
 
 ### `aimi_label_html` (filter)

@@ -69,9 +69,10 @@ final class Label {
 	 * The Label's HTML, '' when the image gets none. Loads the minimal
 	 * stylesheet when the site keeps it on.
 	 *
-	 * @param int $attachment_id Attachment ID.
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $element_id    HTML id for the Label element, or '' for none.
 	 */
-	public function html( int $attachment_id ): string {
+	public function html( int $attachment_id, string $element_id = '' ): string {
 		$status = $this->status( $attachment_id );
 		$text   = $this->text_for( $status, $attachment_id );
 		if ( null === $text ) {
@@ -79,7 +80,8 @@ final class Label {
 		}
 
 		$html = sprintf(
-			'<span class="aimi-label aimi-label--%1$s">%2$s</span>',
+			'<span%1$s class="aimi-label aimi-label--%2$s">%3$s</span>',
+			'' === $element_id ? '' : ' id="' . esc_attr( $element_id ) . '"',
 			esc_attr( $status->value ),
 			esc_html( $text )
 		);

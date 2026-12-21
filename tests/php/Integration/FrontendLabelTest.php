@@ -8,9 +8,12 @@ use AiMediaInspector\Admin\SettingsPage;
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\DetectionResult;
+use AiMediaInspector\Domain\IptcOrigin;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Domain\WriteMode;
+use AiMediaInspector\Domain\WriteRecord;
 use AiMediaInspector\Frontend\ImageBlockLabel;
 use AiMediaInspector\Frontend\Label;
 use AiMediaInspector\Storage\AnalysisRepository;
@@ -24,6 +27,11 @@ use WP_UnitTestCase;
 final class FrontendLabelTest extends WP_UnitTestCase {
 
 	private const LABEL = '<span class="aimi-label aimi-label--generated">Generated with AI</span>';
+
+	/**
+	 * The Label an Image block adds: tied to its image, out of reading order.
+	 */
+	private const BLOCK_LABEL = '<span aria-hidden="true" id="(aimi-label-\d+)" class="aimi-label aimi-label--generated">Generated with AI</span>';
 
 	/**
 	 * Stored Analyses.
@@ -121,7 +129,7 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'aimi-label', do_blocks( $this->block( $id, true, true ) ) );
 	}
 
-	public function test_the_image_block_label_keeps_captions_and_links_and_is_added_once(): void {
+	public function test_the_image_block_label_keeps_captions_and_links_is_added_once_and_describes_the_image(): void {
 		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
 		$id     = $this->image( Status::Generated );
 		$filter = new ImageBlockLabel( new Label( $this->repository, new SettingsStore() ), new SettingsStore() );
@@ -131,15 +139,38 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 			$html = do_blocks( $this->block( $id, $caption, $link ) );
 
 			$this->assertSame( 1, substr_count( $html, 'aimi-label-wrap' ), $case );
-			$this->assertSame( 1, substr_count( $html, self::LABEL ), $case );
+			$this->assertSame( 1, substr_count( $html, 'Generated with AI' ), "$case: the text is in the page once." );
 
 			// The image (inside its link) and the Label share the wrapper; the caption follows it.
-			$image = $link ? '<a href="https://example.com/page"><img [^>]*></a>' : '<img [^>]*>';
+			$image = '<img [^>]*aria-describedby="\1"[^>]*>';
+			$image = $link ? '<a href="https://example.com/page">' . $image . '</a>' : $image;
 			$after = $caption ? '<figcaption class="wp-element-caption">A <strong>caption</strong></figcaption></figure>' : '</figure>';
-			$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap">' . $image . preg_quote( self::LABEL, '#' ) . '</div>' . preg_quote( $after, '#' ) . '#', $html, $case );
+			$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap">(?=.*' . self::BLOCK_LABEL . ')' . $image . self::BLOCK_LABEL . '</div>' . preg_quote( $after, '#' ) . '#', $html, $case );
 
 			$parsed = parse_blocks( $this->block( $id, $caption, $link ) )[0];
 			$this->assertSame( $html, $filter->render( $html, $parsed ), "$case: filtering the output again adds nothing." );
+		}
+
+		// The same attachment twice on a page: one id each. An author's aria-describedby is kept.
+		$block = str_replace( 'alt=""', 'alt="" aria-describedby="credit"', $this->block( $id, false, false ) );
+		preg_match_all( '#aria-describedby="credit (aimi-label-\d+)"[^>]*>' . self::BLOCK_LABEL . '#', do_blocks( $block . $block ), $ids );
+		$this->assertCount( 2, $ids[1] );
+		$this->assertSame( $ids[1], $ids[2], 'Each image names its own Label.' );
+		$this->assertNotSame( $ids[1][0], $ids[1][1] );
+
+		// The text that names the AI system (ADR 0018) is tied the same way.
+		$this->repository->save_write_record( $id, new WriteRecord( IptcOrigin::Generated, WriteMode::Original, 1, new DateTimeImmutable(), 'Imagen <3', true ) );
+		$this->assertMatchesRegularExpression( '#aria-describedby="(aimi-label-\d+)"[^>]*>' . str_replace( 'Generated with AI', 'Generated with Imagen &lt;3', self::BLOCK_LABEL ) . '#', do_blocks( $this->block( $id, false, false ) ) );
+
+		// A filtered Label without the id, or no Label: nothing points to it.
+		foreach ( array( '<b>AI</b>', '' ) as $replacement ) {
+			$replace = static fn(): string => $replacement;
+			add_filter( 'aimi_label_html', $replace );
+			$html    = do_blocks( $this->block( $id, false, false ) );
+			remove_filter( 'aimi_label_html', $replace );
+
+			$this->assertStringNotContainsString( 'aria-describedby', $html, "Filtered to '$replacement'." );
+			$this->assertStringNotContainsString( 'aria-hidden', $html, "Filtered to '$replacement'." );
 		}
 	}
 
@@ -152,8 +183,8 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 
 		$html = do_blocks( $gallery );
 
-		$this->assertSame( 1, substr_count( $html, self::LABEL ), 'Only the generated image, once.' );
-		$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap"><img [^>]*>' . preg_quote( self::LABEL, '#' ) . '</div><figcaption class="wp-element-caption">A <strong>caption</strong></figcaption></figure>#', $html );
+		$this->assertSame( 1, substr_count( $html, 'Generated with AI' ), 'Only the generated image, once.' );
+		$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap">(?=.*' . self::BLOCK_LABEL . ')<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</div><figcaption class="wp-element-caption">A <strong>caption</strong></figcaption></figure>#', $html );
 	}
 
 	public function test_the_lightbox_button_stays_outside_the_wrapper(): void {
@@ -164,14 +195,14 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$html = do_blocks( $block );
 
 		$this->assertStringContainsString( 'wp-lightbox-container', $html );
-		$this->assertMatchesRegularExpression( '#<div class="aimi-label-wrap"><img [^>]*>' . preg_quote( self::LABEL, '#' ) . '</div><button\s[^>]*class="lightbox-trigger"#', $html, 'Core places the button from the figure box.' );
+		$this->assertMatchesRegularExpression( '#<div class="aimi-label-wrap">(?=.*' . self::BLOCK_LABEL . ')<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</div><button\s[^>]*class="lightbox-trigger"#', $html, 'Core places the button from the figure box.' );
 	}
 
 	public function test_only_the_wrapper_class_counts_as_already_labelled(): void {
 		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
 		$block = str_replace( 'A <strong>caption</strong>', 'About aimi-label-wrap', $this->block( $this->image( Status::Generated ), true, false ) );
 
-		$this->assertSame( 1, substr_count( do_blocks( $block ), self::LABEL ), 'A caption that names the class is not a label.' );
+		$this->assertSame( 1, substr_count( do_blocks( $block ), 'Generated with AI' ), 'A caption that names the class is not a label.' );
 	}
 
 	public function test_the_image_block_gets_no_label_for_review_or_without_an_attachment(): void {
