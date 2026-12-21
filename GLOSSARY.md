@@ -116,6 +116,10 @@ The immutable output of a Detector, with the Signature state a Signature verifie
 The version of the detection rules, carried by the shared fixture corpus: image files with the Detection result each must give. A Detector states the Rules version whose corpus it passes, and a Detection result reports it beside the detector version. Two Detectors on the same Rules version must give the same Detection result for the same file (ADR 0014).
 _Avoid_: Detector version (that one names an implementation, not the rules)
 
+**Rule catalogue**:
+The description, in the plugin's code, of every Signal kind: where it is read, what it leads to and what is stored. It is the single source of the "How it works" tab, and a kind without an entry fails the checks (ADR 0019). It describes the rules; the Detector applies them.
+_Avoid_: Help text, rule list
+
 **Library scan**:
 A batched run of Analyses over many attachments, paged by an ID cursor, resumable, guarded by a lock.
 _Avoid_: Bulk scan, crawl
