@@ -6,6 +6,7 @@ namespace AiMediaInspector\Tests\Integration;
 
 use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Cli\ScanCommand;
+use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\ScanState;
 use AiMediaInspector\Domain\Status;
@@ -129,6 +130,28 @@ final class ScanCommandTest extends WP_UnitTestCase {
 		$out = $this->run_command( array( 'scope' => 'everything' ) );
 		$this->assertSame( 1, $out->code );
 		$this->assertStringContainsString( 'error: Unknown --scope.', $out->text() );
+	}
+
+	public function test_the_earlier_rules_scope_with_and_without_a_dry_run(): void {
+		$this->upload( 'current.jpg' );
+		$older = $this->upload( 'older.jpg' );
+		update_post_meta( $older, AnalysisCodec::RULES_VERSION, '1.0' );
+
+		$out = $this->run_command(
+			array(
+				'scope'   => 'earlier-rules',
+				'dry-run' => true,
+			)
+		);
+		$this->assertNull( $out->code, $out->text() );
+		$this->assertSame( array( $older ), array_column( $out->rows, 'ID' ) );
+		$this->assertSame( '1.0', get_post_meta( $older, AnalysisCodec::RULES_VERSION, true ), 'A dry run analyses nothing.' );
+
+		$out = $this->run_command( array( 'scope' => 'earlier-rules' ) );
+		$job = ( new ScanJobStore() )->get();
+		$this->assertNull( $out->code, $out->text() );
+		$this->assertSame( array( 1, 1 ), array( $job?->examined, $job?->analysed ) );
+		$this->assertSame( PhpDetector::RULES_VERSION, get_post_meta( $older, AnalysisCodec::RULES_VERSION, true ) );
 	}
 
 	public function test_ids_are_validated_and_run_once_outside_the_stored_job(): void {

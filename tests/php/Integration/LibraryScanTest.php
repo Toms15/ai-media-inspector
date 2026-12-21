@@ -6,6 +6,7 @@ namespace AiMediaInspector\Tests\Integration;
 
 use AiMediaInspector\Admin\ScanPage;
 use AiMediaInspector\Analysis\Analyzer;
+use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\ScanJob;
 use AiMediaInspector\Domain\ScanScope;
@@ -115,6 +116,52 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $scanner->count( ScanScope::Errors ) );
 		$this->assertSame( array( $broken ), $scanner->ids_after( ScanScope::Errors, 0, 10 ) );
 		$this->assertSame( 2, $scanner->count( ScanScope::All ) );
+	}
+
+	public function test_the_earlier_rules_scope_takes_lower_or_missing_rules_versions_and_changes_no_manual_choice(): void {
+		$repository = new AnalysisRepository();
+		$current    = $this->upload( 'current.jpg' );
+		$older      = $this->upload( 'older.jpg' );
+		$unknown    = $this->upload( 'unknown.jpg' );
+		$newer      = $this->upload( 'newer.jpg' );
+		$never      = $this->upload( 'never.jpg' );
+		update_post_meta( $older, AnalysisCodec::RULES_VERSION, '1.0' );
+		delete_post_meta( max( 1, $unknown ), AnalysisCodec::RULES_VERSION );
+		update_post_meta( $newer, AnalysisCodec::RULES_VERSION, PhpDetector::RULES_VERSION . '0' );
+		foreach ( AnalysisCodec::KEYS as $key ) {
+			delete_post_meta( max( 1, $never ), $key );
+		}
+		$repository->save_manual_choice( $older, ManualChoice::NotAi, 1 );
+
+		$scanner = $this->scanner();
+		$this->assertSame( 2, $scanner->count( ScanScope::EarlierRules ) );
+		$this->assertSame( array( $older, $unknown ), $scanner->ids_after( ScanScope::EarlierRules, 0, 10 ), 'Lower or missing, never a higher one or an image never analysed.' );
+		$this->assertStringContainsString( 'Analysed with earlier detection rules: 2 images.', $this->page()->summary() );
+
+		// Not stale (ADR 0011): the default scan leaves them as they are.
+		$this->assertSame( array( $never ), iterator_to_array( $scanner->planned( ScanScope::Pending ), false ) );
+		$this->assertSame( array( $older, $unknown ), iterator_to_array( $scanner->planned( ScanScope::EarlierRules ), false ) );
+		$this->assertSame( '1.0', $repository->find( $older )?->result->rules_version );
+
+		// Pause, resume under a new holder, the lock and cancel work as for the other scopes.
+		$job = $scanner->start( ScanScope::EarlierRules, 'tab-a' );
+		$this->assertSame( 2, $job->total );
+		$this->assertSame( $older, $scanner->run_batch( 'tab-a', 1 )->cursor );
+		$scanner->pause( 'tab-a' );
+		$scanner->resume( 'tab-b' );
+		$this->assertConflict( ScanConflict::LOCKED, fn() => $scanner->run_batch( 'tab-a' ) );
+		$job = $scanner->run_batch( 'tab-b' );
+		$this->assertSame( array( ScanState::Completed, 2, 2 ), array( $job->state, $job->examined, $job->analysed ) );
+		$this->assertFalse( $scanner->held_by_other( null ), 'A finished scan releases the lock.' );
+
+		$this->assertSame( PhpDetector::RULES_VERSION, $repository->find( $older )->result->rules_version );
+		$this->assertSame( PhpDetector::RULES_VERSION, $repository->find( $unknown )?->result->rules_version );
+		$this->assertSame( ManualChoice::NotAi, $repository->manual_choice( $older )->choice, 'A Manual choice is never changed.' );
+		$this->assertSame( 0, $scanner->count( ScanScope::EarlierRules ) );
+
+		$scanner->start( ScanScope::EarlierRules, 'tab-b' );
+		$this->assertSame( ScanState::Cancelled, $scanner->cancel()->state );
+		$this->assertFalse( $scanner->held_by_other( null ), 'Cancelling clears the lock.' );
 	}
 
 	public function test_the_lock_keeps_a_second_holder_out_until_it_expires(): void {

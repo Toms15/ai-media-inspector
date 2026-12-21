@@ -58,6 +58,7 @@ final class ScanCommand {
 	 * options:
 	 *   - pending
 	 *   - errors
+	 *   - earlier-rules
 	 *   - all
 	 * ---
 	 *
@@ -71,6 +72,7 @@ final class ScanCommand {
 	 *
 	 *     wp aimi scan
 	 *     wp aimi scan --scope=all
+	 *     wp aimi scan --scope=earlier-rules --dry-run
 	 *     wp aimi scan --ids=12,15 --scope=all
 	 *     wp aimi scan --dry-run --url=https://example.com/site-2/
 	 *
@@ -95,7 +97,7 @@ final class ScanCommand {
 		$raw   = $assoc_args['scope'] ?? ScanScope::Pending->value;
 		$scope = is_string( $raw ) ? ScanScope::tryFrom( $raw ) : null;
 		if ( null === $scope ) {
-			$this->output->error( __( 'Unknown --scope. Use pending, errors or all.', 'ai-media-inspector' ) );
+			$this->output->error( __( 'Unknown --scope. Use pending, errors, earlier-rules or all.', 'ai-media-inspector' ) );
 
 			return 1;
 		}

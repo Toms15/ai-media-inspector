@@ -192,7 +192,8 @@ final class ScanPage {
 
 	/**
 	 * Images per Effective status, each linked to the list view filtered by
-	 * it. Counts read the Effective status, as the column and filter do.
+	 * it, and the number of Earlier-rules analyses (ADR 0017). Counts read
+	 * the Effective status, as the column and filter do.
 	 */
 	public function summary(): string {
 		$rows = '';
@@ -228,11 +229,25 @@ final class ScanPage {
 			);
 		}
 
+		$earlier = $this->scanner->count( ScanScope::EarlierRules );
+
 		return sprintf(
-			'<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>',
+			'<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table><p data-aimi-earlier-rules>%s</p>',
 			esc_html__( 'Status', 'ai-media-inspector' ),
 			esc_html__( 'Images', 'ai-media-inspector' ),
-			$rows
+			$rows,
+			esc_html(
+				sprintf(
+					/* translators: %s: number of images. */
+					_n(
+						'Analysed with earlier detection rules: %s image. Its status stays as it is until a scan analyses it again; nothing is scanned automatically.',
+						'Analysed with earlier detection rules: %s images. Their status stays as it is until a scan analyses them again; nothing is scanned automatically.',
+						$earlier,
+						'ai-media-inspector'
+					),
+					number_format_i18n( $earlier )
+				)
+			)
 		);
 	}
 
