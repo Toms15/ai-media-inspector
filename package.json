@@ -22,7 +22,8 @@
 		"test:e2e": "playwright test",
 		"test:wp": "npm run plugin-check && npm run test:integration && npm run test:multisite && npm run test:e2e",
 		"test": "npm run check && npm run test:wp",
-		"wporg-assets": "node bin/wporg-assets/render.mjs"
+		"wporg-assets": "node bin/wporg-assets/render.mjs",
+		"screenshots": "node bin/wporg-assets/screenshots.mjs"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.66.0",
