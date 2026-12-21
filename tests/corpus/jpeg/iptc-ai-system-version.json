@@ -1,0 +1,24 @@
+{
+    "file": "iptc-ai-system-version.jpg",
+    "description": "IPTC AI System Version Used alone, as an attribute, is information only: it names a version, not a system.",
+    "status": "no_marker",
+    "signals": [
+        {
+            "kind": "iptc_ai_information",
+            "value": "AISystemVersionUsed",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

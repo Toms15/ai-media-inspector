@@ -1,0 +1,52 @@
+{
+    "file": "iptc-ai-fields-beside-generated.jpg",
+    "description": "An AI Digital Source Type still decides beside every IPTC AI field.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "iptc_ai_field",
+            "value": "AISystemUsed",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "iptc_ai_field",
+            "value": "AIPromptInformation",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "iptc_ai_information",
+            "value": "AISystemVersionUsed",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "iptc_ai_information",
+            "value": "AIPromptWriterName",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

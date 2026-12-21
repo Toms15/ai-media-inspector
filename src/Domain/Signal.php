@@ -23,8 +23,9 @@ final class Signal {
 
 	/**
 	 * What was found, cut to MAX_VALUE_LENGTH: the Digital Source Type value,
-	 * the generator name, or the name of the chunk holding generation
-	 * parameters. Never a prompt or other free text from the file.
+	 * the generator name, the name of the chunk or field holding generation
+	 * parameters, or the name of an IPTC AI field. Never a prompt or other
+	 * free text from the file.
 	 *
 	 * @var string
 	 */

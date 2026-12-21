@@ -70,6 +70,11 @@ final class StatusDerivationTest extends TestCase {
 			'xmp beats exif parameters'         => array( array( self::exif_parameters(), self::xmp( self::EDITED ) ), $unsigned, Status::Edited, Confidence::High ),
 			'ingredient beats generator'        => array( array( self::known_generator(), self::c2pa( self::GENERATED, Scope::ParentOf ) ), $valid, Status::Generated, Confidence::Medium ),
 
+			// IPTC AI fields (ADR 0016): below ingredients, above a known generator; information alone is no Marker.
+			'iptc ai field is review'           => array( array( self::iptc_ai( SignalKind::IptcAiField ) ), $unsigned, Status::Review, Confidence::Low ),
+			'iptc ai information alone'         => array( array( self::iptc_ai( SignalKind::IptcAiInformation ) ), $unsigned, Status::NoMarker, null ),
+			'ingredient beats iptc ai field'    => array( array( self::iptc_ai( SignalKind::IptcAiField ), self::c2pa( self::GENERATED, Scope::ParentOf ) ), $valid, Status::Generated, Confidence::Medium ),
+
 			// Signature (decision 11): only a verified invalid signature stops C2PA winning.
 			'untrusted c2pa still wins'         => array( array( self::xmp( self::GENERATED ), self::c2pa( self::EDITED ) ), SignatureState::Untrusted, Status::Edited, Confidence::High ),
 			'not verified c2pa still wins'      => array( array( self::xmp( self::GENERATED ), self::c2pa( self::EDITED ) ), SignatureState::NotVerified, Status::Edited, Confidence::High ),
@@ -102,6 +107,10 @@ final class StatusDerivationTest extends TestCase {
 		$winner = self::c2pa( self::EDITED );
 
 		$this->assertSame( $winner, StatusDerivation::derive( array( self::xmp( self::GENERATED ), $winner ), SignatureState::Valid )->signal );
+
+		// Both give review: the IPTC AI field ranks above the known generator.
+		$iptc = self::iptc_ai( SignalKind::IptcAiField );
+		$this->assertSame( $iptc, StatusDerivation::derive( array( self::known_generator(), $iptc ), SignatureState::Unsigned )->signal );
 		$this->assertNull( StatusDerivation::derive( array(), SignatureState::Unsigned )->signal );
 	}
 
@@ -157,6 +166,15 @@ final class StatusDerivationTest extends TestCase {
 	 */
 	private static function exif_parameters(): Signal {
 		return new Signal( SignalKind::GenerationParameters, 'UserComment', Container::Exif, Confidence::High );
+	}
+
+	/**
+	 * An IPTC AI field in XMP.
+	 *
+	 * @param SignalKind $kind IptcAiField or IptcAiInformation.
+	 */
+	private static function iptc_ai( SignalKind $kind ): Signal {
+		return new Signal( $kind, 'AISystemUsed', Container::Xmp, Confidence::Low );
 	}
 
 	/**

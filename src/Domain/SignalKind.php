@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What kind of Marker a Signal is, from the strongest to the weakest;
- * the last one is information only.
+ * IptcAiInformation and AiDisclosure are information only.
  */
 enum SignalKind: string {
 
@@ -32,6 +32,19 @@ enum SignalKind: string {
 	 * A known generator's name in a software or creator-tool field.
 	 */
 	case KnownGenerator = 'known_generator';
+
+	/**
+	 * An IPTC AI field that says AI was used: AI System Used or AI Prompt
+	 * Information, filled in. The value is the field's name, never its text.
+	 */
+	case IptcAiField = 'iptc_ai_field';
+
+	/**
+	 * An IPTC AI field that carries no AI claim of its own: AI Prompt Writer
+	 * Name or AI System Version Used. Information only, like AiDisclosure;
+	 * the value is the field's name, never its text (ADR 0016).
+	 */
+	case IptcAiInformation = 'iptc_ai_information';
 
 	/**
 	 * A C2PA `c2pa.ai-disclosure` assertion. Kept for the technical details

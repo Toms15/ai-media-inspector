@@ -43,7 +43,7 @@ final class CorpusCases {
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	public static function all(): array {
-		return array_merge( self::xmp(), self::generators(), self::png_text(), self::exif_parameters(), self::without_marker(), self::damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
+		return array_merge( self::xmp(), self::generators(), self::png_text(), self::exif_parameters(), self::iptc_ai_fields(), self::without_marker(), self::damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
 	}
 
 	/**
@@ -465,6 +465,32 @@ final class CorpusCases {
 	}
 
 	/**
+	 * IPTC 2025.1 AI fields in XMP: only which fields are filled in is kept,
+	 * never their text.
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function iptc_ai_fields(): array {
+		$ns     = 'xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"';
+		$field  = static fn( string $name, string $text ): string => '<Iptc4xmpExt:' . $name . '>' . $text . '</Iptc4xmpExt:' . $name . '>';
+		$system = $field( 'AISystemUsed', 'IPTC AI Generator251' );
+		$prompt = $field( 'AIPromptInformation', 'a secret prompt, a cat on a sofa' );
+		$writer = $field( 'AIPromptWriterName', 'Jane Writer' );
+		$xmp    = static fn( string $content ): string => F::jpeg( F::jpeg_xmp( F::xmp_packet( $ns, $content ) ) );
+
+		return array(
+			'jpeg/iptc-ai-system.jpg'                  => array( 'IPTC AI System Used filled in, as the IPTC 2025.1 reference image writes it, gives review; the system\'s name is not kept.', $xmp( $system ), self::expect( 'review', array( self::iptc_ai( 'AISystemUsed' ) ) ) ),
+			'jpeg/iptc-ai-prompt.jpg'                  => array( 'IPTC AI Prompt Information in an rdf:Alt gives review; only its presence is kept, never the prompt.', $xmp( '<Iptc4xmpExt:AIPromptInformation><rdf:Alt><rdf:li xml:lang="x-default">a secret prompt, a cat on a sofa</rdf:li></rdf:Alt></Iptc4xmpExt:AIPromptInformation>' ), self::expect( 'review', array( self::iptc_ai( 'AIPromptInformation' ) ) ) ),
+			'jpeg/iptc-ai-prompt-writer.jpg'           => array( 'IPTC AI Prompt Writer Name alone is information only: no Marker, and the name is not kept.', $xmp( $writer ), self::expect( 'no_marker', array( self::iptc_ai( 'AIPromptWriterName', false ) ) ) ),
+			'jpeg/iptc-ai-system-version.jpg'          => array( 'IPTC AI System Version Used alone, as an attribute, is information only: it names a version, not a system.', F::jpeg( F::jpeg_xmp( F::xmp_packet( $ns . ' Iptc4xmpExt:AISystemVersionUsed="2.1"', '' ) ) ), self::expect( 'no_marker', array( self::iptc_ai( 'AISystemVersionUsed', false ) ) ) ),
+			'jpeg/iptc-ai-blank-or-misspelt.jpg'       => array( 'A blank AISystemUsed, and AIPromptInformation spelt with a lower-case "ai", are not IPTC AI fields filled in.', $xmp( $field( 'AISystemUsed', '  ' ) . $field( 'aIPromptInformation', 'a secret prompt' ) ), self::expect( 'no_marker' ) ),
+			'jpeg/iptc-ai-system-beside-capture.jpg'   => array( 'digitalCapture beside a filled-in AI System Used gives review: only Signals that indicate AI compete.', $xmp( $field( 'DigitalSourceType', self::CAPTURE ) . $system ), self::expect( 'review', array( self::dst( self::CAPTURE ), self::iptc_ai( 'AISystemUsed' ) ) ) ),
+			'jpeg/iptc-ai-fields-beside-generated.jpg' => array( 'An AI Digital Source Type still decides beside every IPTC AI field.', $xmp( $field( 'DigitalSourceType', self::GENERATED ) . $system . $field( 'AISystemVersionUsed', '2.1' ) . $prompt . $writer ), self::expect( 'generated', array( self::dst( self::GENERATED ), self::iptc_ai( 'AISystemUsed' ), self::iptc_ai( 'AIPromptInformation' ), self::iptc_ai( 'AISystemVersionUsed', false ), self::iptc_ai( 'AIPromptWriterName', false ) ) ) ),
+			'png/iptc-ai-system-beside-parameters.png' => array( 'Generation parameters outrank a filled-in AI System Used.', F::png( F::text( 'parameters', 'x' ), F::itxt( 'XML:com.adobe.xmp', F::xmp_packet( $ns, $system ), false ) ), self::expect( 'generated', array( self::iptc_ai( 'AISystemUsed' ), self::parameters( 'parameters' ) ) ) ),
+		);
+	}
+
+	/**
 	 * A Signal in the corpus JSON format.
 	 *
 	 * @param string $kind       Kind.
@@ -516,6 +542,17 @@ final class CorpusCases {
 	 */
 	private static function parameters( string $field, string $container = 'png_text' ): array {
 		return self::signal( 'generation_parameters', $field, $container, 'medium', 'active' );
+	}
+
+	/**
+	 * An IPTC AI field Signal.
+	 *
+	 * @param string $field  Local name of the field.
+	 * @param bool   $claims Whether the field says AI was used (otherwise information only).
+	 * @return array<string, string>
+	 */
+	private static function iptc_ai( string $field, bool $claims = true ): array {
+		return self::signal( $claims ? 'iptc_ai_field' : 'iptc_ai_information', $field, 'xmp', 'low', 'active' );
 	}
 
 	/**
