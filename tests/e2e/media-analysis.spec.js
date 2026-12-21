@@ -81,3 +81,39 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 	await choice.selectOption( 'generated' );
 	await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
 } );
+
+// The grid badge: a declared image is marked and described for screen
+// readers, the thumbnail still opens its details, and a saved choice
+// changes the badge without a reload.
+test( 'media grid: status badge follows the effective status', async ( { page, request } ) => {
+	const declared = await request.post( `/?rest_route=/aimi/v1/attachments/${ id }/manual-choice`, {
+		headers: { 'X-WP-Nonce': nonce },
+		data: { choice: 'generated' },
+	} );
+	expect( declared.ok() ).toBeTruthy();
+
+	await page.goto( '/wp-admin/upload.php?mode=grid' );
+	const thumbnail = page.locator( `.attachment[data-id="${ id }"]` );
+	const badge = thumbnail.locator( '[data-aimi-grid-status]' );
+	await expect( badge ).toHaveAttribute( 'data-aimi-grid-status', 'generated' );
+	await expect( thumbnail ).toHaveAccessibleDescription( 'Generated with AI' );
+
+	await thumbnail.click();
+	const section = page.locator( '.media-modal [data-aimi-analysis]' );
+	await section.getByLabel( 'Manual choice' ).selectOption( 'edited' );
+	await section.getByRole( 'button', { name: 'Save choice' } ).click();
+	await expect( section.getByRole( 'status' ) ).toHaveText( 'Manual choice saved. Status: Edited with AI.' );
+	await page.keyboard.press( 'Escape' );
+
+	await expect( badge ).toHaveAttribute( 'data-aimi-grid-status', 'edited' );
+	await expect( thumbnail ).toHaveAccessibleDescription( 'Edited with AI' );
+
+	await thumbnail.click();
+	await section.getByLabel( 'Manual choice' ).selectOption( 'not_ai' );
+	await section.getByRole( 'button', { name: 'Save choice' } ).click();
+	await expect( section.getByRole( 'status' ) ).toHaveText( 'Manual choice saved. Status: Not AI (declared by a person).' );
+	await page.keyboard.press( 'Escape' );
+
+	await expect( badge ).toHaveCount( 0 );
+	await expect( thumbnail ).not.toHaveAttribute( 'aria-describedby' );
+} );
