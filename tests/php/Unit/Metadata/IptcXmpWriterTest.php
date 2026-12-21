@@ -43,13 +43,17 @@ final class IptcXmpWriterTest extends TestCase {
 
 	public function test_adds_the_marker_to_an_existing_packet_and_keeps_its_other_properties(): void {
 		$packet = F::xmp_packet( self::IPTC . ' xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:CreatorTool="Editor"', '<dc:creator><rdf:Seq><rdf:li>Ada</rdf:li></rdf:Seq></dc:creator>' );
-		$out    = (string) self::mark( F::jpeg( F::jpeg_xmp( $packet ) ), IptcOrigin::Generated, null );
+		$out    = (string) self::mark( F::jpeg( F::jpeg_xmp( $packet ) ), IptcOrigin::Generated, 'Générateur' );
 
 		$this->assertStringContainsString( 'xmp:CreatorTool="Editor"', $out );
+		$this->assertStringContainsString( 'AISystemUsed="Générateur"', $out, 'Non-ASCII names stay UTF-8.' );
 		$this->assertStringContainsString( '<rdf:li>Ada</rdf:li>', $out );
 		$this->assertSame( 1, substr_count( $out, 'http://ns.adobe.com/xap/1.0/' . "\0" ), 'One packet, replaced in place.' );
-		$this->assertStringNotContainsString( 'AISystemUsed', $out );
 		$this->assertSame( Status::Generated, self::detect( $out )->status );
+
+		// Only an https URI in dcterms:provenance is a Remote manifest reference (ADR 0010).
+		$text = F::jpeg( F::jpeg_xmp( F::xmp_packet( 'xmlns:dcterms="http://purl.org/dc/terms/" dcterms:provenance="Scanned from a print"', '' ) ) );
+		$this->assertIsString( self::mark( $text, IptcOrigin::Generated, null ) );
 	}
 
 	public function test_png_gets_an_itxt_chunk_before_idat_or_in_place_of_the_old_one_anywhere(): void {

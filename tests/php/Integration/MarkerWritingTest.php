@@ -14,6 +14,7 @@ use AiMediaInspector\Domain\Settings;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Domain\WriteMode;
+use AiMediaInspector\Storage\AnalysisCodec;
 use AiMediaInspector\Storage\AnalysisRepository;
 use AiMediaInspector\Storage\SettingsStore;
 use AiMediaInspector\Tests\Fixtures\C2paFixtures as C;
@@ -109,6 +110,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 
 		$this->assertSame( ManualChoice::Auto, $this->repository->manual_choice( $copy )->choice, 'No Manual choice is copied.' );
 		$this->assertSame( Status::Edited, $this->repository->detected_status( $copy ), 'Analysed again: the marker is in the file.' );
+		$this->assertSame( '', get_post_meta( $copy, AnalysisCodec::FILE_CHANGED, true ) );
 		$record = $this->repository->write_record( $copy );
 		$this->assertNotNull( $record );
 		$this->assertSame( array( IptcOrigin::Edited, WriteMode::Copy, get_current_user_id(), 'Firefly', false ), array( $record->origin, $record->mode, $record->user_id, $record->ai_system, $record->names_system ) );
@@ -128,7 +130,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 	}
 
 	public function test_writing_to_the_original_marks_every_file_and_keeps_the_manual_choice(): void {
-		update_option( SettingsStore::OPTION, array( 'iptc_update_original' => true ) + ( new Settings() )->to_option() );
+		update_option( SettingsStore::OPTION, array( 'write_in_place' => true ) + ( new Settings() )->to_option() );
 		$id = $this->upload( 'own.png', self::image( 'png' ) );
 		$this->repository->save_manual_choice( $id, ManualChoice::Generated, 1 );
 		$this->assertStringContainsString( 'data-aimi-confirm=', ( new AnalysisPanel( $this->repository ) )->render( $id ), 'Writing in place is confirmed first.' );
@@ -152,11 +154,12 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->assertSame( ManualChoice::Generated, $this->repository->manual_choice( $id )->choice, 'Writing never changes the Manual choice.' );
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
 		$this->assertSame( WriteMode::Original, $this->repository->write_record( $id )?->mode );
+		$this->assertSame( '', get_post_meta( $id, AnalysisCodec::FILE_CHANGED, true ), 'A fresh read: the plugin’s own writing is no Rewritten file.' );
 		$this->assertSame( 409, $this->write( $id, array( 'origin' => 'generated' ) )->get_status(), 'Not offered again once the file says it.' );
 	}
 
 	public function test_a_failure_on_one_file_restores_every_file(): void {
-		update_option( SettingsStore::OPTION, array( 'iptc_update_original' => true ) + ( new Settings() )->to_option() );
+		update_option( SettingsStore::OPTION, array( 'write_in_place' => true ) + ( new Settings() )->to_option() );
 		$id    = $this->upload( 'rollback.jpg', self::image( 'jpeg' ) );
 		$files = $this->files( $id );
 		$last  = (string) end( $files );
@@ -168,6 +171,22 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'This JPEG has more than one XMP packet', $this->error( $response )->get_error_message() );
 		$this->assertSame( $hashes, array_map( 'md5_file', $files ) );
 		$this->assertSame( array(), glob( dirname( $last ) . '/.*aimi*' ) );
+		$this->assertNull( $this->repository->write_record( $id ) );
+	}
+
+	public function test_one_size_in_another_format_refuses_the_whole_transaction(): void {
+		update_option( SettingsStore::OPTION, array( 'write_in_place' => true ) + ( new Settings() )->to_option() );
+		$id    = $this->upload( 'optimized.jpg', self::image( 'jpeg' ) );
+		$files = $this->files( $id );
+		$last  = (string) end( $files );
+		file_put_contents( $last, F::webp() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A size an optimizer turned into WebP.
+		$hashes = array_map( 'md5_file', $files );
+
+		$error = $this->error( $this->write( $id, array( 'origin' => 'generated' ) ) );
+		$this->assertSame( 415, $error->get_error_data()['status'] );
+		$this->assertStringContainsString( 'not on WebP', $error->get_error_message() );
+		$this->assertStringContainsString( 'File: ' . wp_basename( $last ) . '.', $error->get_error_message() );
+		$this->assertSame( $hashes, array_map( 'md5_file', $files ), 'The Original file and the other sizes are not written either.' );
 		$this->assertNull( $this->repository->write_record( $id ) );
 	}
 
@@ -205,15 +224,27 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		foreach ( array( 'not_ai', 'unknown', 'no_ai_declared' ) as $origin ) {
 			$this->assertSame( 400, $this->write( $capture, array( 'origin' => $origin ) )->get_status(), $origin );
 		}
+		$long = $this->error(
+			$this->write(
+				$capture,
+				array(
+					'origin'    => 'edited',
+					'ai_system' => str_repeat( 'é', 101 ),
+				)
+			)
+		);
+		$this->assertSame( 400, $long->get_error_data()['status'] );
+		$this->assertStringContainsString( 'at most 200 bytes', $long->get_error_message(), 'The limit is said in bytes.' );
 		$this->assertSame(
 			400,
 			$this->write(
 				$capture,
 				array(
 					'origin'    => 'edited',
-					'ai_system' => str_repeat( 'x', 201 ),
+					'ai_system' => "Chat\x01GPT",
 				)
-			)->get_status()
+			)->get_status(),
+			'A control character is refused, not a crash.'
 		);
 
 		$this->assertSame(

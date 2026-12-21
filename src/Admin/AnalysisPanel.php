@@ -124,7 +124,7 @@ final class AnalysisPanel {
 			return '';
 		}
 
-		$in_place = $this->settings->get()->iptc_update_original;
+		$in_place = $this->settings->get()->write_in_place;
 		$selected = IptcOrigin::preselected( $choice );
 		$options  = sprintf( '<option value=""%s disabled>%s</option>', null === $selected ? ' selected' : '', esc_html__( 'Choose an origin', 'ai-media-inspector' ) );
 		foreach ( IptcOrigin::cases() as $origin ) {

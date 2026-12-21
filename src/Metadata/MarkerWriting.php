@@ -57,7 +57,7 @@ final class MarkerWriting {
 	 * The site's mode.
 	 */
 	public function mode(): WriteMode {
-		return $this->settings->get()->iptc_update_original ? WriteMode::Original : WriteMode::Copy;
+		return $this->settings->get()->write_in_place ? WriteMode::Original : WriteMode::Copy;
 	}
 
 	/**
@@ -90,7 +90,8 @@ final class MarkerWriting {
 			: $this->in_place( $attachment_id, $original, $origin, $ai_system );
 
 		if ( $outcome->written ) {
-			$this->analyzer->analyse( $outcome->attachment_id );
+			// A fresh read: the plugin's own writing is no Rewritten file.
+			$this->analyzer->analyse( $outcome->attachment_id, fresh: true );
 			$this->repository->save_write_record(
 				$outcome->attachment_id,
 				new WriteRecord( $origin, $mode, get_current_user_id(), new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $ai_system, $names_system )
@@ -183,9 +184,10 @@ final class MarkerWriting {
 	}
 
 	/**
-	 * The attachment's own files, as one transaction: every file is
-	 * prepared before any is replaced. A size in a format that cannot be
-	 * written is left as it is and reported.
+	 * The attachment's own files, as one transaction (ADR 0018): every file
+	 * is prepared before any is replaced, and one file that cannot be
+	 * written, a size in another format included, refuses them all, naming
+	 * that file.
 	 *
 	 * @param int         $attachment_id Attachment.
 	 * @param string      $original      Its Original file.
@@ -197,24 +199,17 @@ final class MarkerWriting {
 	private function in_place( int $attachment_id, string $original, IptcOrigin $origin, ?string $ai_system ): WriteOutcome {
 		$metadata = wp_get_attachment_metadata( $attachment_id, true );
 		$paths    = array_values( array_unique( array_merge( array( $original ), self::files( $attachment_id, is_array( $metadata ) ? $metadata : array(), true ) ) ) );
-		$main     = array( $original, (string) get_attached_file( $attachment_id, true ) );
 
 		$prepared = array();
-		$skipped  = array();
 		$refusal  = null;
 		foreach ( $paths as $path ) {
 			try {
 				$file = $this->writer->prepare( $path, dirname( $path ), $origin, $ai_system );
 			} catch ( WriteRefused $refused ) {
-				$file = $refused;
-			}
-			if ( $file instanceof WriteRefused && ( Refusal::UnsupportedFormat !== $file->reason || in_array( $path, $main, true ) ) ) {
-				$refusal = $file;
+				$refusal = new WriteRefused( $refused->reason, $refused->format, $refused->existing, wp_basename( $path ) );
 				break;
 			}
-			if ( $file instanceof WriteRefused ) {
-				$skipped[ wp_basename( $path ) ] = $file;
-			} elseif ( null !== $file ) {
+			if ( null !== $file ) {
 				$prepared[ $path ] = $file;
 			}
 		}
@@ -222,15 +217,15 @@ final class MarkerWriting {
 			foreach ( $prepared as $file ) {
 				wp_delete_file( $file );
 			}
-			throw new WriteRefused( $refusal->reason, $refusal->format, $refusal->existing ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			throw $refusal; // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
 
 		if ( array() === $prepared ) {
-			return new WriteOutcome( $attachment_id, WriteMode::Original, false, $skipped );
+			return new WriteOutcome( $attachment_id, WriteMode::Original, false );
 		}
 		( new FileSwap() )->commit( $prepared );
 
-		return new WriteOutcome( $attachment_id, WriteMode::Original, true, $skipped );
+		return new WriteOutcome( $attachment_id, WriteMode::Original, true );
 	}
 
 	/**

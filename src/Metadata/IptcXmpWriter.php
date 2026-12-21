@@ -15,6 +15,7 @@ use AiMediaInspector\Detection\ImageFormat;
 use AiMediaInspector\Detection\Inflater;
 use AiMediaInspector\Detection\UnreadableFile;
 use AiMediaInspector\Domain\BoundedText;
+use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\IptcOrigin;
 use AiMediaInspector\Domain\WriteRecord;
 use DOMDocument;
@@ -389,7 +390,7 @@ final class IptcXmpWriter {
 		if ( self::count( $xpath, '//@xmpNote:HasExtendedXMP | //xmpNote:HasExtendedXMP' ) > 0 ) {
 			throw new WriteRefused( Refusal::ExtendedXmp, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
-		if ( self::count( $xpath, '//@dcterms:provenance | //dcterms:provenance' ) > 0 ) { // A Remote manifest reference.
+		if ( self::has_remote_reference( $xpath ) ) {
 			throw new WriteRefused( Refusal::C2pa, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
 
@@ -440,9 +441,10 @@ final class IptcXmpWriter {
 	 * @throws WriteRefused When the packet is too large, has a DTD or is not XML.
 	 */
 	private static function document( string $xml, string $format ): DOMDocument {
-		$document = new DOMDocument();
+		$document = new DOMDocument( '1.0', 'UTF-8' );
 		if ( '' === trim( $xml, " \t\r\n\0" ) ) {
 			$document->loadXML( '<x:xmpmeta xmlns:x="' . self::META . '"><rdf:RDF xmlns:rdf="' . self::RDF . '"><rdf:Description rdf:about=""/></rdf:RDF></x:xmpmeta>' );
+			$document->encoding = 'UTF-8';
 
 			return $document;
 		}
@@ -463,6 +465,7 @@ final class IptcXmpWriter {
 		if ( ! $loaded || null === $document->documentElement ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
 			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
+		$document->encoding = 'UTF-8'; // A packet has no XML declaration: keep names as UTF-8, not character references.
 
 		return $document;
 	}
@@ -521,6 +524,24 @@ final class IptcXmpWriter {
 		}
 
 		return $values;
+	}
+
+	/**
+	 * Whether the packet holds a Remote manifest reference: a
+	 * `dcterms:provenance` that is a valid https URI, the rule of the
+	 * Detector (ADR 0010). Other text there is no C2PA.
+	 *
+	 * @param DOMXPath $xpath Packet.
+	 */
+	private static function has_remote_reference( DOMXPath $xpath ): bool {
+		$nodes = $xpath->query( '//@dcterms:provenance | //dcterms:provenance' );
+		foreach ( false === $nodes ? array() : $nodes as $node ) {
+			if ( $node instanceof DOMNode && DetectionResult::is_remote_manifest_uri( trim( (string) $node->textContent ) ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

@@ -33,7 +33,7 @@ final class Settings {
 	 * @param string $edited_text    Label text for `edited`; '' for the default.
 	 * @param bool   $minimal_css    Load the minimal Label stylesheet.
 	 * @param bool   $delete_data    Delete the plugin's data on uninstall.
-	 * @param bool   $iptc_update_original Marker writing writes into the image's own files instead of a Marked copy.
+	 * @param bool   $write_in_place Marker writing writes into the image's own files instead of a Marked copy.
 	 */
 	public function __construct(
 		public readonly bool $auto_label = false,
@@ -41,7 +41,7 @@ final class Settings {
 		string $edited_text = '',
 		public readonly bool $minimal_css = true,
 		public readonly bool $delete_data = false,
-		public readonly bool $iptc_update_original = false,
+		public readonly bool $write_in_place = false,
 	) {
 		$this->generated_text = self::text( $generated_text );
 		$this->edited_text    = self::text( $edited_text );
@@ -76,7 +76,7 @@ final class Settings {
 			is_string( $stored['edited_text'] ?? null ) ? $stored['edited_text'] : '',
 			self::flag( $stored['minimal_css'] ?? $defaults->minimal_css ),
 			self::flag( $stored['delete_data'] ?? $defaults->delete_data ),
-			self::flag( $stored['iptc_update_original'] ?? $defaults->iptc_update_original ),
+			self::flag( $stored['write_in_place'] ?? $defaults->write_in_place ),
 		);
 	}
 
@@ -95,23 +95,23 @@ final class Settings {
 			is_string( $input['edited_text'] ?? null ) ? $input['edited_text'] : '',
 			self::flag( $input['minimal_css'] ?? false ),
 			self::flag( $input['delete_data'] ?? false ),
-			self::flag( $input['iptc_update_original'] ?? false ),
+			self::flag( $input['write_in_place'] ?? false ),
 		);
 	}
 
 	/**
 	 * The settings as they are stored.
 	 *
-	 * @return array{auto_label: bool, generated_text: string, edited_text: string, minimal_css: bool, delete_data: bool, iptc_update_original: bool}
+	 * @return array{auto_label: bool, generated_text: string, edited_text: string, minimal_css: bool, delete_data: bool, write_in_place: bool}
 	 */
 	public function to_option(): array {
 		return array(
-			'auto_label'           => $this->auto_label,
-			'generated_text'       => $this->generated_text,
-			'edited_text'          => $this->edited_text,
-			'minimal_css'          => $this->minimal_css,
-			'delete_data'          => $this->delete_data,
-			'iptc_update_original' => $this->iptc_update_original,
+			'auto_label'     => $this->auto_label,
+			'generated_text' => $this->generated_text,
+			'edited_text'    => $this->edited_text,
+			'minimal_css'    => $this->minimal_css,
+			'delete_data'    => $this->delete_data,
+			'write_in_place' => $this->write_in_place,
 		);
 	}
 

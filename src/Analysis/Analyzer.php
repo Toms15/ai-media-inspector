@@ -116,9 +116,10 @@ final class Analyzer {
 	 * @param bool                      $upload        Whether this is the first Analysis of a new upload, whose attached file is the uploaded file itself.
 	 * @param bool                      $verify        Whether to run the Signature verifier now rather than in WP-Cron.
 	 * @param bool                      $uploading     Whether an upload hook asks while the file is still being uploaded: an earlier result with a marker then stands.
+	 * @param bool                      $fresh         Whether to read the file as if never analysed, after the plugin itself wrote it (Marker writing, ADR 0018): no earlier result stands and the file does not count as changed.
 	 */
-	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false, bool $uploading = false ): Analysis {
-		$previous = $this->repository->find( $attachment_id )?->restored();
+	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false, bool $uploading = false, bool $fresh = false ): Analysis {
+		$previous = $fresh ? null : $this->repository->find( $attachment_id )?->restored();
 		$replaced = $upload ? null : $this->replacement( $attachment_id, $previous, $attached, $metadata );
 		$target   = $this->target( $attachment_id, $metadata, $replaced ?? $attached, $previous );
 		$new      = $upload || null !== $replaced;

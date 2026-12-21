@@ -122,11 +122,10 @@ final class AnalysisController {
 						'enum'     => array_column( IptcOrigin::cases(), 'value' ),
 						'required' => true,
 					),
+					// Checked raw in the callback, so a refusal says why in its own message.
 					'ai_system'    => array(
-						'type'              => 'string',
-						'default'           => '',
-						'sanitize_callback' => static fn( mixed $value ): string => trim( sanitize_text_field( is_string( $value ) ? $value : '' ) ),
-						'validate_callback' => static fn( mixed $value ): bool => is_string( $value ) && strlen( trim( sanitize_text_field( $value ) ) ) <= WriteRecord::MAX_AI_SYSTEM_BYTES,
+						'type'    => 'string',
+						'default' => '',
 					),
 					'names_system' => array(
 						'type'    => 'boolean',
@@ -224,12 +223,18 @@ final class AnalysisController {
 	public function write_marker( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$attachment_id = self::id( $request );
 		$origin        = IptcOrigin::from( (string) $request->get_param( 'origin' ) );
-		$ai_system     = (string) $request->get_param( 'ai_system' );
+		$raw           = $request->get_param( 'ai_system' );
+		if ( ! self::valid_ai_system( $raw ) ) {
+			return self::invalid_ai_system();
+		}
+		$ai_system = trim( sanitize_text_field( (string) $raw ) );
 
 		try {
 			$outcome = $this->writing->write( $attachment_id, $origin, '' === $ai_system ? null : $ai_system, true === $request->get_param( 'names_system' ) );
 		} catch ( WriteRefused $refusal ) {
 			return self::refused( $refusal );
+		} catch ( \InvalidArgumentException ) {
+			return self::invalid_ai_system();
 		}
 
 		$message = self::written( $outcome );
@@ -245,6 +250,36 @@ final class AnalysisController {
 				'message' => $message,
 			),
 			201
+		);
+	}
+
+	/**
+	 * Whether an AI system name may be written: plain text, no control
+	 * character, within the byte budget of the Label texts. The writer
+	 * applies the same rule.
+	 *
+	 * @param mixed $value Raw value.
+	 */
+	private static function valid_ai_system( mixed $value ): bool {
+		$valid = is_string( $value )
+			&& 1 === preg_match( '/^[^\p{Cc}]*$/uD', $value )
+			&& strlen( trim( sanitize_text_field( $value ) ) ) <= WriteRecord::MAX_AI_SYSTEM_BYTES;
+
+		return $valid;
+	}
+
+	/**
+	 * The error for an AI system name that cannot be written.
+	 */
+	private static function invalid_ai_system(): WP_Error {
+		return new WP_Error(
+			'rest_invalid_param',
+			sprintf(
+				/* translators: %d: maximum length in bytes. */
+				__( 'The AI system name must be plain text on one line, at most %d bytes long (letters with accents count as two bytes or more). Nothing was changed.', 'ai-media-inspector' ),
+				WriteRecord::MAX_AI_SYSTEM_BYTES
+			),
+			array( 'status' => 400 )
 		);
 	}
 
@@ -335,6 +370,11 @@ final class AnalysisController {
 			default:
 				$status  = 500;
 				$message = __( 'The image files could not be read or saved.', 'ai-media-inspector' );
+		}
+
+		if ( '' !== $refusal->file_name ) {
+			/* translators: %s: file name of the image or of one of its sizes. */
+			$message .= ' ' . sprintf( __( 'File: %s.', 'ai-media-inspector' ), $refusal->file_name );
 		}
 
 		return new WP_Error( 'aimi_write_' . $refusal->reason->value, $message . ' ' . $nothing, array( 'status' => $status ) + $data );

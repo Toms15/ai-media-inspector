@@ -59,7 +59,7 @@ final class FileSwap {
 					}
 				}
 				$this->moved[ $target ] = $old;
-				if ( ! rename( $file, $target ) ) {
+				if ( ! is_file( $file ) || ! rename( $file, $target ) ) {
 					throw new WriteRefused( Refusal::Io );
 				}
 				unset( $this->pending[ $target ] );
