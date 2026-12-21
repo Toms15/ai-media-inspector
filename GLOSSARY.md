@@ -127,3 +127,15 @@ _Avoid_: Badge, disclaimer
 **Status icon**:
 The indicator over a thumbnail in the admin Media Library grid for an image whose Effective status is `generated` or `edited`, with a different glyph for each and its status read by screen readers. Shown by the same rule as the Label, but it is not a Label: it never reaches the frontend.
 _Avoid_: Badge
+
+**Marker writing**:
+Adding an IPTC Digital Source Type (`generated` or `edited`), and optionally the AI system used, to a JPEG or PNG at a person's request, only when the Detected status is neither `generated` nor `edited`. It only adds: it never replaces or removes a value, and never writes to a file with C2PA (ADR 0018).
+_Avoid_: Tagging, stamping, certifying
+
+**Marked copy**:
+A new attachment made from an image's Original file by Marker writing, with the source's texts and none of its plugin data. The default mode; writing to the attachment's own files is an opt-in setting (ADR 0018).
+_Avoid_: Duplicate, clone
+
+**Write record**:
+Who did a Marker writing, when, which value and in which mode. Shown only in the admin, never on the frontend (ADR 0018).
+_Avoid_: Signature, certificate
