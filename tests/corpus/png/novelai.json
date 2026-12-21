@@ -1,0 +1,31 @@
+{
+    "file": "novelai.png",
+    "description": "NovelAI: Software NovelAI and a Comment holding its JSON settings; the prompt is never kept.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "generation_parameters",
+            "value": "Comment",
+            "container": "png_text",
+            "confidence": "medium",
+            "scope": "active"
+        },
+        {
+            "kind": "known_generator",
+            "value": "NovelAI",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "NovelAI",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

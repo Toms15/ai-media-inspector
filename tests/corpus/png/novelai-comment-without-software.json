@@ -1,0 +1,16 @@
+{
+    "file": "novelai-comment-without-software.png",
+    "description": "NovelAI-shaped settings in Comment without Software NovelAI: a general keyword alone is no Marker.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

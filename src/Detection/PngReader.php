@@ -14,9 +14,11 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Walks PNG chunks to IEND. For `tEXt`, `zTXt` and `iTXt` it reads the keyword
  * first, and the body only for the keywords the detector uses: XMP and
- * `Software` in full (CRC checked), generation parameters only their head.
- * `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every other chunk,
- * image data included, is skipped by its length without being read.
+ * `Software` in full (CRC checked), a tool's generation parameters only their
+ * head, and `Comment` up to 64 KiB to tell NovelAI's settings by their shape
+ * (ADR 0016). `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every
+ * other chunk, image data included, is skipped by its length without being
+ * read.
  */
 final class PngReader implements ContainerReader {
 
@@ -58,6 +60,17 @@ final class PngReader implements ContainerReader {
 	private const PARAMETERS_PROBE = 1024;
 
 	private const XMP_KEYWORD = 'XML:com.adobe.xmp';
+
+	/**
+	 * The general keyword NovelAI writes its settings under, as JSON.
+	 */
+	private const COMMENT_KEYWORD = 'Comment';
+
+	/**
+	 * Raw bytes read from a `Comment` chunk: enough to inflate the text cap
+	 * from data that barely compresses.
+	 */
+	private const COMMENT_PROBE = 2 * GenerationParameters::MAX_TEXT_LENGTH + self::KEYWORD_PROBE;
 
 	/**
 	 * {@inheritDoc}
@@ -134,6 +147,12 @@ final class PngReader implements ContainerReader {
 			return;
 		}
 
+		if ( self::COMMENT_KEYWORD === $keyword ) {
+			// One recognised Comment is enough: the others are not read.
+			$payloads->novelai_comment = $payloads->novelai_comment || $this->novelai_comment( $file, $offset, $type, $length );
+			return;
+		}
+
 		$max = match ( $keyword ) {
 			self::XMP_KEYWORD => XmpParser::MAX_XMP_LENGTH,
 			'Software'        => self::MAX_TEXT_LENGTH,
@@ -156,6 +175,43 @@ final class PngReader implements ContainerReader {
 		} else {
 			$payloads->png_software[] = $payloads->admit( $text );
 		}
+	}
+
+	/**
+	 * Whether a `Comment` chunk holds NovelAI's settings, read up to
+	 * GenerationParameters::MAX_TEXT_LENGTH. Free text: over the cap it is
+	 * read up to it, and when it is damaged (bad CRC, corrupt or truncated
+	 * zlib, a missing header field) it is skipped, never an error.
+	 *
+	 * @param BoundedReader $file   File.
+	 * @param int           $offset Chunk start.
+	 * @param string        $type   Chunk type.
+	 * @param int           $length Chunk data length.
+	 *
+	 * @throws UnreadableFile When the file cannot be read.
+	 */
+	private function novelai_comment( BoundedReader $file, int $offset, string $type, int $length ): bool {
+		$whole = $length <= self::COMMENT_PROBE;
+		$data  = $whole ? $this->checked_body( $file, $offset, $type, $length, self::COMMENT_PROBE ) : $file->read( $offset + 8, self::COMMENT_PROBE );
+		if ( null === $data ) {
+			return false;
+		}
+
+		$max = GenerationParameters::MAX_TEXT_LENGTH;
+		try {
+			[ $text, $compressed ] = self::text_body( $type, $data );
+			if ( $compressed ) {
+				[ $text, $cut, $ended ] = Inflater::inflate( $text, $max );
+				$cut                    = $cut || ! $ended;
+			} else {
+				$cut  = ! $whole || strlen( $text ) > $max;
+				$text = substr( $text, 0, $max );
+			}
+		} catch ( UnreadableFile ) {
+			return false;
+		}
+
+		return GenerationParameters::novelai( $text, $cut );
 	}
 
 	/**

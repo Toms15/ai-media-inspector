@@ -67,7 +67,7 @@ In the examples `Label` is a JSON **string** (`"Label":"1"`) [S2 A.1]. A reader 
 
 - `Label` = `1` is the provider's statement that the content **is** generated or synthesised content [S2 A.1]. That is the "certain" case of ADR 0016 → `generated`, medium confidence.
 - The CAC measures describe three cases for platforms: metadata that "明确标明为生成合成内容" (explicitly states generated content); content that "可能为生成合成内容" (may be generated, user declared it); and "疑似生成合成内容" (suspected, other traces) [S17 Art. 6]. These are the platform's duties. The measures do **not** say they are encoded as `Label` values. Secondary sources say `Label` has values for "possibly" and "suspected" too; GB 45438 Annex E was not read, so this is unconfirmed.
-- **Rule for #50:** `Label` exactly `1` (string or number, trimmed) → `generated`; any other value, a missing `Label`, or JSON that does not parse → `review`.
+- **Rule for #51:** `Label` exactly `1` (string or number, trimmed) → `generated`; any other value, a missing `Label`, or JSON that does not parse → `review`.
 
 ## 2. IPTC Photo Metadata 2025.1: AI properties
 
@@ -177,7 +177,7 @@ NovelAI's verifier maps WebP EXIF to the PNG names ("matches buildEXIFMetadata i
 
 ## 5. Shape tests and the 64 KiB cap
 
-ADR 0016 reads EXIF text only up to 64 KiB. ComfyUI's `prompt`/`workflow` JSON and InvokeAI's `invokeai_workflow`/`invokeai_graph` can be longer, so a value cut at the cap will not parse as JSON. A full parse must not be the only test, or a file with complete parameters falls through. This section covers EXIF (`UserComment`, ComfyUI's WebP/AVIF tags) and the traces new in 1.1 (AIGC, InvokeAI, NovelAI). What #47, #50 and #51 should accept when the value was cut at the cap:
+ADR 0016 reads EXIF text only up to 64 KiB. ComfyUI's `prompt`/`workflow` JSON and InvokeAI's `invokeai_workflow`/`invokeai_graph` can be longer, so a value cut at the cap will not parse as JSON. A full parse must not be the only test, or a file with complete parameters falls through. This section covers EXIF (`UserComment`, ComfyUI's WebP/AVIF tags) and the traces new in 1.1 (AIGC, InvokeAI, NovelAI). What #47 and #51 should accept when the value was cut at the cap:
 
 | Trace | Accept past the cap |
 |---|---|
@@ -189,7 +189,7 @@ ADR 0016 reads EXIF text only up to 64 KiB. ComfyUI's `prompt`/`workflow` JSON a
 
 PNG `parameters`, `prompt` and `workflow` keep ADR 0008's test on the first 64 bytes (ADR 0016: PNG keeps its lighter test).
 
-NovelAI's `Comment` and the AIGC `tEXt` chunk need more than ADR 0008's 64-byte PNG head, so #51 and #50 read them up to 64 KiB. This extends ADR 0016's EXIF allowance to these two PNG keywords only, as confirmed by the owner (2026-12-21). #50 and #51 make the formal amendment to ADR 0016 when the rule becomes code. All other PNG keywords keep the 64-byte head.
+NovelAI's `Comment` and the AIGC `tEXt` chunk need more than ADR 0008's 64-byte PNG head, so #47 (NovelAI's `Comment`) and #51 (the AIGC `tEXt`) read them up to 64 KiB. This extends ADR 0016's EXIF allowance to these two PNG keywords only, as confirmed by the owner (2026-12-21). #47 and #51 make the formal amendment to ADR 0016 when the rule becomes code. All other PNG keywords keep the 64-byte head.
 
 Values under the cap keep the full-parse test of §4 (EXIF).
 

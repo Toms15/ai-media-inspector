@@ -23,7 +23,8 @@ enum SignalKind: string {
 	case DigitalSourceType = 'digital_source_type';
 
 	/**
-	 * Generation parameters in a PNG text chunk (Stable Diffusion, ComfyUI).
+	 * Generation parameters in PNG text or EXIF (Stable Diffusion web UIs,
+	 * ComfyUI, InvokeAI, NovelAI).
 	 */
 	case GenerationParameters = 'generation_parameters';
 

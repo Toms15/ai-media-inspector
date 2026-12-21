@@ -1,0 +1,31 @@
+{
+    "file": "exif-comfyui.webp",
+    "description": "ComfyUI WebP: prompt: JSON in Model and workflow: JSON in Make.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "generation_parameters",
+            "value": "Model",
+            "container": "exif",
+            "confidence": "medium",
+            "scope": "active"
+        },
+        {
+            "kind": "generation_parameters",
+            "value": "Make",
+            "container": "exif",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

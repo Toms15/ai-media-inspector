@@ -1,0 +1,24 @@
+{
+    "file": "exif-usercomment-a1111.jpg",
+    "description": "A1111 infotext in UserComment, UNICODE in UTF-16BE in a big-endian TIFF, as the Stable Diffusion web UIs write it.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "generation_parameters",
+            "value": "UserComment",
+            "container": "exif",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}
