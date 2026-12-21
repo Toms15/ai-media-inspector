@@ -15,6 +15,7 @@ use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\ManualChoiceRecord;
 use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Domain\WriteRecord;
 use DateTimeImmutable;
 use DateTimeZone;
 
@@ -31,6 +32,11 @@ final class AnalysisRepository {
 	public const MANUAL_CHOICE    = '_aimi_manual_choice';
 	public const MANUAL_CHOICE_BY = '_aimi_manual_choice_by';
 	public const MANUAL_CHOICE_AT = '_aimi_manual_choice_at';
+
+	/**
+	 * The Write record of an attachment whose file was marked (ADR 0018).
+	 */
+	public const WRITE_RECORD = '_aimi_write_record';
 
 	/**
 	 * Set on a HEIC-derived queue upload whose provisional Analysis waits
@@ -57,6 +63,7 @@ final class AnalysisRepository {
 		self::MANUAL_CHOICE,
 		self::MANUAL_CHOICE_BY,
 		self::MANUAL_CHOICE_AT,
+		self::WRITE_RECORD,
 		self::AWAITS_SOURCE_IMAGE,
 		self::SIGNATURE_PASS,
 	);
@@ -290,5 +297,30 @@ final class AnalysisRepository {
 			$analysis?->result->status ?? Status::NotScanned,
 			$analysis?->is_provisional() ?? false,
 		);
+	}
+
+	/**
+	 * Stores the Write record of a marked attachment, replacing an earlier one.
+	 *
+	 * @param int         $attachment_id Attachment ID.
+	 * @param WriteRecord $record        What was written.
+	 */
+	public function save_write_record( int $attachment_id, WriteRecord $record ): void {
+		if ( $attachment_id < 1 ) {
+			return;
+		}
+
+		update_post_meta( $attachment_id, self::WRITE_RECORD, wp_slash( (string) wp_json_encode( $record->to_array() ) ) );
+	}
+
+	/**
+	 * The Write record of an attachment, or null when none is stored.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function write_record( int $attachment_id ): ?WriteRecord {
+		$stored = get_post_meta( $attachment_id, self::WRITE_RECORD, true );
+
+		return is_string( $stored ) && '' !== $stored ? WriteRecord::from_array( json_decode( $stored, true ) ) : null;
 	}
 }

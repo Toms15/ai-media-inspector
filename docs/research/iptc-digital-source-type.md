@@ -112,6 +112,10 @@ Plugin statuses: `generated`, `edited`, `review`, `no_marker` (issue #1). "Not g
 
 The value is the **full term URI**, not the short code. The user guide states: "Be aware that the identifier of a term must be applied to the Digital Source Type field", and every example is a full `http://cv.iptc.org/...` URI [S3]. The XMP property exists only in XMP (no IIM dataset) [S3].
 
+### Optional AI system name
+
+IPTC Photo Metadata Standard 2025.1 adds `Iptc4xmpExt:AISystemUsed`, a text property with cardinality 0..1. It records the AI engine or model used to generate the image; examples in IPTC's specification include ChatGPT DALL-E, Google Gemini and ChatGPT [S7 §11.4]. It is independent of Digital Source Type and is written only when the editor supplies a known name. Do not put the tool name into `xmp:CreatorTool`, which describes software used to create or edit the file.
+
 ### Serializations seen in IPTC reference files
 
 IPTC's own reference images [S4] show both RDF forms, each with the full `http://` URI.
@@ -210,3 +214,4 @@ All accessed 2026-12-15.
 - [S5] C2PA Technical Specification 2.5: <https://spec.c2pa.org/specifications/specifications/2.5/specs/C2PA_Specification.html>. Sections: §16.4.1 Actions (<…#_actions>), §16.4.1.2 Mandatory presence of at least one actions assertion, §16.4.1.4.5 Digital Source Type (<…#_digital_source_type>), §16.4.1.6.1 Templates, §16.4.1.12.1 Digital Source Type of ingredients (<…#_digital_source_type_2>), §16.4.1.14 Schema and Example, §16.5.12 Existing manifests (<…#_existing_manifests>), §16.5.13.3 Ingredient references, §16.6.8.3 The c2pa.metadata assertion (<…#_the_c2pa_metadata_assertion>), §16.8.2.3 (<…#_relationship_between_digitalsourcetype_and_humanoversightlevel>), Appendix C.2.3 IPTC Extension (<…#_iptc_extension>), Appendix F Version History
 - [S5b] C2PA Technical Specification 2.2: <https://spec.c2pa.org/specifications/specifications/2.2/specs/C2PA_Specification.html> (§18.14.2, §18.14.4.5)
 - [S6] IPTC Photo Metadata 2008 specification (PDF), "Digital Source File Type", pp. 32–33: <https://www.iptc.org/std/photometadata/2008/specification/IPTC-PhotoMetadata-2008.pdf>
+- [S7] IPTC Photo Metadata Standard 2025.1, §11.4 "AI System Used", accessed 2026-12-18: <https://www.iptc.org/std/photometadata/specification/IPTC-PhotoMetadata-2025.1.html#ai-system-used>

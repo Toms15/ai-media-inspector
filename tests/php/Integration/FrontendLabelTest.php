@@ -198,6 +198,7 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 				'edited_text'    => '',
 				'minimal_css'    => false,
 				'delete_data'    => false,
+				'write_in_place' => false,
 			),
 			get_option( SettingsStore::OPTION ),
 			'Saved as the form sends it: an unchecked box is off.'
@@ -215,6 +216,8 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$html = (string) ob_get_clean();
 		$this->assertStringContainsString( 'name="aimi_settings[auto_label]" value="1" aria-describedby="aimi-auto-label-description" checked', $html );
 		$this->assertStringContainsString( 'name="aimi_settings[delete_data]" value="1" aria-describedby="aimi-delete-data-description">', $html, 'Unchecked.' );
+		$this->assertStringContainsString( 'name="aimi_settings[write_in_place]" value="1" aria-describedby="aimi-write-in-place-description">', $html, 'Writing into the image’s own files is off by default.' );
+		$this->assertStringContainsString( '<h2>Marker writing</h2>', $html );
 		$this->assertStringNotContainsStringIgnoringCase( 'compliance', $html );
 	}
 

@@ -13,7 +13,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What a site's administrator chose: whether core Image blocks get the
- * Label, the Label texts, whether the minimal stylesheet loads, and whether
+ * Label, the Label texts, whether the minimal stylesheet loads, whether
+ * Marker writing writes into the image's own files (ADR 0018), and whether
  * the plugin's data is deleted on uninstall. Stored per site, also on a
  * network (decision 6 in #1). An empty text means "the translated default".
  */
@@ -32,6 +33,7 @@ final class Settings {
 	 * @param string $edited_text    Label text for `edited`; '' for the default.
 	 * @param bool   $minimal_css    Load the minimal Label stylesheet.
 	 * @param bool   $delete_data    Delete the plugin's data on uninstall.
+	 * @param bool   $write_in_place Marker writing writes into the image's own files instead of a Marked copy.
 	 */
 	public function __construct(
 		public readonly bool $auto_label = false,
@@ -39,6 +41,7 @@ final class Settings {
 		string $edited_text = '',
 		public readonly bool $minimal_css = true,
 		public readonly bool $delete_data = false,
+		public readonly bool $write_in_place = false,
 	) {
 		$this->generated_text = self::text( $generated_text );
 		$this->edited_text    = self::text( $edited_text );
@@ -73,6 +76,7 @@ final class Settings {
 			is_string( $stored['edited_text'] ?? null ) ? $stored['edited_text'] : '',
 			self::flag( $stored['minimal_css'] ?? $defaults->minimal_css ),
 			self::flag( $stored['delete_data'] ?? $defaults->delete_data ),
+			self::flag( $stored['write_in_place'] ?? $defaults->write_in_place ),
 		);
 	}
 
@@ -91,13 +95,14 @@ final class Settings {
 			is_string( $input['edited_text'] ?? null ) ? $input['edited_text'] : '',
 			self::flag( $input['minimal_css'] ?? false ),
 			self::flag( $input['delete_data'] ?? false ),
+			self::flag( $input['write_in_place'] ?? false ),
 		);
 	}
 
 	/**
 	 * The settings as they are stored.
 	 *
-	 * @return array{auto_label: bool, generated_text: string, edited_text: string, minimal_css: bool, delete_data: bool}
+	 * @return array{auto_label: bool, generated_text: string, edited_text: string, minimal_css: bool, delete_data: bool, write_in_place: bool}
 	 */
 	public function to_option(): array {
 		return array(
@@ -106,6 +111,7 @@ final class Settings {
 			'edited_text'    => $this->edited_text,
 			'minimal_css'    => $this->minimal_css,
 			'delete_data'    => $this->delete_data,
+			'write_in_place' => $this->write_in_place,
 		);
 	}
 

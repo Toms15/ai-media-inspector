@@ -72,7 +72,16 @@ final class SettingsPage {
 			__( 'Load the minimal label style', 'ai-media-inspector' ),
 			__( 'Turn it off to style the label in the theme.', 'ai-media-inspector' )
 		);
-
+		echo '</tbody></table>';
+		echo '<h2>' . esc_html__( 'Marker writing', 'ai-media-inspector' ) . '</h2>';
+		echo '<table class="form-table" role="presentation"><tbody>';
+		$this->checkbox(
+			$name( 'write_in_place' ),
+			'aimi-write-in-place',
+			$settings->write_in_place,
+			__( 'Write the AI marker into the image’s own files', 'ai-media-inspector' ),
+			__( 'Off: adding an AI marker creates a marked copy in the Media Library and never changes the image. On: it writes into the Original file, the -scaled file and every size. No backup is kept and it cannot be undone. Images with C2PA are never written.', 'ai-media-inspector' )
+		);
 		echo '</tbody></table>';
 		echo '<h2>' . esc_html__( 'Uninstall', 'ai-media-inspector' ) . '</h2>';
 		echo '<table class="form-table" role="presentation"><tbody>';

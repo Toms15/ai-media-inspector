@@ -19,6 +19,7 @@ final class SettingsTest extends TestCase {
 			'edited_text'    => '',
 			'minimal_css'    => true,
 			'delete_data'    => false,
+			'write_in_place' => false,
 		);
 
 		$this->assertSame( $expected, ( new Settings() )->to_option() );
@@ -32,12 +33,13 @@ final class SettingsTest extends TestCase {
 
 		$form = Settings::from_form(
 			array(
-				'auto_label'  => '1',
-				'minimal_css' => '1',
-				'delete_data' => '1',
+				'auto_label'     => '1',
+				'minimal_css'    => '1',
+				'delete_data'    => '1',
+				'write_in_place' => '1',
 			)
 		);
-		$this->assertTrue( $form->auto_label && $form->minimal_css && $form->delete_data );
+		$this->assertTrue( $form->auto_label && $form->minimal_css && $form->delete_data && $form->write_in_place );
 		$this->assertEquals( $form, Settings::from_option( $form->to_option() ), 'What is stored reads back the same.' );
 	}
 

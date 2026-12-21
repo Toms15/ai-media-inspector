@@ -49,7 +49,7 @@ final class SettingsStore {
 	 * unslashed it.
 	 *
 	 * @param mixed $input Submitted values.
-	 * @return array{auto_label: bool, generated_text: string, edited_text: string, minimal_css: bool, delete_data: bool}
+	 * @return array{auto_label: bool, generated_text: string, edited_text: string, minimal_css: bool, delete_data: bool, write_in_place: bool}
 	 */
 	public static function sanitize( mixed $input ): array {
 		return Settings::from_form( $input )->to_option();

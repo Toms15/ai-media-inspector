@@ -25,7 +25,7 @@ AI Media Inspector looks for AI-generation markers in image metadata, stores the
 * Known AI generator names in software fields: these only ask for a review, never confirm AI.
 * C2PA (Content Credentials) presence, shown as provenance information: a C2PA manifest alone is not a sign of AI, since cameras sign photos too.
 
-Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are read, the file is never changed, and an error never blocks an upload.
+Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are read, the file is not changed by the analysis, and an error never blocks an upload.
 
 = Features =
 
@@ -33,6 +33,7 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 * When an optimizer later rewrites a file without its metadata, the AI status found before stays; a real replacement is analysed as a new image.
 * An "AI analysis" section in the media modal and on the attachment screen: status, signals, C2PA and signature state, technical details, "Analyse again".
 * A manual choice (automatic, generated, edited, not AI) that always wins over the analysis and records who made it and when.
+* Marker writing, on request: when a person knows an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. By default it creates a marked copy and never changes the image; writing into the image's own files is an opt-in setting with no backup and no undo. It only adds, never removes or replaces a value, and never writes to a file with C2PA. It records a declaration; it does not certify provenance.
 * A status icon over Media Library grid thumbnails for images generated (a star) or edited (a magic wand) with AI, also read by screen readers.
 * A status column and filter in the Media Library list view.
 * Media > AI analysis: counts per status and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export.
@@ -64,6 +65,7 @@ The plugin sends nothing to any external service and never downloads files. Prom
 * Images used as CSS backgrounds or outside the core Image block must be labelled by the theme, with `aimi_render_label()`.
 * WPML is not integrated yet: each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
 * Files kept only on remote storage (such as S3) are not downloaded: they get an analysis error.
+* Marker writing works on JPEG and PNG only. Written into the image's own files, it cannot be undone. Extra files made by other plugins (WebP copies, CDN variants) are not written.
 * The label on core Image blocks was checked on Twenty Twenty-Five (a block theme) only; classic themes were not checked on a real install. In an uncropped core Gallery, on a very short image the core caption already covers most of it, and the label sits over that area.
 
 == Installation ==

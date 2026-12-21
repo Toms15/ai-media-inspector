@@ -117,3 +117,33 @@ test( 'media grid: status badge follows the effective status', async ( { page, r
 	await expect( badge ).toHaveCount( 0 );
 	await expect( thumbnail ).not.toHaveAttribute( 'aria-describedby' );
 } );
+
+// Marker writing on a Marked copy: the origin, the AI system and the Label
+// choice, the result announced in the live region with a link to the copy.
+test( 'media modal: create a marked copy', async ( { page, request } ) => {
+	await page.goto( '/wp-admin/upload.php?mode=grid' );
+	await page.locator( `.attachment[data-id="${ id }"]` ).focus();
+	await page.keyboard.press( 'Enter' );
+
+	const section = page.locator( '.media-modal [data-aimi-analysis]' );
+	const form = section.getByRole( 'group', { name: 'Add an AI marker to the file' } );
+	const create = form.getByRole( 'button', { name: 'Create a marked copy' } );
+	await create.click();
+	await expect( section.getByRole( 'status' ) ).toHaveText( 'Choose the origin first.' );
+	await expect( form.getByLabel( 'Origin' ) ).toBeFocused();
+
+	await form.getByLabel( 'Origin' ).selectOption( 'edited' );
+	await form.getByLabel( 'AI system used (optional)' ).fill( 'Firefly' );
+	await form.getByLabel( /Name the AI system in the Label/ ).check();
+	await create.click();
+
+	const status = section.getByRole( 'status' );
+	await expect( status ).toContainText( 'A marked copy was created in the Media Library. This image was not changed.' );
+	const href = await status.getByRole( 'link', { name: 'Open the marked copy' } ).getAttribute( 'href' );
+	const copy = Number( new URL( href ).searchParams.get( 'post' ) );
+	expect( copy ).toBeGreaterThan( id );
+
+	const analysis = await request.get( `/?rest_route=/aimi/v1/attachments/${ copy }/analysis`, { headers: { 'X-WP-Nonce': nonce } } );
+	expect( ( await analysis.json() ).detected_status ).toBe( 'edited' );
+	await request.delete( `/?rest_route=/wp/v2/media/${ copy }&force=true`, { headers: { 'X-WP-Nonce': nonce } } );
+} );
