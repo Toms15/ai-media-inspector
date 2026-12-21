@@ -11,6 +11,7 @@ namespace AiMediaInspector;
 
 use AiMediaInspector\Admin\AdminPage;
 use AiMediaInspector\Admin\AnalysisPanel;
+use AiMediaInspector\Admin\HowItWorksPage;
 use AiMediaInspector\Admin\MediaFields;
 use AiMediaInspector\Admin\MediaGrid;
 use AiMediaInspector\Admin\MediaList;
@@ -83,7 +84,7 @@ final class Plugin {
 
 		$settings_page = new SettingsPage( $settings );
 		$settings_page->register();
-		( new AdminPage( $scan_page, $settings_page ) )->register();
+		( new AdminPage( $scan_page, $settings_page, new HowItWorksPage() ) )->register();
 		( new ImageBlockLabel( new Label( $repository, $settings ), $settings ) )->register();
 
 		self::register_commands(

@@ -1,0 +1,40 @@
+<?php
+/**
+ * What a Signal keeps from the file.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Domain;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * What a Signal's value holds, per kind (Rule catalogue, ADR 0019). None of
+ * them is a prompt or other free text from the file.
+ */
+enum StoredValue: string {
+
+	/**
+	 * The Digital Source Type value as written in the file.
+	 */
+	case SourceType = 'source_type';
+
+	/**
+	 * Only the name of the field or PNG keyword, never its text.
+	 */
+	case FieldName = 'field_name';
+
+	/**
+	 * The value of the software field that names a Known generator.
+	 */
+	case Software = 'software';
+
+	/**
+	 * The model type and level of human oversight a C2PA AI disclosure
+	 * states, or only that it is present.
+	 */
+	case DisclosureSummary = 'disclosure_summary';
+}

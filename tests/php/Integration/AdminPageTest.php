@@ -5,18 +5,25 @@ declare(strict_types=1);
 namespace AiMediaInspector\Tests\Integration;
 
 use AiMediaInspector\Admin\AdminPage;
+use AiMediaInspector\Admin\HowItWorksPage;
 use AiMediaInspector\Admin\ScanPage;
 use AiMediaInspector\Admin\SettingsPage;
+use AiMediaInspector\Admin\Wording;
 use AiMediaInspector\Analysis\Analyzer;
+use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Scan\LibraryScanner;
 use AiMediaInspector\Storage\AnalysisRepository;
 use AiMediaInspector\Storage\SettingsStore;
+use WP_REST_Request;
 use WP_UnitTestCase;
+use WPDieException;
 
 use const AiMediaInspector\PLUGIN_FILE;
 
 /**
- * Media > AI analysis: one page under Media with Scan and Settings tabs (#39).
+ * Media > AI analysis: one page under Media with Scan and Settings tabs (#39),
+ * and How it works, open to everyone who uploads (#88, ADR 0019).
  */
 final class AdminPageTest extends WP_UnitTestCase {
 
@@ -79,6 +86,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$html = $this->render();
 		$this->assertStringContainsString( 'class="nav-tab nav-tab-active" aria-current="page">Scan</a>', $html );
 		$this->assertStringContainsString( '<a href="' . admin_url( 'upload.php?page=aimi-scan&#038;tab=settings' ) . '" class="nav-tab">Settings</a>', $html );
+		$this->assertSame( array( 'Scan', 'Settings', 'How it works' ), $this->tab_labels( $html ), 'Scan first.' );
 		$this->assertStringContainsString( 'data-aimi-scan', $html );
 		$this->assertStringNotContainsString( 'options.php', $html );
 
@@ -88,8 +96,107 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'class="nav-tab nav-tab-active" aria-current="page">Settings</a>', $html );
 		$this->assertStringNotContainsString( 'data-aimi-scan', $html );
 
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		$this->assertSame( '', $this->render(), 'Both tabs need manage_options.' );
+		$_GET['tab'] = 'how-it-works';
+		$html        = $this->render();
+		$this->assertStringContainsString( '<a href="' . admin_url( 'upload.php?page=aimi-scan&#038;tab=how-it-works' ) . '" class="nav-tab nav-tab-active" aria-current="page">How it works</a>', $html );
+		$this->assertStringNotContainsString( 'data-aimi-scan', $html );
+		$this->assertStringNotContainsString( 'options.php', $html );
+	}
+
+	public function test_with_only_upload_files_the_page_opens_on_how_it_works_and_never_on_scan_or_settings(): void {
+		$author = self::factory()->user->create( array( 'role' => 'author' ) );
+		wp_set_current_user( $author );
+		$this->assertTrue( current_user_can( 'upload_files' ) );
+		$this->assertFalse( current_user_can( 'manage_options' ) );
+
+		$this->build_admin_menu();
+		$this->assertContains( AdminPage::SLUG, array_column( $GLOBALS['submenu']['upload.php'] ?? array(), 2 ), 'The page is in their Media menu.' );
+
+		foreach ( array( null, 'scan', 'settings', 'how-it-works', 'unknown' ) as $tab ) {
+			unset( $_GET['tab'] );
+			if ( null !== $tab ) {
+				$_GET['tab'] = $tab;
+			}
+			$html = $this->render();
+			$this->assertSame( array( 'How it works' ), $this->tab_labels( $html ), (string) $tab );
+			$this->assertStringContainsString( 'aria-current="page">How it works</a>', $html, (string) $tab );
+			$this->assertStringContainsString( 'What it cannot tell', $html, (string) $tab );
+			$this->assertStringNotContainsString( 'data-aimi-scan', $html, (string) $tab );
+			$this->assertStringNotContainsString( 'options.php', $html, (string) $tab );
+			$this->assertStringNotContainsString( 'option_page', $html, (string) $tab );
+		}
+
+		// The Scan tab's assets, asked for directly.
+		require_once ABSPATH . 'wp-admin/includes/screen.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-screen.php';
+		set_current_screen( 'media_page_' . AdminPage::SLUG );
+		$_GET['tab'] = 'scan';
+		do_action( 'admin_enqueue_scripts', 'media_page_' . AdminPage::SLUG ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook, fired as the page would.
+		$this->assertFalse( wp_style_is( ScanPage::HANDLE ), 'No scan assets.' );
+
+		// Each tab on its own, as if the page let them through.
+		$repository = new AnalysisRepository();
+		ob_start();
+		( new ScanPage( LibraryScanner::create( Analyzer::create(), $repository ), $repository ) )->render();
+		( new SettingsPage( new SettingsStore() ) )->render();
+		$this->assertSame( '', ob_get_clean() );
+
+		// Saving settings: options.php checks this capability for the group.
+		$this->assertSame( 'manage_options', apply_filters( 'option_page_capability_' . SettingsStore::GROUP, 'manage_options' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core filter, applied as options.php does.
+
+		// The scan's REST routes and the CSV export.
+		foreach ( array( array( 'GET', '/scan' ), array( 'POST', '/scan' ), array( 'POST', '/scan/batch' ), array( 'POST', '/scan/pause' ), array( 'POST', '/scan/resume' ), array( 'POST', '/scan/cancel' ) ) as [ $method, $route ] ) {
+			$request = new WP_REST_Request( $method, '/aimi/v1' . $route );
+			$request->set_param( 'token', str_repeat( 'a', 32 ) );
+			$this->assertSame( 403, rest_get_server()->dispatch( $request )->get_status(), $method . ' ' . $route );
+		}
+		try {
+			( new ScanPage( LibraryScanner::create( Analyzer::create(), $repository ), $repository ) )->export();
+			$this->fail( 'The export must stop.' );
+		} catch ( WPDieException $e ) {
+			$this->assertStringContainsString( 'not allowed', $e->getMessage() );
+		}
+	}
+
+	public function test_without_upload_files_there_is_no_page(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+
+		$this->build_admin_menu();
+		$this->assertNotContains( AdminPage::SLUG, array_column( $GLOBALS['submenu']['upload.php'] ?? array(), 2 ) );
+		$this->assertSame( '', $this->render() );
+	}
+
+	public function test_how_it_works_has_a_row_per_signal_kind_and_says_what_it_cannot_tell(): void {
+		$html = $this->how_it_works();
+
+		$this->assertSame( count( SignalKind::cases() ), substr_count( $html, '<tr><th scope="row">' ) - 4, 'One row per kind, besides the four Provenance combinations.' );
+		foreach ( SignalKind::cases() as $kind ) {
+			$this->assertStringContainsString( '<tr><th scope="row">' . esc_html( Wording::kind( $kind ) ) . '</th>', $html, $kind->value );
+		}
+		$this->assertStringContainsString( '<th scope="col">Marker</th><th scope="col">Where it is read</th><th scope="col">What it leads to</th><th scope="col">What is stored</th>', $html );
+		$this->assertStringContainsString( 'Only the field’s name, never its text', $html );
+		$this->assertSame( 6, substr_count( (string) strstr( (string) strstr( $html, '<ol>' ), '</ol>', true ), '<li>' ), 'The six steps of the ladder.' );
+		foreach ( array( 'IPTC and C2PA', 'IPTC only', 'C2PA only', 'Neither' ) as $combination ) {
+			$this->assertStringContainsString( '<tr><th scope="row">' . $combination . '</th>', $html );
+		}
+		foreach ( array( 'SynthID', 'never uses the network', '“No marker found” never means the image is not AI.', 'Only a Manual choice', 'It does not guarantee compliance' ) as $words ) {
+			$this->assertStringContainsString( $words, $html );
+		}
+	}
+
+	public function test_how_it_works_shows_nothing_from_the_site(): void {
+		$before = $this->how_it_works();
+
+		$image = self::factory()->attachment->create_object(
+			array(
+				'file'           => 'site-image.jpg',
+				'post_mime_type' => 'image/jpeg',
+				'post_title'     => 'Site image title',
+			)
+		);
+		( new AnalysisRepository() )->save_manual_choice( $image, ManualChoice::Generated, get_current_user_id() );
+
+		$this->assertSame( $before, $this->how_it_works() );
 	}
 
 	public function test_saving_settings_lands_on_the_settings_tab_with_the_core_notice(): void {
@@ -123,13 +230,36 @@ final class AdminPageTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The labels of the tabs in a printed page.
+	 *
+	 * @param string $html Printed page.
+	 * @return list<string>
+	 */
+	private function tab_labels( string $html ): array {
+		preg_match_all( '/<a href="[^"]*" class="nav-tab[^"]*"[^>]*>([^<]+)<\/a>/', $html, $matches );
+
+		return $matches[1];
+	}
+
+	/**
+	 * Prints the How it works tab and returns it.
+	 */
+	private function how_it_works(): string {
+		ob_start();
+		( new HowItWorksPage() )->render();
+
+		return (string) ob_get_clean();
+	}
+
+	/**
 	 * Prints the page and returns it.
 	 */
 	private function render(): string {
 		$repository = new AnalysisRepository();
 		$page       = new AdminPage(
 			new ScanPage( LibraryScanner::create( Analyzer::create(), $repository ), $repository ),
-			new SettingsPage( new SettingsStore() )
+			new SettingsPage( new SettingsStore() ),
+			new HowItWorksPage()
 		);
 
 		ob_start();
