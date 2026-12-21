@@ -11,6 +11,8 @@ namespace AiMediaInspector\Storage;
 
 use AiMediaInspector\Detection\AiTools;
 use AiMediaInspector\Detection\KnownGenerators;
+use AiMediaInspector\Domain\Analysis;
+use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
 
 defined( 'ABSPATH' ) || exit;
@@ -48,6 +50,20 @@ final class AiToolsQuery {
 		arsort( $counts ); // Stable: equal counts stay sorted by name.
 
 		return array_slice( $counts, 0, $limit, true );
+	}
+
+	/**
+	 * The AI tools one image counts for, unless its Analysis is an
+	 * Earlier-rules one: those stored, or for a Rewritten file's kept result
+	 * without any, those its Signals name.
+	 *
+	 * @param Analysis $analysis Stored Analysis.
+	 * @return list<string>
+	 */
+	public function of( Analysis $analysis ): array {
+		$stored = $analysis->result->ai_tools;
+
+		return array() === $stored && $analysis->rewritten ? $this->from_signals( $analysis->result->signals ) : $stored;
 	}
 
 	/**
@@ -119,15 +135,26 @@ final class AiToolsQuery {
 
 		$sets = array();
 		foreach ( (array) $rows as $row ) {
-			$names = array();
-			foreach ( AnalysisCodec::signals( (string) $row['signals'] ) as $signal ) {
-				if ( SignalKind::KnownGenerator === $signal->kind ) {
-					array_push( $names, ...$this->generators->find( $signal->value ) );
-				}
-			}
-			$sets[] = array( AiTools::named( $names ), (int) $row['images'] );
+			$sets[] = array( $this->from_signals( AnalysisCodec::signals( (string) $row['signals'] ) ), (int) $row['images'] );
 		}
 
 		return $sets;
+	}
+
+	/**
+	 * The tools the known generator Signals name.
+	 *
+	 * @param Signal[] $signals Signals.
+	 * @return list<string>
+	 */
+	private function from_signals( array $signals ): array {
+		$names = array();
+		foreach ( $signals as $signal ) {
+			if ( SignalKind::KnownGenerator === $signal->kind ) {
+				array_push( $names, ...$this->generators->find( $signal->value ) );
+			}
+		}
+
+		return AiTools::named( $names );
 	}
 }

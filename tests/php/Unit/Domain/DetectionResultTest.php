@@ -39,6 +39,16 @@ final class DetectionResultTest extends TestCase {
 		$this->assertNull( $result->error );
 	}
 
+	public function test_the_deciding_signal_is_told_only_while_it_gives_the_status(): void {
+		$weak   = new Signal( SignalKind::KnownGenerator, 'Midjourney', Container::Exif, Confidence::Low );
+		$strong = new Signal( SignalKind::GenerationParameters, 'parameters', Container::PngText, Confidence::Medium );
+		$result = new DetectionResult( Status::Generated, array( $weak, $strong ), null, null, C2paPresence::None, SignatureState::Unsigned, '1.0.0' );
+
+		$this->assertSame( $strong, $result->verdict()?->signal );
+		$this->assertSame( Confidence::Medium, $result->verdict()->confidence );
+		$this->assertNull( $result->with_status( Status::Error, 'Gone.' )->verdict() );
+	}
+
 	public function test_strings_are_bounded(): void {
 		$long   = str_repeat( 'x', 2000 );
 		$result = new DetectionResult( Status::Error, array(), $long, null, C2paPresence::None, SignatureState::Unsigned, $long, $long );

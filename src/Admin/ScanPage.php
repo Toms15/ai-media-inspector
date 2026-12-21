@@ -10,6 +10,8 @@ declare(strict_types=1);
 namespace AiMediaInspector\Admin;
 
 use AiMediaInspector\Analysis\DetectorFactory;
+use AiMediaInspector\Domain\Analysis;
+use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\CsvLine;
 use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\ProvenanceFilter;
@@ -164,7 +166,7 @@ final class ScanPage {
 			esc_html__( 'Resume', 'ai-media-inspector' ),
 			esc_html__( 'Cancel scan', 'ai-media-inspector' ),
 			esc_html__( 'Report', 'ai-media-inspector' ),
-			esc_html__( 'One row per image with its current status, manual choice and analysis date.', 'ai-media-inspector' ),
+			esc_html__( 'One row per image with its current status, manual choice, analysis date, provenance metadata and AI tools named. It never contains prompts, other text from the file or addresses of remote manifests.', 'ai-media-inspector' ),
 			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . self::REPORT_ACTION ), self::REPORT_ACTION ) ),
 			esc_html__( 'Download the report (CSV)', 'ai-media-inspector' )
 		);
@@ -454,10 +456,18 @@ final class ScanPage {
 					__( 'Detected status', 'ai-media-inspector' ),
 					__( 'Analysed at (UTC)', 'ai-media-inspector' ),
 					__( 'Error', 'ai-media-inspector' ),
+					__( 'IPTC', 'ai-media-inspector' ),
+					__( 'C2PA', 'ai-media-inspector' ),
+					__( 'Signature', 'ai-media-inspector' ),
+					__( 'AI tool', 'ai-media-inspector' ),
+					__( 'Deciding signal', 'ai-media-inspector' ),
+					__( 'Confidence', 'ai-media-inspector' ),
+					__( 'Rules version', 'ai-media-inspector' ),
 				)
 			)
 		);
 
+		$tools  = new AiToolsQuery( DetectorFactory::known_generators() );
 		$cursor = 0;
 		do {
 			$ids = $this->scanner->ids_after( ScanScope::All, $cursor, self::REPORT_PAGE );
@@ -479,6 +489,7 @@ final class ScanPage {
 							null === $analysis ? 'not_scanned' : $analysis->result->status->value,
 							$analysis?->analysed_at->format( 'Y-m-d H:i:s' ),
 							$analysis?->result->error,
+							...( null === $analysis ? array_fill( 0, 7, '' ) : self::provenance_cells( $analysis, $tools ) ),
 						)
 					)
 				);
@@ -486,6 +497,38 @@ final class ScanPage {
 			$found = count( $ids );
 		} while ( self::REPORT_PAGE === $found );
 		// phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
+	}
+
+	/**
+	 * The provenance and Signal cells of an analysed image (ADR 0017): IPTC,
+	 * C2PA, signature, AI tool, deciding Signal, confidence, Rules version.
+	 * They never hold text of the file: not a Signal's value, the first
+	 * software found or the address of a Remote manifest reference. What was
+	 * not found is called absent only when the file was read in full.
+	 *
+	 * @param Analysis     $analysis Stored Analysis.
+	 * @param AiToolsQuery $tools    Names the AI tools.
+	 * @return list<string>
+	 */
+	private static function provenance_cells( Analysis $analysis, AiToolsQuery $tools ): array {
+		$result  = $analysis->result;
+		$verdict = $result->verdict();
+		$full    = $analysis->read_in_full();
+		$again   = AnalysisRepository::is_earlier_rules( $analysis ) ? Wording::provenance( ProvenanceFilter::EarlierRules ) : null;
+		$unknown = __( 'Not known', 'ai-media-inspector' );
+		$absent  = $full ? __( 'None found', 'ai-media-inspector' ) : $unknown;
+		$c2pa    = $full || C2paPresence::None !== $result->c2pa_presence;
+		$names   = implode( ', ', $tools->of( $analysis ) );
+
+		return array(
+			$again ?? ( $result->iptc_present ? __( 'Present', 'ai-media-inspector' ) : $absent ),
+			$c2pa ? Wording::c2pa( $result ) : $unknown,
+			$c2pa ? Wording::signature( $result->signature_state ) : $unknown,
+			$again ?? ( '' === $names ? $absent : $names ),
+			null === $verdict?->signal ? '' : Wording::signal_source( $verdict->signal ),
+			null === $verdict?->confidence ? '' : Wording::confidence( $verdict->confidence ),
+			$result->rules_version ?? __( 'Unknown', 'ai-media-inspector' ),
+		);
 	}
 
 	/**

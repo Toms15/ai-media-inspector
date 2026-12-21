@@ -120,7 +120,7 @@ final class ProvenanceQuery {
 			ProvenanceFilter::IptcOnly    => "{$iptc} AND NOT {$c2pa}",
 			ProvenanceFilter::C2paOnly    => "{$c2pa} AND NOT {$iptc}",
 			ProvenanceFilter::C2paOnline  => $facts['c2pa_online'],
-			// Only a file read in full can be said to carry neither: not an unsupported, damaged or partly read one, nor a processed version.
+			// Only a file read in full can be said to carry neither: not an unsupported, damaged or partly read one, nor a processed version (Analysis::read_in_full()).
 			ProvenanceFilter::Neither     => "NOT {$iptc} AND NOT {$c2pa} AND NOT {$facts['unread']} AND NOT {$facts['error']} AND NOT {$facts['processed_only']}",
 		};
 

@@ -133,6 +133,82 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '“Neither” does not mean an image is not AI.', $html );
 	}
 
+	public function test_the_csv_report_tells_the_provenance_of_each_image(): void {
+		$this->library();
+		update_post_meta( $this->ids['plain'], AnalysisCodec::AI_TOOLS, '["DALL-E","Midjourney"]' );
+		$source  = 'Digital Source Type · XMP · This file';
+		$unknown = array( 'Not known', 'Not known', 'Not known', 'Not known', '', '', PhpDetector::RULES_VERSION );
+
+		$rows = $this->report();
+		$c2pa = 'Present (provenance information, not a sign of AI by itself)';
+		$this->assertSame( array( 'Present', $c2pa, 'Not verified', 'None found', 'Digital Source Type · C2PA manifest · This file', 'High', '1.1' ), $rows['both'] );
+		$this->assertSame( array( 'Present', 'None found', 'No signature', 'None found', '', '', '1.1' ), $rows['capture'], 'Present without declaring AI.' );
+		$this->assertSame( array( 'Present', 'None found', 'No signature', 'None found', $source, 'High', '1.1' ), $rows['ai'] );
+		$this->assertSame( array( 'None found', 'Reference to a remote manifest, not retrieved or verified', 'Not verified', 'None found', '', '', '1.1' ), $rows['online'] );
+		$this->assertSame( array( 'None found', 'None found', 'No signature', 'DALL-E, Midjourney', '', '', '1.1' ), $rows['plain'] );
+		$this->assertSame( array_fill( 0, 7, '' ), $rows['never'] );
+		foreach ( array( 'damaged', 'unsupported', 'provisional', 'partial' ) as $name ) {
+			$this->assertSame( $unknown, $rows[ $name ], $name . ': not read in full, so nothing is called absent.' );
+		}
+	}
+
+	public function test_the_csv_report_says_to_analyse_again_only_for_earlier_rules(): void {
+		$this->library();
+		$generator = $this->upload( 'generator.jpg', F::jpeg( F::jpeg_exif( F::tiff( 'DALL·E 3' ) ) ) );
+		foreach ( array( $this->ids['ai'], $this->ids['plain'], $generator ) as $id ) {
+			update_post_meta( $id, AnalysisCodec::RULES_VERSION, '1.0' );
+			delete_post_meta( max( 1, $id ), AnalysisCodec::IPTC_PRESENT );
+			delete_post_meta( max( 1, $id ), AnalysisCodec::AI_TOOLS );
+		}
+		delete_post_meta( max( 1, $this->ids['plain'] ), AnalysisCodec::RULES_VERSION );
+		update_post_meta( $generator, AnalysisCodec::REWRITTEN, '1' );
+
+		$rows = $this->report();
+		$this->assertSame( array( 'To analyse again', 'None found', 'No signature', 'To analyse again', 'Digital Source Type · XMP · This file', 'High', '1.0' ), $rows['ai'] );
+		$this->assertSame( array( 'To analyse again', 'None found', 'No signature', 'To analyse again', '', '', 'Unknown' ), $rows['plain'] );
+		$this->assertSame( array( 'None found', 'None found', 'No signature', 'DALL-E', 'Known generator name · EXIF · This file', 'Low', '1.0' ), $rows['generator'], 'A kept result cannot be redone: its Signals tell.' );
+	}
+
+	public function test_the_csv_report_never_holds_text_of_the_file(): void {
+		$xmp                 = ' xmlns:dcterms="http://purl.org/dc/terms/" dcterms:provenance="https://secret.example/manifest"'
+			. ' xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" Iptc4xmpExt:AIPromptInformation="secret prompt" Iptc4xmpExt:AISystemUsed="Midjourney secret system"';
+		$this->ids['prompt'] = $this->upload( 'prompt.png', F::png( F::text( 'parameters', "secret cat\nSteps: 20, Seed: 1" ) ) );
+		$this->ids['fields'] = $this->upload( 'fields.jpg', F::jpeg( F::jpeg_exif( F::tiff( 'Camera' ) ), F::jpeg_xmp( F::xmp_packet( $xmp, '' ) ) ) );
+		$this->ids['tool']   = $this->upload( 'tool.jpg', F::jpeg( F::jpeg_exif( F::tiff( 'Midjourney by secret user' ) ), F::segment( 0xFE, 'secret comment, AI generated' ) ) );
+
+		$csv  = '';
+		$rows = $this->report( $csv );
+		$this->assertStringNotContainsStringIgnoringCase( 'secret', $csv );
+		$this->assertSame( 'Generation parameters · PNG text chunk · This file', $rows['prompt'][4] );
+		$this->assertSame( array( 'Midjourney', 'IPTC AI field · XMP · This file' ), array( $rows['fields'][3], $rows['fields'][4] ) );
+		$this->assertSame( array( 'Midjourney', 'Known generator name · EXIF · This file' ), array( $rows['tool'][3], $rows['tool'][4] ) );
+	}
+
+	/**
+	 * The columns the CSV report adds after the first eight, by the name of
+	 * the uploaded file.
+	 *
+	 * @param string $csv Receives the whole report.
+	 * @return array<string, list<string>>
+	 */
+	private function report( string &$csv = '' ): array {
+		$repository = new AnalysisRepository();
+		$out        = fopen( 'php://temp', 'w+b' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- In-memory stream.
+		$this->assertIsResource( $out );
+		( new ScanPage( LibraryScanner::create( Analyzer::create(), $repository ), $repository ) )->report( $out );
+		rewind( $out );
+		$csv = (string) stream_get_contents( $out );
+		fclose( $out ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closes the stream above.
+
+		$rows = array();
+		foreach ( array_slice( explode( "\r\n", trim( $csv ) ), 1 ) as $line ) {
+			$cells = array_map( 'strval', str_getcsv( $line, ',', '"', '' ) );
+			$rows[ pathinfo( $cells[1], PATHINFO_FILENAME ) ] = array_slice( $cells, 8 );
+		}
+
+		return $rows;
+	}
+
 	/**
 	 * Uploads one image per case.
 	 */

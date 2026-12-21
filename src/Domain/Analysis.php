@@ -118,6 +118,15 @@ final class Analysis {
 	}
 
 	/**
+	 * Whether the whole upload was read, so what was not found can be called
+	 * absent: not when it is unsupported, in error, partly read or known only
+	 * in a processed version. The rule of ProvenanceFilter::Neither (ADR 0017).
+	 */
+	public function read_in_full(): bool {
+		return ! $this->processed_only && null === $this->result->error && ! in_array( $this->result->status, array( Status::Unsupported, Status::Error ), true );
+	}
+
+	/**
 	 * Whether the Analysis is provisional: it read only a processed version,
 	 * so its result is not final until the Original file is analysed. A
 	 * provisional `no_marker` must never be shown or counted as a final one.

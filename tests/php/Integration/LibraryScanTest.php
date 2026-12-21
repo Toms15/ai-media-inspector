@@ -396,6 +396,11 @@ final class LibraryScanTest extends WP_UnitTestCase {
 	public function test_the_csv_export_neutralises_formulas_in_untrusted_text(): void {
 		$id = $this->upload( 'report.jpg' );
 		update_post_meta( $id, '_wp_attached_file', '=HYPERLINK("http://evil.test","x").jpg' );
+		// A name a filter added, and a stored version no detector wrote.
+		update_post_meta( $id, AnalysisCodec::AI_TOOLS, '["=cmd|calc"]' );
+		update_post_meta( $id, AnalysisCodec::RULES_VERSION, '1.1+1' );
+		$minus = $this->upload( 'minus.jpg' );
+		update_post_meta( $minus, AnalysisCodec::RULES_VERSION, '-1' );
 		$pdf = self::factory()->attachment->create_object(
 			array(
 				'file'           => 'doc.pdf',
@@ -412,10 +417,12 @@ final class LibraryScanTest extends WP_UnitTestCase {
 
 		$lines = explode( "\r\n", substr( $csv, 3 ) );
 		$this->assertStringStartsWith( "\xEF\xBB\xBF", $csv );
-		$this->assertSame( '"ID","File","Status","Status code","Manual choice","Detected status","Analysed at (UTC)","Error"', $lines[0] );
+		$this->assertSame( '"ID","File","Status","Status code","Manual choice","Detected status","Analysed at (UTC)","Error","IPTC","C2PA","Signature","AI tool","Deciding signal","Confidence","Rules version"', $lines[0] );
 		$this->assertStringStartsWith( $id . ',"\'=HYPERLINK(""http://evil.test"",""x"").jpg","No marker found","no_marker","auto","no_marker",', $lines[1] );
+		$this->assertStringEndsWith( ',"\'=cmd|calc","","","1.1+1"', $lines[1] );
+		$this->assertStringEndsWith( ',"\'-1"', $lines[2] );
 		$this->assertStringNotContainsString( (string) $pdf . ',', $csv, 'Images only.' );
-		$this->assertSame( array( '' ), array_slice( $lines, 2 ) );
+		$this->assertSame( array( '' ), array_slice( $lines, 3 ) );
 	}
 
 	public function test_scan_routes_need_manage_options_and_a_valid_token(): void {
