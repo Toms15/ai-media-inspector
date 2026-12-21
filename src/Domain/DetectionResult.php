@@ -104,6 +104,15 @@ final class DetectionResult {
 	public readonly ?string $verifier_version;
 
 	/**
+	 * Whether the file's XMP carries a Digital Source Type, whatever its
+	 * value: the metadata is there, which is no declaration of AI. One found
+	 * only inside a C2PA manifest counts as C2PA, not here (ADR 0017).
+	 *
+	 * @var bool
+	 */
+	public readonly bool $iptc_present;
+
+	/**
 	 * Builds a DetectionResult.
 	 *
 	 * @param Status                 $status           Detected status.
@@ -121,6 +130,7 @@ final class DetectionResult {
 	 * @param string[]               $signature_failures Failure codes the Signature verifier reported.
 	 * @param string|null            $verifier_version Name and version of the Signature verifier, when one set the state.
 	 * @param SkippedText[]          $skipped_text     Free-text fields that could not be read, for the technical details (ADR 0016).
+	 * @param bool|null              $iptc_present     Whether the XMP carries a Digital Source Type, as stored; null to tell from $signals.
 	 *
 	 * @throws InvalidArgumentException When the signature state, readability or URI contradicts C2PA presence, the URI is not a valid reference, or verifier details come without a verified state.
 	 */
@@ -140,6 +150,7 @@ final class DetectionResult {
 		array $signature_failures = array(),
 		?string $verifier_version = null,
 		public readonly array $skipped_text = array(),
+		?bool $iptc_present = null,
 	) {
 		$unsigned = SignatureState::Unsigned === $signature_state;
 		$none     = C2paPresence::None === $c2pa_presence;
@@ -181,6 +192,8 @@ final class DetectionResult {
 
 		$this->signature_failures = SignatureCheck::codes( $signature_failures );
 		$this->verifier_version   = null === $verifier_version ? null : BoundedText::cut( $verifier_version, SignatureCheck::MAX_VERIFIER_VERSION_LENGTH );
+
+		$this->iptc_present = $iptc_present ?? self::has_iptc( $signals );
 
 		$this->tool             = null === $tool ? null : BoundedText::cut( $tool, self::MAX_TOOL_LENGTH );
 		$this->detector_version = BoundedText::cut( $detector_version, self::MAX_DETECTOR_VERSION_LENGTH );
@@ -228,6 +241,7 @@ final class DetectionResult {
 			$check->failures,
 			$check->verifier_version,
 			$this->skipped_text,
+			$this->iptc_present,
 		);
 	}
 
@@ -261,7 +275,23 @@ final class DetectionResult {
 			$this->signature_failures,
 			$this->verifier_version,
 			$this->skipped_text,
+			$this->iptc_present,
 		);
+	}
+
+	/**
+	 * Whether a Digital Source Type was read from XMP.
+	 *
+	 * @param Signal[] $signals Signals found.
+	 */
+	private static function has_iptc( array $signals ): bool {
+		foreach ( $signals as $signal ) {
+			if ( SignalKind::DigitalSourceType === $signal->kind && Container::Xmp === $signal->container ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

@@ -1,6 +1,6 @@
 <?php
 /**
- * Status column and status filter in the Media Library list view.
+ * Status column, and status and provenance filters, in the Media Library list view.
  *
  * @package AiMediaInspector
  */
@@ -11,9 +11,11 @@ namespace AiMediaInspector\Admin;
 
 use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\ProvenanceFilter;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Storage\AnalysisCodec;
 use AiMediaInspector\Storage\AnalysisRepository;
+use AiMediaInspector\Storage\ProvenanceQuery;
 use WP_Query;
 
 defined( 'ABSPATH' ) || exit;
@@ -21,16 +23,22 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Shows and filters the Effective status in `upload.php` (list mode). The
  * filter matches what the column shows: a Provisional `no_marker` is listed
- * under "Provisional", never under "No marker found".
+ * under "Provisional", never under "No marker found". The provenance filter
+ * is a second axis, combined with the first (ADR 0017).
  */
 final class MediaList {
 
 	public const COLUMN = 'aimi_status';
 
 	/**
-	 * Query argument of the filter.
+	 * Query argument of the status filter.
 	 */
 	public const FILTER = 'aimi_status';
+
+	/**
+	 * Query argument of the provenance filter.
+	 */
+	public const PROVENANCE_FILTER = 'aimi_provenance';
 
 	/**
 	 * Builds the list integration.
@@ -82,7 +90,7 @@ final class MediaList {
 	}
 
 	/**
-	 * Prints the status filter above the media list.
+	 * Prints the status and provenance filters above the media list.
 	 *
 	 * @param string|mixed $post_type Post type of the list.
 	 * @param string|mixed $which     Where the controls go: the media list prints its filters in the `bar`.
@@ -105,10 +113,25 @@ final class MediaList {
 			);
 		}
 		echo '</select>';
+
+		$current = self::requested_provenance();
+		echo '<label for="aimi-provenance-filter" class="screen-reader-text">' . esc_html__( 'Filter by provenance metadata', 'ai-media-inspector' ) . '</label>';
+		echo '<select name="' . esc_attr( self::PROVENANCE_FILTER ) . '" id="aimi-provenance-filter">';
+		echo '<option value="">' . esc_html__( 'All provenance metadata', 'ai-media-inspector' ) . '</option>';
+		foreach ( ProvenanceFilter::cases() as $filter ) {
+			printf(
+				'<option value="%s"%s>%s</option>',
+				esc_attr( $filter->value ),
+				selected( $filter->value, $current?->value, false ),
+				esc_html( Wording::provenance( $filter ) )
+			);
+		}
+		echo '</select>';
 	}
 
 	/**
-	 * Restricts the Media Library list to the requested Effective status.
+	 * Restricts the Media Library list to the requested Effective status and
+	 * provenance metadata.
 	 *
 	 * @param WP_Query|mixed $query Query.
 	 */
@@ -120,6 +143,12 @@ final class MediaList {
 			|| 'upload.php' !== ( $GLOBALS['pagenow'] ?? '' )
 		) {
 			return;
+		}
+
+		$provenance = self::requested_provenance();
+		if ( null !== $provenance ) {
+			$condition = ( new ProvenanceQuery( $this->repository ) )->condition( $provenance );
+			add_filter( 'posts_where', static fn( $where, $current ) => $current === $query ? $where . ' AND ' . $condition : $where, 10, 2 );
 		}
 
 		$status = self::requested();
@@ -235,5 +264,15 @@ final class MediaList {
 		$value = isset( $_GET[ self::FILTER ] ) && is_string( $_GET[ self::FILTER ] ) ? sanitize_key( wp_unslash( $_GET[ self::FILTER ] ) ) : '';
 
 		return EffectiveStatus::tryFrom( $value );
+	}
+
+	/**
+	 * The provenance entry the list is filtered by, from the allow-list, or null.
+	 */
+	private static function requested_provenance(): ?ProvenanceFilter {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A read-only list filter, like core's own list filters.
+		$value = isset( $_GET[ self::PROVENANCE_FILTER ] ) && is_string( $_GET[ self::PROVENANCE_FILTER ] ) ? sanitize_key( wp_unslash( $_GET[ self::PROVENANCE_FILTER ] ) ) : '';
+
+		return ProvenanceFilter::tryFrom( $value );
 	}
 }

@@ -13,6 +13,7 @@ use AiMediaInspector\Domain\FileFingerprint;
 use AiMediaInspector\Domain\Scope;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
+use AiMediaInspector\Domain\SignatureCheck;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
@@ -75,6 +76,32 @@ final class AnalysisCodecTest extends TestCase {
 		$this->assertNotNull( $read, 'Still a valid Analysis.' );
 		$this->assertNull( $read->result->rules_version );
 		$this->assertSame( Status::Generated, $read->result->status );
+	}
+
+	public function test_iptc_presence_is_stored_apart_from_the_signals(): void {
+		$signal = static fn( string $value, Container $container ): Signal => new Signal( SignalKind::DigitalSourceType, $value, $container, Confidence::High );
+		$stored = static function ( Signal ...$signals ): array {
+			$result = new DetectionResult( Status::Review, $signals, null, null, C2paPresence::Embedded, SignatureState::NotVerified, '1.1.0' );
+
+			return AnalysisCodec::to_meta( new Analysis( $result, 'a.jpg', null, new DateTimeImmutable() ) );
+		};
+
+		$this->assertSame( '1', $stored( $signal( 'digitalCapture', Container::Xmp ) )[ AnalysisCodec::IPTC_PRESENT ], 'Any value counts, AI or not.' );
+		$this->assertSame( '0', $stored( $signal( 'trainedAlgorithmicMedia', Container::C2pa ) )[ AnalysisCodec::IPTC_PRESENT ], 'Inside a manifest it counts as C2PA only.' );
+		$this->assertSame( '0', $stored( new Signal( SignalKind::KnownGenerator, 'Midjourney', Container::Xmp, Confidence::Low ) )[ AnalysisCodec::IPTC_PRESENT ] );
+
+		// Past the cap on stored Signals the presence is still known, and stays through every copy of the result.
+		$meta = $stored( ...array_fill( 0, AnalysisCodec::MAX_SIGNALS, $signal( 'digitalCapture', Container::C2pa ) ), ...array( $signal( 'digitalCapture', Container::Xmp ) ) );
+		$read = AnalysisCodec::from_meta( $meta );
+		$this->assertNotNull( $read );
+		$this->assertTrue( $read->result->iptc_present );
+		$this->assertTrue( $read->result->with_status( Status::Error, 'Missing' )->iptc_present );
+		$this->assertTrue( $read->result->verified( new SignatureCheck( SignatureState::Valid ) )->iptc_present );
+
+		// As 1.0 stored it, without the key: the Signals tell.
+		$meta = $stored( $signal( 'digitalCapture', Container::Xmp ) );
+		unset( $meta[ AnalysisCodec::IPTC_PRESENT ] );
+		$this->assertTrue( AnalysisCodec::from_meta( $meta )?->result->iptc_present );
 	}
 
 	public function test_the_marks_of_a_rewritten_file_round_trip_and_are_absent_from_older_meta(): void {

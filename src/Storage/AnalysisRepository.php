@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Storage;
 
+use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\EffectiveStatus;
@@ -157,6 +158,30 @@ final class AnalysisRepository {
 		);
 
 		return array_map( 'intval', $ids );
+	}
+
+	/**
+	 * The stored Rules versions that are not lower than the current one,
+	 * the current one always among them: an Analysis with any other value,
+	 * or none, is an Earlier-rules analysis (ADR 0017). Versions compare as
+	 * versions, so 1.10 is above 1.9.
+	 *
+	 * @return non-empty-list<string>
+	 */
+	public function current_rules(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Distinct values on an indexed key; the answer must be the current one.
+		$stored = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", AnalysisCodec::RULES_VERSION ) );
+
+		$current = array( PhpDetector::RULES_VERSION );
+		foreach ( $stored as $version ) {
+			if ( is_string( $version ) && '' !== $version && PhpDetector::RULES_VERSION !== $version && version_compare( $version, PhpDetector::RULES_VERSION, '>=' ) ) {
+				$current[] = $version;
+			}
+		}
+
+		return $current;
 	}
 
 	/**
