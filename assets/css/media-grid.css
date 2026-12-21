@@ -1,0 +1,27 @@
+/*
+ * Status badge over Media Library grid thumbnails. Top left, away from
+ * core's selection check (top right) and the filename (bottom).
+ */
+.attachment .aimi-status-icon {
+	position: absolute;
+	top: 6px;
+	left: 6px;
+	z-index: 2;
+	box-sizing: border-box;
+	display: grid;
+	width: 24px;
+	height: 24px;
+	place-items: center;
+	border-radius: 6px;
+	background: rgb(0 0 0 / 55%);
+	-webkit-backdrop-filter: blur(24px);
+	backdrop-filter: blur(24px);
+	color: #fff;
+	pointer-events: none;
+}
+
+.attachment .aimi-status-icon svg {
+	display: block;
+	width: 14px;
+	height: 14px;
+}

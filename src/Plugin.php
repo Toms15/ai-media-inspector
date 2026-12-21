@@ -12,6 +12,7 @@ namespace AiMediaInspector;
 use AiMediaInspector\Admin\AdminPage;
 use AiMediaInspector\Admin\AnalysisPanel;
 use AiMediaInspector\Admin\MediaFields;
+use AiMediaInspector\Admin\MediaGrid;
 use AiMediaInspector\Admin\MediaList;
 use AiMediaInspector\Admin\ScanPage;
 use AiMediaInspector\Admin\SettingsPage;
@@ -69,6 +70,7 @@ final class Plugin {
 		add_action( 'rest_api_init', array( $controller, 'register_routes' ) );
 
 		( new MediaFields( $panel ) )->register();
+		( new MediaGrid( $repository ) )->register();
 		( new MediaList( $repository ) )->register();
 
 		// No activation hook: a Library scan starts only when someone starts it.

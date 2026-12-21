@@ -1,0 +1,108 @@
+/**
+ * Marks Media Library grid thumbnails whose Effective status is "Generated
+ * with AI" or "Edited with AI". Each status has its own glyph, so it never
+ * depends on colour, and its label describes the thumbnail's checkbox for
+ * screen readers. The badge is not interactive.
+ */
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/**
+ * One glyph per status: Phosphor Icons "Star Four" and "Magic Wand", fill
+ * weight (MIT, see licenses/Phosphor.txt).
+ */
+export const GLYPHS = {
+	generated:
+		'M240,128a15.79,15.79,0,0,1-10.5,15l-63.44,23.07L143,229.5a16,16,0,0,1-30,0L89.94,166.06,26.5,143a16,16,0,0,1,0-30L89.94,89.94,113,26.5a16,16,0,0,1,30,0l23.07,63.44L229.5,113A15.79,15.79,0,0,1,240,128Z',
+	edited:
+		'M248,152a8,8,0,0,1-8,8H224v16a8,8,0,0,1-16,0V160H192a8,8,0,0,1,0-16h16V128a8,8,0,0,1,16,0v16h16A8,8,0,0,1,248,152ZM56,72H72V88a8,8,0,0,0,16,0V72h16a8,8,0,0,0,0-16H88V40a8,8,0,0,0-16,0V56H56a8,8,0,0,0,0,16ZM184,192h-8v-8a8,8,0,0,0-16,0v8h-8a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0v-8h8a8,8,0,0,0,0-16ZM219.31,80,80,219.31a16,16,0,0,1-22.62,0L36.68,198.63a16,16,0,0,1,0-22.63L176,36.69a16,16,0,0,1,22.63,0l20.68,20.68A16,16,0,0,1,219.31,80ZM208,68.69,187.31,48l-32,32L176,100.69Z',
+};
+
+/**
+ * Builds the badge: the glyph, hidden from assistive technology, and the
+ * label as visually hidden text the thumbnail points to.
+ *
+ * @param {Document} doc    Document.
+ * @param {string}   status `generated` or `edited`.
+ * @param {string}   label  Translated status label.
+ * @param {string}   id     Id of the label element.
+ * @return {HTMLElement} Badge.
+ */
+export function badge( doc, status, label, id ) {
+	const marker = doc.createElement( 'span' );
+	marker.className = `aimi-status-icon aimi-status-icon--${ status }`;
+	marker.dataset.aimiGridStatus = status;
+
+	const svg = doc.createElementNS( SVG_NS, 'svg' );
+	svg.setAttribute( 'viewBox', '0 0 256 256' );
+	svg.setAttribute( 'fill', 'currentColor' );
+	svg.setAttribute( 'aria-hidden', 'true' );
+	svg.setAttribute( 'focusable', 'false' );
+	const path = doc.createElementNS( SVG_NS, 'path' );
+	path.setAttribute( 'd', GLYPHS[ status ] );
+	svg.append( path );
+
+	const text = doc.createElement( 'span' );
+	text.id = id;
+	text.className = 'screen-reader-text';
+	text.textContent = label;
+
+	marker.append( svg, text );
+	return marker;
+}
+
+/**
+ * Adds, replaces or removes the badge of one attachment view, and keeps the
+ * thumbnail's `aria-describedby` pointing at its label. Core's checkbox role
+ * makes the thumbnail's children presentational, so the label must reach it
+ * by reference.
+ *
+ * @param {Object} view Attachment view.
+ */
+export function decorate( view ) {
+	const el = view.el;
+	const id = `aimi-grid-status-${ view.cid }`;
+	const status = view.model.get( 'aimiStatus' );
+	const label = view.model.get( 'aimiStatusLabel' );
+	const preview = el.querySelector( '.attachment-preview' );
+
+	el.querySelector( '[data-aimi-grid-status]' )?.remove();
+	const described = ( el.getAttribute( 'aria-describedby' ) || '' ).split( /\s+/ ).filter( ( token ) => token && token !== id );
+
+	if ( preview && label && Object.hasOwn( GLYPHS, status ) ) {
+		preview.append( badge( el.ownerDocument, status, label, id ) );
+		described.push( id );
+	}
+
+	if ( described.length ) {
+		el.setAttribute( 'aria-describedby', described.join( ' ' ) );
+	} else {
+		el.removeAttribute( 'aria-describedby' );
+	}
+}
+
+/**
+ * Wraps the renderer of the library thumbnails only: the small thumbnails
+ * of the selection bar stay as they are. Core renders a library thumbnail
+ * again whenever its model changes, so a saved Manual choice updates the
+ * badge without a reload.
+ *
+ * @param {Object} [media] `wp.media`.
+ */
+export function install( media = window.wp?.media ) {
+	const Library = media?.view?.Attachment?.Library;
+	if ( ! Library || Object.hasOwn( Library.prototype, 'aimiDecorated' ) ) {
+		return;
+	}
+
+	const render = Library.prototype.render;
+	Library.prototype.render = function ( ...args ) {
+		const result = render.apply( this, args );
+		decorate( this );
+		return result;
+	};
+	Library.prototype.aimiDecorated = true;
+}
+
+install();
+document.addEventListener( 'DOMContentLoaded', () => install(), { once: true } );

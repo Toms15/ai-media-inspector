@@ -123,3 +123,7 @@ _Avoid_: Bulk scan, crawl
 **Label**:
 The frontend notice shown for an image whose Effective status is `generated` or `edited`. Never shown for `review`.
 _Avoid_: Badge, disclaimer
+
+**Status icon**:
+The indicator over a thumbnail in the admin Media Library grid for an image whose Effective status is `generated` or `edited`, with a different glyph for each and its status read by screen readers. Shown by the same rule as the Label, but it is not a Label: it never reaches the frontend.
+_Avoid_: Badge
