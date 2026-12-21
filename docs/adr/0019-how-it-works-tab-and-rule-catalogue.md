@@ -1,6 +1,6 @@
 # A "How it works" tab, open to everyone who uploads media, explains the rules from one Rule catalogue
 
-Status: accepted (grilling of 2026-12-21), for 1.1.0; not implemented yet (#88).
+Status: accepted (grilling of 2026-12-21), for 1.1.0; implemented in #88.
 
 With 1.1 the plugin reads many traces (IPTC, C2PA, EXIF and PNG generation parameters, the AIGC label, IPTC AI fields, known generators, AI mentions), and the people who see a status in the Media Library had no place in WordPress to learn why. The README explains it, but they do not read it.
 

@@ -1,0 +1,66 @@
+<?php
+/**
+ * Precedence of the sources that decide a Detected status.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Domain;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The steps of the precedence ladder StatusDerivation applies, from the
+ * highest: when a file has several AI Signals, the highest step decides
+ * (ADR 0007, ADR 0016). Information-only kinds have no step. Described on
+ * the "How it works" tab from the Rule catalogue (ADR 0019).
+ */
+enum Precedence: string {
+
+	/**
+	 * A Digital Source Type in the C2PA active manifest.
+	 */
+	case C2paActiveSourceType = 'c2pa_active_source_type';
+
+	/**
+	 * A Digital Source Type in XMP.
+	 */
+	case XmpSourceType = 'xmp_source_type';
+
+	/**
+	 * Generation parameters, in PNG text or EXIF.
+	 */
+	case GenerationParameters = 'generation_parameters';
+
+	/**
+	 * An AI Signal in a C2PA ingredient.
+	 */
+	case C2paIngredient = 'c2pa_ingredient';
+
+	/**
+	 * An IPTC AI field that says AI was used.
+	 */
+	case IptcAiField = 'iptc_ai_field';
+
+	/**
+	 * A Known generator in a software field.
+	 */
+	case KnownGenerator = 'known_generator';
+
+	/**
+	 * The Signal kind this step is about.
+	 */
+	public function kind(): SignalKind {
+		// phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext -- Enum cases are objects in PHP 8.2.
+		return match ( $this ) {
+			self::C2paActiveSourceType,
+			self::XmpSourceType,
+			self::C2paIngredient       => SignalKind::DigitalSourceType,
+			self::GenerationParameters => SignalKind::GenerationParameters,
+			self::IptcAiField          => SignalKind::IptcAiField,
+			self::KnownGenerator       => SignalKind::KnownGenerator,
+		};
+	}
+}

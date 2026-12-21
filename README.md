@@ -136,6 +136,7 @@ The **manual choice** (`auto`, `generated`, `edited`, `not_ai`) is stored apart 
 - **Media Library list view**: an "AI analysis" column and a status filter.
 - **Media > AI analysis > Scan** (`manage_options`): counts per status linked to the filtered library, and a Library scan in batches over REST, with progress, Pause, Resume and Cancel. The scan survives closing the page, is guarded by an expiring lock, and a problematic file never stops it. Scope: images not analysed yet or changed since (default), only errors, only images analysed with earlier detection rules, or all. The page shows how many images were analysed with earlier rules; they keep their status until scanned again, and nothing is scanned automatically. A final report and a CSV export, protected against formula injection.
 - **Media > AI analysis > Settings** (`manage_options`): see [Settings](#settings).
+- **Media > AI analysis > How it works** (`upload_files`): what the plugin reads, what each Marker leads to, the precedence between Markers, the four provenance combinations and what the plugin cannot tell, from the Rule catalogue in the code ([ADR 0019](docs/adr/0019-how-it-works-tab-and-rule-catalogue.md)). It shows nothing from the site. People without `manage_options` see only this tab; the single-image section links to it.
 
 ### Marker writing
 

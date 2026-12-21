@@ -1,6 +1,6 @@
 <?php
 /**
- * Media > AI analysis: the plugin's one admin page, with Scan and Settings tabs.
+ * Media > AI analysis: the plugin's one admin page, with Scan, Settings and How it works tabs.
  *
  * @package AiMediaInspector
  */
@@ -14,10 +14,15 @@ use const AiMediaInspector\PLUGIN_FILE;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The page under Media (`manage_options`) and its two tabs, plain links
- * with the core `nav-tab-wrapper` markup: Scan, the default, and Settings.
- * The tabs print their own content; the Settings form still saves through
- * `options.php`, whose referer brings it back to the Settings tab.
+ * The page under Media and its tabs, plain links with the core
+ * `nav-tab-wrapper` markup (ADR 0019). The page opens for `upload_files`;
+ * Scan and Settings each check `manage_options` again, here and in their
+ * own render, so opening the page never widens access to them. A person
+ * with `manage_options` sees Scan (the default), Settings and How it works;
+ * anyone else sees only How it works, whatever tab the URL asks for. The
+ * tabs print their own content; the Settings form still saves through
+ * `options.php` (`manage_options`), whose referer brings it back to the
+ * Settings tab.
  */
 final class AdminPage {
 
@@ -26,6 +31,8 @@ final class AdminPage {
 	public const TAB_SCAN = 'scan';
 
 	public const TAB_SETTINGS = 'settings';
+
+	public const TAB_HOW_IT_WORKS = 'how-it-works';
 
 	/**
 	 * Hook suffix of the page, once registered.
@@ -37,12 +44,14 @@ final class AdminPage {
 	/**
 	 * Builds the page.
 	 *
-	 * @param ScanPage     $scan     The Scan tab.
-	 * @param SettingsPage $settings The Settings tab.
+	 * @param ScanPage       $scan     The Scan tab.
+	 * @param SettingsPage   $settings The Settings tab.
+	 * @param HowItWorksPage $how      The How it works tab.
 	 */
 	public function __construct(
 		private readonly ScanPage $scan,
 		private readonly SettingsPage $settings,
+		private readonly HowItWorksPage $how,
 	) {}
 
 	/**
@@ -61,7 +70,7 @@ final class AdminPage {
 		$hook = add_media_page(
 			__( 'AI analysis', 'ai-media-inspector' ),
 			__( 'AI analysis', 'ai-media-inspector' ),
-			'manage_options',
+			'upload_files',
 			self::SLUG,
 			array( $this, 'render' )
 		);
@@ -102,7 +111,7 @@ final class AdminPage {
 	}
 
 	/**
-	 * The URL of a tab.
+	 * The URL of a tab. Without a tab, the page opens on the person's default.
 	 *
 	 * @param string $tab Tab.
 	 */
@@ -116,29 +125,48 @@ final class AdminPage {
 	}
 
 	/**
-	 * The tab asked for; anything unknown is the Scan tab.
+	 * The tab to show: How it works for anyone without `manage_options`,
+	 * whatever the URL asks for; otherwise the tab asked for, and anything
+	 * unknown is the Scan tab.
 	 */
 	public static function tab(): string {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return self::TAB_HOW_IT_WORKS;
+		}
+
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks the tab to show.
 		$tab = isset( $_GET['tab'] ) && is_string( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 
-		return self::TAB_SETTINGS === $tab ? self::TAB_SETTINGS : self::TAB_SCAN;
+		return in_array( $tab, array( self::TAB_SETTINGS, self::TAB_HOW_IT_WORKS ), true ) ? $tab : self::TAB_SCAN;
+	}
+
+	/**
+	 * The tabs the current person may open, with their labels, in order.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function tabs(): array {
+		$tabs = array();
+		if ( current_user_can( 'manage_options' ) ) {
+			$tabs[ self::TAB_SCAN ]     = __( 'Scan', 'ai-media-inspector' );
+			$tabs[ self::TAB_SETTINGS ] = __( 'Settings', 'ai-media-inspector' );
+		}
+		$tabs[ self::TAB_HOW_IT_WORKS ] = __( 'How it works', 'ai-media-inspector' );
+
+		return $tabs;
 	}
 
 	/**
 	 * Prints the page: the heading, the tabs and the current tab.
 	 */
 	public function render(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'upload_files' ) ) {
 			return;
 		}
 
 		$current = self::tab();
 		$tabs    = '';
-		foreach ( array(
-			self::TAB_SCAN     => __( 'Scan', 'ai-media-inspector' ),
-			self::TAB_SETTINGS => __( 'Settings', 'ai-media-inspector' ),
-		) as $tab => $label ) {
+		foreach ( self::tabs() as $tab => $label ) {
 			$active = $tab === $current;
 			$tabs  .= sprintf(
 				'<a href="%s" class="nav-tab%s"%s>%s</a>',
@@ -156,10 +184,12 @@ final class AdminPage {
 			$tabs // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 		);
 
-		if ( self::TAB_SETTINGS === $current ) {
+		if ( self::TAB_SCAN === $current ) {
+			$this->scan->render();
+		} elseif ( self::TAB_SETTINGS === $current ) {
 			$this->settings->render();
 		} else {
-			$this->scan->render();
+			$this->how->render();
 		}
 
 		echo '</div>';

@@ -299,6 +299,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/data-aimi-rescan-url="[^"]*_locale=user"/', $html, 'Answers come in the user’s language, like the screen.' );
 		$this->assertStringNotContainsString( ' name=', $html, 'No input the modal or the edit form would submit.' );
 		$this->assertStringContainsString( '<button type="button" class="button" data-aimi-save aria-disabled="true">', $html, 'The select shows the stored choice: nothing to save yet.' );
+		$this->assertStringContainsString( '<a href="' . esc_url( admin_url( 'upload.php?page=aimi-scan&tab=how-it-works' ) ) . '">How the analysis works</a>', $html, 'A link to the How it works tab.' );
 		$this->assertSame( '', $this->section( $pdf ) );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );

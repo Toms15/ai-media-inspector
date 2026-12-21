@@ -59,8 +59,8 @@ final class AnalysisPanel {
 
 	/**
 	 * The whole section: read-only summary, manual choice, "Analyse again",
-	 * the Marker writing form when it is offered, and a live region for the
-	 * results of every action. "Save choice" starts unavailable
+	 * the Marker writing form when it is offered, a live region for the
+	 * results of every action, and a link to the How it works tab. "Save choice" starts unavailable
 	 * (`aria-disabled`): the select shows the stored choice.
 	 *
 	 * @param int $attachment_id Attachment ID.
@@ -91,6 +91,7 @@ final class AnalysisPanel {
 				. '</div>'
 				. '%14$s'
 				. '<p class="aimi-analysis__message" role="status" aria-live="polite" data-aimi-message></p>'
+				. '<p class="aimi-analysis__help"><a href="%15$s">%16$s</a></p>'
 				. '</div>',
 			esc_url( self::rest_url( $base . '/rescan' ) ),
 			esc_url( self::rest_url( $base . '/manual-choice' ) ),
@@ -105,7 +106,9 @@ final class AnalysisPanel {
 			esc_html__( 'Analyse again', 'ai-media-inspector' ),
 			esc_attr( $choice->value ),
 			esc_attr__( 'Not saved yet: press Save choice.', 'ai-media-inspector' ),
-			$this->writing( $attachment_id, $choice, $base )
+			$this->writing( $attachment_id, $choice, $base ),
+			esc_url( AdminPage::url( AdminPage::TAB_HOW_IT_WORKS ) ),
+			esc_html__( 'How the analysis works', 'ai-media-inspector' )
 		);
 	}
 
