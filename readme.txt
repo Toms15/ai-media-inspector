@@ -35,8 +35,8 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 * A manual choice (automatic, generated, edited, not AI) that always wins over the analysis and records who made it and when.
 * Marker writing, on request: when a person knows an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. By default it creates a marked copy and never changes the image; writing into the image's own files is an opt-in setting with no backup and no undo. It only adds, never removes or replaces a value, and never writes to a file with C2PA. It records a declaration; it does not certify provenance.
 * A status icon over Media Library grid thumbnails for images generated (a star) or edited (a magic wand) with AI, also read by screen readers.
-* A status column and filter in the Media Library list view.
-* Media > AI analysis: counts per status and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export.
+* A status column and filter in the Media Library list view, and a filter by provenance metadata: IPTC and C2PA, IPTC only, C2PA only, or neither.
+* Media > AI analysis: counts per status and per provenance metadata, and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export.
 * Media > AI analysis > How it works, for everyone who can upload media: what is read, what each marker leads to and what the plugin cannot tell.
 * `wp aimi scan` for WP-CLI, with `--scope`, `--ids`, `--dry-run` and `--url` on a network.
 * A frontend label for images generated or edited with AI, never for those that only need review: added to core Image blocks (off by default) or printed by the theme with `aimi_render_label()`. On Image blocks the label is tied to its image for screen readers.

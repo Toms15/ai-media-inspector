@@ -40,6 +40,7 @@ final class AnalysisCodec {
 	public const SKIPPED_TEXT        = '_aimi_skipped_text';
 	public const TOOL                = '_aimi_tool';
 	public const CREATION_DATE       = '_aimi_creation_date';
+	public const IPTC_PRESENT        = '_aimi_iptc_present';
 	public const C2PA_PRESENCE       = '_aimi_c2pa_presence';
 	public const C2PA_READABLE       = '_aimi_c2pa_readable';
 	public const REMOTE_MANIFEST_URI = '_aimi_remote_manifest_uri';
@@ -70,6 +71,7 @@ final class AnalysisCodec {
 		self::SKIPPED_TEXT,
 		self::TOOL,
 		self::CREATION_DATE,
+		self::IPTC_PRESENT,
 		self::C2PA_PRESENCE,
 		self::C2PA_READABLE,
 		self::REMOTE_MANIFEST_URI,
@@ -166,6 +168,7 @@ final class AnalysisCodec {
 			self::SKIPPED_TEXT        => array() === $skipped ? '' : (string) json_encode( $skipped, JSON_UNESCAPED_SLASHES ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Pure class without WordPress; the detector's own field names.
 			self::TOOL                => $result->tool ?? '',
 			self::CREATION_DATE       => $result->creation_date?->format( self::DATE_FORMAT ) ?? '',
+			self::IPTC_PRESENT        => $result->iptc_present ? '1' : '0',
 			self::C2PA_PRESENCE       => $result->c2pa_presence->value,
 			self::C2PA_READABLE       => $result->c2pa_readable ? '1' : '0',
 			self::REMOTE_MANIFEST_URI => $result->remote_manifest_uri ?? '',
@@ -213,6 +216,7 @@ final class AnalysisCodec {
 				self::failures( $get( self::SIGNATURE_FAILURES ) ),
 				self::optional( $get( self::VERIFIER_VERSION ) ),
 				self::skipped_text( $get( self::SKIPPED_TEXT ) ),
+				'' === $get( self::IPTC_PRESENT ) ? null : '1' === $get( self::IPTC_PRESENT ), // Absent before 1.1.0.
 			);
 		} catch ( Throwable ) {
 			return null;

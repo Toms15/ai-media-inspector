@@ -591,33 +591,15 @@ final class LibraryScanner {
 	}
 
 	/**
-	 * The stored Rules versions that are not lower than the current one,
-	 * the current one always among them: an Analysis with any other value,
-	 * or none, is an Earlier-rules analysis. Versions compare as versions,
-	 * so 1.10 is above 1.9. Read once per scanner: a scan only ever writes
-	 * the current version, so the set cannot lose a member meanwhile.
+	 * The stored Rules versions that are not earlier, read once per scanner:
+	 * a scan only ever writes the current version, so the set cannot lose a
+	 * member meanwhile.
 	 *
 	 * @return non-empty-list<string>
 	 */
 	private function current_rules(): array {
-		global $wpdb;
+		$this->current_rules ??= $this->repository->current_rules();
 
-		if ( null !== $this->current_rules ) {
-			return $this->current_rules;
-		}
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Distinct values on an indexed key, read once per scanner (one request, or one WP-CLI run).
-		$stored = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", AnalysisCodec::RULES_VERSION ) );
-
-		$current = array( PhpDetector::RULES_VERSION );
-		foreach ( $stored as $version ) {
-			if ( is_string( $version ) && '' !== $version && PhpDetector::RULES_VERSION !== $version && version_compare( $version, PhpDetector::RULES_VERSION, '>=' ) ) {
-				$current[] = $version;
-			}
-		}
-
-		$this->current_rules = $current;
-
-		return $current;
+		return $this->current_rules;
 	}
 }

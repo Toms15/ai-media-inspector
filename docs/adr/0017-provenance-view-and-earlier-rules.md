@@ -6,6 +6,8 @@ People need to find images by the standard metadata they carry, whatever the sta
 
 **Stored, not searched for.** IPTC presence and the recognised AI tool are stored with the Analysis in their own post meta: the first is otherwise only inside the Signals' JSON, and the stored "tool" is the first software found, which may be Photoshop.
 
+**One condition for counts and filter (#54).** The IPTC presence is `_aimi_iptc_present`: `1` when the XMP carries a Digital Source Type, `0` otherwise, one found only inside a C2PA manifest included. `ProvenanceQuery` holds one SQL condition per entry, with `EXISTS` lookups added to the list's main query rather than a meta query, whose joins would multiply the rows, so a count and the list it links to always agree. "Neither" needs a file read in full: an image never analysed, unsupported, in error, partly read or Provisional is in no combination unless some provenance was found in it. A Rewritten file's kept result from before 1.1.0 has no stored presence: its stored Signals tell.
+
 **Earlier-rules analyses.** An Analysis with a lower Rules version, or none, is shown as "to analyse again" in the new counts and filters, never as "neither": it was not asked the question. A Rewritten file's kept result is not one: it cannot be redone (ADR 0011). ADR 0011 still holds: the Rules version never makes an Analysis stale, nothing is scanned automatically, and the status and Label stay as they are until someone runs a Library scan. A scan scope for these images, on the page and in WP-CLI, joins the three of ADR 0013.
 
 **Wording that must not overclaim.**

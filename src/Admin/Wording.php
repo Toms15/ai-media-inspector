@@ -16,6 +16,7 @@ use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\ProvenanceFilter;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\ScanState;
 use AiMediaInspector\Domain\Scope;
@@ -203,6 +204,23 @@ final class Wording {
 			SignatureState::Valid       => __( 'Valid', 'ai-media-inspector' ),
 			SignatureState::Untrusted   => __( 'Valid, issuer not verified', 'ai-media-inspector' ),
 			SignatureState::Invalid     => __( 'Invalid', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Label of a provenance count or filter entry: which metadata is there,
+	 * never that it declares AI (ADR 0017).
+	 *
+	 * @param ProvenanceFilter $filter Entry.
+	 */
+	public static function provenance( ProvenanceFilter $filter ): string {
+		return match ( $filter ) {
+			ProvenanceFilter::IptcAndC2pa  => __( 'IPTC and C2PA', 'ai-media-inspector' ),
+			ProvenanceFilter::IptcOnly     => __( 'IPTC only', 'ai-media-inspector' ),
+			ProvenanceFilter::C2paOnly     => __( 'C2PA only', 'ai-media-inspector' ),
+			ProvenanceFilter::Neither      => __( 'Neither IPTC nor C2PA', 'ai-media-inspector' ),
+			ProvenanceFilter::C2paOnline   => __( 'C2PA online only', 'ai-media-inspector' ),
+			ProvenanceFilter::EarlierRules => __( 'To analyse again', 'ai-media-inspector' ),
 		};
 	}
 

@@ -11,12 +11,14 @@ namespace AiMediaInspector\Admin;
 
 use AiMediaInspector\Domain\CsvLine;
 use AiMediaInspector\Domain\EffectiveStatus;
+use AiMediaInspector\Domain\ProvenanceFilter;
 use AiMediaInspector\Domain\ScanJob;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\ScanState;
 use AiMediaInspector\Rest\ScanController;
 use AiMediaInspector\Scan\LibraryScanner;
 use AiMediaInspector\Storage\AnalysisRepository;
+use AiMediaInspector\Storage\ProvenanceQuery;
 use WP_Query;
 
 use const AiMediaInspector\PLUGIN_FILE;
@@ -26,12 +28,12 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The Scan tab of Media > AI analysis (`manage_options`, AdminPage): images
- * per Effective status, each count linked to the Media Library filtered by
- * it, and the Library scan
- * with its progress, final report and CSV export. As in the single-media
- * section, every piece of HTML is rendered and escaped here; the script only
- * swaps it in and moves focus (ADR 0012, ADR 0013). Nothing is scanned until
- * someone presses "Start scan": there is no scan on activation.
+ * per Effective status and per Provenance combination, each count linked to
+ * the Media Library filtered by it, and the Library scan with its progress,
+ * final report and CSV export. As in the single-media section, every piece
+ * of HTML is rendered and escaped here; the script only swaps it in and moves
+ * focus (ADR 0012, ADR 0013). Nothing is scanned until someone presses
+ * "Start scan": there is no scan on activation.
  */
 final class ScanPage {
 
@@ -203,9 +205,9 @@ final class ScanPage {
 
 	/**
 	 * Images per Effective status, each linked to the list view filtered by
-	 * it, and the number of Earlier-rules analyses when there are any
-	 * (ADR 0017). Counts read the Effective status, as the column and
-	 * filter do.
+	 * it, the number of Earlier-rules analyses when there are any, and the
+	 * images per Provenance combination (ADR 0017). Status counts read the
+	 * Effective status, as the column and filter do.
 	 */
 	public function summary(): string {
 		$rows = '';
@@ -224,21 +226,7 @@ final class ScanPage {
 				)
 			);
 
-			$url = add_query_arg(
-				array(
-					'mode'            => 'list',
-					'post_mime_type'  => 'image',
-					MediaList::FILTER => $status->value,
-				),
-				admin_url( 'upload.php' )
-			);
-
-			$rows .= sprintf(
-				'<tr><th scope="row"><a href="%s">%s</a></th><td>%s</td></tr>',
-				esc_url( $url ),
-				esc_html( Wording::effective( $status ) ),
-				esc_html( number_format_i18n( $query->found_posts ) )
-			);
+			$rows .= self::count_row( MediaList::FILTER, $status->value, Wording::effective( $status ), $query->found_posts );
 		}
 
 		$earlier = $this->scanner->count( ScanScope::EarlierRules );
@@ -260,6 +248,70 @@ final class ScanPage {
 					number_format_i18n( $earlier )
 				)
 			) . '</p>'
+		) . $this->provenance();
+	}
+
+	/**
+	 * Images per Provenance combination, plus the Earlier-rules analyses,
+	 * which are in none, and under the table the subset with C2PA online only.
+	 */
+	private function provenance(): string {
+		$counts = ( new ProvenanceQuery( $this->repository ) )->counts();
+		$rows   = '';
+		foreach ( array( ...ProvenanceFilter::COMBINATIONS, ProvenanceFilter::EarlierRules ) as $filter ) {
+			$rows .= self::count_row( MediaList::PROVENANCE_FILTER, $filter->value, Wording::provenance( $filter ), $counts[ $filter->value ] );
+		}
+
+		$online = ProvenanceFilter::C2paOnline;
+
+		return sprintf(
+			'<h2>%1$s</h2><p>%2$s</p>'
+				. '<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%3$s</th><th scope="col">%4$s</th></tr></thead><tbody>%5$s</tbody></table>'
+				. '<p><a href="%6$s">%7$s</a>: %8$s. %9$s</p><p>%10$s</p>',
+			esc_html__( 'Images by provenance metadata', 'ai-media-inspector' ),
+			esc_html__( 'It says the metadata is there, not that it declares AI: cameras and editing software write it too.', 'ai-media-inspector' ),
+			esc_html__( 'Provenance metadata', 'ai-media-inspector' ),
+			esc_html__( 'Images', 'ai-media-inspector' ),
+			$rows,
+			esc_url( self::list_url( MediaList::PROVENANCE_FILTER, $online->value ) ),
+			esc_html( Wording::provenance( $online ) ),
+			esc_html( number_format_i18n( $counts[ $online->value ] ) ),
+			esc_html__( 'The file only points to a manifest stored elsewhere. These images are already counted above.', 'ai-media-inspector' ),
+			esc_html__( '“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read or read only in a processed version are not counted there.', 'ai-media-inspector' )
+		);
+	}
+
+	/**
+	 * A table row with a label linked to the filtered list view, and a count.
+	 *
+	 * @param string $filter Query argument of the filter.
+	 * @param string $value  Its value.
+	 * @param string $label  Label, not escaped.
+	 * @param int    $count  Images.
+	 */
+	private static function count_row( string $filter, string $value, string $label, int $count ): string {
+		return sprintf(
+			'<tr><th scope="row"><a href="%s">%s</a></th><td>%s</td></tr>',
+			esc_url( self::list_url( $filter, $value ) ),
+			esc_html( $label ),
+			esc_html( number_format_i18n( $count ) )
+		);
+	}
+
+	/**
+	 * The Media Library list view, images only, with one filter set.
+	 *
+	 * @param string $filter Query argument of the filter.
+	 * @param string $value  Its value.
+	 */
+	private static function list_url( string $filter, string $value ): string {
+		return add_query_arg(
+			array(
+				'mode'           => 'list',
+				'post_mime_type' => 'image',
+				$filter          => $value,
+			),
+			admin_url( 'upload.php' )
 		);
 	}
 
