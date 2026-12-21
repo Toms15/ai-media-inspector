@@ -94,6 +94,7 @@ final class CorpusCases {
 			'jpeg/xmp-creator-tool-cut.jpg'        => array( 'An xmp:CreatorTool of 137 bytes: the tool is cut to 100 bytes, never inside a UTF-8 character (each euro sign is 3 bytes).', F::jpeg( F::jpeg_xmp( F::xmp( null, 'Photo Studio Pro ' . str_repeat( '€', 40 ) ) ) ), self::expect( 'no_marker', array(), 'Photo Studio Pro ' . str_repeat( '€', 27 ) ) ),
 			'png/exif-chunk-generator.png'         => array( 'A known generator in a PNG eXIf chunk.', F::png( F::chunk( 'eXIf', F::tiff( 'Stable Diffusion' ) ) ), $review( 'Stable Diffusion', 'exif' ) ),
 			'png/software-text-generator.png'      => array( 'A known generator in a PNG Software text chunk.', F::png( F::text( 'Software', 'NovelAI' ) ), $review( 'NovelAI', 'png_text' ) ),
+			'png/software-text-flux.png'           => array( 'A name added in Rules version 1.1 (FLUX) in a PNG Software text chunk gives review, matched as a whole word.', F::png( F::text( 'Software', 'FLUX.1 [dev]' ) ), $review( 'FLUX.1 [dev]', 'png_text' ) ),
 			'webp/exif-generator.webp'             => array( 'A known generator in the WebP EXIF chunk.', F::webp( F::riff_chunk( 'EXIF', F::tiff( 'Midjourney' ) ) ), $review( 'Midjourney', 'exif' ) ),
 			'heic/exif-item-generator.heic'        => array( 'A known generator in a HEIF Exif item.', F::heif( 'heic', array( self::item( 'Exif', F::heif_exif( F::tiff( 'ChatGPT' ) ) ) ) ), $review( 'ChatGPT', 'exif' ) ),
 		);
