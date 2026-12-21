@@ -64,11 +64,24 @@ Plugin Check floats on purpose (`plugin-check.latest-stable.zip` in `.wp-env.jso
 
 The distributed plugin has no `vendor/`: `src/autoload.php` loads the classes. On Bedrock, `composer require` uses Composer's autoloader instead.
 
-`.wordpress-org/` holds the files for the plugin's WordPress.org page (banners, icons, `screenshot-<n>.png`); it is left out of the plugin. It may be missing (git keeps no empty folders): then the deploy leaves the plugin's WordPress.org `assets/` as it is, so banners or icons uploaded there by hand survive. Once the folder exists, it is mirrored to `assets/` (a `.gitkeep` left out).
+`.wordpress-org/` holds the files for the plugin's WordPress.org page (banners, icons, `screenshot-<n>.png`); it is left out of the plugin. It may be missing (git keeps no empty folders): then the deploy leaves the plugin's WordPress.org `assets/` as it is, so banners or icons uploaded there by hand survive. Once the folder exists, it is mirrored to `assets/` (a `.gitkeep` left out). Careful: a committed `.wordpress-org/` that holds only `.gitkeep` counts as existing, with nothing to mirror, so the next release empties `assets/` on WordPress.org, deleting the banners and icons uploaded there by hand. Commit the folder only together with its images.
 
 ## Releasing to WordPress.org
 
 `.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/ai-media-inspector`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/`, when it exists, goes to `assets/` (a mirror: a file removed here is removed there; without the folder `assets/` is not touched). Nothing else triggers a deploy; the workflow has no `pull_request` trigger.
+
+### The wizard
+
+`bin/wporg-wizard.sh` walks the owner through the steps only they can take, in two phases, because the review takes weeks:
+
+```sh
+bash bin/wporg-wizard.sh submit    # on release/1.0: build the zip, log in, submit it for review
+bash bin/wporg-wizard.sh release   # after approval, on the branch to release: everything below, up to the plugin page
+```
+
+`submit` needs a clean `release/1.0` in sync with origin; it builds the zip and guides the login as the readme's `Contributors` account and the upload. Fixes the reviewer asks for go on `release/1.0` through a pull request, then back to `main`. `release` runs on `main` or a `release/*` branch (`release/1.0` for the first release): it checks the SVN repository exists and `tags/<version>` is free, creates [the `wordpress-org` environment](#the-wordpress-org-environment) with its tag rule if missing, sets `SVN_USERNAME` and `SVN_PASSWORD` as its secrets (the password typed hidden), offers the rulesets of [Who can release](#the-wordpress-org-environment) and a dry run, checks CI passed on the pull request merged as the release commit, then pushes the bare version tag and follows the deploy. It asks before every step that changes GitHub or WordPress.org, writes nothing to `.env` and prints no secret. Re-run it after a failed deploy: it finds the tag already pushed and offers to replace the secrets and re-run that deploy instead.
+
+The wizard has no tests in CI (see "No meta-tests" in `CODING_STANDARDS.md`).
 
 ### The `wordpress-org` environment
 
