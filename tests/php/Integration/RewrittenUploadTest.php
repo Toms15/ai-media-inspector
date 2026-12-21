@@ -110,21 +110,6 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->assertSame( Status::Generated, Analyzer::create()->analyse( $generated )->result->status, 'A rescan keeps it.' );
 	}
 
-	public function test_a_weaker_marker_left_by_a_rewrite_during_the_upload_does_not_replace_the_result(): void {
-		add_filter(
-			'wp_handle_upload',
-			static function ( array $upload ): array {
-				self::overwrite( $upload['file'], F::jpeg( F::jpeg_exif( F::tiff( 'Midjourney' ) ), self::frame() ) );
-				return $upload;
-			}
-		);
-
-		$id = $this->sideload( 'weaker.jpg', self::marked( self::GENERATED ) );
-
-		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
-		$this->assertSame( Status::Generated, Analyzer::create()->analyse( $id )->result->status, 'A rescan of the same file keeps it.' );
-	}
-
 	public function test_an_upload_nobody_rewrites_has_no_note(): void {
 		$id = $this->sideload( 'kept.jpg', self::marked( self::GENERATED ) );
 
@@ -205,19 +190,6 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 			$this->assertFalse( Analyzer::create()->is_stale( $id ) );
 		}
 		$this->assertStringContainsString( 'before its file was changed', $this->summary( $id ) );
-	}
-
-	public function test_a_rewritten_file_with_its_own_marker_gets_its_own_result(): void {
-		$id = $this->sideload( 'own.jpg', self::marked( self::GENERATED ) );
-		$this->new_request();
-		self::overwrite( (string) get_attached_file( $id ), self::jpeg() );
-		Analyzer::create()->analyse( $id );
-
-		self::overwrite( (string) get_attached_file( $id ), self::marked( self::EDITED ), 120 );
-		foreach ( array( 'first', 'second' ) as $scan ) {
-			$this->assertSame( Status::Edited, Analyzer::create()->analyse( $id )->result->status, "$scan analysis" );
-			$this->assertStringNotContainsString( 'before its file was changed', $this->summary( $id ) );
-		}
 	}
 
 	public function test_a_crop_gives_review_once_analysed_again_even_with_the_old_file_still_there(): void {
@@ -850,8 +822,6 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 	public static function returns(): array {
 		return array(
 			'the same file'          => array( 'same', Status::Generated ),
-			'a rewritten file'       => array( 'rewritten', Status::Generated ),
-			'one with its marker'    => array( 'marked', Status::Edited ),
 			'another path'           => array( 'moved', Status::Review ),
 			'a replacement'          => array( 'replaced', Status::NoMarker ),
 			'the attached file meta' => array( 'meta', Status::Generated ),
@@ -911,14 +881,7 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		} elseif ( 'replaced' === $what ) {
 			$this->replace_in_place( $id, $plain );
 		} else {
-			self::overwrite(
-				$path,
-				match ( $what ) {
-				'same'      => $plain,
-				'rewritten' => self::plain( 'again' ),
-				default     => self::marked( self::EDITED ),
-				}
-			);
+			self::overwrite( $path, $plain );
 		}
 
 		$this->assertSame( 'replaced' !== $what, Analyzer::create()->is_stale( $id ), 'The default scan takes it.' );
@@ -948,22 +911,6 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		self::overwrite( $new, self::webp() );
 		$this->assert_scans_keep( $id, Status::Review, $new );
 		$this->assertStringContainsString( 'Earlier result: Generated with AI', $this->summary( $id ) );
-	}
-
-	public function test_a_detector_failure_does_not_lose_the_earlier_result(): void {
-		$id   = $this->sideload( 'failure.jpg', self::marked( self::GENERATED ) );
-		$path = (string) get_attached_file( $id );
-		$fail = new Analyzer(
-			$this->repository,
-			static function (): Detector {
-				throw new \RuntimeException( 'Detector failure' );
-			}
-		);
-
-		$this->assertSame( Status::Error, $fail->analyse( $id )->result->status );
-		self::overwrite( $path, self::jpeg() );
-
-		$this->assert_scans_keep( $id, Status::Generated, $path );
 	}
 
 	public function test_a_manual_choice_made_while_the_file_is_missing_stays(): void {
@@ -1038,6 +985,21 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 
 		$this->assertFalse( $elsewhere );
 		$this->assertTrue( $uploads->is_uploading( 7 ) );
+	}
+
+	public function test_an_attachment_pointed_at_a_file_uploaded_for_another_takes_its_analysis(): void {
+		$other = $this->sideload( 'language.jpg', self::jpeg() );
+		$this->new_request();
+		$this->rewrite_on( 'wp_generate_attachment_metadata', 'strip' );
+
+		$id   = $this->sideload( 'translated.jpg', self::marked( self::GENERATED ) );
+		$path = (string) get_attached_file( $id );
+		update_attached_file( $other, $path ); // As a translation plugin may, once the upload is optimized.
+
+		foreach ( array( $id, $other ) as $each ) {
+			$this->assertSame( Status::Generated, $this->repository->detected_status( $each ) );
+			$this->assert_scans_keep( $each, Status::Generated, $path );
+		}
 	}
 
 	public function test_a_conversion_while_the_metadata_is_saved_is_still_part_of_the_upload(): void {

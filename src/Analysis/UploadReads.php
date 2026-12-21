@@ -58,9 +58,10 @@ final class UploadReads {
 
 	/**
 	 * Uploaded files by final path, each with what was read in it, its hash
-	 * when its upload ended, and the attachments that have it.
+	 * when its upload ended, the attachments that have it, and the first one
+	 * that claimed it: the one it was uploaded for.
 	 *
-	 * @var array<string, array{read: UploadRead|null, hash: string|null, claimed: array<string, true>}>
+	 * @var array<string, array{read: UploadRead|null, hash: string|null, claimed: array<string, true>, for?: string}>
 	 */
 	private array $uploaded = array();
 
@@ -254,6 +255,7 @@ final class UploadReads {
 		$read = $this->uploaded[ $key ]['read'] ?? null;
 		if ( isset( $this->uploaded[ $key ] ) ) {
 			$this->uploaded[ $key ]['claimed'][ self::attachment( $attachment_id ) ] = true;
+			$this->uploaded[ $key ]['for'] ??= self::attachment( $attachment_id );
 		}
 
 		if ( null === $read || $hash !== $this->uploaded[ $key ]['hash'] ) {
@@ -267,6 +269,38 @@ final class UploadReads {
 			'read'    => $read,
 			'changed' => $read->hash !== $hash,
 		);
+	}
+
+	/**
+	 * The other attachment on this site that $path was uploaded for in this
+	 * request: the first to claim it.
+	 *
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $path          Absolute path.
+	 * @return int|null Its ID, or null when there is none.
+	 */
+	public function uploaded_for( int $attachment_id, string $path ): ?int {
+		$for = $this->uploaded[ self::key( $path ) ]['for'] ?? null;
+		if ( null === $for || self::attachment( $attachment_id ) === $for ) {
+			return null;
+		}
+
+		[ $site, $id ] = explode( ':', $for );
+
+		return get_current_blog_id() === (int) $site ? (int) $id : null;
+	}
+
+	/**
+	 * Records that an attachment took the file being uploaded for another
+	 * one: until that upload ends, what changes the file reaches it too.
+	 *
+	 * @param int $owner         Attachment the file was uploaded for.
+	 * @param int $attachment_id Attachment that took it.
+	 */
+	public function joins( int $owner, int $attachment_id ): void {
+		if ( $this->is_uploading( $owner ) ) {
+			$this->sharing[ self::attachment( $owner ) ][] = $attachment_id;
+		}
 	}
 
 	/**
