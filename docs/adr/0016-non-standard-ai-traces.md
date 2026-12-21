@@ -32,7 +32,13 @@ Many tools declare AI use outside Digital Source Type and C2PA, so files that pl
 - **Past the cap** a value cannot parse as JSON, so it passes on its keys in the bytes read: `prompt:{` with `"class_type"` for ComfyUI, `"steps"` and `"seed"` (or `"signed_hash"`) for NovelAI. The infotext line comes after the prompt, so a prompt longer than the cap hides it: no Signal. Values under the cap must parse whole.
 - An entry whose value lies outside the TIFF block is structural damage (ADR 0008), not unreadable free text.
 
-**Open until the primary sources are read**: the exact field names of the AIGC label, the IPTC AI fields, InvokeAI and NovelAI, and where ComfyUI writes in EXIF. If the sources do not settle which AIGC values state generated content with certainty, the AIGC label gives `review` at most.
+**Amendment: IPTC AI fields (#50, Rules version 1.1).** The research (§2) settles the fields: IPTC 2025.1 adds `AISystemUsed`, `AISystemVersionUsed`, `AIPromptInformation` and `AIPromptWriterName` to the existing IPTC Extension namespace, in XMP only.
+
+- They are matched by namespace URI and local name, case-sensitive, never by prefix, wherever the XMP parser already looks (attribute, element text, `rdf:Alt`/`rdf:Bag`/`rdf:Seq` items), in the main packet and in Extended XMP. A field counts as filled in when one of its values is not blank.
+- `AISystemUsed` or `AIPromptInformation` filled in gives an `iptc_ai_field` Signal: `review`, low confidence, ranked below C2PA ingredients and above a known generator. `AIPromptWriterName` and `AISystemVersionUsed` give an `iptc_ai_information` Signal, information only like a C2PA AI disclosure: the version names no system, so it carries no AI claim of its own (research's proposal, confirmed by the owner on 2026-12-21).
+- A Signal's value is the field's local name, never its text: the prompt is dropped while the XMP is read, and so are the system's and the prompt writer's names.
+
+**Open until the primary sources are read**: the exact field names of the AIGC label. If the sources do not settle which AIGC values state generated content with certainty, the AIGC label gives `review` at most.
 
 ## Considered options
 

@@ -14,7 +14,8 @@ use XMLReader;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Reads the few XMP properties the detector needs, streaming with XMLReader
+ * Reads the few XMP properties the detector needs, and whether the IPTC AI
+ * fields are filled in, streaming with XMLReader
  * so no DOM is built. Properties are found by namespace URI and local name,
  * never by prefix (research §3), as an attribute, as element text, as
  * rdf:resource, or as the rdf:li items of an array. The packet is size-capped
@@ -53,6 +54,18 @@ final class XmpParser {
 	);
 
 	/**
+	 * The IPTC 2025.1 AI fields, as "namespace URI local name" => local name,
+	 * in the order they are reported. Only whether each is filled in is kept,
+	 * never its text: one of them holds the prompt (ADR 0016).
+	 */
+	private const AI_FIELDS = array(
+		'http://iptc.org/std/Iptc4xmpExt/2008-02-29/ AISystemUsed'        => 'AISystemUsed',
+		'http://iptc.org/std/Iptc4xmpExt/2008-02-29/ AIPromptInformation' => 'AIPromptInformation',
+		'http://iptc.org/std/Iptc4xmpExt/2008-02-29/ AISystemVersionUsed' => 'AISystemVersionUsed',
+		'http://iptc.org/std/Iptc4xmpExt/2008-02-29/ AIPromptWriterName'  => 'AIPromptWriterName',
+	);
+
+	/**
 	 * The detector's XMP properties in $xml.
 	 *
 	 * @param string $xml XMP packet (untrusted).
@@ -80,7 +93,10 @@ final class XmpParser {
 		$guid     = $values['guid'][0] ?? null;
 		$software = $values['software'] ?? array();
 
-		return new XmpFacts( $values['dst'] ?? array(), $software, $date, $guid, $values['provenance'] ?? array() );
+		$filled = $values['ai_fields'] ?? array();
+		$ai     = array_values( array_filter( self::AI_FIELDS, static fn( string $field ): bool => in_array( $field, $filled, true ) ) );
+
+		return new XmpFacts( $values['dst'] ?? array(), $software, $date, $guid, $values['provenance'] ?? array(), $ai );
 	}
 
 	/**
@@ -138,11 +154,14 @@ final class XmpParser {
 
 			self::attributes( $reader, $values );
 
-			$key = self::PROPERTIES[ self::name( $reader ) ] ?? null;
+			$name = self::name( $reader );
+			$key  = self::PROPERTIES[ $name ] ?? null;
 			if ( null !== $key ) {
 				foreach ( self::element_values( $reader ) as $value ) {
 					self::add( $values, $key, $value );
 				}
+			} elseif ( isset( self::AI_FIELDS[ $name ] ) ) {
+				self::add_presence( $values, self::AI_FIELDS[ $name ], self::element_values( $reader ) );
 			}
 		}
 	}
@@ -159,9 +178,12 @@ final class XmpParser {
 		}
 
 		do {
-			$key = self::PROPERTIES[ self::name( $reader ) ] ?? null;
+			$name = self::name( $reader );
+			$key  = self::PROPERTIES[ $name ] ?? null;
 			if ( null !== $key ) {
 				self::add( $values, $key, $reader->value );
+			} elseif ( isset( self::AI_FIELDS[ $name ] ) ) {
+				self::add_presence( $values, self::AI_FIELDS[ $name ], array( $reader->value ) );
 			}
 		} while ( $reader->moveToNextAttribute() );
 
@@ -222,6 +244,23 @@ final class XmpParser {
 	 */
 	private static function name( XMLReader $reader ): string {
 		return $reader->namespaceURI . ' ' . $reader->localName; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
+	}
+
+	/**
+	 * Records $field under `ai_fields` when any of its values is not blank;
+	 * the values themselves are dropped.
+	 *
+	 * @param array<string, list<string>> $values Values found, by key.
+	 * @param string                      $field  Local name of an IPTC AI field.
+	 * @param string[]                    $found  Its raw values.
+	 */
+	private static function add_presence( array &$values, string $field, array $found ): void {
+		foreach ( $found as $value ) {
+			if ( '' !== trim( $value ) && ! in_array( $field, $values['ai_fields'] ?? array(), true ) ) {
+				$values['ai_fields'][] = $field;
+				return;
+			}
+		}
 	}
 
 	/**

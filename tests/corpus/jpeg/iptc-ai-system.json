@@ -1,0 +1,24 @@
+{
+    "file": "iptc-ai-system.jpg",
+    "description": "IPTC AI System Used filled in, as the IPTC 2025.1 reference image writes it, gives review; the system's name is not kept.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "iptc_ai_field",
+            "value": "AISystemUsed",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

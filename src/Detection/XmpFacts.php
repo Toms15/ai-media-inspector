@@ -24,6 +24,7 @@ final class XmpFacts {
 	 * @param string|null $create_date          xmp:CreateDate, if present.
 	 * @param string|null $extended_guid        xmpNote:HasExtendedXMP, if present.
 	 * @param string[]    $provenance           dcterms:provenance values, in document order.
+	 * @param string[]    $iptc_ai_fields       Local names of the IPTC AI fields filled in (AISystemUsed...); never their text.
 	 */
 	public function __construct(
 		public readonly array $digital_source_types = array(),
@@ -31,5 +32,6 @@ final class XmpFacts {
 		public readonly ?string $create_date = null,
 		public readonly ?string $extended_guid = null,
 		public readonly array $provenance = array(),
+		public readonly array $iptc_ai_fields = array(),
 	) {}
 }

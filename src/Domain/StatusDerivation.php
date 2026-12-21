@@ -17,17 +17,18 @@ defined( 'ABSPATH' ) || exit;
  *
  * Sources, from the highest: Digital Source Type in the C2PA active manifest,
  * Digital Source Type in XMP/IPTC, generation parameters (PNG or EXIF), C2PA ingredients,
- * known generator. Only Signals that indicate AI take part; the highest source
+ * IPTC AI fields, known generator (ADR 0016). Only Signals that indicate AI take part; the highest source
  * among them decides, and within one source the strongest status wins
  * (generated > edited > review). A C2PA manifest with no AI Signal changes
  * nothing. The rules, and why, are in docs/adr/0007-status-derivation-rules.md.
  */
 final class StatusDerivation {
 
-	private const SOURCE_C2PA_ACTIVE = 5;
-	private const SOURCE_METADATA    = 4;
-	private const SOURCE_PARAMETERS  = 3;
-	private const SOURCE_INGREDIENT  = 2;
+	private const SOURCE_C2PA_ACTIVE = 6;
+	private const SOURCE_METADATA    = 5;
+	private const SOURCE_PARAMETERS  = 4;
+	private const SOURCE_INGREDIENT  = 3;
+	private const SOURCE_IPTC_AI     = 2;
 	private const SOURCE_GENERATOR   = 1;
 
 	/**
@@ -74,8 +75,10 @@ final class StatusDerivation {
 		$status = match ( $signal->kind ) {
 			SignalKind::DigitalSourceType    => DigitalSourceType::classify( $signal->value ),
 			SignalKind::GenerationParameters => Status::Generated,
-			SignalKind::KnownGenerator       => Status::Review,
-			SignalKind::AiDisclosure         => null,
+			SignalKind::KnownGenerator,
+			SignalKind::IptcAiField          => Status::Review,
+			SignalKind::AiDisclosure,
+			SignalKind::IptcAiInformation    => null,
 		};
 
 		if ( null === $status ) {
@@ -92,6 +95,7 @@ final class StatusDerivation {
 				Confidence::High,
 			),
 			SignalKind::GenerationParameters => array( self::SOURCE_PARAMETERS, Confidence::Medium ),
+			SignalKind::IptcAiField          => array( self::SOURCE_IPTC_AI, Confidence::Low ),
 			SignalKind::KnownGenerator       => array( self::SOURCE_GENERATOR, Confidence::Low ),
 		};
 

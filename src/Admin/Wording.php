@@ -83,6 +83,8 @@ final class Wording {
 			SignalKind::DigitalSourceType    => __( 'Digital Source Type', 'ai-media-inspector' ),
 			SignalKind::GenerationParameters => __( 'Generation parameters', 'ai-media-inspector' ),
 			SignalKind::KnownGenerator       => __( 'Known generator name', 'ai-media-inspector' ),
+			SignalKind::IptcAiField          => __( 'IPTC AI field', 'ai-media-inspector' ),
+			SignalKind::IptcAiInformation    => __( 'IPTC AI field (information only)', 'ai-media-inspector' ),
 			SignalKind::AiDisclosure         => __( 'C2PA AI disclosure (information only)', 'ai-media-inspector' ),
 		};
 	}

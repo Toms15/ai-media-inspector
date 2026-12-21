@@ -53,6 +53,13 @@ final class PhpDetector implements Detector {
 	public const RULES_VERSION = '1.1';
 
 	/**
+	 * The IPTC AI fields that, filled in, say AI was used and give `review`.
+	 * The prompt writer's name and the system's version alone carry no such
+	 * claim: they are information only (ADR 0016).
+	 */
+	private const IPTC_AI_CLAIMS = array( 'AISystemUsed', 'AIPromptInformation' );
+
+	/**
 	 * Builds the detector.
 	 *
 	 * @param KnownGenerators $generators Generator names that give `review`.
@@ -124,6 +131,7 @@ final class PhpDetector implements Detector {
 		$software = array();
 		$dates    = array();
 		$remote   = array();
+		$ai       = array();
 		$readable = true;
 
 		$parse = static function ( callable $step ) use ( &$damage ): void {
@@ -158,7 +166,7 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->xmp as $xmp ) {
 			$parse(
-				function () use ( $xmp, $payloads, $parse, &$signals, &$software, &$dates, &$remote ): void {
+				function () use ( $xmp, $payloads, $parse, &$signals, &$software, &$dates, &$remote, &$ai ): void {
 					$facts = array( XmpParser::parse( $xmp ) );
 					$guid  = $facts[0]->extended_guid;
 					if ( null !== $guid && isset( $payloads->extended_xmp[ $guid ] ) ) {
@@ -178,9 +186,15 @@ final class PhpDetector implements Detector {
 						}
 						$dates[] = $fact->create_date;
 						array_push( $remote, ...$fact->provenance );
+						array_push( $ai, ...$fact->iptc_ai_fields );
 					}
 				}
 			);
+		}
+
+		foreach ( array_unique( $ai ) as $field ) {
+			$kind      = in_array( $field, self::IPTC_AI_CLAIMS, true ) ? SignalKind::IptcAiField : SignalKind::IptcAiInformation;
+			$signals[] = new Signal( $kind, $field, Container::Xmp, Confidence::Low );
 		}
 
 		foreach ( $payloads->generation_parameters as $keyword ) {
