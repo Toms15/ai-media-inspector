@@ -89,9 +89,13 @@ final class Label {
 		/**
 		 * Filters the Label's HTML. Return '' to show no Label. The result is
 		 * printed as is: a callback must return escaped HTML, for example
-		 * with `esc_html( $text )`, never `$text` raw.
+		 * with `esc_html( $text )`, never `$text` raw. On an Image block the
+		 * HTML carries an `id` that ties the Label to its image for screen
+		 * readers: keep it, for example by changing $html with
+		 * `WP_HTML_Tag_Processor`; a Label rebuilt without it is shown but
+		 * not tied.
 		 *
-		 * @param string $html          The Label's HTML, escaped.
+		 * @param string $html          The Label's HTML, escaped, with an `id` on Image blocks.
 		 * @param int    $attachment_id Attachment ID.
 		 * @param string $status        Effective status: `generated` or `edited`.
 		 * @param string $text          The Label text, unescaped.
