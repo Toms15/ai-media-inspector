@@ -189,6 +189,8 @@ ADR 0016 reads EXIF text only up to 64 KiB. ComfyUI's `prompt`/`workflow` JSON a
 
 PNG `parameters`, `prompt` and `workflow` keep ADR 0008's test on the first 64 bytes (ADR 0016: PNG keeps its lighter test).
 
+NovelAI's `Comment` and the AIGC `tEXt` chunk need more than ADR 0008's 64-byte PNG head, so #51 and #50 read them up to 64 KiB. This extends ADR 0016's EXIF allowance to these two PNG keywords only, as confirmed by the owner (2026-12-21). #50 and #51 make the formal amendment to ADR 0016 when the rule becomes code. All other PNG keywords keep the 64-byte head.
+
 Values under the cap keep the full-parse test of §4 (EXIF).
 
 ## Not confirmed
