@@ -1,0 +1,24 @@
+{
+    "file": "software-text-flux.png",
+    "description": "A name added in Rules version 1.1 (FLUX) in a PNG Software text chunk gives review, matched as a whole word.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "FLUX.1 [dev]",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "FLUX.1 [dev]",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}
