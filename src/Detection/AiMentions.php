@@ -46,9 +46,9 @@ final class AiMentions {
 	);
 
 	/**
-	 * The built-in phrases, in English and Italian.
+	 * The built-in phrases in English; phrases() adds the Italian ones.
 	 */
-	public const PHRASES = array(
+	private const ENGLISH = array(
 		'AI generated',
 		'created by AI',
 		'created with AI',
@@ -60,30 +60,24 @@ final class AiMentions {
 		'generated with artificial intelligence',
 		'made by AI',
 		'made with AI',
-		'creata con IA',
-		'creata con intelligenza artificiale',
-		"creata con l'IA",
-		'creato con IA',
-		'creato con intelligenza artificiale',
-		"creato con l'IA",
-		'generata con AI',
-		'generata con IA',
-		'generata con intelligenza artificiale',
-		"generata con l'IA",
-		"generata con l'intelligenza artificiale",
-		"generata dall'IA",
-		"generata dall'intelligenza artificiale",
-		'generato con AI',
-		'generato con IA',
-		'generato con intelligenza artificiale',
-		"generato con l'IA",
-		"generato con l'intelligenza artificiale",
-		"generato dall'IA",
-		"generato dall'intelligenza artificiale",
-		'modificata con IA',
-		"modificata con l'IA",
-		'modificato con IA',
-		"modificato con l'IA",
+	);
+
+	/**
+	 * Italian participles, without the ending that gives gender and number,
+	 * the endings, and what follows: every combination is a phrase.
+	 */
+	private const ITALIAN_VERBS   = array( 'generat', 'creat', 'modificat' );
+	private const ITALIAN_ENDINGS = array( 'a', 'o', 'e', 'i' );
+	private const ITALIAN_AGENTS  = array(
+		'con AI',
+		'con IA',
+		'con intelligenza artificiale',
+		"con l'AI",
+		"con l'IA",
+		"con l'intelligenza artificiale",
+		"dall'AI",
+		"dall'IA",
+		"dall'intelligenza artificiale",
 	);
 
 	/**
@@ -123,12 +117,12 @@ final class AiMentions {
 	/**
 	 * Builds the lists; junk entries are dropped (KnownGenerators::clean()).
 	 *
-	 * @param array<mixed> $names   Tool names, possibly from a filter.
-	 * @param array<mixed> $phrases Phrases, possibly from a filter.
+	 * @param array<mixed>      $names   Tool names, possibly from a filter.
+	 * @param array<mixed>|null $phrases Phrases, possibly from a filter; null for the built-in ones.
 	 */
-	public function __construct( array $names = self::NAMES, array $phrases = self::PHRASES ) {
+	public function __construct( array $names = self::NAMES, ?array $phrases = null ) {
 		$this->names   = self::compile( $names );
-		$this->phrases = self::compile( $phrases );
+		$this->phrases = self::compile( $phrases ?? self::phrases() );
 	}
 
 	/**
@@ -139,7 +133,25 @@ final class AiMentions {
 	 * @param mixed $phrases Filter result for the phrases.
 	 */
 	public static function from_filter_results( mixed $names, mixed $phrases ): self {
-		return new self( is_array( $names ) ? $names : self::NAMES, is_array( $phrases ) ? $phrases : self::PHRASES );
+		return new self( is_array( $names ) ? $names : self::NAMES, is_array( $phrases ) ? $phrases : null );
+	}
+
+	/**
+	 * The built-in phrases, in English and Italian.
+	 *
+	 * @return list<string>
+	 */
+	public static function phrases(): array {
+		$phrases = self::ENGLISH;
+		foreach ( self::ITALIAN_VERBS as $verb ) {
+			foreach ( self::ITALIAN_ENDINGS as $ending ) {
+				foreach ( self::ITALIAN_AGENTS as $agent ) {
+					$phrases[] = $verb . $ending . ' ' . $agent;
+				}
+			}
+		}
+
+		return $phrases;
 	}
 
 	/**
@@ -209,7 +221,9 @@ final class AiMentions {
 
 	/**
 	 * A list with one case-insensitive pattern matching any entry as a whole
-	 * word, longer entries first, each marked with its index.
+	 * word, longer entries first, each marked with its index. After an entry
+	 * ending in the word "AI", a match written "Ai" before a capitalised word
+	 * is a person's name ("made by Ai Weiwei"), not a mention.
 	 *
 	 * @param array<mixed> $entries Entries.
 	 * @return array{list<string>, string}|null
@@ -224,8 +238,11 @@ final class AiMentions {
 
 		$branches = array();
 		foreach ( $entries as $i => $entry ) {
-			$branch     = (string) preg_replace( '/\s+/u', '[\s\-‐‑]{1,16}+', preg_quote( $entry, '/' ) );
-			$branch     = str_replace( array( '\-E', "'" ), array( '[\-‐‑]E', "['’]" ), $branch );
+			$branch = (string) preg_replace( '/\s+/u', '[\s\-‐‑]{1,16}+', preg_quote( $entry, '/' ) );
+			$branch = str_replace( array( '\-E', "'" ), array( '[\-‐‑]E', "['’]" ), $branch );
+			if ( 1 === preg_match( '/(?<![\p{L}\p{N}.])AI$/uD', $entry ) ) {
+				$branch .= '(?!(?<=(?-i:Ai))\h+(?-i:\p{Lu}))';
+			}
 			$branches[] = $branch . '(*MARK:' . $i . ')';
 		}
 

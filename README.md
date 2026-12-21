@@ -291,7 +291,7 @@ The list is read when an image is analysed. Changing it does not make existing a
 
 ### `aimi_ai_mention_names` and `aimi_ai_mention_phrases` (filters)
 
-Filter the tool names and the phrases looked for in free text: descriptions, titles, headlines, credits, instructions and comments in XMP, IPTC, EXIF, PNG text and JPEG comments. They are separate from `aimi_known_generators`: free text gives no context, so add only names that are not ordinary words. Entries match as whole words, ignoring case, and a space also matches a hyphen; a phrase right after a negation in English or Italian is ignored. A match alone gives "Needs review", never "Generated". The same limits apply: at most 200 entries of up to 100 bytes, and anything but an array keeps the built-in list.
+Filter the tool names and the phrases looked for in free text: descriptions, titles, headlines, credits, instructions and comments in XMP, IPTC, EXIF, PNG text and JPEG comments. They are separate from `aimi_known_generators`: free text gives no context, so add only names that are not ordinary words. Entries match as whole words, ignoring case, and a space also matches a hyphen; a phrase right after a negation in English or Italian is ignored. A match alone gives "Needs review", never "Generated". The same limits apply: at most 200 entries of up to 100 bytes (the built-in phrases are 119), and anything but an array keeps the built-in list.
 
 ```php
 add_filter(

@@ -1,6 +1,6 @@
 {
     "file": "mention-exif.jpg",
-    "description": "EXIF ImageDescription, XPTitle (UTF-16LE) and a UNICODE UserComment.",
+    "description": "EXIF ImageDescription, DocumentName in the UTF-8 type of EXIF 3.0, XPTitle (UTF-16LE) and a UNICODE UserComment.",
     "status": "review",
     "signals": [
         {
@@ -10,6 +10,14 @@
             "confidence": "low",
             "scope": "active",
             "field": "ImageDescription"
+        },
+        {
+            "kind": "ai_mention",
+            "value": "Stable Diffusion",
+            "container": "exif",
+            "confidence": "low",
+            "scope": "active",
+            "field": "DocumentName"
         },
         {
             "kind": "ai_mention",

@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\Container;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -16,9 +18,8 @@ defined( 'ABSPATH' ) || exit;
  * and tells which fields hold generation parameters: `UserComment` (Exif
  * IFD) and the IFD0 tags ComfyUI writes its JSON into. Only those two IFDs
  * are visited, so a looping IFD chain cannot trap it. Text is read up to
- * GenerationParameters::MAX_TEXT_LENGTH; the one holding generation
- * parameters is never returned, while the other free text is, to look for
- * an AI mention (ADR 0016).
+ * GenerationParameters::MAX_TEXT_LENGTH and never returned: the one that
+ * does not hold generation parameters is searched for AI mentions (ADR 0016).
  */
 final class ExifParser {
 
@@ -56,9 +57,10 @@ final class ExifParser {
 	);
 
 	/**
-	 * Types whose values are read as text: BYTE, ASCII and UNDEFINED.
+	 * Types whose values are read as text: BYTE, ASCII, UNDEFINED and the
+	 * UTF-8 of EXIF 3.0.
 	 */
-	private const TEXT_TYPES = array( 1, 2, 7 );
+	private const TEXT_TYPES = array( 1, 2, 7, 129 );
 
 	/**
 	 * Character codes of `UserComment`: its first 8 bytes.
@@ -68,16 +70,17 @@ final class ExifParser {
 	private const CODE_LENGTH  = 8;
 
 	/**
-	 * Software and DateTimeOriginal, each null when absent, the names of the
-	 * fields holding generation parameters, the other free text with its
-	 * field names, and the free-text fields whose value is not text.
+	 * Software and DateTimeOriginal, each null when absent, and the names of
+	 * the fields holding generation parameters. The other free text goes to
+	 * $search, last, so that a block given up as damaged leaves nothing there.
 	 *
-	 * @param string $tiff TIFF block, with or without the "Exif\0\0" prefix (untrusted).
-	 * @return array{software: ?string, date_time_original: ?string, generation_parameters: list<string>, free_text: list<array{string, string}>, skipped_text: list<string>}
+	 * @param string        $tiff   TIFF block, with or without the "Exif\0\0" prefix (untrusted).
+	 * @param MentionSearch $search The file's search for AI mentions.
+	 * @return array{software: ?string, date_time_original: ?string, generation_parameters: list<string>}
 	 *
 	 * @throws UnreadableFile When a length or offset is false.
 	 */
-	public static function parse( string $tiff ): array {
+	public static function parse( string $tiff, MentionSearch $search ): array {
 		if ( str_starts_with( $tiff, "Exif\x00\x00" ) ) {
 			$tiff = substr( $tiff, 6 );
 		}
@@ -91,8 +94,8 @@ final class ExifParser {
 		$ifd0       = self::entries( $tiff, Bytes::u32( $tiff, 4, $big_endian ), $big_endian );
 		$date       = null;
 		$parameters = array();
-		$texts      = array();
-		$skipped    = array();
+		$comment    = null;
+		$candidates = array();
 
 		foreach ( self::COMFYUI_TAGS as $tag => $name ) {
 			if ( isset( $ifd0[ $tag ] ) && 2 === Bytes::u16( $ifd0[ $tag ], 2, $big_endian ) ) {
@@ -108,16 +111,22 @@ final class ExifParser {
 			$date = isset( $exif[ self::TAG_DATE_TIME_ORIGINAL ] ) ? self::ascii( $tiff, $exif[ self::TAG_DATE_TIME_ORIGINAL ], $big_endian ) : null;
 
 			$comment = $exif[ self::TAG_USER_COMMENT ] ?? null;
-			if ( null !== $comment && ! self::is_text( $comment, $big_endian ) ) {
-				$skipped[] = 'UserComment';
-			} elseif ( null !== $comment ) {
+			if ( null !== $comment && self::is_text( $comment, $big_endian ) ) {
 				[ $candidates, $cut ] = self::user_comment( $tiff, $comment, $big_endian );
 				if ( array_filter( $candidates, static fn( string $text ): bool => GenerationParameters::user_comment( $text, $cut ) ) ) {
 					$parameters[] = 'UserComment';
-				} else {
-					foreach ( $candidates as $text ) {
-						$texts[] = array( 'UserComment', $text );
-					}
+				}
+			}
+		}
+
+		$software = isset( $ifd0[ self::TAG_SOFTWARE ] ) ? self::ascii( $tiff, $ifd0[ self::TAG_SOFTWARE ], $big_endian ) : null;
+
+		if ( null !== $comment && ! in_array( 'UserComment', $parameters, true ) ) {
+			if ( ! self::is_text( $comment, $big_endian ) ) {
+				$search->skip( Container::Exif, 'UserComment' );
+			} elseif ( $search->admit( Container::Exif, 'UserComment', min( Bytes::u32( $comment, 4, $big_endian ), GenerationParameters::MAX_TEXT_LENGTH ) ) ) {
+				foreach ( $candidates as $text ) {
+					$search->search( Container::Exif, 'UserComment', $text );
 				}
 			}
 		}
@@ -126,20 +135,25 @@ final class ExifParser {
 			if ( ! isset( $ifd0[ $tag ] ) || in_array( $name, $parameters, true ) ) {
 				continue;
 			}
-			if ( ! self::is_text( $ifd0[ $tag ], $big_endian ) ) {
-				$skipped[] = $name;
-				continue;
+
+			try {
+				$text = self::is_text( $ifd0[ $tag ], $big_endian ) ? self::head( $tiff, $ifd0[ $tag ], $big_endian )[0] : null;
+			} catch ( UnreadableFile ) {
+				// A false offset in a tag read only for the weakest Marker must not hide the stronger ones (ADR 0016).
+				$text = null;
 			}
-			$text    = self::head( $tiff, $ifd0[ $tag ], $big_endian )[0];
-			$texts[] = array( $name, $utf16 ? self::utf16( $text, false ) : rtrim( $text, "\x00" ) );
+
+			if ( null === $text ) {
+				$search->skip( Container::Exif, $name );
+			} elseif ( $search->admit( Container::Exif, $name, strlen( $text ) ) ) {
+				$search->search( Container::Exif, $name, $utf16 ? self::utf16( $text, false ) : rtrim( $text, "\x00" ) );
+			}
 		}
 
 		return array(
-			'software'              => isset( $ifd0[ self::TAG_SOFTWARE ] ) ? self::ascii( $tiff, $ifd0[ self::TAG_SOFTWARE ], $big_endian ) : null,
+			'software'              => $software,
 			'date_time_original'    => $date,
 			'generation_parameters' => $parameters,
-			'free_text'             => $texts,
-			'skipped_text'          => $skipped,
 		);
 	}
 

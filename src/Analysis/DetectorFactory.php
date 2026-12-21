@@ -72,7 +72,7 @@ final class DetectorFactory {
 		 *
 		 * @param string[] $phrases Phrases.
 		 */
-		$mention_phrases = apply_filters( 'aimi_ai_mention_phrases', AiMentions::PHRASES );
+		$mention_phrases = apply_filters( 'aimi_ai_mention_phrases', AiMentions::phrases() );
 
 		return new PhpDetector( KnownGenerators::from_filter_result( $names ), VERSION, AiMentions::from_filter_results( $mention_names, $mention_phrases ) );
 	}

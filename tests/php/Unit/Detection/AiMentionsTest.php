@@ -32,10 +32,15 @@ final class AiMentionsTest extends TestCase {
 			'OpenAI is not AI'           => array( 'OpenAI generated headlines', array() ),
 			'dalle in Italian'           => array( 'Vista dalle colline', array() ),
 
+			'Ai as a first name'         => array( 'Installation created by Ai Weiwei. Made by Ai Weiwei, 2010', array() ),
+			'Ai that is not a name'      => array( "Image made with Ai\nPhoto: Ai Generated, edited with Ai tools", array( 'made with AI', 'AI generated', 'edited with AI' ) ),
+
 			// Phrases.
 			'English'                    => array( 'This image is AI-generated.', array( 'AI generated' ) ),
 			'English, other verb'        => array( 'Image Created With AI', array( 'created with AI' ) ),
 			'Italian, curly apostrophe'  => array( 'Foto generata dall’IA', array( "generata dall'IA" ) ),
+			'Italian, every verb'        => array( "creata con AI; creato con l'intelligenza artificiale; modificata con intelligenza artificiale; modificato dall'AI", array( 'creata con AI', "creato con l'intelligenza artificiale", 'modificata con intelligenza artificiale', "modificato dall'AI" ) ),
+			'Italian, plurals'           => array( "Immagini generate con IA, video creati con l'IA", array( 'generate con IA', "creati con l'IA" ) ),
 			'Italian, over a line break' => array( "Illustrazione generata\n con IA", array( 'generata con IA' ) ),
 			'accents before and after'   => array( 'Città è generata con intelligenza artificiale, però', array( 'generata con intelligenza artificiale' ) ),
 
