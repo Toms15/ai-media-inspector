@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE, throwaway. Lives only on branch prototype/wporg-assets, never on main.
+  Question: what should the WordPress.org icon and banner of AI Media Inspector look like?
+  Three structurally different directions, switchable with ?variant=A|B|C (and ?variant=all
+  to compare the icons side by side). Open this file in a browser; ← and → cycle.
+  Constraint for all: show an inspection of metadata, never a verdict (no check marks,
+  shields, "verified", robots, no C2PA/Content Credentials logo).
+-->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · WordPress.org assets · AI Media Inspector</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --ink:#1d2327; --muted:#646970; --line:#dcdcde; --bg:#f6f7f7; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); padding:32px 32px 120px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  h2 { font-size:15px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:40px 0 12px; }
+  .lead { color:var(--muted); max-width:820px; margin:0 0 8px; }
+  .why { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 18px; max-width:820px; }
+  .why b { display:block; margin-bottom:4px; }
+  /* Mock of a plugin directory page header: banner with the plugin name over its bottom-left corner. */
+  .page { background:#fff; border:1px solid var(--line); border-radius:8px; overflow:hidden; max-width:1100px; }
+  .banner { position:relative; aspect-ratio:1544/500; }
+  .banner svg { display:block; width:100%; height:100%; }
+  .banner .name { position:absolute; left:2%; bottom:6%; background:rgba(0,0,0,.72); color:#fff; font-size:clamp(16px,2.6vw,30px); font-weight:600; padding:.25em .6em; border-radius:4px; }
+  .page .meta { display:flex; gap:16px; align-items:center; padding:16px 20px; }
+  .page .meta p { margin:0; color:var(--muted); }
+  .row { display:flex; gap:28px; align-items:flex-end; flex-wrap:wrap; }
+  .size { text-align:center; color:var(--muted); font-size:12px; }
+  .size svg { display:block; margin:0 auto 6px; }
+  .tile { padding:16px; border-radius:8px; }
+  .light { background:#fff; border:1px solid var(--line); }
+  .dark { background:#1d2327; }
+  .dark .size { color:#a7aaad; }
+  /* Mock of a search result card. */
+  .results { display:grid; grid-template-columns:repeat(3, minmax(0, 340px)); gap:16px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:8px; padding:16px; display:flex; gap:14px; }
+  .card > svg { flex:none; }
+  .card h3 { margin:0 0 4px; font-size:16px; color:#2271b1; }
+  .card p { margin:0; font-size:13px; color:var(--muted); }
+  .ghost { width:96px; height:96px; flex:none; border-radius:6px; background:repeating-linear-gradient(45deg,#e0e0e0 0 8px,#ececec 8px 16px); }
+  .compare { display:grid; grid-template-columns:repeat(3, 1fr); gap:24px; max-width:1100px; }
+  .compare .tile h3 { margin:0 0 12px; font-size:15px; }
+  /* Prototype switcher: deliberately not part of the design. */
+  .switcher { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); display:flex; align-items:center; gap:4px; background:#111; color:#fff; border-radius:999px; padding:6px; box-shadow:0 8px 24px rgba(0,0,0,.35); font-size:14px; z-index:10; }
+  .switcher button { background:transparent; color:#fff; border:0; font-size:18px; width:36px; height:36px; border-radius:50%; cursor:pointer; }
+  .switcher button:hover { background:#333; }
+  .switcher span { padding:0 12px; min-width:250px; text-align:center; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="switcher" role="toolbar" aria-label="Prototype variant">
+  <button id="prev" aria-label="Previous variant">←</button>
+  <span id="label"></span>
+  <button id="next" aria-label="Next variant">→</button>
+</div>
+<script>
+const C = { deep:'#0f3b3d', mid:'#2f7f78', soft:'#6fb0a6', pale:'#dfeeea', paper:'#f6f3ec', amber:'#f0a92e', white:'#ffffff' };
+let uid = 0;
+
+// ── Icons (viewBox 256) ────────────────────────────────────────────────────
+function iconA() { // Lens over metadata: a photo, and the lens shows data rows instead of pixels.
+  const id = 'a' + (uid++);
+  return `
+  <rect width="256" height="256" rx="56" fill="${C.deep}"/>
+  <clipPath id="${id}c"><rect x="34" y="46" width="156" height="124" rx="16"/></clipPath>
+  <g clip-path="url(#${id}c)">
+    <rect x="34" y="46" width="156" height="124" fill="${C.pale}"/>
+    <circle cx="150" cy="86" r="14" fill="${C.amber}"/>
+    <path d="M20 176 L84 104 L116 136 L140 114 L204 176 Z" fill="${C.mid}"/>
+  </g>
+  <clipPath id="${id}l"><circle cx="164" cy="162" r="44"/></clipPath>
+  <circle cx="164" cy="162" r="50" fill="${C.deep}" stroke="${C.white}" stroke-width="12"/>
+  <g clip-path="url(#${id}l)">
+    <rect x="132" y="138" width="60" height="10" rx="5" fill="${C.amber}"/>
+    <rect x="132" y="157" width="44" height="10" rx="5" fill="${C.pale}"/>
+    <rect x="132" y="176" width="54" height="10" rx="5" fill="${C.pale}"/>
+  </g>
+  <line x1="200" y1="198" x2="224" y2="222" stroke="${C.white}" stroke-width="18" stroke-linecap="round"/>`;
+}
+function iconB() { // Photo with a tag: the tag carries the "generated" star of the media grid badge.
+  const id = 'b' + (uid++);
+  return `
+  <rect width="256" height="256" rx="56" fill="${C.paper}"/>
+  <clipPath id="${id}c"><rect x="30" y="40" width="170" height="136" rx="18"/></clipPath>
+  <g clip-path="url(#${id}c)">
+    <rect x="30" y="40" width="170" height="136" fill="${C.pale}"/>
+    <circle cx="150" cy="82" r="15" fill="${C.amber}"/>
+    <path d="M14 182 L84 104 L118 138 L144 114 L214 182 Z" fill="${C.mid}"/>
+  </g>
+  <path d="M150 168 C 150 150, 160 146, 168 150" fill="none" stroke="${C.deep}" stroke-width="5" stroke-linecap="round"/>
+  <g transform="rotate(-14 182 190)">
+    <rect x="128" y="158" width="104" height="64" rx="14" fill="${C.deep}" stroke="${C.paper}" stroke-width="8"/>
+    <circle cx="148" cy="190" r="7" fill="${C.paper}"/>
+    <path d="M196 170 Q199 187 216 190 Q199 193 196 210 Q193 193 176 190 Q193 187 196 170Z" fill="${C.amber}"/>
+  </g>`;
+}
+function iconC() { // Layers: the image is pixels plus metadata containers; the plugin reads the layers.
+  const id = 'c' + (uid++);
+  const rh = y => `M128 ${y-46} L220 ${y} L128 ${y+46} L36 ${y} Z`;
+  return `
+  <rect width="256" height="256" rx="56" fill="${C.deep}"/>
+  <path d="${rh(182)}" fill="${C.amber}"/>
+  <path d="${rh(140)}" fill="${C.mid}" stroke="${C.deep}" stroke-width="6" stroke-linejoin="round"/>
+  <line x1="80" y1="150" x2="108" y2="164" stroke="${C.pale}" stroke-width="8" stroke-linecap="round"/>
+  <line x1="148" y1="166" x2="186" y2="147" stroke="${C.pale}" stroke-width="8" stroke-linecap="round"/>
+  <clipPath id="${id}t"><path d="${rh(96)}"/></clipPath>
+  <path d="${rh(96)}" fill="${C.pale}" stroke="${C.deep}" stroke-width="6" stroke-linejoin="round"/>
+  <g clip-path="url(#${id}t)">
+    <circle cx="150" cy="84" r="11" fill="${C.amber}"/>
+    <path d="M40 150 L96 92 L124 118 L146 100 L216 150 Z" fill="${C.mid}"/>
+  </g>`;
+}
+
+// ── Banners (viewBox 1544×500; bottom-left stays quiet for the plugin name) ──
+function rows(x, y, n, op) {
+  let s = ''; const w = [220, 340, 180, 300, 260, 140, 320];
+  for (let i = 0; i < n; i++) s += `<rect x="${x}" y="${y + i*34}" width="${w[i % w.length]}" height="12" rx="6" fill="${C.deep}" opacity="${op}"/>`;
+  return s;
+}
+function bg(id) {
+  return `<defs><linearGradient id="${id}" x1="0" x2="1"><stop offset="0" stop-color="${C.paper}"/><stop offset="1" stop-color="${C.pale}"/></linearGradient></defs>
+  <rect width="1544" height="500" fill="url(#${id})"/>${rows(70, 60, 7, .05)}${rows(470, 90, 5, .04)}`;
+}
+const star = (cx, cy, r, fill) => `<path d="M${cx} ${cy-r} Q${cx+r*.17} ${cy-r*.17} ${cx+r} ${cy} Q${cx+r*.17} ${cy+r*.17} ${cx} ${cy+r} Q${cx-r*.17} ${cy+r*.17} ${cx-r} ${cy} Q${cx-r*.17} ${cy-r*.17} ${cx} ${cy-r}Z" fill="${fill}"/>`;
+const mono = 'ui-monospace, SFMono-Regular, Menlo, monospace';
+const sans = 'system-ui, -apple-system, Segoe UI, sans-serif';
+
+function bannerA() {
+  const id = 'ba' + (uid++);
+  return `${bg(id + 'g')}
+  <clipPath id="${id}c"><rect x="860" y="60" width="520" height="360" rx="28"/></clipPath>
+  <g clip-path="url(#${id}c)">
+    <rect x="860" y="60" width="520" height="360" fill="${C.pale}"/>
+    <circle cx="1270" cy="150" r="42" fill="${C.amber}"/>
+    <path d="M820 440 L1010 220 L1110 320 L1185 250 L1420 440 Z" fill="${C.mid}"/>
+    <path d="M820 440 L960 330 L1040 390 L1090 440 Z" fill="${C.soft}"/>
+  </g>
+  <rect x="884" y="84" width="310" height="58" rx="29" fill="${C.deep}"/>
+  ${star(918, 113, 15, C.amber)}
+  <text x="944" y="122" font-family="${sans}" font-size="25" font-weight="600" fill="${C.white}">Generated with AI</text>
+  <clipPath id="${id}l"><circle cx="1250" cy="322" r="136"/></clipPath>
+  <circle cx="1250" cy="322" r="148" fill="${C.deep}" stroke="${C.white}" stroke-width="24"/>
+  <g clip-path="url(#${id}l)" font-family="${mono}" font-size="21">
+    <text x="1122" y="262" fill="${C.soft}">&lt;Iptc4xmpExt:</text>
+    <text x="1134" y="300" fill="${C.amber}">DigitalSourceType</text>
+    <text x="1134" y="338" fill="${C.pale}">trainedAlgorithmic</text>
+    <text x="1134" y="376" fill="${C.pale}">Media</text>
+    <text x="1122" y="414" fill="${C.soft}">/&gt;</text>
+  </g>
+  <line x1="1358" y1="432" x2="1430" y2="504" stroke="${C.white}" stroke-width="40" stroke-linecap="round"/>`;
+}
+function thumb(x, y, shade, sun) {
+  return `<g><rect x="${x}" y="${y}" width="150" height="150" rx="14" fill="${shade}"/>
+  <circle cx="${x+108}" cy="${y+44}" r="14" fill="${sun}"/>
+  <path d="M${x} ${y+136} L${x+46} ${y+84} L${x+74} ${y+110} L${x+96} ${y+92} L${x+150} ${y+136} L${x+150} ${y+136} Q${x+150} ${y+150} ${x+136} ${y+150} L${x+14} ${y+150} Q${x} ${y+150} ${x} ${y+136}Z" fill="${C.deep}" opacity=".55"/></g>`;
+}
+function badge(x, y, kind) {
+  const inner = kind === 'star' ? star(x, y, 13, C.amber)
+    : `<line x1="${x-10}" y1="${y+10}" x2="${x+6}" y2="${y-6}" stroke="${C.amber}" stroke-width="5" stroke-linecap="round"/>${star(x+9, y-9, 7, C.amber)}`;
+  return `<circle cx="${x}" cy="${y}" r="24" fill="${C.deep}" stroke="${C.white}" stroke-width="4"/>${inner}`;
+}
+function bannerB() {
+  const id = 'bb' + (uid++);
+  const xs = [900, 1070, 1240], ys = [50, 220];
+  const shades = [C.pale, C.soft, '#cfe3dd', '#b8d8d0', C.pale, '#a9cfc6'];
+  let g = ''; let k = 0;
+  for (const y of ys) for (const x of xs) g += thumb(x, y, shades[k++], k % 2 ? C.amber : C.white);
+  return `${bg(id + 'g')}${g}
+  ${badge(1022, 78, 'star')}${badge(1362, 248, 'wand')}
+  <path d="M1150 340 C 1162 362, 1158 382, 1150 398" fill="none" stroke="${C.deep}" stroke-width="5" stroke-linecap="round"/>
+  <g transform="rotate(-8 980 420)">
+    <rect x="800" y="380" width="380" height="84" rx="18" fill="${C.deep}" stroke="${C.paper}" stroke-width="8"/>
+    <circle cx="1152" cy="422" r="9" fill="${C.paper}"/>
+    ${star(840, 422, 20, C.amber)}
+    <text x="872" y="432" font-family="${sans}" font-size="28" font-weight="600" fill="${C.white}">Generated with AI</text>
+  </g>`;
+}
+function bannerC() {
+  const id = 'bc' + (uid++);
+  const cx = 1200, hw = 220, hh = 92;
+  const rh = y => `M${cx} ${y-hh} L${cx+hw} ${y} L${cx} ${y+hh} L${cx-hw} ${y} Z`;
+  const label = (y, t, sub) => `<line x1="${cx-hw-12}" y1="${y}" x2="${cx-hw-70}" y2="${y}" stroke="${C.deep}" stroke-width="3" stroke-dasharray="6 6"/>
+    <text x="${cx-hw-84}" y="${y-4}" text-anchor="end" font-family="${sans}" font-size="28" font-weight="700" fill="${C.deep}">${t}</text>
+    <text x="${cx-hw-84}" y="${y+26}" text-anchor="end" font-family="${sans}" font-size="20" fill="${C.mid}">${sub}</text>`;
+  return `${bg(id + 'g')}
+  <path d="${rh(380)}" fill="${C.amber}"/>
+  <path d="${rh(260)}" fill="${C.mid}" stroke="${C.paper}" stroke-width="8" stroke-linejoin="round"/>
+  <line x1="1050" y1="282" x2="1110" y2="312" stroke="${C.pale}" stroke-width="12" stroke-linecap="round"/>
+  <line x1="1270" y1="318" x2="1350" y2="278" stroke="${C.pale}" stroke-width="12" stroke-linecap="round"/>
+  <clipPath id="${id}t"><path d="${rh(140)}"/></clipPath>
+  <path d="${rh(140)}" fill="${C.pale}" stroke="${C.paper}" stroke-width="8" stroke-linejoin="round"/>
+  <g clip-path="url(#${id}t)">
+    <circle cx="1270" cy="112" r="24" fill="${C.amber}"/>
+    <path d="M960 240 L1100 120 L1170 175 L1225 135 L1440 240 Z" fill="${C.mid}"/>
+  </g>
+  ${label(140, 'Pixels', 'not analysed')}
+  ${label(260, 'XMP · IPTC · PNG text', 'read')}
+  ${label(380, 'C2PA manifest', 'read, provenance only')}`;
+}
+
+// ── Page ──────────────────────────────────────────────────────────────────
+const VARIANTS = {
+  A: { name: 'Lente sui dati', icon: iconA, banner: bannerA,
+       why: 'Dice esattamente cosa fa il plugin: guarda dentro i metadati, non i pixel. La lente mostra righe di dati al posto della foto. Il banner ingrandisce un vero campo XMP (DigitalSourceType).',
+       risk: 'Le righe di dati a 32 px diventano un unico blocco: a quella misura resta "foto + lente".' },
+  B: { name: 'Foto con etichetta', icon: iconB, banner: bannerB,
+       why: 'Collega icona e interfaccia: la stella è la stessa del badge "Generated with AI" sulle miniature della griglia, e l\'etichetta richiama il Label sul frontend. Il banner mostra la griglia della Media Library.',
+       risk: 'Un\'etichetta con la stella su una foto può leggersi come "questa immagine è IA", cioè un verdetto, non un\'ispezione.' },
+  C: { name: 'Livelli', icon: iconC, banner: bannerC,
+       why: 'Spiega il modello: un\'immagine sono pixel più contenitori di metadati, e il plugin legge solo i contenitori. Il banner lo dice in parole (pixel non analizzati, C2PA solo provenienza).',
+       risk: 'Più astratta: senza il banner non dice "IA" né "media" a colpo d\'occhio; a 32 px regge bene ma potrebbe essere un qualunque plugin di "layers".' },
+};
+const KEYS = ['A', 'B', 'C', 'all'];
+const svg = (inner, w, h, vb = '0 0 256 256') => `<svg width="${w}" height="${h}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}</svg>`;
+
+function sizes(icon) {
+  const one = bgc => `<div class="tile ${bgc} row">${[256, 128, 64, 32].map(s => `<div class="size">${svg(icon(), s, s)}${s} px</div>`).join('')}</div>`;
+  return `<div class="row">${one('light')}${one('dark')}</div>`;
+}
+function variantPage(k) {
+  const v = VARIANTS[k];
+  return `<h1>${k} · ${v.name}</h1>
+  <p class="lead">Prototipo usa e getta. Icona e banner in contesto: intestazione della pagina del plugin, risultati di ricerca, misure piccole.</p>
+  <div class="why"><b>Perché</b>${v.why}<br><b style="margin-top:8px">Rischio</b>${v.risk}</div>
+  <h2>Pagina del plugin (banner 1544×500, nome sovrapposto in basso a sinistra)</h2>
+  <div class="page"><div class="banner">${svg(v.banner(), '100%', '100%', '0 0 1544 500')}<div class="name">AI Media Inspector</div></div>
+    <div class="meta">${svg(v.icon(), 64, 64)}<p>Looks for AI-generation markers in image metadata and shows the result in the Media Library.</p></div></div>
+  <h2>Risultati di ricerca (icona a 96 px tra altri plugin)</h2>
+  <div class="results">
+    <div class="card"><div class="ghost"></div><div><h3>Some Image Optimizer</h3><p>Compress and convert images on upload.</p></div></div>
+    <div class="card">${svg(v.icon(), 96, 96)}<div><h3>AI Media Inspector</h3><p>Looks for AI-generation markers in image metadata, shows the result in the Media Library and can display a label.</p></div></div>
+    <div class="card"><div class="ghost"></div><div><h3>Another Media Plugin</h3><p>Organise the Media Library in folders.</p></div></div>
+  </div>
+  <h2>Misure (256, 128, 64, 32 px) su chiaro e su scuro</h2>${sizes(v.icon)}
+  <h2>Banner piccolo (772×250)</h2>
+  <div class="page" style="max-width:772px"><div class="banner">${svg(v.banner(), '100%', '100%', '0 0 1544 500')}<div class="name">AI Media Inspector</div></div></div>`;
+}
+function allPage() {
+  return `<h1>Confronto</h1><p class="lead">Le tre icone affiancate, a 128 e a 32 px, e i tre banner piccoli.</p>
+  <div class="compare">${['A', 'B', 'C'].map(k => `<div class="tile light"><h3>${k} · ${VARIANTS[k].name}</h3>
+    <div class="row">${svg(VARIANTS[k].icon(), 128, 128)}${svg(VARIANTS[k].icon(), 32, 32)}</div>
+    <div class="banner" style="margin-top:14px">${svg(VARIANTS[k].banner(), '100%', '100%', '0 0 1544 500')}</div></div>`).join('')}</div>`;
+}
+
+function current() { const v = new URLSearchParams(location.search).get('variant'); return KEYS.includes(v) ? v : 'A'; }
+function render() {
+  const k = current();
+  document.getElementById('app').innerHTML = k === 'all' ? allPage() : variantPage(k);
+  document.getElementById('label').textContent = k === 'all' ? 'all (confronto)' : `${k} (${VARIANTS[k].name})`;
+}
+function go(step) {
+  const i = (KEYS.indexOf(current()) + step + KEYS.length) % KEYS.length;
+  const u = new URL(location.href); u.searchParams.set('variant', KEYS[i]); history.replaceState(null, '', u); render();
+}
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1);
+});
+render();
+</script>
+</body>
+</html>
