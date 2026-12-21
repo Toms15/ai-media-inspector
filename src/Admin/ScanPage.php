@@ -279,7 +279,7 @@ final class ScanPage {
 			esc_html__( 'AI tools mentioned in the metadata', 'ai-media-inspector' ),
 			esc_html__( 'The ten names found in most images, among the AI tools the plugin knows. A name does not prove that the tool was used. An image counts once for each tool it names; for an image changed by another plugin after it was read, the names are those found before the change.', 'ai-media-inspector' ),
 			'' === $rows
-				? '<p>' . esc_html__( 'No AI tool name was found in the images analysed so far. This does not mean that no AI was used.', 'ai-media-inspector' ) . '</p>'
+				? '<p>' . esc_html__( 'No AI tool name was found in the images analysed with the current detection rules. This does not mean that no AI was used.', 'ai-media-inspector' ) . '</p>'
 				: sprintf(
 					'<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>',
 					esc_html__( 'AI tool', 'ai-media-inspector' ),

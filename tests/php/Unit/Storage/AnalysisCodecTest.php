@@ -121,8 +121,8 @@ final class AnalysisCodecTest extends TestCase {
 		$none = new DetectionResult( Status::NoMarker, array(), 'GIMP', null, C2paPresence::None, SignatureState::Unsigned, '1.1.0' );
 		$this->assertSame( '', $stored( $none )[ AnalysisCodec::AI_TOOLS ], 'No row for an image that names none.' );
 
-		$many = new DetectionResult( Status::Review, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '1.1.0', ai_tools: array_map( static fn( int $i ): string => $i . str_repeat( 'x', 200 ), range( 10, 60 ) ) );
-		$this->assertCount( DetectionResult::MAX_AI_TOOLS, $many->ai_tools );
+		$many = new DetectionResult( Status::Review, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '1.1.0', ai_tools: array_map( static fn( int $i ): string => $i . str_repeat( 'x', 200 ), range( 60, 10 ) ) );
+		$this->assertSame( range( 10, 41 ), array_map( 'intval', $many->ai_tools ), 'The first 32 in byte order.' );
 		$this->assertSame( DetectionResult::MAX_TOOL_LENGTH, strlen( $many->ai_tools[0] ) );
 	}
 

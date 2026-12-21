@@ -74,7 +74,7 @@ final class AiToolsSummaryTest extends WP_UnitTestCase {
 
 	public function test_lists_the_ten_most_frequent_and_says_so_when_there_are_none(): void {
 		$id = $this->image( 'GIMP 2.10' );
-		$this->assertStringContainsString( 'No AI tool name was found', $this->tools_html() );
+		$this->assertStringContainsString( 'No AI tool name was found in the images analysed with the current detection rules.', $this->tools_html() );
 
 		$tools = array_map( static fn( int $i ): string => 'Tool ' . $i, range( 10, 20 ) );
 		update_post_meta( $id, AnalysisCodec::AI_TOOLS, wp_slash( (string) wp_json_encode( $tools ) ) );

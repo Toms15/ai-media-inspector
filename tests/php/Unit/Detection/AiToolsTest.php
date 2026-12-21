@@ -7,6 +7,7 @@ namespace AiMediaInspector\Tests\Unit\Detection;
 use AiMediaInspector\Detection\AiMentions;
 use AiMediaInspector\Detection\AiTools;
 use AiMediaInspector\Detection\KnownGenerators;
+use AiMediaInspector\Domain\DetectionResult;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -42,6 +43,7 @@ final class AiToolsTest extends TestCase {
 	}
 
 	public function test_every_name_of_the_free_text_list_is_a_tool_of_the_software_list(): void {
+		$this->assertLessThanOrEqual( DetectionResult::MAX_AI_TOOLS, count( AiTools::named( KnownGenerators::DEFAULTS ) ), 'The built-in list fits the cap.' );
 		$this->assertSame( array(), array_diff( AiTools::named( AiMentions::NAMES ), AiTools::named( KnownGenerators::DEFAULTS ) ) );
 	}
 }

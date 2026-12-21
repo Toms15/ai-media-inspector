@@ -25,9 +25,10 @@ final class DetectionResult {
 	public const MAX_TOOL_LENGTH = 100;
 
 	/**
-	 * Most AI tools kept.
+	 * Most AI tools kept, the first in byte order: more than the built-in
+	 * lists name.
 	 */
-	public const MAX_AI_TOOLS = 16;
+	public const MAX_AI_TOOLS = 32;
 
 	/**
 	 * Longest detector version kept, in bytes.

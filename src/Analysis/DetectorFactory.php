@@ -65,7 +65,9 @@ final class DetectorFactory {
 		 * titles, credits, instructions and comments. Free text gives no
 		 * context, so add only names that are not ordinary words. A name
 		 * matches as a whole word, ignoring case, and gives "review", never
-		 * "generated". Returning anything but an array keeps the built-in list.
+		 * "generated". A name found is also counted under that AI tool in
+		 * Media > AI analysis. Returning anything but an array keeps the
+		 * built-in list.
 		 *
 		 * @param string[] $names Tool names.
 		 */
@@ -74,7 +76,8 @@ final class DetectorFactory {
 		/**
 		 * Filters the phrases, such as "AI generated", looked for in the same
 		 * free text. A phrase right after a negation in English or Italian is
-		 * ignored; otherwise it works as the names do.
+		 * ignored, and a phrase names no AI tool; otherwise it works as the
+		 * names do.
 		 *
 		 * @param string[] $phrases Phrases.
 		 */
