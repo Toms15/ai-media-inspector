@@ -203,6 +203,73 @@ function bannerC() {
   ${label(380, 'C2PA manifest', 'read, provenance only')}`;
 }
 
+// ── Mix: lighter takes on icon A, with the layers banner (C) plus the same lens ──
+function lensRows(cx, cy, r, w) { // three data rows inside a lens of radius r, row thickness w
+  return `<rect x="${cx-r*.62}" y="${cy-r*.42}" width="${r*1.2}" height="${w}" rx="${w/2}" fill="${C.amber}"/>
+    <rect x="${cx-r*.62}" y="${cy-w/2}" width="${r*.9}" height="${w}" rx="${w/2}" fill="${C.mid}"/>
+    <rect x="${cx-r*.62}" y="${cy+r*.42-w}" width="${r*1.08}" height="${w}" rx="${w/2}" fill="${C.mid}"/>`;
+}
+function iconD() { // A chiara: same shapes as A on a light ground, thinner dark lines.
+  const id = 'd' + (uid++);
+  return `
+  <rect width="256" height="256" rx="56" fill="${C.paper}"/>
+  <clipPath id="${id}c"><rect x="34" y="46" width="156" height="124" rx="16"/></clipPath>
+  <g clip-path="url(#${id}c)">
+    <rect x="34" y="46" width="156" height="124" fill="${C.pale}"/>
+    <circle cx="150" cy="86" r="14" fill="${C.amber}"/>
+    <path d="M20 176 L84 104 L116 136 L140 114 L204 176 Z" fill="${C.soft}"/>
+  </g>
+  <circle cx="164" cy="162" r="48" fill="${C.white}" stroke="${C.deep}" stroke-width="9"/>
+  ${lensRows(164, 162, 48, 9)}
+  <line x1="199" y1="197" x2="222" y2="220" stroke="${C.deep}" stroke-width="14" stroke-linecap="round"/>`;
+}
+function iconE() { // A a tratto: outline photo and lens, almost no fills.
+  return `
+  <rect width="256" height="256" rx="56" fill="${C.pale}"/>
+  <rect x="38" y="50" width="150" height="118" rx="16" fill="none" stroke="${C.deep}" stroke-width="8"/>
+  <circle cx="148" cy="88" r="12" fill="${C.amber}"/>
+  <path d="M44 160 L88 112 L114 138 L134 120 L158 142" fill="none" stroke="${C.deep}" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="166" cy="164" r="46" fill="${C.pale}" stroke="${C.deep}" stroke-width="8"/>
+  <line x1="140" y1="148" x2="190" y2="148" stroke="${C.amber}" stroke-width="8" stroke-linecap="round"/>
+  <line x1="140" y1="164" x2="178" y2="164" stroke="${C.deep}" stroke-width="8" stroke-linecap="round"/>
+  <line x1="140" y1="180" x2="186" y2="180" stroke="${C.deep}" stroke-width="8" stroke-linecap="round"/>
+  <line x1="199" y1="197" x2="222" y2="220" stroke="${C.deep}" stroke-width="12" stroke-linecap="round"/>`;
+}
+function iconF() { // A essenziale: no frame, just landscape and a bigger lens; built for 32 px.
+  const id = 'f' + (uid++);
+  return `
+  <rect width="256" height="256" rx="56" fill="${C.paper}"/>
+  <circle cx="82" cy="84" r="20" fill="${C.amber}"/>
+  <path d="M28 200 L96 122 L130 158 L152 138 L172 160 L172 200 Z" fill="${C.soft}"/>
+  <circle cx="160" cy="150" r="62" fill="${C.white}" stroke="${C.deep}" stroke-width="10"/>
+  ${lensRows(160, 150, 62, 11)}
+  <line x1="205" y1="195" x2="228" y2="218" stroke="${C.deep}" stroke-width="16" stroke-linecap="round"/>`;
+}
+function bannerCL() { // C (layers) with the icon's lens reading the metadata layer.
+  const id = 'cl' + (uid++);
+  const cx = 1150, hw = 210, hh = 88;
+  const rh = y => `M${cx} ${y-hh} L${cx+hw} ${y} L${cx} ${y+hh} L${cx-hw} ${y} Z`;
+  const label = (y, t, sub) => `<line x1="${cx-hw-12}" y1="${y}" x2="${cx-hw-60}" y2="${y}" stroke="${C.deep}" stroke-width="3" stroke-dasharray="6 6"/>
+    <text x="${cx-hw-74}" y="${y-4}" text-anchor="end" font-family="${sans}" font-size="28" font-weight="700" fill="${C.deep}">${t}</text>
+    <text x="${cx-hw-74}" y="${y+26}" text-anchor="end" font-family="${sans}" font-size="20" fill="${C.mid}">${sub}</text>`;
+  return `${bg(id + 'g')}
+  <path d="${rh(380)}" fill="${C.amber}" opacity=".9"/>
+  <path d="${rh(262)}" fill="${C.soft}" stroke="${C.paper}" stroke-width="8" stroke-linejoin="round"/>
+  <line x1="1010" y1="282" x2="1066" y2="310" stroke="${C.white}" stroke-width="11" stroke-linecap="round"/>
+  <clipPath id="${id}t"><path d="${rh(144)}"/></clipPath>
+  <path d="${rh(144)}" fill="${C.pale}" stroke="${C.paper}" stroke-width="8" stroke-linejoin="round"/>
+  <g clip-path="url(#${id}t)">
+    <circle cx="1214" cy="116" r="22" fill="${C.amber}"/>
+    <path d="M920 244 L1056 128 L1122 180 L1174 142 L1380 244 Z" fill="${C.soft}"/>
+  </g>
+  <circle cx="1320" cy="292" r="74" fill="${C.white}" stroke="${C.deep}" stroke-width="12"/>
+  ${lensRows(1320, 292, 74, 13)}
+  <line x1="1374" y1="346" x2="1420" y2="392" stroke="${C.deep}" stroke-width="20" stroke-linecap="round"/>
+  ${label(144, 'Pixels', 'not analysed')}
+  ${label(262, 'XMP · IPTC · PNG text', 'read')}
+  ${label(380, 'C2PA manifest', 'read, provenance only')}`;
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────
 const VARIANTS = {
   A: { name: 'Lente sui dati', icon: iconA, banner: bannerA,
@@ -215,7 +282,16 @@ const VARIANTS = {
        why: 'Spiega il modello: un\'immagine sono pixel più contenitori di metadati, e il plugin legge solo i contenitori. Il banner lo dice in parole (pixel non analizzati, C2PA solo provenienza).',
        risk: 'Più astratta: senza il banner non dice "IA" né "media" a colpo d\'occhio; a 32 px regge bene ma potrebbe essere un qualunque plugin di "layers".' },
 };
-const KEYS = ['A', 'B', 'C', 'all'];
+VARIANTS.D = { name: 'Mix · A chiara + livelli', icon: iconD, banner: bannerCL,
+  why: 'Le stesse forme di A su fondo chiaro, linee scure più sottili, lente bianca. Il banner è C con la stessa lente che legge il livello dei metadati: icona e banner si richiamano.',
+  risk: 'Su sfondo bianco il fondo carta chiaro si stacca poco: va visto nei risultati di ricerca.' };
+VARIANTS.E = { name: 'Mix · A a tratto + livelli', icon: iconE, banner: bannerCL,
+  why: 'La più leggera: foto e lente solo a contorno, quasi senza riempimenti, su fondo verde chiaro.',
+  risk: 'I contorni a 32 px si impastano; è la più "icona di sistema" e la meno riconoscibile.' };
+VARIANTS.F = { name: 'Mix · A essenziale + livelli', icon: iconF, banner: bannerCL,
+  why: 'Toglie la cornice della foto: solo paesaggio e una lente più grande con tre righe. Meno elementi, quindi la più leggibile a 32 px.',
+  risk: 'Senza cornice la "foto" è meno evidente: si legge più come "lente sui dati" che come "immagine".' };
+const KEYS = ['D', 'E', 'F', 'all', 'A', 'B', 'C'];
 const svg = (inner, w, h, vb = '0 0 256 256') => `<svg width="${w}" height="${h}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${inner}</svg>`;
 
 function sizes(icon) {
@@ -241,13 +317,13 @@ function variantPage(k) {
   <div class="page" style="max-width:772px"><div class="banner">${svg(v.banner(), '100%', '100%', '0 0 1544 500')}<div class="name">AI Media Inspector</div></div></div>`;
 }
 function allPage() {
-  return `<h1>Confronto</h1><p class="lead">Le tre icone affiancate, a 128 e a 32 px, e i tre banner piccoli.</p>
-  <div class="compare">${['A', 'B', 'C'].map(k => `<div class="tile light"><h3>${k} · ${VARIANTS[k].name}</h3>
+  return `<h1>Confronto dei mix</h1><p class="lead">Tre versioni più leggere dell'icona A, a 128 e a 32 px, con il banner dei livelli (C) e la stessa lente. A, B e C restano dopo, con le frecce.</p>
+  <div class="compare">${['D', 'E', 'F'].map(k => `<div class="tile light"><h3>${k} · ${VARIANTS[k].name}</h3>
     <div class="row">${svg(VARIANTS[k].icon(), 128, 128)}${svg(VARIANTS[k].icon(), 32, 32)}</div>
     <div class="banner" style="margin-top:14px">${svg(VARIANTS[k].banner(), '100%', '100%', '0 0 1544 500')}</div></div>`).join('')}</div>`;
 }
 
-function current() { const v = new URLSearchParams(location.search).get('variant'); return KEYS.includes(v) ? v : 'A'; }
+function current() { const v = new URLSearchParams(location.search).get('variant'); return KEYS.includes(v) ? v : 'all'; }
 function render() {
   const k = current();
   document.getElementById('app').innerHTML = k === 'all' ? allPage() : variantPage(k);
