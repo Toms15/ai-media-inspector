@@ -91,8 +91,8 @@ final class HowItWorksPage {
 				. '<thead><tr><th scope="col">%3$s</th><th scope="col">%4$s</th><th scope="col">%5$s</th><th scope="col">%6$s</th></tr></thead>'
 				. '<tbody>%7$s</tbody></table>',
 			esc_html__( 'What is read', 'ai-media-inspector' ),
-			esc_html__( 'Formats read: JPEG, PNG, WebP, AVIF and HEIC. Each Marker found becomes a Signal, listed in the technical details of the image.', 'ai-media-inspector' ),
-			esc_html__( 'Marker', 'ai-media-inspector' ),
+			esc_html__( 'Formats read: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Each Marker found becomes a Signal, listed in the technical details of the image. Some Signals are kept only as information for the technical details: they are not Markers and never change the status.', 'ai-media-inspector' ),
+			esc_html__( 'Signal kind', 'ai-media-inspector' ),
 			esc_html__( 'Where it is read', 'ai-media-inspector' ),
 			esc_html__( 'What it leads to', 'ai-media-inspector' ),
 			esc_html__( 'What is stored', 'ai-media-inspector' ),
@@ -108,7 +108,7 @@ final class HowItWorksPage {
 	private static function where( SignalKind $kind ): string {
 		return match ( $kind ) {
 			SignalKind::DigitalSourceType    => __( 'The IPTC Digital Source Type in the file’s XMP, and the Digital Source Type of the actions in a C2PA manifest: the active manifest, which describes the file itself, and its ingredients, the files it was made from.', 'ai-media-inspector' ),
-			SignalKind::GenerationParameters => __( 'Settings that image generators write: PNG text chunks with their own keywords (those of Stable Diffusion web UIs, ComfyUI, InvokeAI and NovelAI), and EXIF fields only when their content has a recognisable structure (the user comment of Stable Diffusion web UIs and NovelAI, and the fields where ComfyUI writes its workflow).', 'ai-media-inspector' ),
+			SignalKind::GenerationParameters => __( 'Settings that image generators write: PNG text chunks with their own keywords (those of Stable Diffusion web UIs, ComfyUI and InvokeAI), NovelAI’s settings in a Comment chunk next to its Software name, and EXIF fields only when their content has a recognisable structure (the user comment of Stable Diffusion web UIs and NovelAI, and the fields where ComfyUI writes its workflow).', 'ai-media-inspector' ),
 			SignalKind::IptcAiField          => __( 'The IPTC fields AI System Used and AI Prompt Information in the file’s XMP, when one of them is filled in.', 'ai-media-inspector' ),
 			SignalKind::KnownGenerator       => __( 'Fields that state the software used: Creator Tool and Software in XMP, Software in EXIF and in PNG text, Originating Program in IPTC, and the claim generator of a C2PA manifest. The list of names can be changed with the aimi_known_generators filter.', 'ai-media-inspector' ),
 			SignalKind::IptcAiInformation    => __( 'The IPTC fields AI Prompt Writer Name and AI System Version Used in the file’s XMP.', 'ai-media-inspector' ),
@@ -205,8 +205,8 @@ final class HowItWorksPage {
 		$rows = '';
 		foreach ( array(
 			__( 'IPTC and C2PA', 'ai-media-inspector' ) => __( 'The file carries both standards.', 'ai-media-inspector' ),
-			__( 'IPTC only', 'ai-media-inspector' )     => __( 'The file carries a Digital Source Type and no C2PA.', 'ai-media-inspector' ),
-			__( 'C2PA only', 'ai-media-inspector' )     => __( 'The file carries C2PA and no Digital Source Type.', 'ai-media-inspector' ),
+			__( 'IPTC only', 'ai-media-inspector' )     => __( 'The file carries a Digital Source Type in its XMP and no C2PA.', 'ai-media-inspector' ),
+			__( 'C2PA only', 'ai-media-inspector' )     => __( 'The file carries C2PA and no Digital Source Type in its XMP.', 'ai-media-inspector' ),
 			__( 'Neither', 'ai-media-inspector' )       => __( 'The file carries neither standard. This does not mean the image is not AI.', 'ai-media-inspector' ),
 		) as $combination => $meaning ) {
 			$rows .= sprintf( '<tr><th scope="row">%s</th><td>%s</td></tr>', esc_html( $combination ), esc_html( $meaning ) );
@@ -214,7 +214,7 @@ final class HowItWorksPage {
 
 		$counts = self::items(
 			array(
-				__( 'IPTC counts when the file carries a Digital Source Type, whatever its value, digitalCapture included.', 'ai-media-inspector' ),
+				__( 'IPTC counts when the file’s XMP carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC.', 'ai-media-inspector' ),
 				__( 'C2PA counts when a manifest store is embedded in the file, readable or not, or when the file carries only a Remote manifest reference, an address of a manifest stored elsewhere, which is never retrieved.', 'ai-media-inspector' ),
 			)
 		);
@@ -226,7 +226,7 @@ final class HowItWorksPage {
 				. '<thead><tr><th scope="col">%3$s</th><th scope="col">%4$s</th></tr></thead><tbody>%5$s</tbody></table>'
 				. '<ul>%6$s</ul>',
 			esc_html__( 'Provenance combinations', 'ai-media-inspector' ),
-			esc_html__( 'Beside its status, an image is described by which of the two provenance standards its file carries. This says the metadata is there, not that it declares AI: cameras and editing software write it too.', 'ai-media-inspector' ),
+			esc_html__( 'Which of the two provenance standards a file carries is a separate question from its status. It says the metadata is there, not that it declares AI: cameras and editing software write it too.', 'ai-media-inspector' ),
 			esc_html__( 'Combination', 'ai-media-inspector' ),
 			esc_html__( 'Meaning', 'ai-media-inspector' ),
 			$rows, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.

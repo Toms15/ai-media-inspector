@@ -173,7 +173,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 		foreach ( SignalKind::cases() as $kind ) {
 			$this->assertStringContainsString( '<tr><th scope="row">' . esc_html( Wording::kind( $kind ) ) . '</th>', $html, $kind->value );
 		}
-		$this->assertStringContainsString( '<th scope="col">Marker</th><th scope="col">Where it is read</th><th scope="col">What it leads to</th><th scope="col">What is stored</th>', $html );
+		$this->assertStringContainsString( '<th scope="col">Signal kind</th><th scope="col">Where it is read</th><th scope="col">What it leads to</th><th scope="col">What is stored</th>', $html );
 		$this->assertStringContainsString( 'Only the field’s name, never its text', $html );
 		$this->assertSame( 6, substr_count( (string) strstr( (string) strstr( $html, '<ol>' ), '</ol>', true ), '<li>' ), 'The six steps of the ladder.' );
 		foreach ( array( 'IPTC and C2PA', 'IPTC only', 'C2PA only', 'Neither' ) as $combination ) {

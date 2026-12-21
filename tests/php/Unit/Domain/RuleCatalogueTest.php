@@ -58,10 +58,17 @@ final class RuleCatalogueTest extends TestCase {
 		}
 	}
 
-	public function test_each_corpus_signal_alone_gives_only_what_its_entry_says(): void {
-		$order = array( Confidence::Low, Confidence::Medium, Confidence::High );
+	public function test_each_signal_alone_gives_exactly_what_its_entry_says(): void {
+		$order   = array( Confidence::Low, Confidence::Medium, Confidence::High );
+		$reached = array();
 
-		foreach ( self::corpus_signals() as $signal ) {
+		// The corpus, and the Digital Source Type codes it lacks.
+		$signals = self::corpus_signals();
+		foreach ( array( 'composite', 'compositeSynthetic', 'virtualRecording' ) as $code ) {
+			$signals[] = new Signal( SignalKind::DigitalSourceType, 'http://cv.iptc.org/newscodes/digitalsourcetype/' . $code, Container::Xmp, Confidence::High );
+		}
+
+		foreach ( $signals as $signal ) {
 			$rule    = RuleCatalogue::rule( $signal->kind );
 			$verdict = StatusDerivation::derive( array( $signal ), SignatureState::NotVerified );
 			$label   = $signal->kind->value . ' ' . $signal->value;
@@ -82,6 +89,20 @@ final class RuleCatalogueTest extends TestCase {
 			$this->assertNotNull( $verdict->confidence );
 			$this->assertNotNull( $rule->confidence );
 			$this->assertLessThanOrEqual( array_search( $rule->confidence, $order, true ), array_search( $verdict->confidence, $order, true ), $label );
+			$reached[ $signal->kind->value ]['statuses'][ $verdict->status->value ]        = true;
+			$reached[ $signal->kind->value ]['confidences'][ $verdict->confidence->value ] = true;
+		}
+
+		// The converse: the entry claims nothing no Signal reaches.
+		foreach ( SignalKind::cases() as $kind ) {
+			$rule = RuleCatalogue::rule( $kind );
+			if ( ! $rule->decides() || null === $rule->confidence ) {
+				continue;
+			}
+			foreach ( $rule->statuses as $status ) {
+				$this->assertArrayHasKey( $status->value, $reached[ $kind->value ]['statuses'] ?? array(), $kind->value . ' never gives ' . $status->value );
+			}
+			$this->assertArrayHasKey( $rule->confidence->value, $reached[ $kind->value ]['confidences'] ?? array(), $kind->value . ' never reaches ' . $rule->confidence->value );
 		}
 	}
 
