@@ -1,4 +1,10 @@
+![AI Media Inspector](.wordpress-org/banner-1544x500.png)
+
 # AI Media Inspector
+
+[![Licence: GPLv2 or later](https://img.shields.io/badge/licence-GPLv2%2B-blue.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
+![WordPress 6.6+](https://img.shields.io/badge/WordPress-6.6%2B-21759b.svg)
+![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777bb4.svg)
 
 WordPress plugin that looks for AI-generation markers in image metadata (IPTC Digital Source Type, C2PA manifests, generation parameters, known generator names), stores the result, shows it in the Media Library and can display a label on the frontend.
 
@@ -71,6 +77,8 @@ The interface is in English, with the text domain `ai-media-inspector`. The repo
 The zip built for WordPress.org (`npm run zip`) leaves the `.po` and `.mo` files out, because translate.wordpress.org provides them as language packs. It keeps only the template, `languages/ai-media-inspector.pot`. Without the `.mo` the plugin runs in English, or in the language pack's language when one is installed. A language pack in `wp-content/languages/plugins/` always wins over the bundled file.
 
 ## What it does
+
+![Media Library grid: a star marks images generated with AI, a magic wand images edited with AI; images without an icon may still be AI](.wordpress-org/screenshot-1.png)
 
 ### Analysis
 
@@ -150,14 +158,31 @@ A **label** is shown only for images whose effective status is `generated` or `e
 
 ## Screenshots
 
-The screenshots of the WordPress.org page, in [`.wordpress-org/`](.wordpress-org/):
+The screenshots of the WordPress.org page, in [`.wordpress-org/`](.wordpress-org/).
 
-1. [Media Library grid: a star marks images generated with AI, a magic wand images edited with AI. Images without an icon may still be AI: "No marker found" does not mean "not AI".](.wordpress-org/screenshot-1.png)
-2. [The "AI analysis" section in the media modal: status, signals, C2PA presence (provenance information, signature not verified) and technical details.](.wordpress-org/screenshot-2.png)
-3. [A manual choice for an image with no marker, with who made it and when. No scan overwrites it.](.wordpress-org/screenshot-3.png)
-4. [The Media Library list view, with the "AI analysis" column and the status filter.](.wordpress-org/screenshot-4.png)
-5. [Media > AI analysis: images by status and the final report of a Library scan.](.wordpress-org/screenshot-5.png)
-6. [The frontend label on a core Image block, for an image generated with AI.](.wordpress-org/screenshot-6.png)
+![Media Library grid with AI status icons](.wordpress-org/screenshot-1.png)
+
+1. Media Library grid: a star marks images generated with AI, a magic wand images edited with AI. Images without an icon may still be AI: "No marker found" does not mean "not AI".
+
+![The AI analysis section in the media modal](.wordpress-org/screenshot-2.png)
+
+2. The "AI analysis" section in the media modal: status, signals, C2PA presence (provenance information, signature not verified) and technical details.
+
+![A manual choice for an image with no marker](.wordpress-org/screenshot-3.png)
+
+3. A manual choice for an image with no marker, with who made it and when. No scan overwrites it.
+
+![Media Library list view with the AI analysis column and status filter](.wordpress-org/screenshot-4.png)
+
+4. The Media Library list view, with the "AI analysis" column and the status filter.
+
+![The Media > AI analysis screen with a Library scan report](.wordpress-org/screenshot-5.png)
+
+5. Media > AI analysis: images by status and the final report of a Library scan.
+
+![The frontend label on a core Image block](.wordpress-org/screenshot-6.png)
+
+6. The frontend label on a core Image block, for an image generated with AI.
 
 ## Settings
 
