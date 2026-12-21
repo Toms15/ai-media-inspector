@@ -83,7 +83,8 @@ Standard version 2025.1 rev 1, 2025-11-26; IPTC Extension schema revised to 1.9 
 - Every one: XMP value type `Text <External>`, "Added by version 2025.1" [S3]. The TechReference has no IIM id for any of them [S4], so they exist only in XMP.
 - Local names start with upper-case `AI`. Match namespace URI + local name, case-sensitive, never the prefix.
 - IPTC's 2025.1 reference image writes all four as element text, plain (not `rdf:Alt`): e.g. `<Iptc4xmpExt:AISystemUsed>IPTC AI Generator251</Iptc4xmpExt:AISystemUsed>` [S18].
-- ADR 0016 mapping stands: a filled-in `AISystemUsed` or `AIPromptInformation` → `review`; `AIPromptWriterName` alone → information only; `AISystemVersionUsed` alone carries no AI claim of its own and is shown as information.
+- ADR 0016 mapping stands: a filled-in `AISystemUsed` or `AIPromptInformation` → `review`; `AIPromptWriterName` alone → information only.
+- Proposal for #50 (not in ADR 0016): `AISystemVersionUsed` alone → information only. It names a version, not a system, so it carries no AI claim of its own. The owner is to confirm.
 
 ## 3. PNG text: InvokeAI and NovelAI
 
@@ -97,17 +98,17 @@ The PNG specification's predefined keywords are `Title`, `Author`, `Description`
 
 | Keyword | Versions | Content | Source |
 |---|---|---|---|
-| `invokeai_metadata` | 3.0 to now (7.0.1) | JSON object; core fields include `generation_mode`, `positive_prompt`, `negative_prompt`, `seed`, `steps`, `cfg_scale`, `scheduler`, `model`; always `app_version` and `metadata_version` (now `"1.5.0"`) | [S11 L262-L275]; [S21 L312-L318, L727-L728, L439] |
+| `invokeai_metadata` | 3.0 to now (7.0.1) | JSON object; core fields include `generation_mode`, `positive_prompt`, `negative_prompt`, `seed`, `steps`, `cfg_scale`, `scheduler`, `model`; in 7.0.1 always `app_version` and `metadata_version` (now `"1.5.0"`) | [S11 L262-L275]; [S21 L312-L318, L727-L728, L439] |
 | `invokeai_workflow` | 3.x to now | JSON workflow | [S11] |
 | `invokeai_graph` | 4.x to now | JSON graph | [S11] |
 | `invokeai_resolved_inputs` | now | JSON | [S11] |
 | `invokeai` | "3.0.0 beta 1 through 5" | JSON object with `type`, `seed`, `steps`, `cfg_scale`, `scheduler`, `positive_conditioning`, `negative_conditioning` | [S13 L306-L322] |
 | `sd-metadata` | "1.15 through 2.3.5 post 2" | JSON object with `app_version`, `model_weights`, `image` (an object with `prompt`, `seed`, `steps`, `cfg_scale`, `sampler`, …) | [S13 L272-L304]; writer [S12 L38-L43] |
-| `Dream` (also `dream`) | "prior to 1.15" | Plain string: the prompt followed by command-line switches; the seed is `-S` followed by digits | [S12 L41]; [S13 L250-L270, L599-L610] |
+| `Dream` (also `dream`) | up to 2.3.5 (alone before 1.15, beside `sd-metadata` from 1.15): the legacy writer always writes `Dream` and adds `sd-metadata` when metadata exists [S12 L41-L43]; "prior to 1.15" is only the importer's fallback order | Plain string: the prompt followed by command-line switches; the seed is `-S` followed by digits | [S12 L41]; [S13 L250-L270, L599-L610] |
 
 **Telling them apart from ordinary text:**
 
-- `invokeai_metadata`, `invokeai_workflow`, `invokeai_graph`, `invokeai`, `sd-metadata`: the keyword is the tool's own and not in the predefined list. Shape: the value parses as a JSON **object**. For `invokeai_metadata` and `sd-metadata` the object has `app_version`.
+- `invokeai_metadata`, `invokeai_workflow`, `invokeai_graph`, `invokeai`, `sd-metadata`: the keyword is the tool's own and not in the predefined list. Shape: the keyword plus a value that is a JSON **object** (see [§5](#5-shape-tests-and-the-64-kib-cap) for values cut at the cap). The test does **not** require `app_version`: it is confirmed in `invokeai_metadata` only for 7.0.1 (see Not confirmed).
 - `Dream`/`dream` is an ordinary English word. Require the seed switch: `-S` + optional spaces + digits (InvokeAI's own importer keys on it [S13 L256]). Without it, do not count it.
 
 ### 3.3 NovelAI
@@ -155,7 +156,7 @@ All three call `piexif.helper.UserComment.dump(text, encoding="unicode")`. In pi
   - `0x0110` (`Model`) = `prompt:` + JSON;
   - `0x010F` (`Make`) = `workflow:` + JSON (first `extra_pnginfo` key), then `0x010E` (`ImageDescription`), `0x010D`, … for further keys, counting down.
 - Encoding: Pillow writes ASCII-type strings with `encode("ascii", "replace")` [S19b TiffImagePlugin.py L834-L840]. The JSON comes from `json.dumps` with its default `ensure_ascii`, so non-ASCII prompt text arrives as `\uXXXX` escapes, not as `?`.
-- **Shape:** the value starts with `prompt:` or `workflow:` immediately followed by `{`, and the rest parses as a JSON object. The `prompt` object maps node ids to objects with `class_type` and `inputs` [S5 execution.py L78, L97].
+- **Shape:** the value starts with `prompt:` or `workflow:` immediately followed by `{`, and the rest parses as a JSON object (past the cap, see [§5](#5-shape-tests-and-the-64-kib-cap)). The `prompt` object maps node ids to objects with `class_type` and `inputs` [S5 execution.py L78, L97].
 
 ### 4.3 `UserComment` encodings to accept
 
@@ -174,6 +175,20 @@ Trim trailing `\0`. Over-long or undecodable text follows ADR 0016 (read up to 6
 
 NovelAI's verifier maps WebP EXIF to the PNG names ("matches buildEXIFMetadata in post.go"): `Software` → `Source`, `ImageDescription` → `Description`, `DocumentName` → `Title`, `Artist`, `Copyright`, and Exif `UserComment` → `Comment`, which NovelAI writes with the `ASCII` prefix [S15 L184-L251]. So in WebP the `Software` tag holds the **Source** value, not `NovelAI`. The shape test for WebP is the `UserComment` JSON object with `steps` and `seed` (or `signed_hash`).
 
+## 5. Shape tests and the 64 KiB cap
+
+ADR 0016 reads text only up to 64 KiB. ComfyUI's `prompt`/`workflow` JSON and InvokeAI's `invokeai_workflow`/`invokeai_graph` can be longer, so a value cut at the cap will not parse as JSON. A full parse must not be the only test, or a file with complete parameters falls through. What #47 and #51 should accept when the value was cut at the cap:
+
+| Trace | Accept past the cap |
+|---|---|
+| ComfyUI EXIF (WebP, AVIF) and PNG `prompt` | `prompt:{` (EXIF) or a leading `{` (PNG), plus the key `"class_type"` within the bytes read |
+| `invokeai_metadata`, `invokeai_workflow`, `invokeai_graph`, `invokeai`, `sd-metadata` | The keyword plus a leading `{` (after trimming whitespace) |
+| A1111 infotext (`parameters`, `UserComment`) | `Steps:` and `Seed:` within the bytes read; they sit on the last line, after the prompt, so a prompt longer than the cap hides them: no Signal then |
+| NovelAI `Comment` | `"steps"` and `"seed"` (or `"signed_hash"`) as keys within the bytes read, plus `Software` = `NovelAI` in PNG |
+| AIGC label | `"Label"` with its value within the bytes read; if `Label` is not found, `review` |
+
+Values that fit under the cap keep the full-parse test of §3 and §4.
+
 ## Not confirmed
 
 1. **AIGC `Label` values other than `1`.** GB 45438-2025 Annex E was not read: the official preview needs a browser and the full text could not be fetched [S16]. Secondary sources mention values for "possibly" and "suspected" generated content; unverified. Consequence: any value other than `1` gives `review` at most.
@@ -181,9 +196,10 @@ NovelAI's verifier maps WebP EXIF to the PNG names ("matches buildEXIFMetadata i
 3. The `UserComment` character code used for the AIGC label (Annex B.1 says nothing).
 4. NovelAI's exact `Title` and `Source` values, and whether NovelAI wrote other keywords before 2022.
 5. InvokeAI's exact version boundaries for `invokeai_workflow` and `invokeai_graph` (only the current writer and the importer's comments were read), and the full switch syntax of `Dream` strings beyond `-S`.
-6. JPEG files with ComfyUI data: written only by custom nodes, whose format was not researched.
-7. Byte order of `UNICODE` `UserComment` from writers other than piexif (camera firmware, ExifTool): not checked against sources; the reader should try both orders.
-8. Earlier versions of AUTOMATIC1111 (before 1.10.1): only the latest tag was read.
+6. Presence of `app_version` in `invokeai_metadata` before 7.x: only the 7.0.1 writer was read, so the shape test does not require it.
+7. JPEG files with ComfyUI data: written only by custom nodes, whose format was not researched.
+8. Byte order of `UNICODE` `UserComment` from writers other than piexif (camera firmware, ExifTool): not checked against sources; the reader should try both orders.
+9. Earlier versions of AUTOMATIC1111 (before 1.10.1): only the latest tag was read.
 
 ## Sources
 
