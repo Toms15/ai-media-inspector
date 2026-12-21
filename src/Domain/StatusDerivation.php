@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * in #1). Pure: it never drops or changes a Signal.
  *
  * Sources, from the highest: Digital Source Type in the C2PA active manifest,
- * Digital Source Type in XMP/IPTC, PNG generation parameters, C2PA ingredients,
+ * Digital Source Type in XMP/IPTC, generation parameters (PNG or EXIF), C2PA ingredients,
  * known generator. Only Signals that indicate AI take part; the highest source
  * among them decides, and within one source the strongest status wins
  * (generated > edited > review). A C2PA manifest with no AI Signal changes

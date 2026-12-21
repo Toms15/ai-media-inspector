@@ -50,7 +50,7 @@ final class PhpDetector implements Detector {
 	 * in `tests/corpus` it passes (ADR 0014). A change to the detection rules
 	 * changes the corpus and bumps both.
 	 */
-	public const RULES_VERSION = '1.0';
+	public const RULES_VERSION = '1.1';
 
 	/**
 	 * Builds the detector.
@@ -189,12 +189,15 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->exif as $tiff ) {
 			$parse(
-				function () use ( $tiff, &$software, &$dates ): void {
+				function () use ( $tiff, &$signals, &$software, &$dates ): void {
 					$exif = ExifParser::parse( $tiff );
 					if ( null !== $exif['software'] ) {
 						$software[] = array( $exif['software'], Container::Exif );
 					}
 					$dates[] = $exif['date_time_original'];
+					foreach ( $exif['generation_parameters'] as $field ) {
+						$signals[] = new Signal( SignalKind::GenerationParameters, $field, Container::Exif, Confidence::Medium );
+					}
 				}
 			);
 		}
@@ -211,6 +214,11 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->png_software as $value ) {
 			$software[] = array( trim( $value ), Container::PngText );
+		}
+
+		// NovelAI writes general keywords: its Comment counts only beside its Software.
+		if ( $payloads->novelai_comment && in_array( array( 'NovelAI', Container::PngText ), $software, true ) ) {
+			$signals[] = new Signal( SignalKind::GenerationParameters, 'Comment', Container::PngText, Confidence::Medium );
 		}
 
 		$signals  = array_merge( $signals, $this->generator_signals( $software ) );

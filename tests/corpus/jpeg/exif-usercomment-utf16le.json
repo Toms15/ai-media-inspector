@@ -1,0 +1,24 @@
+{
+    "file": "exif-usercomment-utf16le.jpg",
+    "description": "UNICODE UserComment in UTF-16LE in a little-endian TIFF.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "generation_parameters",
+            "value": "UserComment",
+            "container": "exif",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

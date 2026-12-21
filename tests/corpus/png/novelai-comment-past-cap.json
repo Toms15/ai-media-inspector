@@ -1,0 +1,31 @@
+{
+    "file": "novelai-comment-past-cap.png",
+    "description": "A NovelAI Comment inflating past 64 KiB is read up to the cap, where its keys are found, and is no error.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "generation_parameters",
+            "value": "Comment",
+            "container": "png_text",
+            "confidence": "medium",
+            "scope": "active"
+        },
+        {
+            "kind": "known_generator",
+            "value": "NovelAI",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "NovelAI",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

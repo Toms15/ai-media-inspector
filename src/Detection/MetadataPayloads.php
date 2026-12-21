@@ -73,6 +73,14 @@ final class MetadataPayloads {
 	public array $generation_parameters = array();
 
 	/**
+	 * Whether a PNG `Comment` holds NovelAI's generation settings; it counts
+	 * only beside a `Software` of `NovelAI`. The text itself is not kept.
+	 *
+	 * @var bool
+	 */
+	public bool $novelai_comment = false;
+
+	/**
 	 * C2PA manifest stores (JUMBF), one per store found.
 	 *
 	 * @var list<string>

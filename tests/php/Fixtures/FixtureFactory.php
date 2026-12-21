@@ -273,6 +273,50 @@ final class FixtureFactory {
 	}
 
 	/**
+	 * TIFF with the given IFD0 entries and, when $exif_ifd is not empty, an
+	 * Exif IFD holding its entries. Each entry is tag => [type, value bytes];
+	 * the count is the value's length, so use byte-sized types (1, 2, 7).
+	 *
+	 * @param array<int, array{int, string}> $ifd0       IFD0 entries.
+	 * @param array<int, array{int, string}> $exif_ifd   Exif IFD entries.
+	 * @param bool                           $big_endian Byte order (MM or II).
+	 */
+	public static function tiff_entries( array $ifd0, array $exif_ifd = array(), bool $big_endian = true ): string {
+		$u16 = static fn( int $v ): string => pack( $big_endian ? 'n' : 'v', $v );
+		$u32 = static fn( int $v ): string => pack( $big_endian ? 'N' : 'V', $v );
+
+		$ifd0_size = 2 + 12 * ( count( $ifd0 ) + ( $exif_ifd ? 1 : 0 ) ) + 4;
+		$exif_at   = 8 + $ifd0_size;
+		$values_at = $exif_at + ( $exif_ifd ? 2 + 12 * count( $exif_ifd ) + 4 : 0 );
+		$values    = '';
+
+		$directory = static function ( array $entries ) use ( $u16, $u32, $values_at, &$values ): string {
+			$out = $u16( count( $entries ) );
+			foreach ( $entries as $tag => [ $type, $value ] ) {
+				if ( 0x8769 === $tag ) {
+					$out .= $u16( $tag ) . $u16( 4 ) . $u32( 1 ) . $u32( (int) $value );
+					continue;
+				}
+				$field = strlen( $value ) <= 4 ? str_pad( $value, 4, "\x00" ) : $u32( $values_at + strlen( $values ) );
+				if ( strlen( $value ) > 4 ) {
+					$values .= $value . ( strlen( $value ) % 2 ? "\x00" : '' );
+				}
+				$out .= $u16( $tag ) . $u16( $type ) . $u32( strlen( $value ) ) . $field;
+			}
+
+			return $out . $u32( 0 );
+		};
+
+		if ( $exif_ifd ) {
+			$ifd0[0x8769] = array( 4, (string) $exif_at );
+		}
+
+		$body = $directory( $ifd0 ) . ( $exif_ifd ? $directory( $exif_ifd ) : '' );
+
+		return ( $big_endian ? "MM\x00\x2A" : "II\x2A\x00" ) . $u32( 8 ) . $body . $values;
+	}
+
+	/**
 	 * A PNG file: signature, IHDR, the given chunks, IDAT and IEND.
 	 *
 	 * @param string ...$chunks Chunks.

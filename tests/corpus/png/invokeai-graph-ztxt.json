@@ -1,0 +1,24 @@
+{
+    "file": "invokeai-graph-ztxt.png",
+    "description": "An InvokeAI graph in zTXt.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "generation_parameters",
+            "value": "invokeai_graph",
+            "container": "png_text",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

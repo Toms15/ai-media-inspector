@@ -43,7 +43,7 @@ final class CorpusCases {
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	public static function all(): array {
-		return array_merge( self::xmp(), self::generators(), self::png_text(), self::without_marker(), self::damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
+		return array_merge( self::xmp(), self::generators(), self::png_text(), self::exif_parameters(), self::without_marker(), self::damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
 	}
 
 	/**
@@ -117,6 +117,71 @@ final class CorpusCases {
 			'png/comfyui-workflow-itxt.png' => array( 'A ComfyUI workflow in compressed iTXt.', F::png( F::itxt( 'workflow', $graph, true ) ), $params( 'workflow' ) ),
 			'png/prompt-caption-only.png'   => array( 'A "prompt" chunk that is not a ComfyUI graph is no Marker.', F::png( F::text( 'prompt', 'just a caption' ) ), self::expect( 'no_marker' ) ),
 			'png/xmp-beside-parameters.png' => array( 'XMP wins over PNG parameters; both Signals are kept.', F::png( F::text( 'parameters', 'x' ), F::itxt( 'XML:com.adobe.xmp', F::xmp( 'compositeWithTrainedAlgorithmicMedia' ), false ) ), self::expect( 'edited', array( self::dst( self::EDITED ), self::parameters( 'parameters' ) ) ) ),
+		) + self::invokeai_and_novelai();
+	}
+
+	/**
+	 * InvokeAI's and NovelAI's PNG keywords (ADR 0016, research §3).
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function invokeai_and_novelai(): array {
+		$json     = '{"positive_prompt":"a secret prompt","seed":1,"steps":30}';
+		$params   = static fn( string $keyword ): array => self::expect( 'generated', array( self::parameters( $keyword ) ) );
+		$settings = '{"uc":"a secret negative prompt","steps":28,"seed":1,"sampler":"k_euler","scale":5}';
+		$novelai  = self::expect( 'generated', array( self::parameters( 'Comment' ), self::generator( 'NovelAI', 'png_text' ) ), 'NovelAI' );
+
+		return array(
+			'png/invokeai-metadata.png'                => array( 'InvokeAI 3+ metadata: its own keyword with a JSON object.', F::png( F::text( 'invokeai_metadata', $json ) ), $params( 'invokeai_metadata' ) ),
+			'png/invokeai-workflow-itxt.png'           => array( 'An InvokeAI workflow in uncompressed iTXt, as Pillow writes text outside Latin-1.', F::png( F::itxt( 'invokeai_workflow', '{"name":"a secret prompt ✨"}', false ) ), $params( 'invokeai_workflow' ) ),
+			'png/invokeai-graph-ztxt.png'              => array( 'An InvokeAI graph in zTXt.', F::png( F::ztxt( 'invokeai_graph', $json ) ), $params( 'invokeai_graph' ) ),
+			'png/invokeai-beta.png'                    => array( 'InvokeAI 3.0 beta metadata.', F::png( F::text( 'invokeai', $json ) ), $params( 'invokeai' ) ),
+			'png/invokeai-sd-metadata.png'             => array( 'InvokeAI 1.15 to 2.3.5 metadata.', F::png( F::text( 'sd-metadata', '{"app_version":"2.3.5","image":{"prompt":"a secret prompt"}}' ) ), $params( 'sd-metadata' ) ),
+			'png/invokeai-dream.png'                   => array( 'A legacy InvokeAI Dream string with its -S seed switch in the first 64 bytes.', F::png( F::text( 'Dream', '"a secret prompt" -s 50 -S 42 -W 512' ) ), $params( 'Dream' ) ),
+			'png/dream-caption-only.png'               => array( 'A Dream chunk without a seed switch is an ordinary word: no Marker.', F::png( F::text( 'Dream', 'A dream of the sea' ) ), self::expect( 'no_marker' ) ),
+			'png/novelai.png'                          => array( 'NovelAI: Software NovelAI and a Comment holding its JSON settings; the prompt is never kept.', F::png( F::text( 'Software', 'NovelAI' ), F::text( 'Description', 'a secret prompt' ), F::text( 'Comment', $settings ) ), $novelai ),
+			'png/novelai-comment-past-cap.png'         => array( 'A NovelAI Comment inflating past 64 KiB is read up to the cap, where its keys are found, and is no error.', F::png( F::ztxt( 'Comment', '{"steps":28,"seed":1,"uc":"' . str_repeat( 'a', 100 * 1024 ) . '"}' ), F::text( 'Software', 'NovelAI' ) ), $novelai ),
+			'png/novelai-comment-without-software.png' => array( 'NovelAI-shaped settings in Comment without Software NovelAI: a general keyword alone is no Marker.', F::png( F::text( 'Comment', $settings ) ), self::expect( 'no_marker' ) ),
+		);
+	}
+
+	/**
+	 * Generation parameters in EXIF: the A1111 infotext in `UserComment`, in
+	 * each character code the research names, NovelAI's settings in WebP, and
+	 * ComfyUI's JSON in IFD0 (ADR 0016, research §4). Only the field is kept.
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function exif_parameters(): array {
+		$infotext = "a secret prompt, café\nNegative prompt: blurry\nSteps: 20, Sampler: Euler a, CFG scale: 7, Seed: 1234, Size: 512x512";
+		$comment  = static fn( string $code, string $text ): array => array( 0x9286 => array( 7, $code . $text ) );
+		$utf16    = static fn( string $text, string $order ): string => (string) mb_convert_encoding( $text, 'UTF-16' . $order, 'UTF-8' );
+		$field    = static fn( string ...$fields ): array => self::expect( 'generated', array_map( static fn( string $f ): array => self::parameters( $f, 'exif' ), array_values( $fields ) ) );
+		$graph    = '{"3":{"class_type":"KSampler","inputs":{"text":"a secret prompt"}}}';
+
+		return array(
+			'jpeg/exif-usercomment-a1111.jpg'     => array( 'A1111 infotext in UserComment, UNICODE in UTF-16BE as the Stable Diffusion web UIs write it.', F::jpeg( F::jpeg_exif( F::tiff_entries( array(), $comment( "UNICODE\x00", $utf16( $infotext, 'BE' ) ) ) ) ), $field( 'UserComment' ) ),
+			'jpeg/exif-usercomment-utf16le.jpg'   => array( 'UNICODE UserComment in UTF-16LE in a little-endian TIFF.', F::jpeg( F::jpeg_exif( F::tiff_entries( array(), $comment( "UNICODE\x00", $utf16( $infotext, 'LE' ) ), false ) ) ), $field( 'UserComment' ) ),
+			'jpeg/exif-usercomment-jis.jpg'       => array( 'JIS UserComment: the infotext line is ASCII.', F::jpeg( F::jpeg_exif( F::tiff_entries( array(), $comment( "JIS\x00\x00\x00\x00\x00", 'a secret prompt' . "\n" . 'Steps: 20, Seed: 1' ) ) ) ), $field( 'UserComment' ) ),
+			'jpeg/exif-usercomment-undefined.jpg' => array( 'UserComment with an undefined character code, read as UTF-8.', F::jpeg( F::jpeg_exif( F::tiff_entries( array(), $comment( str_repeat( "\x00", 8 ), $infotext . "\x00" ) ) ) ), $field( 'UserComment' ) ),
+			'jpeg/exif-ordinary-comment.jpg'      => array( 'An ordinary UserComment and ImageDescription, even with "Steps:" or "prompt:", give no Marker.', F::jpeg( F::jpeg_exif( F::tiff_entries( array( 0x010E => array( 2, "prompt: a cat on a sofa\x00" ) ), $comment( "ASCII\x00\x00\x00", 'Steps: 120 to the lighthouse, a walk by the sea.' ) ) ) ), self::expect( 'no_marker' ) ),
+			'webp/exif-comfyui.webp'              => array(
+				'ComfyUI WebP: prompt: JSON in Model and workflow: JSON in Make.',
+				F::webp(
+					F::riff_chunk(
+						'EXIF',
+						F::tiff_entries(
+							array(
+								0x0110 => array( 2, 'prompt:' . $graph . "\x00" ),
+								0x010F => array( 2, 'workflow:{"nodes":[]}' . "\x00" ),
+							)
+						)
+					)
+				),
+				$field( 'Model', 'Make' ),
+			),
+			'webp/exif-comfyui-past-cap.webp'     => array( 'A ComfyUI prompt longer than 64 KiB is read up to the cap: prompt:{ and "class_type" in the bytes read count, and it is no error.', F::webp( F::riff_chunk( 'EXIF', F::tiff_entries( array( 0x0110 => array( 2, 'prompt:{"3":{"class_type":"KSampler","inputs":{"text":"' . str_repeat( 'a', 70 * 1024 ) . "\"}}}\x00" ) ) ) ) ), $field( 'Model' ) ),
+			'webp/exif-usercomment-novelai.webp'  => array( 'NovelAI WebP: its JSON settings in an ASCII UserComment.', F::webp( F::riff_chunk( 'EXIF', F::tiff_entries( array(), $comment( "ASCII\x00\x00\x00", '{"uc":"a secret negative prompt","steps":28,"seed":1}' ) ) ) ), $field( 'UserComment' ) ),
 		);
 	}
 
@@ -444,11 +509,12 @@ final class CorpusCases {
 	/**
 	 * A generation parameters Signal.
 	 *
-	 * @param string $keyword PNG text keyword.
+	 * @param string $field     PNG text keyword or EXIF field name.
+	 * @param string $container Container.
 	 * @return array<string, string>
 	 */
-	private static function parameters( string $keyword ): array {
-		return self::signal( 'generation_parameters', $keyword, 'png_text', 'medium', 'active' );
+	private static function parameters( string $field, string $container = 'png_text' ): array {
+		return self::signal( 'generation_parameters', $field, $container, 'medium', 'active' );
 	}
 
 	/**

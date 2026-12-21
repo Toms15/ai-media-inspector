@@ -49,7 +49,7 @@ final class StatusDerivationTest extends TestCase {
 			'c2pa alone, valid'                 => array( array(), $valid, Status::NoMarker, null ),
 			'camera c2pa, valid'                => array( array( self::c2pa( self::CAMERA ) ), $valid, Status::NoMarker, null ),
 
-			// Precedence: C2PA active DST > XMP/IPTC DST > PNG parameters > known generator.
+			// Precedence: C2PA active DST > XMP/IPTC DST > generation parameters (PNG or EXIF) > known generator.
 			'c2pa beats xmp'                    => array( array( self::xmp( self::GENERATED ), self::c2pa( self::EDITED ) ), $valid, Status::Edited, Confidence::High ),
 			'xmp beats png parameters'          => array( array( self::png_parameters(), self::xmp( self::EDITED ) ), $unsigned, Status::Edited, Confidence::High ),
 			'png parameters beat generator'     => array( array( self::known_generator(), self::png_parameters() ), $unsigned, Status::Generated, Confidence::Medium ),
@@ -66,6 +66,8 @@ final class StatusDerivationTest extends TestCase {
 			'active c2pa beats ingredient'      => array( array( self::c2pa( self::GENERATED, Scope::ParentOf ), self::c2pa( self::EDITED ) ), $valid, Status::Edited, Confidence::High ),
 			'xmp beats ingredient'              => array( array( self::c2pa( self::GENERATED, Scope::ParentOf ), self::xmp( self::EDITED ) ), $valid, Status::Edited, Confidence::High ),
 			'png parameters beat ingredient'    => array( array( self::c2pa( self::GENERATED, Scope::Ingredient ), self::png_parameters() ), $valid, Status::Generated, Confidence::Medium ),
+			'exif parameters rank as png ones'  => array( array( self::c2pa( self::GENERATED, Scope::Ingredient ), self::known_generator(), self::exif_parameters() ), $valid, Status::Generated, Confidence::Medium ),
+			'xmp beats exif parameters'         => array( array( self::exif_parameters(), self::xmp( self::EDITED ) ), $unsigned, Status::Edited, Confidence::High ),
 			'ingredient beats generator'        => array( array( self::known_generator(), self::c2pa( self::GENERATED, Scope::ParentOf ) ), $valid, Status::Generated, Confidence::Medium ),
 
 			// Signature (decision 11): only a verified invalid signature stops C2PA winning.
@@ -148,6 +150,13 @@ final class StatusDerivationTest extends TestCase {
 	 */
 	private static function png_parameters(): Signal {
 		return new Signal( SignalKind::GenerationParameters, 'parameters', Container::PngText, Confidence::High );
+	}
+
+	/**
+	 * EXIF generation parameters, over-confidently reported.
+	 */
+	private static function exif_parameters(): Signal {
+		return new Signal( SignalKind::GenerationParameters, 'UserComment', Container::Exif, Confidence::High );
 	}
 
 	/**
