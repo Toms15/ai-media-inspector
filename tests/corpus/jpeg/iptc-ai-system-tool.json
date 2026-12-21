@@ -1,0 +1,29 @@
+{
+    "file": "iptc-ai-system-tool.jpg",
+    "description": "IPTC AI System Used is matched against the known generators, names that are ordinary words included; only the names matched are kept as AI tools, never the text.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "iptc_ai_field",
+            "value": "AISystemUsed",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "ChatGPT",
+        "DALL-E",
+        "Google Gemini"
+    ]
+}

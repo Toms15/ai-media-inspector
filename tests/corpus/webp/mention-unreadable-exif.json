@@ -27,5 +27,8 @@
             "container": "exif",
             "field": "ImageDescription"
         }
+    ],
+    "ai_tools": [
+        "ChatGPT"
     ]
 }

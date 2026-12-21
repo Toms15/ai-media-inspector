@@ -28,6 +28,12 @@ enum StoredValue: string {
 	case FieldName = 'field_name';
 
 	/**
+	 * The name of the field and, when it states the AI system, the names of
+	 * the plugin's list found in it, never its text.
+	 */
+	case FieldNameAndTool = 'field_name_and_tool';
+
+	/**
 	 * The value of the software field that names a Known generator.
 	 */
 	case Software = 'software';

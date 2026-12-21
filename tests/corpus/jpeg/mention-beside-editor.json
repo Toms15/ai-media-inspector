@@ -1,0 +1,28 @@
+{
+    "file": "mention-beside-editor.jpg",
+    "description": "The software shown is the first one found, here an editor; the AI tool is the listed name in the credit, never the editor.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "ai_mention",
+            "value": "Midjourney",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Credit"
+        }
+    ],
+    "tool": "Adobe Photoshop 26.0",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "Midjourney"
+    ]
+}

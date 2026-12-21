@@ -220,6 +220,7 @@ final class HowItWorksPage {
 			/* translators: %d: maximum length in bytes. */
 			StoredValue::SourceType        => sprintf( __( 'The value as written in the file, up to %d bytes.', 'ai-media-inspector' ), Signal::MAX_VALUE_LENGTH ),
 			StoredValue::FieldName         => __( 'Only the field’s name, never its text: a prompt is never stored or shown.', 'ai-media-inspector' ),
+			StoredValue::FieldNameAndTool  => __( 'Only the field’s name and, for AI System Used, the names of known AI tools found in it, never the field’s text: a prompt is never stored or shown.', 'ai-media-inspector' ),
 			/* translators: %d: maximum length in bytes. */
 			StoredValue::Software          => sprintf( __( 'The software field’s value that names the tool, up to %d bytes.', 'ai-media-inspector' ), Signal::MAX_VALUE_LENGTH ),
 			StoredValue::Mention           => __( 'Only the field’s name and the listed name or phrase that was found, never the text around it.', 'ai-media-inspector' ),

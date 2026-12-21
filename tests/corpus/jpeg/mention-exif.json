@@ -1,6 +1,6 @@
 {
     "file": "mention-exif.jpg",
-    "description": "EXIF ImageDescription, DocumentName in the UTF-8 type of EXIF 3.0, XPTitle (UTF-16LE) and a UNICODE UserComment.",
+    "description": "EXIF ImageDescription, DocumentName in the UTF-8 type of EXIF 3.0, XPTitle (UTF-16LE) and a UNICODE UserComment; DALL-E and DALL·E are one AI tool.",
     "status": "review",
     "signals": [
         {
@@ -45,5 +45,9 @@
     },
     "signature_state": "unsigned",
     "ingredient_failure": false,
-    "error": null
+    "error": null,
+    "ai_tools": [
+        "DALL-E",
+        "Stable Diffusion"
+    ]
 }

@@ -16,6 +16,10 @@ _Avoid_: Hit, match, finding
 An AI image tool whose name is found in a field that states the software used. It asks for a Review and never confirms AI.
 _Avoid_: AI software, detected tool
 
+**AI tool**:
+A tool of the plugin's lists that a file's metadata names: in a field that states the software or the AI system used, or as an AI mention. Every spelling of a tool counts as one, and a file can name several. The name does not prove the tool was used. It is not the Detection result's tool, the first software found, which may be an editor (ADR 0017).
+_Avoid_: Tool used, detected tool
+
 **AI mention**:
 An unambiguous AI tool name, or a phrase such as "AI generated", found in free text a person may have typed: a description, title, credit, instruction or comment. It asks for a Review and never confirms AI; a negated phrase is not one, and does not mean "not AI" either. Its Signal keeps the field's name and the listed name or phrase that matched, never the text around it (ADR 0016).
 _Avoid_: Known generator (that one is in a software field), hint
@@ -110,7 +114,7 @@ An optional component that checks the signature of a file's C2PA manifest and se
 _Avoid_: Validator (alone), c2patool detector
 
 **Detection result**:
-The immutable output of a Detector, with the Signature state a Signature verifier may set: Detected status, Signals, tool, creation date, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state and ingredient failure, detector version (or the Signature verifier's version beside it), Rules version, free-text fields that could not be read and were skipped (information only, ADR 0016), error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
+The immutable output of a Detector, with the Signature state a Signature verifier may set: Detected status, Signals, tool, AI tools, creation date, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state and ingredient failure, detector version (or the Signature verifier's version beside it), Rules version, free-text fields that could not be read and were skipped (information only, ADR 0016), error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
 
 **Rules version**:
 The version of the detection rules, carried by the shared fixture corpus: image files with the Detection result each must give. A Detector states the Rules version whose corpus it passes, and a Detection result reports it beside the detector version. Two Detectors on the same Rules version must give the same Detection result for the same file (ADR 0014).

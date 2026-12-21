@@ -40,26 +40,34 @@ final class DetectorFactory {
 	private static array $verifiers = array();
 
 	/**
-	 * The PHP detector, with the filtered lists of names and phrases.
+	 * The known generators, with the filtered list of names.
 	 */
-	public static function php_detector(): PhpDetector {
+	public static function known_generators(): KnownGenerators {
 		/**
 		 * Filters the AI generator names looked for in software and creator-tool
 		 * fields (EXIF Software, XMP CreatorTool, IPTC Originating Program, PNG
 		 * Software). A name matches as a whole word, ignoring case. A match alone
-		 * gives "review", never "generated". Returning anything but an array
-		 * keeps the built-in list.
+		 * gives "review", never "generated". The names are also looked for in
+		 * the IPTC AI System Used field, to count the AI tool. Returning
+		 * anything but an array keeps the built-in list.
 		 *
 		 * @param string[] $names Generator names.
 		 */
-		$names = apply_filters( 'aimi_known_generators', KnownGenerators::DEFAULTS );
+		return KnownGenerators::from_filter_result( apply_filters( 'aimi_known_generators', KnownGenerators::DEFAULTS ) );
+	}
 
+	/**
+	 * The PHP detector, with the filtered lists of names and phrases.
+	 */
+	public static function php_detector(): PhpDetector {
 		/**
 		 * Filters the AI tool names looked for in free text: descriptions,
 		 * titles, credits, instructions and comments. Free text gives no
 		 * context, so add only names that are not ordinary words. A name
 		 * matches as a whole word, ignoring case, and gives "review", never
-		 * "generated". Returning anything but an array keeps the built-in list.
+		 * "generated". A name found is also counted under that AI tool in
+		 * Media > AI analysis. Returning anything but an array keeps the
+		 * built-in list.
 		 *
 		 * @param string[] $names Tool names.
 		 */
@@ -68,13 +76,14 @@ final class DetectorFactory {
 		/**
 		 * Filters the phrases, such as "AI generated", looked for in the same
 		 * free text. A phrase right after a negation in English or Italian is
-		 * ignored; otherwise it works as the names do.
+		 * ignored, and a phrase names no AI tool; otherwise it works as the
+		 * names do.
 		 *
 		 * @param string[] $phrases Phrases.
 		 */
 		$mention_phrases = apply_filters( 'aimi_ai_mention_phrases', AiMentions::phrases() );
 
-		return new PhpDetector( KnownGenerators::from_filter_result( $names ), VERSION, AiMentions::from_filter_results( $mention_names, $mention_phrases ) );
+		return new PhpDetector( self::known_generators(), VERSION, AiMentions::from_filter_results( $mention_names, $mention_phrases ) );
 	}
 
 	/**

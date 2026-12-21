@@ -135,6 +135,7 @@ final class PhpDetector implements Detector {
 		$dates    = array();
 		$remote   = array();
 		$ai       = array();
+		$systems  = array();
 		$search   = new MentionSearch( $this->mentions );
 		$readable = true;
 
@@ -178,7 +179,7 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->xmp as $xmp ) {
 			$parse(
-				function () use ( $xmp, $payloads, $parse, $search, &$signals, &$software, &$dates, &$remote, &$ai ): void {
+				function () use ( $xmp, $payloads, $parse, $search, &$signals, &$software, &$dates, &$remote, &$ai, &$systems ): void {
 					$facts = array( XmpParser::parse( $xmp ) );
 					$guid  = $facts[0]->extended_guid;
 					if ( null !== $guid && isset( $payloads->extended_xmp[ $guid ] ) ) {
@@ -199,6 +200,7 @@ final class PhpDetector implements Detector {
 						$dates[] = $fact->create_date;
 						array_push( $remote, ...$fact->provenance );
 						array_push( $ai, ...$fact->iptc_ai_fields );
+						array_push( $systems, ...$fact->ai_systems );
 						foreach ( $fact->free_text as [ $field, $text ] ) {
 							$search->read( Container::Xmp, $field, $text );
 						}
@@ -256,6 +258,7 @@ final class PhpDetector implements Detector {
 
 		$signals  = array_merge( $signals, $this->generator_signals( $software ), $search->signals() );
 		$skipped  = $search->skipped();
+		$ai_tools = $this->ai_tools( array( ...array_column( $software, 0 ), ...$systems ), $search->signals() );
 		$verdict  = StatusDerivation::derive( $signals, SignatureState::Unsigned );
 		$tool     = $software[0][0] ?? null;
 		$tool     = '' === $tool ? null : $tool;
@@ -269,7 +272,7 @@ final class PhpDetector implements Detector {
 		};
 
 		if ( null === $damage ) {
-			return $this->result( $verdict->status, $signals, $tool, $creation, null, $c2pa, $readable, $uri, $skipped );
+			return $this->result( $verdict->status, $signals, $tool, $creation, null, $c2pa, $readable, $uri, $skipped, $ai_tools );
 		}
 
 		// Damage: an AI Signal from an intact container still stands; without one
@@ -277,7 +280,7 @@ final class PhpDetector implements Detector {
 		$status = Status::NoMarker === $verdict->status ? Status::Error : $verdict->status;
 		$error  = Status::Error === $status ? $damage : self::PARTIAL_READ . $damage;
 
-		return $this->result( $status, $signals, $tool, $creation, $error, $c2pa, $readable, $uri, $skipped );
+		return $this->result( $status, $signals, $tool, $creation, $error, $c2pa, $readable, $uri, $skipped, $ai_tools );
 	}
 
 	/**
@@ -318,6 +321,29 @@ final class PhpDetector implements Detector {
 		}
 
 		return $signals;
+	}
+
+	/**
+	 * The AI tools the file names, each once: the known generators in fields
+	 * that state the software or the AI system used, and the tool names among
+	 * the AI mentions. Only names of the lists, never the fields' text.
+	 *
+	 * @param string[] $fields   Software and AI system values.
+	 * @param Signal[] $mentions AI mentions.
+	 * @return list<string>
+	 */
+	private function ai_tools( array $fields, array $mentions ): array {
+		$names = array();
+		foreach ( array_unique( $fields ) as $field ) {
+			array_push( $names, ...$this->generators->find( $field ) );
+		}
+		foreach ( $mentions as $mention ) {
+			if ( $this->mentions->is_name( $mention->value ) ) {
+				$names[] = $mention->value;
+			}
+		}
+
+		return AiTools::named( $names );
 	}
 
 	/**
@@ -387,10 +413,11 @@ final class PhpDetector implements Detector {
 	 * @param bool                   $readable      Whether an embedded store could be read.
 	 * @param string|null            $uri           The Remote manifest reference, with C2paPresence::RemoteReference.
 	 * @param SkippedText[]          $skipped       Free-text fields that could not be read.
+	 * @param string[]               $ai_tools      AI tools named in the file.
 	 */
-	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, C2paPresence $c2pa = C2paPresence::None, bool $readable = true, ?string $uri = null, array $skipped = array() ): DetectionResult {
+	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, C2paPresence $c2pa = C2paPresence::None, bool $readable = true, ?string $uri = null, array $skipped = array(), array $ai_tools = array() ): DetectionResult {
 		$signature = C2paPresence::None === $c2pa ? SignatureState::Unsigned : SignatureState::NotVerified;
 
-		return new DetectionResult( $status, $signals, $tool, $creation_date, $c2pa, $signature, $this->version, $error, $readable, $uri, self::RULES_VERSION, skipped_text: $skipped );
+		return new DetectionResult( $status, $signals, $tool, $creation_date, $c2pa, $signature, $this->version, $error, $readable, $uri, self::RULES_VERSION, skipped_text: $skipped, ai_tools: $ai_tools );
 	}
 }

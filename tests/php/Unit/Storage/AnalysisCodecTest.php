@@ -104,6 +104,28 @@ final class AnalysisCodecTest extends TestCase {
 		$this->assertTrue( AnalysisCodec::from_meta( $meta )?->result->iptc_present );
 	}
 
+	public function test_the_ai_tools_are_stored_apart_from_the_software_shown(): void {
+		$result = new DetectionResult( Status::Review, array(), 'Photoshop', null, C2paPresence::Embedded, SignatureState::NotVerified, '1.1.0', ai_tools: array( 'Midjourney', 'DALL-E', 'Midjourney' ) );
+		$stored = static fn( DetectionResult $r ): array => AnalysisCodec::to_meta( new Analysis( $r, 'a.jpg', null, new DateTimeImmutable() ) );
+
+		$meta = $stored( $result );
+		$this->assertSame( 'Photoshop', $meta[ AnalysisCodec::TOOL ] );
+		$this->assertSame( '["DALL-E","Midjourney"]', $meta[ AnalysisCodec::AI_TOOLS ], 'Each once, always in the same order, so that equal sets are counted together.' );
+
+		$read = AnalysisCodec::from_meta( $meta )?->result;
+		$this->assertNotNull( $read );
+		$this->assertSame( array( 'DALL-E', 'Midjourney' ), $read->ai_tools );
+		$this->assertSame( $read->ai_tools, $read->with_status( Status::Error, 'Missing' )->ai_tools );
+		$this->assertSame( $read->ai_tools, $read->verified( new SignatureCheck( SignatureState::Valid ) )->ai_tools );
+
+		$none = new DetectionResult( Status::NoMarker, array(), 'GIMP', null, C2paPresence::None, SignatureState::Unsigned, '1.1.0' );
+		$this->assertSame( '', $stored( $none )[ AnalysisCodec::AI_TOOLS ], 'No row for an image that names none.' );
+
+		$many = new DetectionResult( Status::Review, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '1.1.0', ai_tools: array_map( static fn( int $i ): string => $i . str_repeat( 'x', 200 ), range( 60, 10 ) ) );
+		$this->assertSame( range( 10, 41 ), array_map( 'intval', $many->ai_tools ), 'The first 32 in byte order.' );
+		$this->assertSame( DetectionResult::MAX_TOOL_LENGTH, strlen( $many->ai_tools[0] ) );
+	}
+
 	public function test_the_marks_of_a_rewritten_file_round_trip_and_are_absent_from_older_meta(): void {
 		$result   = new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '1.0.0' );
 		$print    = new FileFingerprint( 1, 2, str_repeat( 'ab', 32 ) );

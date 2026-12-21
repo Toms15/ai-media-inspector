@@ -179,6 +179,15 @@ final class AiMentions {
 	}
 
 	/**
+	 * Whether an entry find() returned is a tool's name, not a phrase.
+	 *
+	 * @param string $entry Entry of the lists.
+	 */
+	public function is_name( string $entry ): bool {
+		return in_array( $entry, $this->names[0] ?? array(), true );
+	}
+
+	/**
 	 * Every match of a list in $text: the entry and its byte offset.
 	 *
 	 * @param array{list<string>, string}|null $entries Compiled list.

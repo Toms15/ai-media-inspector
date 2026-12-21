@@ -39,6 +39,7 @@ final class AnalysisCodec {
 	public const SIGNALS             = '_aimi_signals';
 	public const SKIPPED_TEXT        = '_aimi_skipped_text';
 	public const TOOL                = '_aimi_tool';
+	public const AI_TOOLS            = '_aimi_ai_tools';
 	public const CREATION_DATE       = '_aimi_creation_date';
 	public const IPTC_PRESENT        = '_aimi_iptc_present';
 	public const C2PA_PRESENCE       = '_aimi_c2pa_presence';
@@ -70,6 +71,7 @@ final class AnalysisCodec {
 		self::SIGNALS,
 		self::SKIPPED_TEXT,
 		self::TOOL,
+		self::AI_TOOLS,
 		self::CREATION_DATE,
 		self::IPTC_PRESENT,
 		self::C2PA_PRESENCE,
@@ -167,6 +169,7 @@ final class AnalysisCodec {
 			self::SIGNALS             => (string) json_encode( $signals, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Pure class without WordPress; values are bounded strings.
 			self::SKIPPED_TEXT        => array() === $skipped ? '' : (string) json_encode( $skipped, JSON_UNESCAPED_SLASHES ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Pure class without WordPress; the detector's own field names.
 			self::TOOL                => $result->tool ?? '',
+			self::AI_TOOLS            => array() === $result->ai_tools ? '' : (string) json_encode( $result->ai_tools, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Pure class without WordPress; names of the plugin's lists, valid UTF-8.
 			self::CREATION_DATE       => $result->creation_date?->format( self::DATE_FORMAT ) ?? '',
 			self::IPTC_PRESENT        => $result->iptc_present ? '1' : '0',
 			self::C2PA_PRESENCE       => $result->c2pa_presence->value,
@@ -217,6 +220,7 @@ final class AnalysisCodec {
 				self::optional( $get( self::VERIFIER_VERSION ) ),
 				self::skipped_text( $get( self::SKIPPED_TEXT ) ),
 				'' === $get( self::IPTC_PRESENT ) ? null : '1' === $get( self::IPTC_PRESENT ), // Absent before 1.1.0.
+				self::ai_tools( $get( self::AI_TOOLS ) ),
 			);
 		} catch ( Throwable ) {
 			return null;
@@ -240,12 +244,26 @@ final class AnalysisCodec {
 	}
 
 	/**
+	 * The AI tools in a stored JSON list, skipping any entry that is not a
+	 * name; an empty list when absent: none was found, or the Analysis is
+	 * from before 1.1.0.
+	 *
+	 * @param string $json Stored value.
+	 * @return list<string>
+	 */
+	public static function ai_tools( string $json ): array {
+		$list = '' === $json ? null : json_decode( $json, true, 2 );
+
+		return is_array( $list ) ? array_values( array_filter( $list, 'is_string' ) ) : array();
+	}
+
+	/**
 	 * The Signals in a stored JSON list, skipping any entry that is not one.
 	 *
 	 * @param string $json Stored value.
 	 * @return Signal[]
 	 */
-	private static function signals( string $json ): array {
+	public static function signals( string $json ): array {
 		$list = json_decode( $json, true, 3 );
 		if ( ! is_array( $list ) ) {
 			return array();

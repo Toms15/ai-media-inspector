@@ -15,7 +15,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Names of AI image generators looked for in software and creator-tool
- * fields. A match gives a Signal for `review`, never `generated`. Software
+ * fields. A match gives a Signal for `review`, never `generated`. The IPTC
+ * AI System Used field is matched too, only to name the AI tool. Software
  * fields give context, so the list may hold names that are ordinary words
  * elsewhere (Firefly, Gemini, Runway; ADR 0016). The list is plain data so
  * the unit suite can drive it; WordPress passes it through the
@@ -67,12 +68,19 @@ final class KnownGenerators {
 	private const MAX_FIELD_LENGTH = 1024;
 
 	/**
-	 * One case-insensitive pattern matching any name as a whole word, or null
-	 * when the list is empty.
+	 * The names, longer ones first.
+	 *
+	 * @var list<string>
+	 */
+	private readonly array $names;
+
+	/**
+	 * One case-insensitive pattern matching any name as a whole word, each
+	 * marked with its index, or null when the list is empty.
 	 *
 	 * @var string|null
 	 */
-	private ?string $pattern = null;
+	private readonly ?string $pattern;
 
 	/**
 	 * A list as it may come from a filter, made safe: anything that is not a
@@ -103,11 +111,16 @@ final class KnownGenerators {
 	 * @param array<mixed> $names Generator names, possibly from a filter.
 	 */
 	public function __construct( array $names ) {
-		$quoted = array_map( static fn( string $name ): string => preg_quote( $name, '/' ), self::clean( $names ) );
+		$names = self::clean( $names );
+		usort( $names, static fn( string $a, string $b ): int => strlen( $b ) <=> strlen( $a ) );
 
-		if ( $quoted ) {
-			$this->pattern = '/(?<![\p{L}\p{N}])(?:' . implode( '|', $quoted ) . ')(?![\p{L}\p{N}])/iu';
+		$branches = array();
+		foreach ( $names as $i => $name ) {
+			$branches[] = preg_quote( $name, '/' ) . '(*MARK:' . $i . ')';
 		}
+
+		$this->names   = $names;
+		$this->pattern = $branches ? '/(?<![\p{L}\p{N}])(?:' . implode( '|', $branches ) . ')(?![\p{L}\p{N}])/iu' : null;
 	}
 
 	/**
@@ -121,16 +134,34 @@ final class KnownGenerators {
 	}
 
 	/**
-	 * Whether $field names a known generator as a whole word, ignoring case:
-	 * "Midjourney v6" matches "Midjourney", "Imagenomic" does not match "Imagen".
+	 * Whether $field names a known generator (see find()).
 	 *
 	 * @param string $field Software or creator-tool value (untrusted).
 	 */
 	public function matches( string $field ): bool {
+		return array() !== $this->find( $field );
+	}
+
+	/**
+	 * The known generators $field names as whole words, ignoring case, each
+	 * once and as the list writes it, never the field's own text: "Midjourney
+	 * v6" gives "Midjourney", "Imagenomic" does not give "Imagen".
+	 *
+	 * @param string $field Software, creator-tool or AI system value (untrusted).
+	 * @return list<string>
+	 */
+	public function find( string $field ): array {
 		if ( null === $this->pattern ) {
-			return false;
+			return array();
 		}
 
-		return 1 === preg_match( $this->pattern, BoundedText::cut( $field, self::MAX_FIELD_LENGTH ) );
+		preg_match_all( $this->pattern, BoundedText::cut( $field, self::MAX_FIELD_LENGTH ), $matches, PREG_SET_ORDER );
+
+		$found = array();
+		foreach ( $matches as $match ) {
+			$found[ (int) ( $match['MARK'] ?? 0 ) ] = true;
+		}
+
+		return array_map( fn( int $i ): string => $this->names[ $i ], array_keys( $found ) );
 	}
 }

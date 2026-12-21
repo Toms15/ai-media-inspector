@@ -51,6 +51,14 @@ final class KnownGeneratorsTest extends TestCase {
 		$this->assertSame( $expected, ( new KnownGenerators( KnownGenerators::DEFAULTS ) )->matches( $field ) );
 	}
 
+	public function test_finds_every_name_as_the_list_writes_it(): void {
+		$generators = new KnownGenerators( array( ...KnownGenerators::DEFAULTS, 'My Model', 'My Model Pro' ) );
+
+		$this->assertSame( array( 'ChatGPT', 'DALL·E' ), $generators->find( 'chatgpt dall·e, ChatGPT' ) );
+		$this->assertSame( array( 'My Model Pro' ), $generators->find( 'my model pro 2' ), 'The longer name wins.' );
+		$this->assertSame( array(), $generators->find( 'Adobe Photoshop 26.0, GIMP 2.10' ) );
+	}
+
 	public function test_a_filtered_list_replaces_the_built_in_one_and_drops_junk(): void {
 		$generators = KnownGenerators::from_filter_result( array( 'My Model (beta)', '', 42, null, array( 'x' ) ) );
 
