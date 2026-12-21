@@ -72,7 +72,7 @@ The zip built for WordPress.org (`npm run zip`) leaves the `.po` and `.mo` files
 
 ### Analysis
 
-Each new image is analysed while it is uploaded, on every upload path (Media Library, block editor, REST API, sideload, `wp media import`). The plugin reads only the metadata containers, with bounded reads, and never changes the file. An error never blocks the upload.
+Each new image is analysed while it is uploaded, on every upload path (Media Library, block editor, REST API, sideload, `wp media import`). The plugin reads only the metadata containers, with bounded reads, and never changes the file. An error never blocks the upload. The only time the plugin writes into an image file is [Marker writing](#marker-writing), when a person asks for it.
 
 | Format | Containers read |
 | --- | --- |
@@ -122,10 +122,25 @@ The **manual choice** (`auto`, `generated`, `edited`, `not_ai`) is stored apart 
 
 - **Single media item**: an "AI analysis" section in the Media Library modal and on the attachment edit screen, with the status, signal type, confidence, tool, creation date, C2PA and signature state, analysed file, analysis date, any error, a "Technical details" disclosure, the manual choice and an "Analyse again" button. It updates without reloading the page. It needs `upload_files` and `edit_post` on the attachment.
 - **Media Library grid view**: a status icon over the thumbnail of each image whose effective status is "Generated with AI" (a four-pointed star) or "Edited with AI" (a magic wand), read by screen readers with the thumbnail. It follows a manual choice without reloading the page.
-- **IPTC copy**: choose Generated with AI, Edited with AI, No AI declared, or Unknown to create a separate Media Library attachment. The action writes XMP `Iptc4xmpExt:DigitalSourceType` on JPEG and PNG originals and generated sizes. The optional AI system name is written as `Iptc4xmpExt:AISystemUsed`. No AI declared and Unknown have no matching Digital Source Type, so that field is left empty. The source file is never overwritten. WebP, AVIF and HEIF/HEIC are not supported for writing yet; the action refuses them without creating a copy. The separate public-label checkbox controls the plugin's label for the new copy where frontend labels are enabled. Writing metadata changes the copy and may invalidate its embedded C2PA signature.
+- **Marker writing**: see [below](#marker-writing).
 - **Media Library list view**: an "AI analysis" column and a status filter.
 - **Media > AI analysis > Scan** (`manage_options`): counts per status linked to the filtered library, and a Library scan in batches over REST, with progress, Pause, Resume and Cancel. The scan survives closing the page, is guarded by an expiring lock, and a problematic file never stops it. Scope: images not analysed yet or changed since (default), only errors, or all. A final report and a CSV export, protected against formula injection.
 - **Media > AI analysis > Settings** (`manage_options`): see [Settings](#settings).
+
+### Marker writing
+
+When a person knows that an image was generated or edited with AI and the file does not say so, the "AI analysis" section offers **Add an AI marker to the file** ([ADR 0018](docs/adr/0018-writing-the-digital-source-type.md)). It only adds metadata; it never removes, replaces or "cleans" anything.
+
+- **When**: only while the detected status is neither "Generated with AI" nor "Edited with AI", whatever the manual choice. A manual choice of `generated` or `edited` preselects the origin. The REST route (`POST aimi/v1/attachments/<id>/write-marker`) applies the same rule. It needs `upload_files` and `edit_post` on the attachment.
+- **What**: XMP `Iptc4xmpExt:DigitalSourceType` with the full IPTC URI, `trainedAlgorithmicMedia` (Generated with AI) or `compositeWithTrainedAlgorithmicMedia` (Edited with AI), and, if given, the AI system name in `Iptc4xmpExt:AISystemUsed`. There is no choice for "no AI" or "unknown": IPTC has no value for them, and only a manual choice can say `not_ai`. Writing never changes the manual choice.
+- **Adding only**: the same Digital Source Type already in the file means nothing is written, and the section says so. A different one (`digitalCapture`, or `generated` against `edited`) is refused and shown. The AI system name is written only when the field in the file is empty; a different name is refused, shown, and put in the form field.
+- **Refused**: files with an embedded C2PA manifest store or a remote manifest reference (writing would break their signature), Extended XMP, more than one XMP packet, damaged structures. JPEG and PNG only; WebP, AVIF and HEIC are refused with a message naming the format. A refusal leaves every file as it was.
+- **Marked copy** (default): a new Media Library image made from the Original file (never the `-scaled` one), named `<name>-ai.<ext>`, with the source's title, alternative text, caption, description and parent post, and none of the plugin's data. Its sizes are marked too; a size the plugin cannot write (another format) is named in the message. The source image is not changed.
+- **Writing into the image's own files**: only when an administrator turns on the setting (off by default). The Original file, the `-scaled` file and every size are written as one transaction: each new file is complete before any is renamed into place, and a failure puts every file back. **No backup is kept and it cannot be undone**; the section asks for a confirmation first.
+- **Afterwards**: the marked image is analysed again, and a write record (who, when, which value, which mode, the AI system name) is stored in post meta and shown only under "Technical details". It never reaches the frontend.
+- **Label text with the tool name**: with an AI system name and "Name the AI system in the Label" checked, the marked image's label reads "Generated with {name}" or "Edited with {name}" instead of the site's text, on every label path. This changes the text only: whether a label is shown follows the usual rules.
+
+A written marker records what a person declared. It does not certify where the image comes from, and it does not make a site compliant with the AI Act or any other rule.
 
 ### On the frontend
 
@@ -141,6 +156,7 @@ Media > AI analysis > Settings, stored per site in the `aimi_settings` option:
 | Text for generated images | Empty: "Generated with AI", translated |
 | Text for edited images | Empty: "Edited with AI", translated |
 | Load the minimal label style | On |
+| Write the AI marker into the image's own files (see [Marker writing](#marker-writing)) | Off: a marked copy is created instead |
 | Delete this site's data when the plugin is deleted | Off |
 
 With the label on core Image blocks, the image and its link are wrapped together with the label, which sits over the image at the bottom right; the caption stays outside the wrapper, and a block that already has the label is left alone. Images in a Gallery get it the same way; when the Gallery lays its caption over the image, the label moves to the top right.
@@ -364,15 +380,17 @@ Deactivating the plugin deletes nothing.
 - **c2patool on upload depends on WP-Cron**: see [above](#optional-signature-verifier-c2patool). Without WP-Cron, signatures are checked by the next scan or by "Analyse again".
 - **Remote storage.** An image whose file is not on the server (for example offloaded to S3) gets "Analysis error" with a message saying so. The plugin never downloads it. An AI status found before is not lost: it comes back, under the rules above, when the file can be read again and the image is analysed.
 - **C2PA manifests compressed with Brotli** are reported as "present, not readable" and give no signal.
-- **Formats.** JPEG, PNG, WebP, AVIF and HEIC/HEIF only; anything else is "Unsupported format". No video or audio. The plugin never writes metadata into files.
+- **Formats.** JPEG, PNG, WebP, AVIF and HEIC/HEIF only; anything else is "Unsupported format". No video or audio. The plugin writes into a file only on request ([Marker writing](#marker-writing)), and only into JPEG and PNG.
+- **Marker writing in place has no undo.** With the setting on, the files are changed for good: no backup is kept. A marker added by mistake must be removed with another tool; the plugin never removes one.
+- **Sizes made by other plugins.** Marker writing covers the sizes WordPress lists in the attachment metadata. Extra files made by other plugins (WebP or AVIF copies, CDN variants) are not written.
 
 ## What is tested
 
 **Automatically**, on every pull request (see [Test budget](CODING_STANDARDS.md#test-budget)):
 
 - PHPCS (WordPress Coding Standards adapted to PSR-4), PHPStan level 8 and Plugin Check.
-- **Unit suite** (no WordPress): the parsers, the PHP detector against the shared fixture corpus (`tests/corpus`: generated and edited via XMP and C2PA, a camera C2PA manifest without AI, compressed PNG generation parameters, no metadata, unsupported format, damaged files with false lengths, known generator only, ingredients, signature states), status derivation, staleness, the `c2patool` verifier against a fake executable, settings, CSV escaping.
-- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, REST permissions, the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filter, the frontend label and the Image block, per-site settings, uninstall, the Italian translation.
+- **Unit suite** (no WordPress): the parsers, the XMP writer against hostile files (false lengths, DTD and entities, Extended XMP, multiple packets, the cap on compressed `iTXt`, C2PA), the PHP detector against the shared fixture corpus (`tests/corpus`: generated and edited via XMP and C2PA, a camera C2PA manifest without AI, compressed PNG generation parameters, no metadata, unsupported format, damaged files with false lengths, known generator only, ingredients, signature states), status derivation, staleness, the `c2patool` verifier against a fake executable, settings, CSV escaping.
+- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, REST permissions, Marker writing (copy, in place with rollback, refusals, permissions, label text), the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filter, the frontend label and the Image block, per-site settings, uninstall, the Italian translation.
 - **Playwright** (Chromium): the single-media section and the Library scan, by keyboard.
 
 **By hand only**, because the CI environment cannot provide them:
