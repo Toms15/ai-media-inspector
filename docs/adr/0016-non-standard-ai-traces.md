@@ -24,6 +24,13 @@ Many tools declare AI use outside Digital Source Type and C2PA, so files that pl
 
 **Damage in free text is not damage to the file.** Text over the cap is read up to it, and unreadable text is skipped and noted in the technical details; otherwise reading more fields would turn files that are readable today into `error`. Damage to the file's structure still follows ADR 0008.
 
+**Amendment: generation parameters (#47, Rules version 1.1).** The research (`docs/research/non-standard-ai-traces.md`, §3–5) settles the shapes:
+
+- **EXIF** `UserComment` counts with the A1111 infotext line (a line starting with `Steps:` and a number, with `Seed:` and a number on the same line) or with NovelAI's JSON settings (an object with `steps` and `seed`, or `signed_hash`), which NovelAI writes there in WebP. Its character code is read from its first 8 bytes: `UNICODE` is UTF-16, by its byte order mark, then the file's byte order, then the other; `ASCII`, `JIS` and undefined are tested as they are, since the shapes are ASCII. ComfyUI writes no `UserComment` but `prompt:` and `workflow:` followed by a JSON object in IFD0 `Model`, `Make` and the tags below (`ImageDescription`, `DocumentName`). The Signal is the field's name, in the `exif` container.
+- **PNG**: InvokeAI's own keywords (`invokeai_metadata`, `invokeai_workflow`, `invokeai_graph`, `invokeai`, `sd-metadata`) count with a JSON object, and its legacy `Dream`/`dream` with an `-S` seed switch, all on ADR 0008's 64-byte head; whether `Dream` gets the 64 KiB read stays open (#51). NovelAI uses general keywords, so its `Comment` counts only when it holds the JSON settings above **and** `Software` is exactly `NovelAI`. `parameters`, `prompt` and `workflow` keep their test.
+- **NovelAI's `Comment` is read up to 64 KiB**, like EXIF text, instead of the 64-byte head: an extension of this ADR to that one PNG keyword, confirmed by the owner on 2026-12-21. A damaged `Comment` (bad CRC, corrupt zlib) is skipped, never an error.
+- **Past the cap** a value cannot parse as JSON, so it passes on its keys in the bytes read: `prompt:{` with `"class_type"` for ComfyUI, `"steps"` and `"seed"` (or `"signed_hash"`) for NovelAI. The infotext line comes after the prompt, so a prompt longer than the cap hides it: no Signal. Values under the cap must parse whole.
+
 **Open until the primary sources are read**: the exact field names of the AIGC label, the IPTC AI fields, InvokeAI and NovelAI, and where ComfyUI writes in EXIF. If the sources do not settle which AIGC values state generated content with certainty, the AIGC label gives `review` at most.
 
 ## Considered options
