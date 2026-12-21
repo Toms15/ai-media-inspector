@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace AiMediaInspector\Frontend;
 
 use AiMediaInspector\Storage\SettingsStore;
+use WP_HTML_Tag_Processor;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,7 +22,11 @@ defined( 'ABSPATH' ) || exit;
  * in a Gallery are core Image blocks too and get the Label the same way; the
  * stylesheet keeps the tile layout and moves the Label to the top right when
  * the Gallery lays a caption over the image. A block whose HTML already holds
- * the wrapper is left alone, so the Label is never added twice. CSS
+ * the wrapper is left alone, so the Label is never added twice. The Label
+ * stays page text and also describes the image: its id goes into the
+ * `aria-describedby` of the image, or of the link around it, which is the
+ * element that takes focus (#43). The `alt` is the author's and stays as it
+ * is, so the text is never in it. CSS
  * backgrounds and images outside the core Image block are for the theme,
  * through `aimi_render_label()`.
  */
@@ -76,12 +81,76 @@ final class ImageBlockLabel {
 			return $content;
 		}
 
-		$label = $this->label->html( $id );
+		// Unique per render: the same attachment can appear more than once on a page.
+		$element_id = wp_unique_id( 'aimi-label-' );
+		$label      = $this->label->html( $id, $element_id );
 		if ( '' === $label ) {
 			return $content;
 		}
 
-		return self::insert( $content, $label ) ?? $content;
+		$described = self::has_id( $label, $element_id ) ? self::describe( $content, $element_id ) : null;
+
+		return self::insert( $described ?? $content, $label ) ?? $content;
+	}
+
+	/**
+	 * $content with $element_id added to the `aria-describedby` of the first
+	 * image, or of the link around it, after any ids already there; null when
+	 * there is no image.
+	 *
+	 * @param string $content    The block's HTML.
+	 * @param string $element_id The Label element's id.
+	 */
+	private static function describe( string $content, string $element_id ): ?string {
+		$html    = new WP_HTML_Tag_Processor( $content );
+		$in_link = false;
+		while ( $html->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
+			if ( 'A' === $html->get_tag() ) {
+				$in_link = ! $html->is_tag_closer() && $html->set_bookmark( 'aimi-link' );
+				continue;
+			}
+
+			if ( 'IMG' !== $html->get_tag() ) {
+				continue;
+			}
+
+			// A link that holds the image gets the description; the image does not, so it is not read twice.
+			if ( $in_link && ! $html->seek( 'aimi-link' ) ) {
+				return null;
+			}
+
+			$current = $html->get_attribute( 'aria-describedby' );
+			$ids     = is_string( $current ) ? preg_split( '/\s+/', trim( $current ), -1, PREG_SPLIT_NO_EMPTY ) : array();
+			$ids     = is_array( $ids ) ? $ids : array();
+			if ( ! in_array( $element_id, $ids, true ) ) {
+				$ids[] = $element_id;
+			}
+
+			$html->set_attribute( 'aria-describedby', implode( ' ', $ids ) );
+
+			return $html->get_updated_html();
+		}
+
+		return null;
+	}
+
+	/**
+	 * Whether an element in $label carries $element_id. An `aimi_label_html`
+	 * callback may drop it; then nothing refers to it, so no reference points
+	 * nowhere.
+	 *
+	 * @param string $label      The Label's HTML.
+	 * @param string $element_id The Label element's id.
+	 */
+	private static function has_id( string $label, string $element_id ): bool {
+		$html = new WP_HTML_Tag_Processor( $label );
+		while ( $html->next_tag() ) {
+			if ( $element_id === $html->get_attribute( 'id' ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

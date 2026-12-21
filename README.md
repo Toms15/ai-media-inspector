@@ -200,15 +200,17 @@ echo aimi_render_label( $id ); // Escaped by the plugin.
 echo '</div>';
 ```
 
+To tie the label to its image for screen readers, as the automatic label on Image blocks does, wrap `aimi_render_label()` in an element with a unique `id` and add that `id` to the `aria-describedby` of the image (for example through the `$attr` argument of `wp_get_attachment_image()`), or of the link when the image is inside one; the label stays visible page text.
+
 ## Hooks and filters
 
 ### `aimi_label_html` (filter)
 
-Filters the label's HTML. Return `''` to show no label. The result is printed as is: return escaped HTML.
+Filters the label's HTML. Return `''` to show no label. The result is printed as is: return escaped HTML. On an Image block, `$html` carries an `id` that ties the label to its image for screen readers: keep it, as the example does. A label rebuilt without it is still shown, but no longer tied to the image.
 
 | Parameter | Type | |
 | --- | --- | --- |
-| `$html` | `string` | The label's HTML, escaped |
+| `$html` | `string` | The label's HTML, escaped; with an `id` on Image blocks |
 | `$attachment_id` | `int` | Attachment ID |
 | `$status` | `string` | `generated` or `edited` |
 | `$text` | `string` | The label text, unescaped |
@@ -217,11 +219,13 @@ Filters the label's HTML. Return `''` to show no label. The result is printed as
 add_filter(
 	'aimi_label_html',
 	static function ( string $html, int $attachment_id, string $status, string $text ): string {
-		return sprintf(
-			'<span class="badge badge--%1$s">%2$s</span>',
-			esc_attr( $status ),
-			esc_html( $text )
-		);
+		// Change the class and keep the rest, the id included.
+		$tags = new WP_HTML_Tag_Processor( $html );
+		if ( $tags->next_tag() ) {
+			$tags->set_attribute( 'class', 'badge badge--' . $status );
+		}
+
+		return $tags->get_updated_html();
 	},
 	10,
 	4

@@ -8,9 +8,12 @@ use AiMediaInspector\Admin\SettingsPage;
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\DetectionResult;
+use AiMediaInspector\Domain\IptcOrigin;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Domain\WriteMode;
+use AiMediaInspector\Domain\WriteRecord;
 use AiMediaInspector\Frontend\ImageBlockLabel;
 use AiMediaInspector\Frontend\Label;
 use AiMediaInspector\Storage\AnalysisRepository;
@@ -24,6 +27,17 @@ use WP_UnitTestCase;
 final class FrontendLabelTest extends WP_UnitTestCase {
 
 	private const LABEL = '<span class="aimi-label aimi-label--generated">Generated with AI</span>';
+
+	/**
+	 * The Label an Image block adds: page text with an id that describes the image.
+	 */
+	private const BLOCK_LABEL = '<span id="(aimi-label-\d+)" class="aimi-label aimi-label--generated">Generated with AI</span>';
+
+	/**
+	 * Captures the Label's id ahead of the image, so the image's
+	 * aria-describedby can be matched against it as \1.
+	 */
+	private const LABEL_ID_AHEAD = '(?=.*' . self::BLOCK_LABEL . ')';
 
 	/**
 	 * Stored Analyses.
@@ -121,25 +135,49 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'aimi-label', do_blocks( $this->block( $id, true, true ) ) );
 	}
 
-	public function test_the_image_block_label_keeps_captions_and_links_and_is_added_once(): void {
+	public function test_the_image_block_label_keeps_captions_and_links_is_added_once_and_describes_the_image(): void {
 		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
 		$id     = $this->image( Status::Generated );
 		$filter = new ImageBlockLabel( new Label( $this->repository, new SettingsStore() ), new SettingsStore() );
 
-		foreach ( array( array( false, false ), array( true, false ), array( false, true ), array( true, true ) ) as [ $caption, $link ] ) {
-			$case = ( $caption ? 'caption' : 'no caption' ) . ', ' . ( $link ? 'link' : 'no link' );
-			$html = do_blocks( $this->block( $id, $caption, $link ) );
+		foreach ( array( array( false, false, '' ), array( true, false, 'A dog' ), array( false, true, '' ), array( true, true, 'A dog' ) ) as [ $caption, $link, $alt ] ) {
+			$case = ( $caption ? 'caption' : 'no caption' ) . ', ' . ( $link ? 'link' : 'no link' ) . ", alt '$alt'";
+			$html = do_blocks( $this->block( $id, $caption, $link, $alt ) );
 
 			$this->assertSame( 1, substr_count( $html, 'aimi-label-wrap' ), $case );
-			$this->assertSame( 1, substr_count( $html, self::LABEL ), $case );
+			$this->assertSame( 1, substr_count( $html, 'Generated with AI' ), "$case: the text is in the page once, never in the alt." );
+			$this->assertSame( 1, substr_count( $html, 'aria-describedby' ), "$case: only one element is described." );
 
-			// The image (inside its link) and the Label share the wrapper; the caption follows it.
-			$image = $link ? '<a href="https://example.com/page"><img [^>]*></a>' : '<img [^>]*>';
+			// The image, or the link around it, names the Label; the alt stays the author's. Both share the wrapper; the caption follows it.
+			$image = '<img [^>]*alt="' . $alt . '"[^>]*>';
+			$image = $link ? '<a [^>]*aria-describedby="\1"[^>]*>' . $image . '</a>' : str_replace( '<img ', '<img [^>]*aria-describedby="\1"', $image );
 			$after = $caption ? '<figcaption class="wp-element-caption">A <strong>caption</strong></figcaption></figure>' : '</figure>';
-			$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap">' . $image . preg_quote( self::LABEL, '#' ) . '</div>' . preg_quote( $after, '#' ) . '#', $html, $case );
+			$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap">' . self::LABEL_ID_AHEAD . $image . self::BLOCK_LABEL . '</div>' . preg_quote( $after, '#' ) . '#', $html, $case );
 
-			$parsed = parse_blocks( $this->block( $id, $caption, $link ) )[0];
+			$parsed = parse_blocks( $this->block( $id, $caption, $link, $alt ) )[0];
 			$this->assertSame( $html, $filter->render( $html, $parsed ), "$case: filtering the output again adds nothing." );
+		}
+
+		// The same attachment twice on a page: one id each. An author's aria-describedby is kept, on the image and on a link.
+		$plain  = str_replace( 'alt=""', 'alt="" aria-describedby="credit"', $this->block( $id, false, false ) );
+		$linked = str_replace( '<a href', '<a aria-describedby="credit" href', $this->block( $id, false, true ) );
+		preg_match_all( '#aria-describedby="credit (aimi-label-\d+)".*?' . self::BLOCK_LABEL . '#', do_blocks( $plain . $linked ), $ids );
+		$this->assertCount( 2, $ids[1] );
+		$this->assertSame( $ids[1], $ids[2], 'Each image names its own Label.' );
+		$this->assertNotSame( $ids[1][0], $ids[1][1] );
+
+		// The text that names the AI system (ADR 0018) is tied the same way.
+		$this->repository->save_write_record( $id, new WriteRecord( IptcOrigin::Generated, WriteMode::Original, 1, new DateTimeImmutable(), 'Imagen <3', true ) );
+		$this->assertMatchesRegularExpression( '#aria-describedby="(aimi-label-\d+)"[^>]*>' . str_replace( 'Generated with AI', 'Generated with Imagen &lt;3', self::BLOCK_LABEL ) . '#', do_blocks( $this->block( $id, false, false ) ) );
+
+		// A filtered Label without the id, or no Label: nothing points to it.
+		foreach ( array( '<b>AI</b>', '' ) as $replacement ) {
+			$replace = static fn(): string => $replacement;
+			add_filter( 'aimi_label_html', $replace );
+			$html    = do_blocks( $this->block( $id, false, true ) . $this->block( $id, false, false ) );
+			remove_filter( 'aimi_label_html', $replace );
+
+			$this->assertStringNotContainsString( 'aria-describedby', $html, "Filtered to '$replacement'." );
 		}
 	}
 
@@ -152,8 +190,8 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 
 		$html = do_blocks( $gallery );
 
-		$this->assertSame( 1, substr_count( $html, self::LABEL ), 'Only the generated image, once.' );
-		$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap"><img [^>]*>' . preg_quote( self::LABEL, '#' ) . '</div><figcaption class="wp-element-caption">A <strong>caption</strong></figcaption></figure>#', $html );
+		$this->assertSame( 1, substr_count( $html, 'Generated with AI' ), 'Only the generated image, once.' );
+		$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap">' . self::LABEL_ID_AHEAD . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</div><figcaption class="wp-element-caption">A <strong>caption</strong></figcaption></figure>#', $html );
 	}
 
 	public function test_the_lightbox_button_stays_outside_the_wrapper(): void {
@@ -164,14 +202,14 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$html = do_blocks( $block );
 
 		$this->assertStringContainsString( 'wp-lightbox-container', $html );
-		$this->assertMatchesRegularExpression( '#<div class="aimi-label-wrap"><img [^>]*>' . preg_quote( self::LABEL, '#' ) . '</div><button\s[^>]*class="lightbox-trigger"#', $html, 'Core places the button from the figure box.' );
+		$this->assertMatchesRegularExpression( '#<div class="aimi-label-wrap">' . self::LABEL_ID_AHEAD . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</div><button\s[^>]*class="lightbox-trigger"#', $html, 'Core places the button from the figure box.' );
 	}
 
 	public function test_only_the_wrapper_class_counts_as_already_labelled(): void {
 		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
 		$block = str_replace( 'A <strong>caption</strong>', 'About aimi-label-wrap', $this->block( $this->image( Status::Generated ), true, false ) );
 
-		$this->assertSame( 1, substr_count( do_blocks( $block ), self::LABEL ), 'A caption that names the class is not a label.' );
+		$this->assertSame( 1, substr_count( do_blocks( $block ), 'Generated with AI' ), 'A caption that names the class is not a label.' );
 	}
 
 	public function test_the_image_block_gets_no_label_for_review_or_without_an_attachment(): void {
@@ -264,12 +302,13 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 	/**
 	 * Serialized core Image block markup, as the editor saves it.
 	 *
-	 * @param int  $id      Attachment ID.
-	 * @param bool $caption With a caption.
-	 * @param bool $link    With a link around the image.
+	 * @param int    $id      Attachment ID.
+	 * @param bool   $caption With a caption.
+	 * @param bool   $link    With a link around the image.
+	 * @param string $alt     The image's alt text, plain.
 	 */
-	private function block( int $id, bool $caption, bool $link ): string {
-		$image = '<img src="https://example.com/x.jpg" alt="" class="wp-image-' . $id . '"/>';
+	private function block( int $id, bool $caption, bool $link, string $alt = '' ): string {
+		$image = '<img src="https://example.com/x.jpg" alt="' . esc_attr( $alt ) . '" class="wp-image-' . $id . '"/>';
 
 		return sprintf(
 			'<!-- wp:image {"id":%1$d,"sizeSlug":"full"%2$s} --><figure class="wp-block-image size-full">%3$s%4$s</figure><!-- /wp:image -->',

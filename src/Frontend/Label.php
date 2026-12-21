@@ -69,9 +69,10 @@ final class Label {
 	 * The Label's HTML, '' when the image gets none. Loads the minimal
 	 * stylesheet when the site keeps it on.
 	 *
-	 * @param int $attachment_id Attachment ID.
+	 * @param int    $attachment_id Attachment ID.
+	 * @param string $element_id    HTML id for the Label element, or '' for none.
 	 */
-	public function html( int $attachment_id ): string {
+	public function html( int $attachment_id, string $element_id = '' ): string {
 		$status = $this->status( $attachment_id );
 		$text   = $this->text_for( $status, $attachment_id );
 		if ( null === $text ) {
@@ -79,7 +80,8 @@ final class Label {
 		}
 
 		$html = sprintf(
-			'<span class="aimi-label aimi-label--%1$s">%2$s</span>',
+			'<span%1$s class="aimi-label aimi-label--%2$s">%3$s</span>',
+			'' === $element_id ? '' : ' id="' . esc_attr( $element_id ) . '"',
 			esc_attr( $status->value ),
 			esc_html( $text )
 		);
@@ -87,9 +89,13 @@ final class Label {
 		/**
 		 * Filters the Label's HTML. Return '' to show no Label. The result is
 		 * printed as is: a callback must return escaped HTML, for example
-		 * with `esc_html( $text )`, never `$text` raw.
+		 * with `esc_html( $text )`, never `$text` raw. On an Image block the
+		 * HTML carries an `id` that ties the Label to its image for screen
+		 * readers: keep it, for example by changing $html with
+		 * `WP_HTML_Tag_Processor`; a Label rebuilt without it is shown but
+		 * not tied.
 		 *
-		 * @param string $html          The Label's HTML, escaped.
+		 * @param string $html          The Label's HTML, escaped, with an `id` on Image blocks.
 		 * @param int    $attachment_id Attachment ID.
 		 * @param string $status        Effective status: `generated` or `edited`.
 		 * @param string $text          The Label text, unescaped.
