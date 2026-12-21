@@ -41,11 +41,14 @@ final class MediaGrid {
 	public function register(): void {
 		add_filter( 'wp_prepare_attachment_for_js', array( $this, 'add_status' ), 10, 2 );
 		add_action( 'wp_enqueue_media', array( $this, 'enqueue' ) );
-		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_on_media_list' ) );
 	}
 
 	/**
 	 * Adds the Effective status to the authenticated admin media response.
+	 * For an image the user may upload, `aimiStatus` and `aimiStatusLabel`
+	 * are always present, and empty unless the status is "Generated with AI"
+	 * or "Edited with AI", so a refreshed model drops a badge that no longer
+	 * applies.
 	 *
 	 * @param array<string, mixed>|mixed $response   Attachment data.
 	 * @param WP_Post|mixed              $attachment Attachment.
@@ -62,12 +65,11 @@ final class MediaGrid {
 			return $response;
 		}
 
-		$status = $this->repository->effective_status( $attachment->ID );
-		if ( in_array( $status, array( EffectiveStatus::Generated, EffectiveStatus::Edited ), true ) ) {
-			$response['aimiStatus']        = $status->value;
-			$response['aimiStatusLabel']   = Wording::effective( $status );
-			$response['aimiStatusIconUrl'] = plugins_url( 'assets/images/aimi-star-four-fill.svg', PLUGIN_FILE );
-		}
+		$status    = $this->repository->effective_status( $attachment->ID );
+		$ai_status = EffectiveStatus::is_labelled( $status );
+
+		$response['aimiStatus']      = $ai_status ? $status->value : '';
+		$response['aimiStatusLabel'] = $ai_status ? Wording::effective( $status ) : '';
 
 		return $response;
 	}
@@ -82,15 +84,5 @@ final class MediaGrid {
 
 		wp_enqueue_script_module( self::HANDLE, plugins_url( 'assets/js/media-grid.js', PLUGIN_FILE ), array(), VERSION );
 		wp_enqueue_style( self::HANDLE, plugins_url( 'assets/css/media-grid.css', PLUGIN_FILE ), array(), VERSION );
-	}
-
-	/**
-	 * Loads the shared status icon style in the Media Library list view.
-	 */
-	public function enqueue_on_media_list(): void {
-		$screen = get_current_screen();
-		if ( null !== $screen && 'upload' === $screen->base ) {
-			wp_enqueue_style( self::HANDLE, plugins_url( 'assets/css/media-grid.css', PLUGIN_FILE ), array(), VERSION );
-		}
 	}
 }

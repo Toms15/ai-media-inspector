@@ -78,6 +78,28 @@ export function update( section, data ) {
 }
 
 /**
+ * Passes the new Effective status to the media library's attachment model,
+ * so a grid thumbnail's status badge follows a saved Manual choice or a new
+ * Analysis without a reload. Mirrors the fields the server adds to the
+ * model: empty unless the status is "Generated with AI" or "Edited with AI".
+ *
+ * @param {Object} data  Section data from the REST API.
+ * @param {Object} [wp]  `window.wp`.
+ */
+export function syncModel( data, wp = window.wp ) {
+	const model = wp?.media?.attachment?.( data.id );
+	if ( ! model ) {
+		return;
+	}
+
+	const ai = [ 'generated', 'edited' ].includes( data.status );
+	model.set( {
+		aimiStatus: ai ? data.status : '',
+		aimiStatusLabel: ai ? data.status_label : '',
+	} );
+}
+
+/**
  * Runs one action, announcing progress and the result in the live region.
  * Buttons stay focusable while busy (`aria-disabled`), so focus never jumps.
  *
@@ -99,6 +121,7 @@ export async function run( section, url, body ) {
 	try {
 		const data = await send( section, url, body );
 		const pending = update( section, data );
+		syncModel( data );
 		const unsaved = section.querySelector( '[data-aimi-choice]' ).dataset.aimiUnsaved;
 		message.textContent = pending ? `${ data.message } ${ unsaved }`.trim() : data.message;
 	} catch ( error ) {
