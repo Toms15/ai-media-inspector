@@ -64,7 +64,7 @@ const GAP = 2.4;
  */
 export function lettering( text, { x, y, size, bold = false, anchor = 'start', fill } ) {
 	const scale = ( size * 0.7 ) / 10;
-	const stroke = bold ? 1.55 : 1.15;
+	const stroke = bold ? 1.55 : 1.3;
 	const parts = [];
 	let advance = 0;
 	for ( const character of text ) {

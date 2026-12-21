@@ -75,14 +75,14 @@
 	<g font-family="sans-serif">
 		<circle cx="898" cy="110" r="8" fill="#b9c4c2"/>
 		<text x="880" y="118" text-anchor="end" font-size="27" font-weight="700" fill="#0f3b3d">Pixels</text>
-		<text x="880" y="146" text-anchor="end" font-size="20" fill="#2f7f78">not analysed</text>
+		<text x="880" y="148" text-anchor="end" font-size="22" fill="#2f7f78">not analysed</text>
 
 		<circle cx="898" cy="240" r="8" fill="#2f7f78"/>
 		<text x="880" y="248" text-anchor="end" font-size="27" font-weight="700" fill="#0f3b3d">XMP · IPTC · PNG text</text>
-		<text x="880" y="276" text-anchor="end" font-size="20" fill="#2f7f78">read</text>
+		<text x="880" y="278" text-anchor="end" font-size="22" fill="#2f7f78">read</text>
 
 		<circle cx="898" cy="370" r="8" fill="#f0a92e"/>
 		<text x="880" y="378" text-anchor="end" font-size="27" font-weight="700" fill="#0f3b3d">C2PA manifest</text>
-		<text x="880" y="406" text-anchor="end" font-size="20" fill="#2f7f78">read, provenance only</text>
+		<text x="880" y="408" text-anchor="end" font-size="22" fill="#2f7f78">read, provenance only</text>
 	</g>
 </svg>
