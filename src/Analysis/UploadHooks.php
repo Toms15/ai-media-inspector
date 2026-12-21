@@ -24,10 +24,12 @@ defined( 'ABSPATH' ) || exit;
  *   rewrite it. `pre_move_uploaded_file` and `wp_handle_upload` then only
  *   follow the file to its final path (UploadReads);
  * - `add_attachment`: once per new attachment on every upload path;
- * - `update_attached_file`: only a signal to check size and mtime again;
+ * - `update_attached_file`: only a signal to check size and mtime again,
+ *   or the file of a new attachment inserted with none;
  * - `wp_generate_attachment_metadata`: the Original file may now be known
- *   (`source_image`, `original_image`), a replacer re-ran it, or an
- *   optimizer rewrote the file there: it runs after every other callback;
+ *   (`source_image`, `original_image`), a replacer re-ran it, an
+ *   optimizer rewrote the file there, or an importer wrote the file of a
+ *   new attachment straight to post meta: it runs after every other callback;
  * - `wp_update_attachment_metadata`: the last step of an upload, or a
  *   replacement whose file was set without `update_attached_file`;
  * - a REST upload from the block editor's upload queue (`generate_sub_sizes`
@@ -226,7 +228,7 @@ final class UploadHooks {
 		}
 
 		if ( '' === (string) get_attached_file( $attachment_id, true ) ) {
-			$this->fileless[ get_current_blog_id() . ':' . $attachment_id ] = true; // Another plugin may set the file in a moment.
+			$this->fileless[ self::key( $attachment_id ) ] = true; // Another plugin may set the file in a moment.
 			return;
 		}
 
@@ -242,7 +244,7 @@ final class UploadHooks {
 	 * @return string|mixed The file, unchanged.
 	 */
 	public function on_update_attached_file( $file, $attachment_id ) {
-		$key = get_current_blog_id() . ':' . (int) $attachment_id;
+		$key = self::key( (int) $attachment_id );
 		if ( is_string( $file ) && '' !== $file && isset( $this->fileless[ $key ] ) ) {
 			unset( $this->fileless[ $key ] );
 			self::safely( fn() => $this->analyzer->analyse( (int) $attachment_id, null, $file, upload: true ) );
@@ -254,7 +256,9 @@ final class UploadHooks {
 	}
 
 	/**
-	 * Re-analyses or re-checks when attachment metadata is generated.
+	 * Re-analyses or re-checks when attachment metadata is generated, or
+	 * analyses a new attachment whose file an importer wrote straight to
+	 * post meta.
 	 *
 	 * @param array<string, mixed>|mixed $metadata      Metadata about to be saved.
 	 * @param int|mixed                  $attachment_id Attachment ID.
@@ -262,7 +266,9 @@ final class UploadHooks {
 	 */
 	public function on_generate_metadata( $metadata, $attachment_id ) {
 		if ( is_array( $metadata ) ) {
-			self::safely( fn() => $this->analyzer->metadata_changed( (int) $attachment_id, $metadata ) );
+			if ( ! $this->adopts_file( (int) $attachment_id, $metadata ) ) {
+				self::safely( fn() => $this->analyzer->metadata_changed( (int) $attachment_id, $metadata ) );
+			}
 			$this->analyzer->uploads->metadata_generated( (int) $attachment_id );
 		}
 
@@ -272,14 +278,18 @@ final class UploadHooks {
 	/**
 	 * Ends an upload when its generated metadata is saved, after the plugins
 	 * that rewrite the file there, and notices a file replaced meanwhile.
-	 * Any other save is ignored.
+	 * A new attachment whose file was written straight to post meta is
+	 * analysed here when its metadata was never generated. Any other save
+	 * is ignored.
 	 *
 	 * @param array<string, mixed>|mixed $metadata      Metadata about to be saved.
 	 * @param int|mixed                  $attachment_id Attachment ID.
 	 * @return array<string, mixed>|mixed The metadata, unchanged.
 	 */
 	public function on_save_metadata( $metadata, $attachment_id ) {
-		if ( is_array( $metadata ) ) {
+		if ( is_array( $metadata ) && $this->adopts_file( (int) $attachment_id, $metadata ) ) {
+			$this->analyzer->uploads->ended( (int) $attachment_id );
+		} elseif ( is_array( $metadata ) ) {
 			self::safely( fn() => $this->analyzer->metadata_saved( (int) $attachment_id, $metadata ) );
 		}
 
@@ -365,6 +375,37 @@ final class UploadHooks {
 			'id'   => (int) $match[1],
 			'step' => $match[2],
 		);
+	}
+
+	/**
+	 * Analyses a new image attachment inserted with no file, once it has one
+	 * that never went through `update_attached_file`: some importers write
+	 * `_wp_attached_file` straight to post meta, then generate the metadata
+	 * (ADR 0004). An attachment that never gets a file stays `not_scanned`.
+	 *
+	 * @param int                  $attachment_id Attachment ID.
+	 * @param array<string, mixed> $metadata      Metadata about to be saved.
+	 * @return bool Whether it was such an attachment, now analysed.
+	 */
+	private function adopts_file( int $attachment_id, array $metadata ): bool {
+		$key = self::key( $attachment_id );
+		if ( ! isset( $this->fileless[ $key ] ) || '' === (string) get_attached_file( $attachment_id, true ) ) {
+			return false;
+		}
+
+		unset( $this->fileless[ $key ] );
+		self::safely( fn() => $this->analyzer->analyse( $attachment_id, $metadata, upload: true ) );
+
+		return true;
+	}
+
+	/**
+	 * An attachment as a key: IDs repeat across the sites of a network.
+	 *
+	 * @param int $attachment_id Attachment ID on the current site.
+	 */
+	private static function key( int $attachment_id ): string {
+		return get_current_blog_id() . ':' . $attachment_id;
 	}
 
 	/**

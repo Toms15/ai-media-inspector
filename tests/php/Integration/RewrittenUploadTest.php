@@ -21,6 +21,7 @@ use AiMediaInspector\Domain\SignatureCheck;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Scan\LibraryScanner;
+use AiMediaInspector\Storage\AnalysisCodec;
 use AiMediaInspector\Storage\AnalysisRepository;
 use AiMediaInspector\Tests\Fixtures\C2paFixtures as C;
 use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
@@ -111,8 +112,11 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 	}
 
 	public function test_an_upload_nobody_rewrites_has_no_note(): void {
+		$analyses = &$this->count_analyses();
+
 		$id = $this->sideload( 'kept.jpg', self::marked( self::GENERATED ) );
 
+		$this->assertSame( 1, $analyses[ $id ] ?? 0, 'Analysed once.' );
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
 		$this->assertStringNotContainsString( 'before its file was changed', $this->summary( $id ) );
 	}
@@ -945,6 +949,21 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
 	}
 
+	public function test_an_attachment_whose_file_is_written_to_post_meta_is_analysed_with_its_metadata(): void {
+		$path     = $this->write( 'imported.jpg', self::marked( self::GENERATED ) );
+		$analyses = &$this->count_analyses();
+
+		$id = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg' ) );
+		update_post_meta( $id, '_wp_attached_file', _wp_relative_upload_path( $path ) );
+		wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $path ) );
+		$never = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg' ) );
+		wp_update_attachment_metadata( $never, array() );
+
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
+		$this->assertSame( 1, $analyses[ $id ] ?? 0, 'Analysed once.' );
+		$this->assertSame( Status::NotScanned, $this->repository->detected_status( $never ), 'No error for a file that never came.' );
+	}
+
 	public function test_every_attachment_created_on_the_uploaded_file_gets_its_result(): void {
 		$this->rewrite_on( 'wp_handle_upload', 'strip' );
 		$copy      = 0;
@@ -1190,6 +1209,29 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->assertIsInt( $id );
 
 		return $id;
+	}
+
+	/**
+	 * Counts the Analyses stored from now on, by attachment.
+	 *
+	 * @return array<int, int>
+	 */
+	private function &count_analyses(): array {
+		$counts = array();
+		add_filter(
+			'update_post_metadata',
+			static function ( $check, $id, $key ) use ( &$counts ) {
+				if ( AnalysisCodec::ANALYSED_AT === $key ) {
+					$counts[ $id ] = ( $counts[ $id ] ?? 0 ) + 1;
+				}
+
+				return $check;
+			},
+			10,
+			3
+		);
+
+		return $counts;
 	}
 
 	/**
