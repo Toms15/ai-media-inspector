@@ -199,16 +199,20 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 
 # Walks the owner through publishing AI Media Inspector on WordPress.org, in
-# two phases, because the review takes weeks:
+# two phases, because the review takes weeks. Run it from an up-to-date main;
+# the branch to submit or release is an argument (default release/1.0):
 #
-#   bash bin/wporg-wizard.sh submit    from release/1.0: build the zip and
-#                                      submit it for review
-#   bash bin/wporg-wizard.sh release   after approval, from the branch to
-#                                      release (main or release/*): the
-#                                      wordpress-org environment and its SVN
-#                                      secrets, optional protection of release
-#                                      refs, dry run, version tag, deploy,
-#                                      plugin page
+#   bash bin/wporg-wizard.sh submit [branch]    build the zip of the branch
+#                                               and submit it for review
+#   bash bin/wporg-wizard.sh release [branch]   after approval: the
+#                                               wordpress-org environment and
+#                                               its SVN secrets, optional
+#                                               rulesets, dry run, version
+#                                               tag, deploy, plugin page
+#
+# The branch is main or a release/* branch, read as it is on origin: the zip
+# is built in a temporary git worktree of origin/<branch>, removed on exit,
+# so the owner's checkout is never switched.
 #
 # Every step that changes GitHub or WordPress.org asks first. The release
 # phase is safe to re-run: it keeps a correct environment, asks before
@@ -219,17 +223,16 @@ finish() {
 
 REPO="Toms15/ai-media-inspector"
 SLUG="ai-media-inspector"
-SUBMIT_BRANCH="release/1.0"
+DEFAULT_BRANCH="release/1.0"
 SVN_URL="https://plugins.svn.wordpress.org/$SLUG"
 ZIP="build/$SLUG.zip"
 ENV_SETTINGS="https://github.com/$REPO/settings/environments"
-RERUN_HINT="Fix the cause, then re-run: bash bin/wporg-wizard.sh release"
-DEPLOY_HINT="Fix the cause (a rejected login? re-run 'bash bin/wporg-wizard.sh release' and replace the SVN secrets): the wizard then offers to re-run this deploy."
+WORKTREE=""
 # Rulesets the release phase offers to add ("Who can release" in
 # docs/development.md). Repository admins (role 5) may bypass them, so the
 # owner is never locked out.
 TAG_RULESET="Release tags"
-BRANCH_RULESET="Release branches"
+BRANCH_RULESET="Release branches and main"
 
 # fail "msg" stops the wizard with an error.
 fail() { printf '\n'; warn "$1"; printf '\n'; exit 1; }
@@ -237,11 +240,18 @@ fail() { printf '\n'; warn "$1"; printf '\n'; exit 1; }
 # need CMD fails unless CMD is installed.
 need() { command -v "$1" >/dev/null 2>&1 || fail "$1 is required: install it and re-run."; }
 
-# plugin_version prints the Version header of the main plugin file.
-plugin_version() { sed -n 's/^ \* Version: *//p' "$SLUG.php" | head -n1 | tr -d '[:space:]'; }
+# cleanup removes the temporary worktree, on every exit, failures included.
+cleanup() {
+  [[ -n "$WORKTREE" ]] || return 0
+  git worktree remove --force "$WORKTREE" >/dev/null 2>&1 || rm -rf "$WORKTREE"
+  git worktree prune >/dev/null 2>&1 || true
+}
 
-# wporg_user prints the readme's Contributors (the WordPress.org profile).
-wporg_user() { sed -n 's/^Contributors: *//p' readme.txt | head -n1 | tr -d '[:space:]'; }
+# plugin_version prints the Version header of the branch's main plugin file.
+plugin_version() { sed -n 's/^ \* Version: *//p' "$WORKTREE/$SLUG.php" | head -n1 | tr -d '[:space:]'; }
+
+# wporg_user prints the branch's readme Contributors (the WordPress.org profile).
+wporg_user() { sed -n 's/^Contributors: *//p' "$WORKTREE/readme.txt" | head -n1 | tr -d '[:space:]'; }
 
 # set_env_secret NAME VALUE sets a secret of the wordpress-org environment
 # (not a repository secret: see docs/development.md, Releasing to WordPress.org).
@@ -285,37 +295,62 @@ wait_new_run() {
   done
 }
 
-# follow_run ID HINT follows run ID to the end; HINT says what to do if it fails.
+# follow_run ID HINT follows run ID to the end, showing its steps as they go;
+# HINT says what to do if it fails.
 follow_run() {
   note "https://github.com/$REPO/actions/runs/$1"
-  if gh run watch "$1" --repo "$REPO" --exit-status >/dev/null; then
+  if gh run watch "$1" --repo "$REPO" --exit-status --compact --interval 5; then
     printf '  %s✓ run %s passed%s\n' "$GREEN" "$1" "$RESET"
   else
     fail "run $1 failed: open it to see why. $2"
   fi
 }
 
+# docs_only PR succeeds if every file pull request PR changed matches the
+# paths-ignore of ci.yml ('**.md', 'docs/**', 'LICENSE'), the changes CI skips.
+docs_only() {
+  local files file
+  files=$(gh api "repos/$REPO/pulls/$1/files" --paginate --jq '.[].filename') \
+    || fail "couldn't read the files of #$1: check 'gh auth status' and re-run."
+  [[ -n "$files" ]] || return 1
+  while IFS= read -r file; do
+    case "$file" in
+      *.md | docs/* | LICENSE) ;;
+      *) return 1 ;;
+    esac
+  done <<<"$files"
+}
+
 # require_ci_green fails unless CI passed for the release commit. CI runs on
-# pull requests only (ci.yml), so it looks for the pull request merged as SHA
-# and for the CI run of that pull request's last commit.
+# pull requests only (ci.yml), so it looks for the pull request merged as each
+# commit and for the CI run of that pull request's last commit. A
+# documentation-only pull request has no run: then the commit before it on the
+# branch must pass instead, so a red code change can't hide behind docs.
 require_ci_green() {
-  local pr number head ci
-  pr=$(gh api "repos/$REPO/commits/$SHA/pulls" \
-    --jq "[.[] | select(.merge_commit_sha == \"$SHA\")] | first | select(. != null) | \"\(.number) \(.head.sha)\"") \
-    || fail "couldn't read the pull requests of $SHA: check 'gh auth status' and re-run."
-  [[ -n "$pr" ]] || fail "$BRANCH at ${SHA:0:7} isn't the merge of a pull request, and CI runs only on pull requests: merge the release through one."
-  read -r number head <<<"$pr"
-  ci=$(gh run list --repo "$REPO" --workflow ci.yml --event pull_request --commit "$head" --limit 1 \
-    --json status,conclusion --jq '.[0] | select(. != null) | "\(.status) \(.conclusion)"') \
-    || fail "couldn't read the CI runs: check 'gh auth status' and re-run."
-  case "$ci" in
-    "completed success") printf '  %s✓ CI passed on #%s, merged as %s%s\n' "$GREEN" "$number" "${SHA:0:7}" "$RESET" ;;
-    "")
-      warn "#$number has no CI run: CI skips documentation-only changes."
-      confirm "Release ${SHA:0:7} without a CI run of its pull request?" || fail "not released: re-run when CI has passed." ;;
-    completed*) fail "CI failed on #$number (${ci#completed }): fix $BRANCH first." ;;
-    *) fail "CI on #$number is still running: wait for it to pass, then re-run." ;;
-  esac
+  local commit="$SHA" tries pr number head ci
+  for tries in 1 2 3 4 5 6 7 8 9 10; do
+    pr=$(gh api "repos/$REPO/commits/$commit/pulls" \
+      --jq "[.[] | select(.merge_commit_sha == \"$commit\")] | first | select(. != null) | \"\(.number) \(.head.sha)\"") \
+      || fail "couldn't read the pull requests of $commit: check 'gh auth status' and re-run."
+    [[ -n "$pr" ]] || fail "${commit:0:7} on $BRANCH isn't the merge of a pull request, and CI runs only on pull requests: merge changes through one."
+    read -r number head <<<"$pr"
+    ci=$(gh run list --repo "$REPO" --workflow ci.yml --event pull_request --commit "$head" --limit 1 \
+      --json status,conclusion --jq '.[0] | select(. != null) | "\(.status) \(.conclusion)"') \
+      || fail "couldn't read the CI runs: check 'gh auth status' and re-run."
+    case "$ci" in
+      "completed success")
+        printf '  %s✓ CI passed on #%s, merged as %s%s\n' "$GREEN" "$number" "${commit:0:7}" "$RESET"
+        return ;;
+      "")
+        docs_only "$number" || fail "#$number changed more than documentation but has no CI run: run CI on it before releasing."
+        note "#$number changed only documentation (CI skips it): checking the commit before it."
+        commit=$(git rev-parse --verify --quiet "$commit^") || fail "no commit before ${commit:0:7}: can't find a CI run."
+        ;;
+      completed*) fail "CI failed on #$number (${ci#completed }): fix $BRANCH first." ;;
+      *) fail "CI on #$number is still running: wait for it to pass, then re-run." ;;
+    esac
+  done
+  fail "the last $tries pull requests on $BRANCH changed only documentation: check CI by hand."
 }
 
 # remote_tag_sha prints the commit tag VERSION points at on origin, or nothing.
@@ -324,53 +359,106 @@ remote_tag_sha() {
     | awk -v t="refs/tags/$VERSION" '$2 == t { s = $1 } $2 == t "^{}" { p = $1 } END { print (p != "" ? p : s) }'
 }
 
-# ruleset_exists NAME succeeds if the repository has a ruleset called NAME.
-ruleset_exists() {
-  local names
-  names=$(gh api "repos/$REPO/rulesets" --paginate --jq '.[].name') \
+# find_ruleset TARGET INCLUDE RULES NAME looks through the repository's
+# rulesets by what they do, not by name. INCLUDE and RULES are jq arrays. It
+# prints "match <name>" for an active ruleset on TARGET that applies to every
+# ref of INCLUDE (and excludes none) with at least the rule types of RULES;
+# otherwise "clash <details>" for a ruleset called NAME, or nothing.
+find_ruleset() {
+  local ids id out clash=""
+  ids=$(gh api "repos/$REPO/rulesets" --paginate --jq '.[].id') \
     || fail "couldn't list the rulesets: check 'gh auth status' and re-run."
-  grep -qxF "$1" <<<"$names"
+  for id in $ids; do
+    out=$(gh api "repos/$REPO/rulesets/$id" --jq "
+      if .target == \"$1\" and .enforcement == \"active\"
+         and (($2 - (.conditions.ref_name.include // [])) | length == 0)
+         and ((.conditions.ref_name.exclude // []) | length == 0)
+         and (($3 - [.rules[].type]) | length == 0)
+      then \"match \(.name)\"
+      elif .name == \"$4\" then \"clash \(.name): target \(.target), \(.enforcement), refs \((.conditions.ref_name.include // []) | join(\" \")), excluded \((.conditions.ref_name.exclude // []) | join(\" \")), rules \([.rules[].type] | join(\" \"))\"
+      else empty end") \
+      || fail "couldn't read ruleset $id: check 'gh auth status' and re-run."
+    case "$out" in
+      match*) printf '%s' "$out"; return ;;
+      clash*) clash="$out" ;;
+    esac
+  done
+  printf '%s' "$clash"
 }
 
-# preflight BRANCH_RULE checks the tools and the work tree. BRANCH_RULE is
-# "submit" (only release/1.0) or "release" (main or a release/* branch).
+# offer_ruleset NAME TARGET INCLUDE RULES QUESTION JSON adds ruleset JSON,
+# after asking QUESTION, unless a ruleset already does its job.
+offer_ruleset() {
+  local found
+  found=$(find_ruleset "$2" "$3" "$4" "$1")
+  case "$found" in
+    match*) printf '  %s✓ ruleset "%s" already covers it%s\n' "$GREEN" "${found#match }" "$RESET" ;;
+    clash*)
+      warn "A ruleset called \"$1\" exists but doesn't do this job:"
+      note "${found#clash }"
+      note "Fix or delete it in https://github.com/$REPO/settings/rules, then re-run." ;;
+    *)
+      if confirm "$5"; then
+        gh api -X POST "repos/$REPO/rulesets" --input - >/dev/null <<<"$6" || fail "couldn't add the ruleset \"$1\"."
+        printf '  %s✓ added%s ruleset "%s"\n' "$GREEN" "$RESET" "$1"
+      else
+        note "Skipped the ruleset \"$1\"."
+      fi ;;
+  esac
+}
+
+# preflight [BRANCH] checks the tools and that this checkout is a clean,
+# up-to-date main, then checks out origin/BRANCH (default release/1.0) in a
+# temporary worktree and reads its version.
 preflight() {
-  need git; need gh; need npm; need node; need curl
+  need git; need gh; need node; need curl; need zip; need unzip; need rsync
   cd "$(git rev-parse --show-toplevel)"
   gh auth status >/dev/null 2>&1 || fail "gh isn't logged in: run 'gh auth login' and re-run."
-  BRANCH=$(git branch --show-current)
-  if [[ "$1" == "submit" ]]; then
-    [[ "$BRANCH" == "$SUBMIT_BRANCH" ]] || fail "the submission builds from $SUBMIT_BRANCH: git switch $SUBMIT_BRANCH first."
-  else
-    [[ "$BRANCH" == "main" || "$BRANCH" == release/* ]] || fail "releases come from main or a release/* branch: switch to the one to release ($SUBMIT_BRANCH for the first release)."
-  fi
+  BRANCH="${1:-$DEFAULT_BRANCH}"
+  [[ "$BRANCH" == "main" || "$BRANCH" == release/* ]] || fail "only main or a release/* branch can be released, not $BRANCH."
+  [[ "$(git branch --show-current)" == "main" ]] || fail "run the wizard from main (git switch main): it builds $BRANCH without switching to it."
   [[ -z "$(git status --porcelain)" ]] || fail "the working tree has changes: commit or stash them first."
-  git fetch --quiet origin main "$BRANCH" || fail "couldn't fetch origin: check your network and access, then re-run."
-  SHA=$(git rev-parse HEAD)
-  [[ "$SHA" == "$(git rev-parse "origin/$BRANCH")" ]] || fail "$BRANCH isn't in sync with origin/$BRANCH: push or pull first."
+  git fetch --quiet origin main || fail "couldn't fetch origin/main: check your network and access, then re-run."
+  [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || fail "main isn't in sync with origin/main: git pull first."
+  if [[ "$BRANCH" != "main" ]]; then
+    git fetch --quiet origin "refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" \
+      || fail "couldn't fetch $BRANCH from origin: does it exist there?"
+  fi
+  SHA=$(git rev-parse "origin/$BRANCH")
+  # A local copy of the branch with other commits would make 'the branch'
+  # ambiguous: what gets built and tagged is always origin's.
+  if git rev-parse -q --verify "refs/heads/$BRANCH" >/dev/null; then
+    [[ "$(git rev-parse "refs/heads/$BRANCH")" == "$SHA" ]] \
+      || fail "your local $BRANCH differs from origin/$BRANCH, which is what gets built: push or pull it first."
+  fi
+  trap cleanup EXIT
+  trap 'exit 130' INT TERM
+  WORKTREE=$(mktemp -d)
+  git worktree add --quiet --detach "$WORKTREE" "$SHA" || fail "couldn't check out origin/$BRANCH in a temporary worktree."
   VERSION=$(plugin_version); WPORG_USER=$(wporg_user)
-  [[ -n "$VERSION" && -n "$WPORG_USER" ]] || fail "couldn't read the Version header or the readme's Contributors."
+  [[ -n "$VERSION" && -n "$WPORG_USER" ]] || fail "couldn't read the Version header or the readme's Contributors on $BRANCH."
   # Fails, naming each file, unless the version is a bare X.Y.Z (the only tags
   # deploy.yml deploys) matching the header, the VERSION constant and the
-  # readme's Stable tag.
-  node bin/release-check.mjs "$VERSION" >/dev/null || fail "the version doesn't check out (see above): fix it on $BRANCH first."
+  # readme's Stable tag of the branch.
+  node bin/release-check.mjs "--root=$WORKTREE" "$VERSION" >/dev/null || fail "the version of $BRANCH doesn't check out (see above): fix it there first."
 }
 
 submit_phase() {
 TOTAL_STAGES=3
-banner "AI Media Inspector · submit to WordPress.org"
+banner "AI Media Inspector · submit $BRANCH to WordPress.org"
 
 stage "Build the $VERSION zip"
-say "We build the distributable from $SUBMIT_BRANCH, the file WordPress.org reviews."
-step "Running npm run zip …"
-npm run --silent zip >/dev/null || fail "npm run zip failed: run it by hand to see why."
-[[ -f "$ZIP" ]] || fail "$ZIP is missing after the build."
+say "We build the distributable from origin/$BRANCH (${SHA:0:7}), the file WordPress.org reviews."
+require_ci_green
+step "Building the zip in a temporary worktree …"
+bash "$WORKTREE/bin/build.sh" --zip >/dev/null || fail "the build failed: run 'npm run zip' on $BRANCH to see why."
+mkdir -p build
+cp "$WORKTREE/$ZIP" "$ZIP" || fail "the build made no $ZIP."
 listing=$(unzip -Z1 "$ZIP") || fail "couldn't read $ZIP."
 if grep -qE "^$SLUG/(bin|tests|\.wordpress-org)/" <<<"$listing"; then
-  fail "$ZIP holds development files: check .distignore."
+  fail "$ZIP holds development files: check .distignore on $BRANCH."
 fi
 printf '  %s✓ built%s %s (%s)\n' "$GREEN" "$RESET" "$ZIP" "$(du -h "$ZIP" | cut -f1 | tr -d ' ')"
-note "Plugin Check and the tests already ran in CI on the pull request behind $SUBMIT_BRANCH."
 pause "Press Enter to continue"
 
 stage "Log into WordPress.org as $WPORG_USER"
@@ -381,35 +469,37 @@ warn "WordPress.org may ask plugin committers for two-factor authentication: if"
 warn "it offers to set it up (Edit profile > Account & Security), do it now."
 open_url "https://profiles.wordpress.org/me/"
 step "Check the profile address ends in /$WPORG_USER/: that is the readme's Contributors."
-confirm "Logged in as $WPORG_USER?" || fail "log in first, then re-run: bash bin/wporg-wizard.sh submit"
+confirm "Logged in as $WPORG_USER?" || fail "log in first, then re-run: bash bin/wporg-wizard.sh submit $BRANCH"
 
 stage "Submit the plugin for review"
 warn "Submitting sends $ZIP to WordPress.org for review."
-confirm "Open the submission form now?" || fail "not submitted: re-run when ready: bash bin/wporg-wizard.sh submit"
+confirm "Open the submission form now?" || fail "not submitted: re-run when ready: bash bin/wporg-wizard.sh submit $BRANCH"
 open_url "https://wordpress.org/plugins/developers/add/"
 step "Read the guidelines, tick the confirmation boxes the form shows."
 step "Upload: $PWD/$ZIP"
 step "Submit, then check the slug shown is: $SLUG"
 note "If it shows another slug, reply to the confirmation email right away to ask"
 note "for $SLUG: the slug can't change once the plugin is approved."
-confirm "Submitted, with slug $SLUG?" || fail "submit it, then re-run: bash bin/wporg-wizard.sh submit"
+confirm "Submitted, with slug $SLUG?" || fail "submit it, then re-run: bash bin/wporg-wizard.sh submit $BRANCH"
 say ""
 say "Now WordPress.org reviews it, which can take days or weeks. Reply to every"
 say "review email from the account's mailbox."
 say ""
-say "Fixes the reviewer asks for go on $SUBMIT_BRANCH, through a pull request, then"
-say "back to main. Re-run this phase to rebuild the zip from $SUBMIT_BRANCH."
+say "Fixes the reviewer asks for go on $BRANCH, through a pull request, then back"
+say "to main. To rebuild the zip, re-run from main: bash bin/wporg-wizard.sh submit $BRANCH"
 say ""
-say "When the approval email arrives, on $SUBMIT_BRANCH run:"
+say "When the approval email arrives, from an up-to-date main run:"
 say ""
-say "  bash bin/wporg-wizard.sh release"
+say "  bash bin/wporg-wizard.sh release $BRANCH"
 pause "Press Enter to finish"
 finish
 }
 
 release_phase() {
 TOTAL_STAGES=7
-banner "AI Media Inspector · release $VERSION on WordPress.org"
+banner "AI Media Inspector · release $VERSION from $BRANCH on WordPress.org"
+RERUN_HINT="Fix the cause, then re-run from main: bash bin/wporg-wizard.sh release $BRANCH"
+DEPLOY_HINT="Fix the cause (a rejected login? re-run 'bash bin/wporg-wizard.sh release $BRANCH' and replace the SVN secrets): the wizard then offers to re-run this deploy."
 
 stage "Check the plugin is approved"
 say "Approval creates the plugin's SVN repository."
@@ -482,39 +572,30 @@ pause "Press Enter to continue"
 
 stage "Who can release (optional)"
 say "A tag runs the deploy.yml of the commit it points to, so whoever can push a"
-say "*.*.* tag and a release/* branch can release. Rulesets close that: see"
+say "*.*.* tag and main or a release/* branch can release. Rulesets close that: see"
 say "'Who can release' in docs/development.md. Repository admins may bypass both."
-if ruleset_exists "$TAG_RULESET"; then
-  printf '  %s✓ ruleset "%s" exists%s\n' "$GREEN" "$TAG_RULESET" "$RESET"
-elif confirm "Add the tag ruleset \"$TAG_RULESET\": only admins create, move or delete *.*.* tags?"; then
-  gh api -X POST "repos/$REPO/rulesets" --input - >/dev/null <<JSON || fail "couldn't add the ruleset \"$TAG_RULESET\"."
+note "Existing rulesets count when they do the same job, whatever their name."
+offer_ruleset "$TAG_RULESET" tag '["refs/tags/*.*.*"]' '["creation","update","deletion"]' \
+  "Add the tag ruleset \"$TAG_RULESET\": only admins create, move or delete *.*.* tags?" "$(cat <<JSON
 { "name": "$TAG_RULESET", "target": "tag", "enforcement": "active",
   "conditions": { "ref_name": { "include": ["refs/tags/*.*.*"], "exclude": [] } },
   "rules": [ { "type": "creation" }, { "type": "update" }, { "type": "deletion" } ],
   "bypass_actors": [ { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" } ] }
 JSON
-  printf '  %s✓ added%s ruleset "%s"\n' "$GREEN" "$RESET" "$TAG_RULESET"
-else
-  note "Skipped the tag ruleset."
-fi
-if ruleset_exists "$BRANCH_RULESET"; then
-  printf '  %s✓ ruleset "%s" exists%s\n' "$GREEN" "$BRANCH_RULESET" "$RESET"
-elif confirm "Add the branch ruleset \"$BRANCH_RULESET\": release/* changes only through pull requests, no force pushes or deletion?"; then
-  gh api -X POST "repos/$REPO/rulesets" --input - >/dev/null <<JSON || fail "couldn't add the ruleset \"$BRANCH_RULESET\"."
+)"
+offer_ruleset "$BRANCH_RULESET" branch '["~DEFAULT_BRANCH","refs/heads/release/*"]' '["deletion","non_fast_forward","pull_request"]' \
+  "Add the branch ruleset \"$BRANCH_RULESET\": main and release/* change only through pull requests, no force pushes or deletion?" "$(cat <<JSON
 { "name": "$BRANCH_RULESET", "target": "branch", "enforcement": "active",
-  "conditions": { "ref_name": { "include": ["refs/heads/release/*"], "exclude": [] } },
+  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH", "refs/heads/release/*"], "exclude": [] } },
   "rules": [ { "type": "deletion" }, { "type": "non_fast_forward" },
     { "type": "pull_request", "parameters": { "required_approving_review_count": 0,
       "dismiss_stale_reviews_on_push": false, "require_code_owner_review": false,
       "require_last_push_approval": false, "required_review_thread_resolution": false } } ],
   "bypass_actors": [ { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" } ] }
 JSON
-  printf '  %s✓ added%s ruleset "%s"\n' "$GREEN" "$RESET" "$BRANCH_RULESET"
-  note "CI isn't a required check: it skips documentation-only pull requests, which would"
-  note "then wait forever. This wizard checks CI before tagging instead."
-else
-  note "Skipped the branch ruleset."
-fi
+)"
+note "CI isn't a required check: it skips documentation-only pull requests, which would"
+note "then wait forever. This wizard checks CI before tagging instead."
 pause "Press Enter to continue"
 
 stage "Dry run on $BRANCH"
@@ -591,10 +672,11 @@ finish
 }
 
 run_wizard() {
+(( $# <= 2 )) || { printf 'usage: bash bin/wporg-wizard.sh submit|release [branch]\n' >&2; exit 2; }
 case "${1:-}" in
-  submit)  preflight submit; submit_phase ;;
-  release) preflight release; release_phase ;;
-  *) printf 'usage: bash bin/wporg-wizard.sh submit|release\n' >&2; exit 2 ;;
+  submit)  preflight "${2:-}"; submit_phase ;;
+  release) preflight "${2:-}"; release_phase ;;
+  *) printf 'usage: bash bin/wporg-wizard.sh submit|release [branch]\n' >&2; exit 2 ;;
 esac
 }
 
