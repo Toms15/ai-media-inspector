@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Admin;
 
+use AiMediaInspector\Detection\ImageFormat;
 use AiMediaInspector\Domain\Confidence;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\DetectionResult;
@@ -114,6 +115,21 @@ final class Wording {
 			Container::Iptc    => 'IPTC',
 			Container::C2pa    => __( 'C2PA manifest', 'ai-media-inspector' ),
 			Container::PngText => __( 'PNG text chunk', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Name of an image format the detector reads.
+	 *
+	 * @param ImageFormat $format Image format.
+	 */
+	public static function format( ImageFormat $format ): string {
+		return match ( $format ) {
+			ImageFormat::Jpeg => 'JPEG',
+			ImageFormat::Png  => 'PNG',
+			ImageFormat::Webp => 'WebP',
+			ImageFormat::Avif => 'AVIF',
+			ImageFormat::Heif => 'HEIC/HEIF',
 		};
 	}
 

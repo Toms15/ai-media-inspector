@@ -79,13 +79,21 @@ final class AdminPage {
 	}
 
 	/**
-	 * Loads the scan's script and style on the Scan tab only.
+	 * Loads each tab's assets on that tab only: the scan's script and style,
+	 * or the How it works stylesheet.
 	 *
 	 * @param string|mixed $hook_suffix Current admin page.
 	 */
 	public function enqueue( $hook_suffix ): void {
-		if ( '' !== $this->hook && $this->hook === $hook_suffix && self::TAB_SCAN === self::tab() ) {
+		if ( '' === $this->hook || $this->hook !== $hook_suffix ) {
+			return;
+		}
+
+		$tab = self::tab();
+		if ( self::TAB_SCAN === $tab ) {
 			$this->scan->enqueue();
+		} elseif ( self::TAB_HOW_IT_WORKS === $tab ) {
+			$this->how->enqueue();
 		}
 	}
 
