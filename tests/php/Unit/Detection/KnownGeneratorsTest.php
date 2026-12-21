@@ -29,6 +29,7 @@ final class KnownGeneratorsTest extends TestCase {
 			'FLUX'                 => array( 'FLUX.1 [dev]', true ),
 			'FLUX inside a word'   => array( 'Fluxus Editor 2', false ),
 			'Runway'               => array( 'runway gen-4', true ),
+			'RunwayML'             => array( 'RunwayML Gen-3', true ),
 			'Kling'                => array( 'Kling AI 2.1', true ),
 			'Gemini'               => array( 'Gemini 2.5 Flash Image', true ),
 			'Firefly alone'        => array( 'Firefly Image 4', true ),

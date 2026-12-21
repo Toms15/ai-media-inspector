@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * Names of AI image generators looked for in software and creator-tool
  * fields. A match gives a Signal for `review`, never `generated`. Software
  * fields give context, so the list may hold names that are ordinary words
- * elsewhere (Firefly, Gemini, Runway; ADR 0016). The list is
- * plain data so the unit suite can drive it; WordPress passes it through the
+ * elsewhere (Firefly, Gemini, Runway; ADR 0016). The list is plain data so
+ * the unit suite can drive it; WordPress passes it through the
  * `aimi_known_generators` filter (see DetectorFactory).
  */
 final class KnownGenerators {
@@ -46,6 +46,7 @@ final class KnownGenerators {
 		'NovelAI',
 		'Recraft',
 		'Runway',
+		'RunwayML',
 		'Seedream',
 		'Stable Diffusion',
 	);
