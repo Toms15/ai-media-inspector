@@ -4,41 +4,39 @@
  *
  * Usage: npm run env:start, then npm run screenshots
  *
- * It empties the wp-env site's Media Library, then uploads synthetic images:
+ * It runs on this checkout's wp-env site only: WP-CLI and the browser reach
+ * the same site, whose URL comes from WP-CLI (WP_BASE_URL is ignored). It
+ * deletes the site's Media Library and posts, then uploads synthetic images:
  * pixels drawn here on a canvas (landscapes and patterns, no people), carrying
  * the metadata of a case of the fixture corpus (tests/corpus, written by
- * bin/build-corpus.php), spliced into the drawn file. The admin is in English.
+ * bin/build-corpus.php), spliced into the drawn file. While it runs the admin
+ * is in English, the site is "Example Site" without avatars, the Label is on
+ * for Image blocks and the theme is Twenty Twenty-Five; the language, title,
+ * avatars, plugin settings and theme are put back at the end, also on failure.
  * Not run in CI.
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { crc32 } from 'node:zlib';
 import { chromium, request as http } from '@playwright/test';
 
 const root = join( dirname( fileURLToPath( import.meta.url ) ), '../..' );
 const out = join( root, '.wordpress-org' );
 
-/**
- * The site's port: .wp-env.override.json, then .wp-env.json, as wp-env reads them.
- *
- * @return {number} The port.
- */
-function port() {
-	for ( const file of [ '.wp-env.override.json', '.wp-env.json' ] ) {
-		const path = join( root, file );
-		const value = existsSync( path ) ? JSON.parse( readFileSync( path, 'utf8' ) ).port : undefined;
-		if ( value ) {
-			return value;
-		}
-	}
-	return 8888;
-}
-
-const BASE = process.env.WP_BASE_URL ?? `http://localhost:${ port() }`;
 const VIEWPORT = { width: 1280, height: 800 };
+
+// The corpus names its C2PA claim generator "Test Tool", which reads as a
+// placeholder on a public page. The uploaded copies carry a made-up name of
+// the same length instead, so every length around it stays valid; the corpus
+// itself is not changed.
+const TOOL = [ Buffer.from( 'Test Tool' ), Buffer.from( 'Fernquill' ) ];
+
+// Site options the script changes, put back at the end.
+const OPTIONS = [ 'WPLANG', 'blogname', 'show_avatars', 'aimi_settings' ];
 
 // Images, in upload order (the grid shows the newest first). Each has a name,
 // a corpus case for its metadata and a scene for its pixels.
@@ -68,6 +66,61 @@ function wp( ...args ) {
 }
 
 /**
+ * Reads a site option as JSON, or null when it does not exist.
+ *
+ * @param {string} name Option name.
+ * @return {?string} Its value, JSON-encoded.
+ */
+function readOption( name ) {
+	try {
+		return wp( 'option', 'get', name, '--format=json' );
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Writes back a value read by readOption(), deleting the option if it did not exist.
+ *
+ * @param {string}  name  Option name.
+ * @param {?string} value Its value, JSON-encoded.
+ */
+function restoreOption( name, value ) {
+	if ( null === value ) {
+		wp( 'option', 'delete', name );
+	} else {
+		wp( 'option', 'update', name, value, '--format=json' );
+	}
+}
+
+/**
+ * The admin's own language, or null when the user has none.
+ *
+ * @return {?string} The locale.
+ */
+function adminLocale() {
+	try {
+		return wp( 'user', 'meta', 'get', 'admin', 'locale' );
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * A corpus file with the made-up tool name in place of "Test Tool".
+ *
+ * @param {string} path Path in tests/corpus.
+ * @return {Buffer} Its bytes.
+ */
+function corpusFile( path ) {
+	const bytes = Buffer.from( readFileSync( join( root, 'tests/corpus', path ) ) );
+	for ( let at = bytes.indexOf( TOOL[ 0 ] ); at !== -1; at = bytes.indexOf( TOOL[ 0 ], at ) ) {
+		TOOL[ 1 ].copy( bytes, at );
+	}
+	return bytes;
+}
+
+/**
  * The APPn and COM segments of a JPEG, up to its first frame or scan.
  *
  * @param {Buffer} jpeg A JPEG.
@@ -90,7 +143,7 @@ function jpegMetadata( jpeg ) {
 }
 
 /**
- * The chunks of a PNG other than the image itself.
+ * The chunks of a PNG other than the image itself, with their CRC recomputed.
  *
  * @param {Buffer} png A PNG.
  * @return {Buffer[]} The chunks, length and CRC included.
@@ -100,7 +153,10 @@ function pngMetadata( png ) {
 	for ( let offset = 8; offset + 12 <= png.length; ) {
 		const end = offset + 12 + png.readUInt32BE( offset );
 		if ( ! [ 'IHDR', 'PLTE', 'IDAT', 'IEND' ].includes( png.toString( 'latin1', offset + 4, offset + 8 ) ) ) {
-			chunks.push( png.subarray( offset, end ) );
+			// A fresh CRC, in case corpusFile() changed the chunk.
+			const chunk = Buffer.from( png.subarray( offset, end ) );
+			chunk.writeUInt32BE( crc32( chunk.subarray( 4, chunk.length - 4 ) ), chunk.length - 4 );
+			chunks.push( chunk );
 		}
 		offset = end;
 	}
@@ -298,26 +354,33 @@ async function openModal( page, id ) {
 	return section;
 }
 
-// The site: English admin, a neutral name, no avatars, the Label on Image
-// blocks, an empty Media Library, no posts left from an earlier run, and a
-// theme the Label was checked on.
-wp( 'option', 'update', 'WPLANG', '' );
-wp( 'option', 'update', 'blogname', 'Example Site' );
-wp( 'option', 'update', 'show_avatars', '0' );
-wp( 'user', 'meta', 'update', 'admin', 'locale', '' );
-wp( 'option', 'update', 'aimi_settings', '{"auto_label":true}', '--format=json' );
+// What the script changes, read first so the finally block can put it back.
+const options = Object.fromEntries( OPTIONS.map( ( name ) => [ name, readOption( name ) ] ) );
+const locale = adminLocale();
 const theme = wp( 'theme', 'list', '--status=active', '--field=name' );
-wp( 'theme', 'activate', 'twentytwentyfive' );
-for ( const type of [ 'attachment', 'post' ] ) {
-	const ids = wp( 'post', 'list', `--post_type=${ type }`, '--post_status=any', '--format=ids' );
-	if ( ids ) {
-		wp( 'post', 'delete', ...ids.split( ' ' ), '--force' );
-	}
-}
+// The same site WP-CLI reaches: the wipe, the uploads and the browser never part.
+const BASE = wp( 'option', 'get', 'siteurl' );
 
 await mkdir( out, { recursive: true } );
-const browser = await chromium.launch();
+let browser;
 try {
+	// The site: English admin, a neutral name, no avatars, the Label on Image
+	// blocks, an empty Media Library, no posts left from an earlier run, and a
+	// theme the Label was checked on.
+	wp( 'option', 'update', 'WPLANG', '' );
+	wp( 'option', 'update', 'blogname', 'Example Site' );
+	wp( 'option', 'update', 'show_avatars', '0' );
+	wp( 'user', 'meta', 'update', 'admin', 'locale', '' );
+	wp( 'option', 'update', 'aimi_settings', '{"auto_label":true}', '--format=json' );
+	wp( 'theme', 'activate', 'twentytwentyfive' );
+	for ( const type of [ 'attachment', 'post' ] ) {
+		const ids = wp( 'post', 'list', `--post_type=${ type }`, '--post_status=any', '--format=ids' );
+		if ( ids ) {
+			wp( 'post', 'delete', ...ids.split( ' ' ), '--force' );
+		}
+	}
+
+	browser = await chromium.launch();
 	// Log in once, as the e2e suite does.
 	const api = await http.newContext( { baseURL: BASE } );
 	await api.get( '/wp-login.php' );
@@ -338,7 +401,7 @@ try {
 		const type = name.endsWith( '.png' ) ? 'image/png' : 'image/jpeg';
 		const url = await page.evaluate( draw, { scene, palette, type } );
 		const drawn = Buffer.from( url.slice( url.indexOf( ',' ) + 1 ), 'base64' );
-		const data = splice( drawn, readFileSync( join( root, 'tests/corpus', corpus ) ) );
+		const data = splice( drawn, corpusFile( corpus ) );
 		const response = await api.post( '/?rest_route=/wp/v2/media', {
 			headers: { ...headers, 'Content-Type': type, 'Content-Disposition': `attachment; filename="${ name }"` },
 			data,
@@ -399,6 +462,26 @@ try {
 	} );
 	await shoot( page, 6, { x: 0, y: Math.max( 0, area.top - 48 ), width: VIEWPORT.width, height: area.height + 96 }, true );
 } finally {
-	await browser.close();
-	wp( 'theme', 'activate', theme );
+	await browser?.close();
+	// Each step on its own, so one that fails does not keep the others from running.
+	const steps = [
+		...Object.entries( options ).map( ( [ name, value ] ) => () => restoreOption( name, value ) ),
+		() => {
+			// An empty locale may not be stored at all: delete only what is there.
+			if ( null !== locale ) {
+				wp( 'user', 'meta', 'update', 'admin', 'locale', locale );
+			} else if ( null !== adminLocale() ) {
+				wp( 'user', 'meta', 'delete', 'admin', 'locale' );
+			}
+		},
+		() => wp( 'theme', 'activate', theme ),
+	];
+	for ( const step of steps ) {
+		try {
+			step();
+		} catch ( error ) {
+			process.stderr.write( `Could not put the site back: ${ error.message.split( '\n' )[ 0 ] }\n` );
+			process.exitCode = 1;
+		}
+	}
 }
