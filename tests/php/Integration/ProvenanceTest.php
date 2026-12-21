@@ -50,7 +50,7 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		$this->assertListed( array( 'both', 'both_online' ), ProvenanceFilter::IptcAndC2pa );
 		$this->assertListed( array( 'capture', 'ai' ), ProvenanceFilter::IptcOnly, 'Any Digital Source Type in XMP counts, digitalCapture included.' );
 		$this->assertListed( array( 'manifest', 'online' ), ProvenanceFilter::C2paOnly, 'A Digital Source Type only inside a manifest is C2PA, not IPTC.' );
-		$this->assertListed( array( 'plain' ), ProvenanceFilter::Neither, 'Never an image not analysed, damaged, not supported or read only in a processed version.' );
+		$this->assertListed( array( 'plain' ), ProvenanceFilter::Neither, 'Never an image not analysed, damaged, partly read, not supported or read only in a processed version.' );
 		$this->assertListed( array( 'both_online', 'online' ), ProvenanceFilter::C2paOnline );
 		$this->assertListed( array(), ProvenanceFilter::EarlierRules );
 	}
@@ -129,6 +129,7 @@ final class ProvenanceTest extends WP_UnitTestCase {
 			$this->assertMatchesRegularExpression( $link . $row . '#', $html );
 		}
 		$this->assertStringContainsString( 'It says the metadata is there, not that it declares AI', $html );
+		$this->assertStringContainsString( 'the counts show what was found before the change.', $html );
 		$this->assertStringContainsString( '“Neither” does not mean an image is not AI.', $html );
 	}
 
@@ -155,6 +156,7 @@ final class ProvenanceTest extends WP_UnitTestCase {
 			'never'       => null,
 			'unsupported' => null,
 			'provisional' => null,
+			'partial'     => null,
 		) as $name => $bytes ) {
 			$this->ids[ $name ] = $this->upload( $name . '.jpg', $bytes );
 		}
@@ -164,6 +166,8 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		}
 		update_post_meta( $this->ids['unsupported'], AnalysisCodec::STATUS, 'unsupported' );
 		( new AnalysisRepository() )->mark_processed_only( $this->ids['provisional'] );
+		update_post_meta( $this->ids['partial'], AnalysisCodec::STATUS, 'review' );
+		update_post_meta( $this->ids['partial'], AnalysisCodec::ERROR, 'Partial read: metadata over the limit.' );
 	}
 
 	/**

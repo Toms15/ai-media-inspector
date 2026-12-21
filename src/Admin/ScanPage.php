@@ -229,7 +229,8 @@ final class ScanPage {
 			$rows .= self::count_row( MediaList::FILTER, $status->value, Wording::effective( $status ), $query->found_posts );
 		}
 
-		$earlier = $this->scanner->count( ScanScope::EarlierRules );
+		$provenance = ( new ProvenanceQuery( $this->repository ) )->counts();
+		$earlier    = $provenance[ ProvenanceFilter::EarlierRules->value ];
 
 		return sprintf(
 			'<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>%s',
@@ -248,16 +249,17 @@ final class ScanPage {
 					number_format_i18n( $earlier )
 				)
 			) . '</p>'
-		) . $this->provenance();
+		) . self::provenance( $provenance );
 	}
 
 	/**
 	 * Images per Provenance combination, plus the Earlier-rules analyses,
 	 * which are in none, and under the table the subset with C2PA online only.
+	 *
+	 * @param array<string, int> $counts Images per ProvenanceFilter value.
 	 */
-	private function provenance(): string {
-		$counts = ( new ProvenanceQuery( $this->repository ) )->counts();
-		$rows   = '';
+	private static function provenance( array $counts ): string {
+		$rows = '';
 		foreach ( array( ...ProvenanceFilter::COMBINATIONS, ProvenanceFilter::EarlierRules ) as $filter ) {
 			$rows .= self::count_row( MediaList::PROVENANCE_FILTER, $filter->value, Wording::provenance( $filter ), $counts[ $filter->value ] );
 		}
@@ -265,7 +267,7 @@ final class ScanPage {
 		$online = ProvenanceFilter::C2paOnline;
 
 		return sprintf(
-			'<h2>%1$s</h2><p>%2$s</p>'
+			'<h2>%1$s</h2><p>%2$s %11$s</p>'
 				. '<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%3$s</th><th scope="col">%4$s</th></tr></thead><tbody>%5$s</tbody></table>'
 				. '<p><a href="%6$s">%7$s</a>: %8$s. %9$s</p><p>%10$s</p>',
 			esc_html__( 'Images by provenance metadata', 'ai-media-inspector' ),
@@ -277,7 +279,8 @@ final class ScanPage {
 			esc_html( Wording::provenance( $online ) ),
 			esc_html( number_format_i18n( $counts[ $online->value ] ) ),
 			esc_html__( 'The file only points to a manifest stored elsewhere. These images are already counted above.', 'ai-media-inspector' ),
-			esc_html__( '“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read or read only in a processed version are not counted there.', 'ai-media-inspector' )
+			esc_html__( '“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read or read only in a processed version are not counted there.', 'ai-media-inspector' ),
+			esc_html__( 'For an image changed by another plugin after it was read, the counts show what was found before the change.', 'ai-media-inspector' )
 		);
 	}
 
