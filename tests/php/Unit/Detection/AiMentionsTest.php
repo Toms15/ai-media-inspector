@@ -33,6 +33,8 @@ final class AiMentionsTest extends TestCase {
 			'dalle in Italian'           => array( 'Vista dalle colline', array() ),
 
 			'Ai as a first name'         => array( 'Installation created by Ai Weiwei. Made by Ai Weiwei, 2010', array() ),
+			'Ai as a name in Italian'    => array( 'Opera creata dall’Ai Weiwei Studio', array() ),
+			'Ai after with or con'       => array( 'made with Ai Art tools, generata con Ai Da Studio Rossi', array( 'made with AI', 'generata con AI' ) ),
 			'Ai that is not a name'      => array( "Image made with Ai\nPhoto: Ai Generated, edited with Ai tools", array( 'made with AI', 'AI generated', 'edited with AI' ) ),
 
 			// Phrases.

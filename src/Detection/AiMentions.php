@@ -222,8 +222,8 @@ final class AiMentions {
 	/**
 	 * A list with one case-insensitive pattern matching any entry as a whole
 	 * word, longer entries first, each marked with its index. After an entry
-	 * ending in the word "AI", a match written "Ai" before a capitalised word
-	 * is a person's name ("made by Ai Weiwei"), not a mention.
+	 * ending in "by AI" or "dall'AI", a match written "Ai" before a capitalised
+	 * word is a person's name ("made by Ai Weiwei"), not a mention.
 	 *
 	 * @param array<mixed> $entries Entries.
 	 * @return array{list<string>, string}|null
@@ -240,7 +240,7 @@ final class AiMentions {
 		foreach ( $entries as $i => $entry ) {
 			$branch = (string) preg_replace( '/\s+/u', '[\s\-‐‑]{1,16}+', preg_quote( $entry, '/' ) );
 			$branch = str_replace( array( '\-E', "'" ), array( '[\-‐‑]E', "['’]" ), $branch );
-			if ( 1 === preg_match( '/(?<![\p{L}\p{N}.])AI$/uD', $entry ) ) {
+			if ( 1 === preg_match( '/(?:\bby |dall\')AI$/uiD', $entry ) ) {
 				$branch .= '(?!(?<=(?-i:Ai))\h+(?-i:\p{Lu}))';
 			}
 			$branches[] = $branch . '(*MARK:' . $i . ')';
