@@ -987,19 +987,66 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->assertTrue( $uploads->is_uploading( 7 ) );
 	}
 
-	public function test_an_attachment_pointed_at_a_file_uploaded_for_another_takes_its_analysis(): void {
+	/**
+	 * When a translation plugin points an existing attachment at the upload.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function pointings(): array {
+		return array(
+			'after the upload, once optimized'           => array( 'after' ),
+			'during the upload, before the optimizer'    => array( 'during' ),
+			'after the upload moved to a converted copy' => array( 'converted' ),
+		);
+	}
+
+	/**
+	 * The attachment takes the Analysis of the one the file was uploaded for,
+	 * follows it until that upload ends, and only while it is about this file.
+	 *
+	 * @dataProvider pointings
+	 *
+	 * @param string $when When the attachment is pointed at the uploaded file.
+	 */
+	public function test_an_attachment_pointed_at_a_file_uploaded_for_another_takes_its_analysis( string $when ): void {
 		$other = $this->sideload( 'language.jpg', self::jpeg() );
 		$this->new_request();
-		$this->rewrite_on( 'wp_generate_attachment_metadata', 'strip' );
+		if ( 'converted' === $when ) {
+			add_filter(
+				'wp_generate_attachment_metadata',
+				function ( array $metadata, int $id ): array {
+					update_attached_file( $id, $this->write( wp_basename( (string) get_attached_file( $id ), '.jpg' ) . '.webp', self::webp() ) ); // The JPEG stays on disk.
+					return $metadata;
+				},
+				10,
+				2
+			);
+		} else {
+			$this->rewrite_on( 'wp_generate_attachment_metadata', 'strip' );
+		}
+		if ( 'during' === $when ) {
+			add_filter(
+				'wp_generate_attachment_metadata',
+				static function ( array $metadata, int $id ) use ( $other ): array {
+					update_attached_file( $other, (string) get_attached_file( $id ) );
+					return $metadata;
+				},
+				5,
+				2
+			);
+		}
 
 		$id   = $this->sideload( 'translated.jpg', self::marked( self::GENERATED ) );
-		$path = (string) get_attached_file( $id );
-		update_attached_file( $other, $path ); // As a translation plugin may, once the upload is optimized.
-
-		foreach ( array( $id, $other ) as $each ) {
-			$this->assertSame( Status::Generated, $this->repository->detected_status( $each ) );
-			$this->assert_scans_keep( $each, Status::Generated, $path );
+		$path = 'converted' === $when ? (string) preg_replace( '/\.webp$/', '.jpg', (string) get_attached_file( $id ) ) : (string) get_attached_file( $id );
+		if ( 'during' !== $when ) {
+			update_attached_file( $other, $path );
 		}
+
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $other ) );
+		$this->assertSame( _wp_relative_upload_path( $path ), $this->repository->find( $other )?->file, 'An Analysis of this very file.' );
+		$this->assertFalse( Analyzer::create()->is_stale( $other ), 'It followed the upload to its end.' );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
+		$this->assert_scans_keep( $other, Status::Generated, $path );
 	}
 
 	public function test_a_conversion_while_the_metadata_is_saved_is_still_part_of_the_upload(): void {

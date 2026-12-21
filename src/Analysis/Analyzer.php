@@ -152,6 +152,7 @@ final class Analyzer {
 			$owner = $this->uploads->uploaded_for( $attachment_id, $target['path'] );
 			$claim = $this->uploads->claim( $attachment_id, $target['path'], $fingerprint->hash );
 			$other = null === $owner || null === $replaced ? null : $this->repository->find( $owner );
+			$other = null !== $other && null !== $other->file && wp_normalize_path( self::absolute( $other->file ) ) === wp_normalize_path( $target['path'] ) ? $other : null; // Only an Analysis of this very file.
 			if ( null !== $other && null !== $owner ) {
 				$this->uploads->joins( $owner, $attachment_id );
 			}

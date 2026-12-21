@@ -59,8 +59,8 @@ final class StandingResultTest extends TestCase {
 			'new, Detector fails'                          => array( 'marker', $new, 'a.jpg', self::H2, $x, null, false, array( $x, null, false, false, self::H2, null ) ),
 
 			// No earlier marker: the file is simply read.
-			'none, read'                                   => array( 'none', $same, 'a.jpg', self::H1, $g, null, false, array( $g, null, false, false, self::H1, null ) ),
-			'none, no local file'                          => array( 'none', $same, 'a.jpg', null, $x, null, false, array( $x, null, false, false, null, null ) ),
+			'none, read'                                   => array( 'none', $afresh, 'a.jpg', self::H1, $g, null, false, array( $g, null, false, false, self::H1, null ) ),
+			'none, no local file'                          => array( 'none', $afresh, 'a.jpg', null, $x, null, false, array( $x, null, false, false, null, null ) ),
 			'no marker, untouched'                         => array( 'plain', $same, 'a.jpg', self::H1, $n, null, false, array( $n, null, false, false, self::H1, null ) ),
 			'no marker, rewritten'                         => array( 'plain', $same, 'a.jpg', self::H2, $n, null, false, array( $n, null, false, true, self::H2, null ) ),
 			'no marker, rewritten during the upload'       => array( 'plain', $upload, 'a.jpg', self::H2, $g, null, false, array( $g, null, false, true, self::H2, null ) ),
