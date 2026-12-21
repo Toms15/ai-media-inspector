@@ -14,7 +14,8 @@ const SECTION = '[data-aimi-analysis]';
  * @param {HTMLElement} section Section element.
  * @param {string}      url     Endpoint URL.
  * @param {Object}      [body]  JSON body.
- * @return {Promise<Object>} The section data.
+ * @return {Promise<Object>} The section data, or what a Marked copy returns.
+ * @throws {Error} With the server's message and its `data`, on failure.
  */
 export async function send( section, url, body = {} ) {
 	const response = await fetch( url, {
@@ -28,49 +29,13 @@ export async function send( section, url, body = {} ) {
 		body: JSON.stringify( body ),
 	} );
 	const data = await response.json().catch( () => null );
-	if ( ! response.ok || ! data || ( 'string' !== typeof data.html && 'string' !== typeof data.message ) ) {
-		throw new Error( data?.message || section.dataset.aimiFailed );
+	if ( ! response.ok || ! data || 'string' !== typeof data.message ) {
+		const error = new Error( data?.message || section.dataset.aimiFailed );
+		error.data = data?.data ?? null;
+		throw error;
 	}
 
 	return data;
-}
-
-/**
- * Creates a new Media Library copy and exposes a same-site link to it.
- *
- * @param {HTMLElement} section Section element.
- */
-export async function createIptcCopy( section ) {
-	if ( 'true' === section.getAttribute( 'aria-busy' ) ) {
-		return;
-	}
-	const message = section.querySelector( '[data-aimi-message]' );
-	const buttons = section.querySelectorAll( 'button' );
-	const origin = section.querySelector( '[data-aimi-origin]' ).value;
-	const aiSystem = section.querySelector( '[data-aimi-ai-system]' ).value;
-	const publicNotice = section.querySelector( '[data-aimi-public-notice]' ).checked;
-	section.setAttribute( 'aria-busy', 'true' );
-	buttons.forEach( ( button ) => button.setAttribute( 'aria-disabled', 'true' ) );
-	message.textContent = section.dataset.aimiBusy;
-	try {
-		const data = await send( section, section.dataset.aimiIptcUrl, { origin, ai_system: aiSystem, public_notice: publicNotice } );
-		message.textContent = data.message;
-		if ( 'string' === typeof data.url ) {
-			const url = new URL( data.url, window.location.href );
-			if ( url.origin === window.location.origin ) {
-				const link = document.createElement( 'a' );
-				link.href = url.href;
-				link.textContent = ` ${ data.open_label || 'Open the new copy' }`;
-				message.append( link );
-			}
-		}
-	} catch ( error ) {
-		message.textContent = error.message || section.dataset.aimiFailed;
-	} finally {
-		section.removeAttribute( 'aria-busy' );
-		buttons.forEach( ( button ) => button.removeAttribute( 'aria-disabled' ) );
-		syncSave( section );
-	}
 }
 
 /**
@@ -86,20 +51,6 @@ export function syncSave( section ) {
 		save.setAttribute( 'aria-disabled', 'true' );
 	} else {
 		save.removeAttribute( 'aria-disabled' );
-	}
-}
-
-/** Enables the tool and public-label controls only for AI-generated or AI-edited copies. */
-export function syncPublicNotice( section ) {
-	const origin = section.querySelector( '[data-aimi-origin]' );
-	const notice = section.querySelector( '[data-aimi-public-notice]' );
-	const aiSystem = section.querySelector( '[data-aimi-ai-system]' );
-	const canDeclareAi = [ 'generated', 'edited' ].includes( origin.value );
-	notice.disabled = ! canDeclareAi;
-	aiSystem.disabled = ! canDeclareAi;
-	if ( notice.disabled ) {
-		notice.checked = false;
-		aiSystem.value = '';
 	}
 }
 
@@ -174,10 +125,78 @@ export async function run( section, url, body ) {
 		const data = await send( section, url, body );
 		const pending = update( section, data );
 		syncModel( data );
+		if ( false === data.writable ) {
+			section.querySelector( '[data-aimi-write]' )?.remove();
+		}
 		const unsaved = section.querySelector( '[data-aimi-choice]' ).dataset.aimiUnsaved;
 		message.textContent = pending ? `${ data.message } ${ unsaved }`.trim() : data.message;
 	} catch ( error ) {
 		message.textContent = error.message || section.dataset.aimiFailed;
+	} finally {
+		section.removeAttribute( 'aria-busy' );
+		buttons.forEach( ( button ) => button.removeAttribute( 'aria-disabled' ) );
+		syncSave( section );
+	}
+}
+
+/**
+ * Marker writing: a Marked copy (a link to it follows the message) or, when
+ * the site writes to the image's own files, after a confirmation, the
+ * section updated in place. A different AI system name in the file comes
+ * back with the refusal and fills the field. Links only to this site.
+ *
+ * @param {HTMLElement} section Section element.
+ * @param {Function}    [confirm] Asks the person to confirm.
+ */
+export async function write( section, confirm = window.confirm.bind( window ) ) {
+	const form = section.querySelector( '[data-aimi-write]' );
+	if ( ! form || 'true' === section.getAttribute( 'aria-busy' ) ) {
+		return;
+	}
+
+	const message = section.querySelector( '[data-aimi-message]' );
+	const origin = form.querySelector( '[data-aimi-origin]' );
+	const name = form.querySelector( '[data-aimi-ai-system]' );
+	if ( ! origin.value ) {
+		message.textContent = form.dataset.aimiMissing;
+		origin.focus();
+		return;
+	}
+	if ( form.dataset.aimiConfirm && ! confirm( form.dataset.aimiConfirm ) ) {
+		return;
+	}
+
+	const buttons = section.querySelectorAll( 'button' );
+	section.setAttribute( 'aria-busy', 'true' );
+	buttons.forEach( ( button ) => button.setAttribute( 'aria-disabled', 'true' ) );
+	message.textContent = section.dataset.aimiBusy;
+
+	try {
+		const data = await send( section, form.dataset.aimiWriteUrl, {
+			origin: origin.value,
+			ai_system: name.value,
+			names_system: form.querySelector( '[data-aimi-names-system]' ).checked,
+		} );
+		if ( 'string' === typeof data.html ) {
+			update( section, data );
+			syncModel( data );
+			if ( false === data.writable ) {
+				form.remove();
+			}
+		}
+		message.textContent = data.message;
+		const url = 'string' === typeof data.url ? new URL( data.url, window.location.href ) : null;
+		if ( url && url.origin === window.location.origin ) {
+			const link = document.createElement( 'a' );
+			link.href = url.href;
+			link.textContent = data.link;
+			message.append( ' ', link );
+		}
+	} catch ( error ) {
+		message.textContent = error.message || section.dataset.aimiFailed;
+		if ( 'string' === typeof error.data?.existing_ai_system ) {
+			name.value = error.data.existing_ai_system;
+		}
 	} finally {
 		section.removeAttribute( 'aria-busy' );
 		buttons.forEach( ( button ) => button.removeAttribute( 'aria-disabled' ) );
@@ -192,7 +211,7 @@ export async function run( section, url, body ) {
  */
 export function init( doc = document ) {
 	doc.addEventListener( 'click', ( event ) => {
-		const button = event.target.closest?.( '[data-aimi-rescan], [data-aimi-save], [data-aimi-iptc-copy]' );
+		const button = event.target.closest?.( '[data-aimi-rescan], [data-aimi-save], [data-aimi-write-button]' );
 		const section = button?.closest( SECTION );
 		if ( ! section ) {
 			return;
@@ -202,8 +221,8 @@ export function init( doc = document ) {
 		if ( 'true' === button.getAttribute( 'aria-disabled' ) ) {
 			return;
 		}
-		if ( button.hasAttribute( 'data-aimi-iptc-copy' ) ) {
-			createIptcCopy( section );
+		if ( button.hasAttribute( 'data-aimi-write-button' ) ) {
+			write( section );
 		} else if ( button.hasAttribute( 'data-aimi-rescan' ) ) {
 			run( section, section.dataset.aimiRescanUrl );
 		} else {
@@ -226,9 +245,6 @@ export function init( doc = document ) {
 
 			event.stopPropagation();
 			const select = event.target.closest( '[data-aimi-choice]' );
-			if ( event.target.closest( '[data-aimi-origin]' ) ) {
-				syncPublicNotice( section );
-			}
 			if ( select ) {
 				section.querySelector( '[data-aimi-message]' ).textContent =
 					select.value === select.dataset.aimiSaved ? '' : select.dataset.aimiUnsaved;

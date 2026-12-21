@@ -13,8 +13,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What a site's administrator chose: whether core Image blocks get the
- * Label, the Label texts, whether the minimal stylesheet loads, whether IPTC
- * writing updates the original, and whether plugin data is deleted on uninstall. Stored per site, also on a
+ * Label, the Label texts, whether the minimal stylesheet loads, whether
+ * Marker writing writes into the image's own files (ADR 0018), and whether
+ * the plugin's data is deleted on uninstall. Stored per site, also on a
  * network (decision 6 in #1). An empty text means "the translated default".
  */
 final class Settings {
@@ -32,7 +33,7 @@ final class Settings {
 	 * @param string $edited_text    Label text for `edited`; '' for the default.
 	 * @param bool   $minimal_css    Load the minimal Label stylesheet.
 	 * @param bool   $delete_data    Delete the plugin's data on uninstall.
-	 * @param bool   $iptc_update_original Update the selected attachment instead of creating a copy.
+	 * @param bool   $iptc_update_original Marker writing writes into the image's own files instead of a Marked copy.
 	 */
 	public function __construct(
 		public readonly bool $auto_label = false,

@@ -12,7 +12,6 @@ const JPEG = Buffer.from( [
 
 let id;
 let nonce;
-let copyId;
 
 test.beforeEach( async ( { request } ) => {
 	nonce = await ( await request.get( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text();
@@ -29,10 +28,6 @@ test.beforeEach( async ( { request } ) => {
 } );
 
 test.afterEach( async ( { request } ) => {
-	if ( copyId ) {
-		await request.delete( `/?rest_route=/wp/v2/media/${ copyId }&force=true`, { headers: { 'X-WP-Nonce': nonce } } );
-		copyId = null;
-	}
 	await request.delete( `/?rest_route=/wp/v2/media/${ id }&force=true`, { headers: { 'X-WP-Nonce': nonce } } );
 } );
 
@@ -123,28 +118,32 @@ test( 'media grid: status badge follows the effective status', async ( { page, r
 	await expect( thumbnail ).not.toHaveAttribute( 'aria-describedby' );
 } );
 
-test( 'media modal: create a marked copy and open it in the Media Library', async ( { page, request } ) => {
+// Marker writing on a Marked copy: the origin, the AI system and the Label
+// choice, the result announced in the live region with a link to the copy.
+test( 'media modal: create a marked copy', async ( { page, request } ) => {
 	await page.goto( '/wp-admin/upload.php?mode=grid' );
 	await page.locator( `.attachment[data-id="${ id }"]` ).focus();
 	await page.keyboard.press( 'Enter' );
 
 	const section = page.locator( '.media-modal [data-aimi-analysis]' );
-	await section.getByLabel( 'Origin for the new copy' ).selectOption( 'edited' );
-	await section.getByLabel( 'AI system used (optional)' ).fill( 'ChatGPT' );
-	await section.getByLabel( 'Show the plugin’s AI label for this copy where enabled' ).check();
-	await section.getByRole( 'button', { name: 'Create IPTC copy in Media Library' } ).click();
+	const form = section.getByRole( 'group', { name: 'Add an AI marker to the file' } );
+	const create = form.getByRole( 'button', { name: 'Create a marked copy' } );
+	await create.click();
+	await expect( section.getByRole( 'status' ) ).toHaveText( 'Choose the origin first.' );
+	await expect( form.getByLabel( 'Origin' ) ).toBeFocused();
+
+	await form.getByLabel( 'Origin' ).selectOption( 'edited' );
+	await form.getByLabel( 'AI system used (optional)' ).fill( 'Firefly' );
+	await form.getByLabel( /Name the AI system in the Label/ ).check();
+	await create.click();
 
 	const status = section.getByRole( 'status' );
-	await expect( status ).toContainText( 'A new Media Library copy was created with IPTC metadata.' );
-	const open = status.getByRole( 'link', { name: 'Open the new copy' } );
-	const href = await open.getAttribute( 'href' );
-	copyId = Number( href.match( /post=(\d+)/ )[ 1 ] );
+	await expect( status ).toContainText( 'A marked copy was created in the Media Library. This image was not changed.' );
+	const href = await status.getByRole( 'link', { name: 'Open the marked copy' } ).getAttribute( 'href' );
+	const copy = Number( new URL( href ).searchParams.get( 'post' ) );
+	expect( copy ).toBeGreaterThan( id );
 
-	const response = await request.get( `/?rest_route=/wp/v2/media/${ copyId }`, { headers: { 'X-WP-Nonce': nonce } } );
-	expect( response.ok() ).toBeTruthy();
-	const media = await response.json();
-	const image = await request.get( media.source_url );
-	const bytes = await image.body();
-	expect( bytes.includes( Buffer.from( 'compositeWithTrainedAlgorithmicMedia' ) ) ).toBeTruthy();
-	expect( bytes.includes( Buffer.from( 'AISystemUsed' ) ) ).toBeTruthy();
+	const analysis = await request.get( `/?rest_route=/aimi/v1/attachments/${ copy }/analysis`, { headers: { 'X-WP-Nonce': nonce } } );
+	expect( ( await analysis.json() ).detected_status ).toBe( 'edited' );
+	await request.delete( `/?rest_route=/wp/v2/media/${ copy }&force=true`, { headers: { 'X-WP-Nonce': nonce } } );
 } );

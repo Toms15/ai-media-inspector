@@ -216,8 +216,8 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$html = (string) ob_get_clean();
 		$this->assertStringContainsString( 'name="aimi_settings[auto_label]" value="1" aria-describedby="aimi-auto-label-description" checked', $html );
 		$this->assertStringContainsString( 'name="aimi_settings[delete_data]" value="1" aria-describedby="aimi-delete-data-description">', $html, 'Unchecked.' );
-		$this->assertStringContainsString( 'name="aimi_settings[iptc_update_original]" value="1" aria-describedby="aimi-iptc-update-original-description">', $html, 'Updating the original is off by default.' );
-		$this->assertStringContainsString( '<h2>IPTC metadata</h2>', $html );
+		$this->assertStringContainsString( 'name="aimi_settings[iptc_update_original]" value="1" aria-describedby="aimi-iptc-update-original-description">', $html, 'Writing into the image’s own files is off by default.' );
+		$this->assertStringContainsString( '<h2>Marker writing</h2>', $html );
 		$this->assertStringNotContainsStringIgnoringCase( 'compliance', $html );
 	}
 

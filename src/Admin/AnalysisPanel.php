@@ -11,14 +11,14 @@ namespace AiMediaInspector\Admin;
 
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\IptcOrigin;
+use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\ManualChoiceRecord;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Domain\StatusDerivation;
-use AiMediaInspector\Domain\SignalKind;
+use AiMediaInspector\Domain\WriteMode;
+use AiMediaInspector\Domain\WriteRecord;
 use AiMediaInspector\Rest\AnalysisController;
 use AiMediaInspector\Storage\AnalysisRepository;
 use AiMediaInspector\Storage\SettingsStore;
@@ -28,10 +28,10 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Renders the section shown in the Media Library modal and on the attachment
- * edit screen, and the data the REST API returns for it. The summary is
- * server-rendered, so the script never builds markup from metadata (untrusted
- * input) itself. Every value is escaped here; the URI of a Remote manifest
- * reference is plain text, never a link.
+ * edit screen, and the data the REST API returns for it. One renderer: the
+ * REST API sends back the same read-only HTML, so the script never builds
+ * markup from metadata (untrusted input) itself. Every value is escaped
+ * here; the URI of a Remote manifest reference is plain text, never a link.
  */
 final class AnalysisPanel {
 
@@ -39,11 +39,11 @@ final class AnalysisPanel {
 	 * Builds the panel.
 	 *
 	 * @param AnalysisRepository $repository Stored Analyses and Manual choices.
-	 * @param SettingsStore|null $settings   Per-site plugin settings.
+	 * @param SettingsStore      $settings   The site's settings: the Marker writing mode.
 	 */
 	public function __construct(
 		private readonly AnalysisRepository $repository,
-		private readonly ?SettingsStore $settings = null,
+		private readonly SettingsStore $settings = new SettingsStore(),
 	) {}
 
 	/**
@@ -58,9 +58,10 @@ final class AnalysisPanel {
 	}
 
 	/**
-	 * The whole section: summary, manual choice, "Analyse again", IPTC copy
-	 * controls and a live region for the results of the actions. "Save choice" starts
-	 * unavailable (`aria-disabled`): the select shows the stored choice.
+	 * The whole section: read-only summary, manual choice, "Analyse again",
+	 * the Marker writing form when it is offered, and a live region for the
+	 * results of every action. "Save choice" starts unavailable
+	 * (`aria-disabled`): the select shows the stored choice.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
@@ -78,13 +79,9 @@ final class AnalysisPanel {
 				esc_html( Wording::choice( $case ) )
 			);
 		}
-		$analysis      = $this->repository->find( $attachment_id );
-		$iptc_controls = null === $analysis || Status::Generated !== $analysis->result->status
-			? $this->iptc_controls( $attachment_id )
-			: '';
 
 		return sprintf(
-			'<div class="aimi-analysis" data-aimi-analysis data-aimi-rescan-url="%1$s" data-aimi-choice-url="%2$s" data-aimi-iptc-url="%14$s" data-aimi-nonce="%3$s" data-aimi-busy="%4$s" data-aimi-failed="%5$s">'
+			'<div class="aimi-analysis" data-aimi-analysis data-aimi-rescan-url="%1$s" data-aimi-choice-url="%2$s" data-aimi-nonce="%3$s" data-aimi-busy="%4$s" data-aimi-failed="%5$s">'
 				. '<div class="aimi-analysis__summary" data-aimi-summary>%6$s</div>'
 				. '<div class="aimi-analysis__actions">'
 				. '<label for="%7$s">%8$s</label> '
@@ -92,7 +89,7 @@ final class AnalysisPanel {
 				. '<button type="button" class="button" data-aimi-save aria-disabled="true">%10$s</button> '
 				. '<button type="button" class="button" data-aimi-rescan>%11$s</button>'
 				. '</div>'
-				. '%15$s'
+				. '%14$s'
 				. '<p class="aimi-analysis__message" role="status" aria-live="polite" data-aimi-message></p>'
 				. '</div>',
 			esc_url( self::rest_url( $base . '/rescan' ) ),
@@ -108,61 +105,67 @@ final class AnalysisPanel {
 			esc_html__( 'Analyse again', 'ai-media-inspector' ),
 			esc_attr( $choice->value ),
 			esc_attr__( 'Not saved yet: press Save choice.', 'ai-media-inspector' ),
-			esc_url( self::rest_url( $base . '/iptc-copy' ) ),
-			$iptc_controls
+			$this->writing( $attachment_id, $choice, $base )
 		);
 	}
 
 	/**
-	 * The IPTC copy workflow is separate from analysis controls and is only
-	 * available when automatic analysis has not already found generated media.
+	 * The Marker writing form (ADR 0018), only while the Detected status is
+	 * neither `generated` nor `edited`. A Manual choice of `generated` or
+	 * `edited` preselects the origin. Writing to the image's own files asks
+	 * for a confirmation: no backup is kept.
 	 *
-	 * @param int $attachment_id Attachment ID.
+	 * @param int          $attachment_id Attachment ID.
+	 * @param ManualChoice $choice        Stored Manual choice.
+	 * @param string       $base          REST route base of the attachment.
 	 */
-	private function iptc_controls( int $attachment_id ): string {
-		$update_original = ( $this->settings ?? new SettingsStore() )->get()->iptc_update_original;
-		$origins         = '<option value="" selected disabled>' . esc_html__( 'Select an origin', 'ai-media-inspector' ) . '</option>';
+	private function writing( int $attachment_id, ManualChoice $choice, string $base ): string {
+		if ( ! IptcOrigin::offered_for( $this->repository->detected_status( $attachment_id ) ) ) {
+			return '';
+		}
+
+		$in_place = $this->settings->get()->iptc_update_original;
+		$selected = IptcOrigin::preselected( $choice );
+		$options  = sprintf( '<option value=""%s disabled>%s</option>', null === $selected ? ' selected' : '', esc_html__( 'Choose an origin', 'ai-media-inspector' ) );
 		foreach ( IptcOrigin::cases() as $origin ) {
-			$origins .= sprintf( '<option value="%s">%s</option>', esc_attr( $origin->value ), esc_html( self::origin( $origin ) ) );
+			$options .= sprintf(
+				'<option value="%s"%s>%s</option>',
+				esc_attr( $origin->value ),
+				$origin === $selected ? ' selected' : '',
+				esc_html( IptcOrigin::Generated === $origin ? __( 'Generated with AI', 'ai-media-inspector' ) : __( 'Edited with AI', 'ai-media-inspector' ) )
+			);
 		}
 
 		return sprintf(
-			'<section class="aimi-analysis__iptc" aria-labelledby="aimi-iptc-title-%1$d">'
-			. '<h3 id="aimi-iptc-title-%1$d">%2$s</h3>'
-			. '<p>%3$s</p>'
-			. '<div class="aimi-analysis__iptc-fields">'
-			. '<div><label for="aimi-origin-%1$d">%4$s</label><select id="aimi-origin-%1$d" data-aimi-origin>%5$s</select></div>'
-			. '<div><label for="aimi-ai-system-%1$d">%6$s</label><input id="aimi-ai-system-%1$d" type="text" maxlength="255" data-aimi-ai-system disabled></div>'
-			. '</div>'
-			. '<label class="aimi-analysis__iptc-notice"><input type="checkbox" data-aimi-public-notice disabled> %7$s</label>'
-			. '<button type="button" class="button button-primary" data-aimi-iptc-copy>%8$s</button>'
-			. '<p class="description">%9$s</p><p class="description">%10$s</p>'
-			. '</section>',
+			'<fieldset class="aimi-analysis__write" data-aimi-write data-aimi-write-url="%1$s" data-aimi-missing="%13$s"%2$s>'
+				. '<legend>%3$s</legend>'
+				. '<p>%4$s</p>'
+				. '<div class="aimi-analysis__write-fields">'
+				. '<div><label for="aimi-origin-%5$d">%6$s</label><select id="aimi-origin-%5$d" data-aimi-origin>%7$s</select></div>'
+				. '<div><label for="aimi-ai-system-%5$d">%8$s</label><input type="text" id="aimi-ai-system-%5$d" maxlength="%9$d" autocomplete="off" data-aimi-ai-system></div>'
+				. '</div>'
+				. '<p><label><input type="checkbox" data-aimi-names-system> %10$s</label></p>'
+				. '<p><button type="button" class="button" data-aimi-write-button>%11$s</button></p>'
+				. '<p class="description">%12$s</p>'
+				. '</fieldset>',
+			esc_url( self::rest_url( $base . '/write-marker' ) ),
+			$in_place ? ' data-aimi-confirm="' . esc_attr__( 'Write the AI marker into this image’s files? No backup is kept and this cannot be undone.', 'ai-media-inspector' ) . '"' : '',
+			esc_html__( 'Add an AI marker to the file', 'ai-media-inspector' ),
+			esc_html(
+				$in_place
+					? __( 'Writes the IPTC Digital Source Type into this image’s files: the Original file and every size. No backup is kept and it cannot be undone.', 'ai-media-inspector' )
+					: __( 'Creates a new image in the Media Library from the Original file, with the IPTC Digital Source Type in its metadata. This image is not changed.', 'ai-media-inspector' )
+			),
 			$attachment_id,
-			esc_html( $update_original ? __( 'Write IPTC metadata to this media file', 'ai-media-inspector' ) : __( 'Write IPTC metadata on a copy', 'ai-media-inspector' ) ),
-			esc_html( $update_original ? __( 'The selected file and its generated sizes will be updated directly.', 'ai-media-inspector' ) : __( 'Create a separate Media Library file with the origin recorded in its metadata.', 'ai-media-inspector' ) ),
-			esc_html__( 'Origin for the new copy', 'ai-media-inspector' ),
-			$origins,
+			esc_html__( 'Origin', 'ai-media-inspector' ),
+			$options,
 			esc_html__( 'AI system used (optional)', 'ai-media-inspector' ),
-			esc_html__( 'Show the plugin’s AI label for this copy where enabled', 'ai-media-inspector' ),
-			esc_html( $update_original ? __( 'Update IPTC metadata', 'ai-media-inspector' ) : __( 'Create IPTC copy in Media Library', 'ai-media-inspector' ) ),
-			esc_html__( 'No AI declared and Unknown have no matching Digital Source Type value, so that IPTC field is left empty.', 'ai-media-inspector' ),
-			esc_html__( 'Writing metadata changes the file and may invalidate an embedded C2PA signature.', 'ai-media-inspector' )
+			WriteRecord::MAX_AI_SYSTEM_BYTES,
+			esc_html__( 'Name the AI system in the Label, such as “Generated with {name}”', 'ai-media-inspector' ),
+			esc_html( $in_place ? __( 'Write to this image’s files', 'ai-media-inspector' ) : __( 'Create a marked copy', 'ai-media-inspector' ) ),
+			esc_html__( 'The plugin only adds a marker: it never removes or replaces one, and never writes to an image with C2PA. The marker records what you declare; it does not certify where the image comes from.', 'ai-media-inspector' ),
+			esc_attr__( 'Choose the origin first.', 'ai-media-inspector' )
 		);
-	}
-
-	/**
-	 * Localized origin names.
-	 *
-	 * @param IptcOrigin $origin Origin.
-	 */
-	private static function origin( IptcOrigin $origin ): string {
-		return match ( $origin ) {
-			IptcOrigin::Generated => __( 'Generated with AI', 'ai-media-inspector' ),
-			IptcOrigin::Edited    => __( 'Edited with AI', 'ai-media-inspector' ),
-			IptcOrigin::NoAi      => __( 'No AI declared', 'ai-media-inspector' ),
-			IptcOrigin::Unknown   => __( 'Unknown', 'ai-media-inspector' ),
-		};
 	}
 
 	/**
@@ -191,6 +194,7 @@ final class AnalysisPanel {
 			),
 			'c2pa_presence'   => ( $analysis?->result->c2pa_presence ?? C2paPresence::None )->value,
 			'analysed_at'     => $analysis?->analysed_at->format( DATE_ATOM ),
+			'writable'        => IptcOrigin::offered_for( $analysis?->result->status ?? Status::NotScanned ),
 			'html'            => $this->summary( $attachment_id ),
 			'message'         => $message,
 		);
@@ -249,15 +253,6 @@ final class AnalysisPanel {
 		if ( null !== $result->creation_date ) {
 			$rows[ __( 'Creation date', 'ai-media-inspector' ) ] = esc_html( self::date( $result->creation_date ) );
 		}
-		$iptc_types = array();
-		foreach ( $result->signals as $signal ) {
-			if ( SignalKind::DigitalSourceType === $signal->kind && Container::Xmp === $signal->container && in_array( $signal->value, $iptc_types, true ) === false ) {
-				$iptc_types[] = $signal->value;
-			}
-		}
-		if ( array() !== $iptc_types ) {
-			$rows[ __( 'IPTC Digital Source Type', 'ai-media-inspector' ) ] = '<code>' . esc_html( implode( ', ', $iptc_types ) ) . '</code>';
-		}
 		$rows[ __( 'C2PA', 'ai-media-inspector' ) ]        = esc_html( Wording::c2pa( $result ) );
 		$rows[ __( 'Signature', 'ai-media-inspector' ) ]   = esc_html( Wording::signature( $result->signature_state ) );
 		$rows[ __( 'Analysed on', 'ai-media-inspector' ) ] = esc_html( self::date( $analysis->analysed_at ) );
@@ -265,7 +260,7 @@ final class AnalysisPanel {
 			$rows[ __( 'Error', 'ai-media-inspector' ) ] = esc_html( $result->error );
 		}
 
-		return self::fields( $rows ) . $this->notice( $analysis, $record ) . self::technical( $analysis );
+		return self::fields( $rows ) . $this->notice( $analysis, $record ) . self::technical( $analysis, $this->repository->write_record( $attachment_id ) );
 	}
 
 	/**
@@ -296,9 +291,10 @@ final class AnalysisPanel {
 	 * The technical details: every Signal, C2PA, detector version and the
 	 * analysed file, the only place its name appears.
 	 *
-	 * @param Analysis $analysis Stored Analysis.
+	 * @param Analysis         $analysis Stored Analysis.
+	 * @param WriteRecord|null $written Write record, if any.
 	 */
-	private static function technical( Analysis $analysis ): string {
+	private static function technical( Analysis $analysis, ?WriteRecord $written ): string {
 		$result = $analysis->result;
 
 		if ( array() === $result->signals ) {
@@ -384,12 +380,41 @@ final class AnalysisPanel {
 			$lines[] = sprintf( esc_html__( 'SHA-256: %s', 'ai-media-inspector' ), self::hash( $analysis->fingerprint->hash ) );
 		}
 
+		if ( null !== $written ) {
+			$lines[] = esc_html( self::written( $written ) );
+		}
+
 		return sprintf(
 			'<details class="aimi-analysis__technical" data-aimi-technical><summary>%s</summary>%s<ul><li>%s</li></ul></details>',
 			esc_html__( 'Technical details', 'ai-media-inspector' ),
 			$signals,
 			implode( '</li><li>', $lines )
 		);
+	}
+
+	/**
+	 * The Write record in one line: value, mode, who, when, AI system.
+	 *
+	 * @param WriteRecord $record Write record.
+	 */
+	private static function written( WriteRecord $record ): string {
+		$user   = get_userdata( $record->user_id );
+		$name   = false === $user ? __( 'an unknown user', 'ai-media-inspector' ) : $user->display_name;
+		$origin = IptcOrigin::Generated === $record->origin ? __( 'Generated with AI', 'ai-media-inspector' ) : __( 'Edited with AI', 'ai-media-inspector' );
+		$line   = WriteMode::Copy === $record->mode
+			/* translators: 1: Generated with AI or Edited with AI, 2: name of the person, 3: date and time. */
+			? sprintf( __( 'Marker written: %1$s, on this marked copy, by %2$s on %3$s.', 'ai-media-inspector' ), $origin, $name, self::date( $record->at ) )
+			/* translators: 1: Generated with AI or Edited with AI, 2: name of the person, 3: date and time. */
+			: sprintf( __( 'Marker written: %1$s, into this image’s files, by %2$s on %3$s.', 'ai-media-inspector' ), $origin, $name, self::date( $record->at ) );
+		if ( null !== $record->ai_system ) {
+			$line .= ' ' . ( $record->names_system
+				/* translators: %s: name of the AI system. */
+				? sprintf( __( 'AI system: %s (named in the Label).', 'ai-media-inspector' ), $record->ai_system )
+				/* translators: %s: name of the AI system. */
+				: sprintf( __( 'AI system: %s.', 'ai-media-inspector' ), $record->ai_system ) );
+		}
+
+		return $line;
 	}
 
 	/**

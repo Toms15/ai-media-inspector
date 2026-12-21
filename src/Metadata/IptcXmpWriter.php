@@ -1,6 +1,6 @@
 <?php
 /**
- * Writes IPTC Extension properties into JPEG and PNG XMP packets.
+ * Adds an IPTC Digital Source Type to the XMP of a JPEG or a PNG.
  *
  * @package AiMediaInspector
  */
@@ -9,451 +9,697 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Metadata;
 
+use AiMediaInspector\Detection\BoundedReader;
+use AiMediaInspector\Detection\FormatSniffer;
+use AiMediaInspector\Detection\ImageFormat;
+use AiMediaInspector\Detection\Inflater;
+use AiMediaInspector\Detection\UnreadableFile;
+use AiMediaInspector\Domain\BoundedText;
+use AiMediaInspector\Domain\IptcOrigin;
+use AiMediaInspector\Domain\WriteRecord;
 use DOMDocument;
 use DOMElement;
+use DOMNode;
 use DOMXPath;
-use RuntimeException;
-use Throwable;
+use InvalidArgumentException;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Updates XMP in JPEG APP1 segments or PNG iTXt chunks while preserving other
- * XMP properties. WebP and HEIF/AVIF are reported as unsupported.
+ * Marker writing at the byte level (ADR 0018). It only adds: the Digital
+ * Source Type when the file has none, the AI system name when the file has
+ * none. The same value already present is no change; a different one is a
+ * refusal. The file is hostile input: it is walked once to check every
+ * length and to find the XMP, then written to a new file; nothing is ever
+ * written in place. No external entity, no DTD, no network.
  */
 final class IptcXmpWriter {
 
-	// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- The writer must stream the JPEG and atomically replace the private copy; WP_Filesystem may require interactive credentials and has no stream API.
-	// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Paired with the raw stream handles above.
-	// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fread -- The writer must stream JPEG segments without loading the complete image into memory.
-	// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes transformed JPEG segments to the private temporary copy.
-	// phpcs:disable WordPress.WP.AlternativeFunctions.rename_rename -- Atomic replacement of the user's new copy after a complete rewrite.
+	// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Streams the image; WP_Filesystem has no stream API and may ask for credentials.
+	// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Paired with fopen above.
+	// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fread -- Bounded reads of the image.
+	// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- Writes the new image to its temporary file.
+
+	/**
+	 * Largest XMP packet read or written, in bytes.
+	 */
+	public const MAX_PACKET = 1024 * 1024;
+
+	/**
+	 * Largest payload of a JPEG segment: its length field counts itself.
+	 */
+	private const MAX_JPEG_PAYLOAD = 65533;
+
+	/**
+	 * Bytes copied per step.
+	 */
+	private const STEP = 1024 * 1024;
 
 	private const XMP_ID     = "http://ns.adobe.com/xap/1.0/\0";
 	private const XMP_EXT_ID = "http://ns.adobe.com/xmp/extension/\0";
+	private const PNG_XMP    = "XML:com.adobe.xmp\0";
+	private const PNG_HEADER = "\x89PNG\r\n\x1A\n";
 	private const IPTC       = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
 	private const RDF        = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
-	private const X          = 'adobe:ns:meta/';
-	private const MAX_PACKET = 4 * 1024 * 1024;
+	private const META       = 'adobe:ns:meta/';
+	private const DCTERMS    = 'http://purl.org/dc/terms/';
+	private const XMP_NOTE   = 'http://ns.adobe.com/xmp/note/';
 
 	/**
-	 * Writes Digital Source Type and optional AI System Used into JPEG or PNG.
+	 * Writes the marked image to a new temporary file in $directory, with
+	 * the permissions of $source, and returns its path; null when $source
+	 * already carries these values and nothing needs writing. $source is
+	 * never changed: the caller renames the temporary file into place.
 	 *
-	 * @param string      $path        JPEG or PNG path.
-	 * @param string|null $source_type Full IPTC URI, or null to leave it unset.
-	 * @param string|null $ai_system   Optional AI system name.
-	 * @throws RuntimeException When the file is unsupported or malformed.
-	 * @throws RuntimeException When the output copy cannot be written or replaced.
-	 * @throws Throwable When an unexpected runtime or library error occurs.
+	 * @param string      $source    JPEG or PNG to read.
+	 * @param string      $directory Where to create the temporary file.
+	 * @param IptcOrigin  $origin    Digital Source Type to add.
+	 * @param string|null $ai_system AI system name to add, or null.
+	 *
+	 * @throws WriteRefused When the file is not written; no temporary file is left.
 	 */
-	public function write( string $path, ?string $source_type, ?string $ai_system ): void {
-		$input = fopen( $path, 'rb' );
-		if ( false === $input ) {
-			throw new RuntimeException( 'The image file could not be opened.' );
-		}
-		$temp = tempnam( dirname( $path ), '.aimi-' );
-		if ( false === $temp ) {
-			fclose( $input );
-			throw new RuntimeException( 'A temporary image file could not be created.' );
-		}
-		$output = fopen( $temp, 'wb' );
-		if ( false === $output ) {
-			fclose( $input );
-			unlink( $temp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Removes our private temporary file.
-			throw new RuntimeException( 'A temporary image file could not be opened.' );
+	public function prepare( string $source, string $directory, IptcOrigin $origin, ?string $ai_system ): ?string {
+		$format = self::format( $source );
+		if ( ! is_dir( $directory ) || ! is_writable( $directory ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Checked before tempnam(), which would otherwise fall back to the system temp directory with a notice.
+			throw new WriteRefused( Refusal::Io, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
 
-		try {
-			$this->rewrite( $input, $output, $source_type, $ai_system );
-		} catch ( Throwable $error ) {
-			fclose( $input );
-			fclose( $output );
-			unlink( $temp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Removes our private temporary file.
-			if ( $error instanceof RuntimeException ) {
-				throw $error; // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Rethrows the error; it is not rendered as output.
+		$input = fopen( $source, 'rb' );
+		$temp  = tempnam( $directory, '.aimi-' );
+		if ( false === $input || false === $temp ) {
+			if ( false !== $input ) {
+				fclose( $input );
 			}
-			throw new RuntimeException( 'The image could not be safely updated.', 0, $error ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Keeps the original exception as a cause; it is not rendered as output.
+			if ( false !== $temp ) {
+				self::remove( $temp );
+			}
+			throw new WriteRefused( Refusal::Io, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
-		fclose( $input );
-		if ( ! fclose( $output ) ) {
-			unlink( $temp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Removes our private temporary file.
-			throw new RuntimeException( 'The updated image could not be saved.' );
+
+		$output  = fopen( $temp, 'wb' );
+		$changed = false;
+		$done    = false;
+		try {
+			if ( false === $output ) {
+				throw new WriteRefused( Refusal::Io, $format );
+			}
+			$changed = $this->mark( $input, $output, $origin, $ai_system );
+			$closed  = fclose( $output );
+			$output  = false;
+			if ( ! $closed ) {
+				throw new WriteRefused( Refusal::Io, $format );
+			}
+			$done = true;
+		} finally {
+			fclose( $input );
+			if ( false !== $output ) {
+				fclose( $output );
+			}
+			if ( ! $done ) {
+				self::remove( $temp );
+			}
 		}
-		$permissions = fileperms( $path );
-		$mode        = false === $permissions ? 0644 : $permissions & 0777;
-		if ( ! chmod( $temp, $mode ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- Preserve the copy's existing web-readable mode when atomically replacing it.
-			unlink( $temp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Removes our private temporary file.
-			throw new RuntimeException( 'The updated image permissions could not be preserved.' );
+
+		$permissions = fileperms( $source );
+		if ( ! $changed || ! chmod( $temp, false === $permissions ? 0644 : $permissions & 0777 ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod -- The new file keeps the mode of the file it replaces.
+			self::remove( $temp );
+			if ( $changed ) {
+				throw new WriteRefused( Refusal::Io, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+
+			return null;
 		}
-		if ( ! rename( $temp, $path ) ) {
-			unlink( $temp ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Removes our private temporary file.
-			throw new RuntimeException( 'The updated image could not be saved.' );
-		}
+
+		return $temp;
 	}
 
 	/**
-	 * Rewrites the JPEG and substitutes its XMP segment.
+	 * Copies the image from $input to $output with the values added, both
+	 * seekable streams. Returns false, writing nothing, when the image
+	 * already carries them.
 	 *
-	 * @param resource    $input       Source stream.
-	 * @param resource    $output      Temporary output stream.
-	 * @param string|null $source_type Digital Source Type URI.
-	 * @param string|null $ai_system   Optional AI system name.
-	 * @throws RuntimeException When JPEG segments cannot be safely rewritten.
+	 * @param resource    $input     Image (untrusted).
+	 * @param resource    $output    Empty stream for the result.
+	 * @param IptcOrigin  $origin    Digital Source Type to add.
+	 * @param string|null $ai_system AI system name to add, or null.
+	 *
+	 * An AI system name that is not plain UTF-8 text within its budget is an
+	 * InvalidArgumentException: the REST route validates it first.
+	 *
+	 * @throws WriteRefused When the image is refused; $output may then hold part of it.
 	 */
-	private function rewrite( $input, $output, ?string $source_type, ?string $ai_system ): void {
-		$header = $this->read( $input, 8 );
-		if ( "\xFF\xD8" === substr( $header, 0, 2 ) ) {
-			fseek( $input, 2 );
-			$this->rewrite_jpeg( $input, $output, $source_type, $ai_system );
-			return;
+	public function mark( $input, $output, IptcOrigin $origin, ?string $ai_system ): bool {
+		$ai_system = self::name( $ai_system );
+		$stat      = fstat( $input );
+		$size      = false === $stat ? 0 : (int) $stat['size'];
+		$head      = $size >= 8 ? self::read( $input, 0, 8, '' ) : '';
+
+		if ( str_starts_with( $head, "\xFF\xD8\xFF" ) ) {
+			return $this->mark_jpeg( $input, $output, $size, $origin, $ai_system );
 		}
-		if ( "\x89PNG\r\n\x1A\n" === $header ) {
-			$this->put( $output, $header );
-			$this->rewrite_png( $input, $output, $source_type, $ai_system );
-			return;
+		if ( self::PNG_HEADER === $head ) {
+			return $this->mark_png( $input, $output, $size, $origin, $ai_system );
 		}
-		throw new RuntimeException( 'IPTC writing supports JPEG and PNG images.' );
+
+		throw new WriteRefused( Refusal::UnsupportedFormat ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 	}
 
 	/**
-	 * Rewrites the JPEG and substitutes its XMP segment.
+	 * Walks the JPEG segments up to the image data, then writes the XMP
+	 * segment in place of the old one, or after the leading APP0 and Exif
+	 * segments when there was none.
 	 *
-	 * @param resource    $input       Source stream.
-	 * @param resource    $output      Temporary output stream.
-	 * @param string|null $source_type Digital Source Type URI.
-	 * @param string|null $ai_system   Optional AI system name.
-	 * @throws RuntimeException When JPEG segments cannot be safely rewritten.
+	 * @param resource    $input     Image.
+	 * @param resource    $output    Result.
+	 * @param int         $size      Size of the image in bytes.
+	 * @param IptcOrigin  $origin    Digital Source Type.
+	 * @param string|null $ai_system AI system name.
+	 *
+	 * @throws WriteRefused When the JPEG is refused.
 	 */
-	private function rewrite_jpeg( $input, $output, ?string $source_type, ?string $ai_system ): void {
-		$this->put( $output, "\xFF\xD8" );
-		$packet   = null;
-		$inserted = false;
+	private function mark_jpeg( $input, $output, int $size, IptcOrigin $origin, ?string $ai_system ): bool {
+		$format   = 'JPEG';
+		$offset   = 2;
+		$xmp      = null;
+		$insert   = 2;
+		$in_front = true;
 
-		while ( ! feof( $input ) ) {
-			$prefix = fread( $input, 1 );
-			if ( false === $prefix || '' === $prefix ) {
+		while ( true ) {
+			$marker = self::read( $input, $offset, 2, $format );
+			if ( "\xFF" !== $marker[0] ) {
+				throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+			$code = ord( $marker[1] );
+			if ( 0xFF === $code ) { // A fill byte.
+				++$offset;
+				continue;
+			}
+			if ( 0xDA === $code ) { // Start of scan: the metadata is behind.
 				break;
 			}
-			if ( "\xFF" !== $prefix ) {
-				throw new RuntimeException( 'The JPEG marker sequence is invalid.' );
+			if ( 0xD9 === $code || 0xD8 === $code ) {
+				throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
-			$marker_byte = $this->read( $input, 1 );
-			while ( "\xFF" === $marker_byte ) {
-				$marker_byte = $this->read( $input, 1 );
-			}
-			$marker = ord( $marker_byte );
-			if ( 0xDA === $marker ) {
-				if ( ! $inserted ) {
-					$packet ??= $this->packet( '', $source_type, $ai_system );
-					$this->write_xmp( $output, $packet );
-				}
-				$this->put( $output, "\xFF" . $marker_byte );
-				$this->copy_stream( $input, $output );
-				return;
-			}
-			if ( in_array( $marker, array( 0xD8, 0xD9, 0x01 ), true ) || ( $marker >= 0xD0 && $marker <= 0xD7 ) ) {
-				$this->put( $output, "\xFF" . $marker_byte );
+			if ( 0x01 === $code || ( $code >= 0xD0 && $code <= 0xD7 ) ) { // No length.
+				$offset  += 2;
+				$in_front = false;
 				continue;
 			}
-			$length_bytes  = $this->read( $input, 2 );
-			$parsed_length = unpack( 'nlength', $length_bytes );
-			if ( false === $parsed_length ) {
-				throw new RuntimeException( 'The JPEG segment length is invalid.' );
+
+			$length = self::u16( self::read( $input, $offset + 2, 2, $format ) );
+			$end    = $offset + 2 + $length;
+			if ( $length < 2 || $end > $size ) {
+				throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
-			$length = $parsed_length['length'];
-			if ( $length < 2 ) {
-				throw new RuntimeException( 'The JPEG segment length is invalid.' );
+
+			$payload = $length - 2;
+			$start   = $payload > 0 ? self::read( $input, $offset + 4, min( $payload, strlen( self::XMP_EXT_ID ) ), $format ) : '';
+			if ( 0xE1 === $code && str_starts_with( $start, self::XMP_EXT_ID ) ) {
+				throw new WriteRefused( Refusal::ExtendedXmp, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
-			$segment = $this->read( $input, $length - 2 );
-			if ( 0xE1 === $marker && str_starts_with( $segment, self::XMP_EXT_ID ) ) {
-				throw new RuntimeException( 'Extended XMP is not supported for safe metadata updates.' );
-			}
-			$is_xmp = 0xE1 === $marker && str_starts_with( $segment, self::XMP_ID );
-			if ( $is_xmp ) {
-				if ( $inserted ) {
-					throw new RuntimeException( 'The JPEG contains multiple XMP packets; refusing an ambiguous edit.' );
+			if ( 0xE1 === $code && str_starts_with( $start, self::XMP_ID ) ) {
+				if ( null !== $xmp ) {
+					throw new WriteRefused( Refusal::MultiplePackets, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 				}
-				$xml    = substr( $segment, strlen( self::XMP_ID ) );
-				$packet = $this->packet( $xml, $source_type, $ai_system );
-				$this->write_xmp( $output, $packet );
-				$inserted = true;
-				continue;
+				$xmp = array( $offset, $end );
 			}
-			$this->put( $output, "\xFF" . $marker_byte . $length_bytes . $segment );
+			if ( 0xEB === $code && str_starts_with( $start, 'JP' ) ) { // APP11 JUMBF: where C2PA lives.
+				throw new WriteRefused( Refusal::C2pa, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+
+			// The new segment goes after APP0 (JFIF) and Exif, which readers expect first.
+			$in_front = $in_front && ( 0xE0 === $code || ( 0xE1 === $code && null === $xmp ) );
+			if ( $in_front ) {
+				$insert = $end;
+			}
+			$offset = $end;
 		}
-		throw new RuntimeException( 'The JPEG has no image data segment.' );
+
+		$at  = $xmp[0] ?? $insert;
+		$end = $xmp[1] ?? $insert;
+		$xml = null === $xmp ? '' : self::read( $input, $at + 4 + strlen( self::XMP_ID ), $end - $at - 4 - strlen( self::XMP_ID ), $format );
+
+		$packet = $this->packet( $xml, $origin, $ai_system, $format );
+		if ( null === $packet ) {
+			return false;
+		}
+		$segment = self::XMP_ID . $packet;
+		if ( strlen( $segment ) > self::MAX_JPEG_PAYLOAD ) {
+			throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		self::copy( $input, $output, 0, $at, $format );
+		self::put( $output, "\xFF\xE1" . pack( 'n', strlen( $segment ) + 2 ) . $segment, $format );
+		self::copy( $input, $output, $end, $size - $end, $format );
+
+		return true;
 	}
 
 	/**
-	 * Rewrites PNG chunks, updating or inserting the XMP iTXt chunk.
+	 * Walks the PNG chunks up to IEND, then writes the XMP `iTXt` chunk in
+	 * place of the old one, or before the first IDAT when there was none.
 	 *
-	 * @param resource    $input       Source stream after the PNG signature.
-	 * @param resource    $output      Temporary output stream.
-	 * @param string|null $source_type Digital Source Type URI.
-	 * @param string|null $ai_system   Optional AI system name.
-	 * @throws RuntimeException When chunks are malformed or XMP is ambiguous.
+	 * @param resource    $input     Image.
+	 * @param resource    $output    Result.
+	 * @param int         $size      Size of the image in bytes.
+	 * @param IptcOrigin  $origin    Digital Source Type.
+	 * @param string|null $ai_system AI system name.
+	 *
+	 * @throws WriteRefused When the PNG is refused.
 	 */
-	private function rewrite_png( $input, $output, ?string $source_type, ?string $ai_system ): void {
-		$inserted = false;
-		while ( ! feof( $input ) ) {
-			$header        = $this->read( $input, 8 );
-			$parsed_length = unpack( 'Nlength', substr( $header, 0, 4 ) );
-			if ( false === $parsed_length ) {
-				throw new RuntimeException( 'The PNG chunk length is invalid.' );
-			}
-			$length = $parsed_length['length'];
+	private function mark_png( $input, $output, int $size, IptcOrigin $origin, ?string $ai_system ): bool {
+		$format = 'PNG';
+		$offset = 8;
+		$xmp    = null;
+		$idat   = null;
+
+		while ( true ) {
+			$header = self::read( $input, $offset, 8, $format );
+			$length = self::u32( substr( $header, 0, 4 ) );
 			$type   = substr( $header, 4, 4 );
-			if ( 'iTXt' === $type && $length > self::MAX_PACKET + 1024 ) {
-				throw new RuntimeException( 'The PNG has an iTXt chunk too large to inspect safely.' );
+			$end    = $offset + 12 + $length;
+			if ( $length > 0x7FFFFFFF || $end > $size || 1 !== preg_match( '/^[A-Za-z]{4}$/D', $type ) ) {
+				throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
-			if ( 'IDAT' === $type && ! $inserted ) {
-				$this->write_png_xmp( $output, $this->packet( '', $source_type, $ai_system ) );
-				$inserted = true;
+			if ( 'caBX' === $type ) {
+				throw new WriteRefused( Refusal::C2pa, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
-			if ( 'iTXt' === $type ) {
-				$data = $this->read( $input, $length );
-				$crc  = $this->read( $input, 4 );
-				if ( str_starts_with( $data, "XML:com.adobe.xmp\0" ) ) {
-					if ( $inserted ) {
-						throw new RuntimeException( 'The PNG contains multiple XMP packets; refusing an ambiguous edit.' );
-					}
-					$xml = $this->png_itxt_xml( $data );
-					$this->write_png_xmp( $output, $this->packet( $xml, $source_type, $ai_system ) );
-					$inserted = true;
-					continue;
+			if ( 'iTXt' === $type && $length >= strlen( self::PNG_XMP ) && self::PNG_XMP === self::read( $input, $offset + 8, strlen( self::PNG_XMP ), $format ) ) {
+				if ( null !== $xmp ) {
+					throw new WriteRefused( Refusal::MultiplePackets, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 				}
-				$this->put( $output, $header . $data . $crc );
-				continue;
+				$xmp = array( $offset, $end );
 			}
-			$this->put( $output, $header );
-			$this->copy_bytes( $input, $output, $length + 4 );
+			if ( 'IDAT' === $type ) {
+				$idat ??= $offset;
+			}
 			if ( 'IEND' === $type ) {
-				if ( ! $inserted ) {
-					throw new RuntimeException( 'The PNG has no image data chunk.' );
-				}
-				$this->copy_stream( $input, $output );
-				return;
+				break;
 			}
+			$offset = $end;
 		}
-		throw new RuntimeException( 'The PNG ended before its IEND chunk.' );
-	}
+		if ( null === $idat ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
 
-	/**
-	 * Extracts the XMP text of an uncompressed or zlib-compressed iTXt chunk.
-	 *
-	 * @param string $data PNG iTXt chunk data.
-	 * @throws RuntimeException When the XMP chunk is malformed or unsupported.
-	 */
-	private function png_itxt_xml( string $data ): string {
-		$offset = strlen( "XML:com.adobe.xmp\0" );
-		if ( strlen( $data ) < $offset + 5 ) {
-			throw new RuntimeException( 'The PNG XMP chunk is malformed.' );
-		}
-		$compressed = ord( $data[ $offset ] );
-		$method     = ord( $data[ $offset + 1 ] );
-		$language   = strpos( $data, "\0", $offset + 2 );
-		$translated = false === $language ? false : strpos( $data, "\0", $language + 1 );
-		if ( false === $translated ) {
-			throw new RuntimeException( 'The PNG XMP chunk is malformed.' );
-		}
-		$text = substr( $data, $translated + 1 );
-		if ( 1 === $compressed && 0 === $method ) {
-			$xml = gzuncompress( $text, self::MAX_PACKET );
-			if ( false === $xml ) {
-				throw new RuntimeException( 'The PNG XMP chunk cannot be decompressed.' );
+		$at  = $xmp[0] ?? $idat;
+		$end = $xmp[1] ?? $idat;
+		$xml = '';
+		if ( null !== $xmp ) {
+			if ( $end - $at - 12 > self::MAX_PACKET + 1024 ) {
+				throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
-			return $xml;
+			$xml = self::itxt_text( self::read( $input, $at + 8, $end - $at - 12, $format ), $format );
 		}
-		if ( 0 !== $compressed || 0 !== $method || strlen( $text ) > self::MAX_PACKET ) {
-			throw new RuntimeException( 'The PNG XMP chunk uses an unsupported encoding.' );
+
+		$packet = $this->packet( $xml, $origin, $ai_system, $format );
+		if ( null === $packet ) {
+			return false;
 		}
-		return $text;
+		$data = self::PNG_XMP . "\0\0\0\0" . $packet;
+
+		self::copy( $input, $output, 0, $at, $format );
+		self::put( $output, pack( 'N', strlen( $data ) ) . 'iTXt' . $data . pack( 'N', crc32( 'iTXt' . $data ) ), $format );
+		self::copy( $input, $output, $end, $size - $end, $format );
+
+		return true;
 	}
 
 	/**
-	 * Writes an uncompressed XMP iTXt chunk with a fresh CRC.
+	 * The XMP text of a PNG `iTXt` chunk, inflated under a cap when it is
+	 * compressed.
 	 *
-	 * @param resource $output Output stream.
-	 * @param string   $xml    XMP packet.
-	 * @throws RuntimeException When the stream cannot accept all bytes.
-	 */
-	private function write_png_xmp( $output, string $xml ): void {
-		$type = 'iTXt';
-		$data = "XML:com.adobe.xmp\0\0\0\0\0" . $xml;
-		$this->put( $output, pack( 'N', strlen( $data ) ) . $type . $data . pack( 'H*', hash( 'crc32b', $type . $data ) ) );
-	}
-
-	/**
-	 * Copies exactly $length bytes in bounded chunks.
+	 * @param string $data   Chunk data.
+	 * @param string $format Format name.
 	 *
-	 * @param resource $input  Input stream.
-	 * @param resource $output Output stream.
-	 * @param int      $length Number of bytes.
-	 * @throws RuntimeException When the stream ends before the requested length.
+	 * @throws WriteRefused When the chunk is malformed or inflates past the cap.
 	 */
-	private function copy_bytes( $input, $output, int $length ): void {
-		while ( $length > 0 ) {
-			$count = min( $length, 1024 * 1024 );
-			$chunk = $this->read( $input, $count );
-			$this->put( $output, $chunk );
-			$length -= strlen( $chunk );
+	private static function itxt_text( string $data, string $format ): string {
+		$at       = strlen( self::PNG_XMP );
+		$language = strlen( $data ) >= $at + 2 ? strpos( $data, "\0", $at + 2 ) : false;
+		$keyword  = false === $language ? false : strpos( $data, "\0", $language + 1 );
+		if ( false === $keyword ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
+
+		$text       = substr( $data, $keyword + 1 );
+		$compressed = ord( $data[ $at ] );
+		$method     = ord( $data[ $at + 1 ] );
+		if ( 0 === $compressed ) {
+			return $text;
+		}
+		if ( 1 !== $compressed || 0 !== $method ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		try {
+			[ $xml, $cut, $ended ] = Inflater::inflate( $text, self::MAX_PACKET );
+		} catch ( UnreadableFile ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+		if ( $cut ) {
+			throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+		if ( ! $ended ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		return $xml;
 	}
 
 	/**
-	 * Updates the Digital Source Type and AI System Used XMP properties.
+	 * The XMP packet with the values added, wrapped in `xpacket`; null when
+	 * the packet already carries them. Every other property stays.
 	 *
-	 * @param string      $xml         Existing XMP, or empty when absent.
-	 * @param string|null $source_type Digital Source Type URI.
-	 * @param string|null $ai_system   Optional AI system name.
-	 * @throws RuntimeException When existing XMP cannot safely be updated.
+	 * @param string      $xml       Existing packet (untrusted), '' for none.
+	 * @param IptcOrigin  $origin    Digital Source Type.
+	 * @param string|null $ai_system AI system name.
+	 * @param string      $format    Format name.
+	 *
+	 * @throws WriteRefused When the packet is unsafe, ambiguous or says something else.
 	 */
-	private function packet( string $xml, ?string $source_type, ?string $ai_system ): string {
+	private function packet( string $xml, IptcOrigin $origin, ?string $ai_system, string $format ): ?string {
+		$document = self::document( $xml, $format );
+		$xpath    = new DOMXPath( $document );
+		$xpath->registerNamespace( 'rdf', self::RDF );
+		$xpath->registerNamespace( 'iptc', self::IPTC );
+		$xpath->registerNamespace( 'dcterms', self::DCTERMS );
+		$xpath->registerNamespace( 'xmpNote', self::XMP_NOTE );
+
+		if ( self::count( $xpath, '//@xmpNote:HasExtendedXMP | //xmpNote:HasExtendedXMP' ) > 0 ) {
+			throw new WriteRefused( Refusal::ExtendedXmp, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+		if ( self::count( $xpath, '//@dcterms:provenance | //dcterms:provenance' ) > 0 ) { // A Remote manifest reference.
+			throw new WriteRefused( Refusal::C2pa, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		$has_type = false;
+		foreach ( self::values( $xpath, 'DigitalSourceType' ) as $value ) {
+			if ( self::code( $value ) !== strtolower( $origin->code() ) ) {
+				throw new WriteRefused( Refusal::DifferentSourceType, $format, self::shown( $value ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+			$has_type = true;
+		}
+
+		$has_name = null === $ai_system;
+		foreach ( null === $ai_system ? array() : self::values( $xpath, 'AISystemUsed' ) as $value ) {
+			if ( $value !== $ai_system ) {
+				throw new WriteRefused( Refusal::DifferentAiSystem, $format, self::shown( $value ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+			$has_name = true;
+		}
+
+		if ( $has_type && $has_name ) {
+			return null;
+		}
+
+		$description = self::description( $document, $xpath, $format );
+		if ( ! $has_type ) {
+			$description->setAttributeNS( self::IPTC, 'Iptc4xmpExt:DigitalSourceType', $origin->uri() );
+		}
+		if ( ! $has_name ) {
+			$description->setAttributeNS( self::IPTC, 'Iptc4xmpExt:AISystemUsed', (string) $ai_system );
+		}
+
+		$root   = $document->documentElement; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
+		$body   = null === $root ? false : $document->saveXML( $root );
+		$packet = "<?xpacket begin=\"\u{FEFF}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n" . $body . "\n<?xpacket end=\"w\"?>";
+		if ( false === $body || strlen( $packet ) > self::MAX_PACKET ) {
+			throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		return $packet;
+	}
+
+	/**
+	 * The packet parsed, or a new empty one. No DTD, no entity, no network.
+	 *
+	 * @param string $xml    Existing packet (untrusted), '' for none.
+	 * @param string $format Format name.
+	 *
+	 * @throws WriteRefused When the packet is too large, has a DTD or is not XML.
+	 */
+	private static function document( string $xml, string $format ): DOMDocument {
 		$document = new DOMDocument();
+		if ( '' === trim( $xml, " \t\r\n\0" ) ) {
+			$document->loadXML( '<x:xmpmeta xmlns:x="' . self::META . '"><rdf:RDF xmlns:rdf="' . self::RDF . '"><rdf:Description rdf:about=""/></rdf:RDF></x:xmpmeta>' );
+
+			return $document;
+		}
+		if ( strlen( $xml ) > self::MAX_PACKET ) {
+			throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+		if ( 1 === preg_match( '/<!\s*(DOCTYPE|ENTITY)/i', $xml ) ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
 		$previous = libxml_use_internal_errors( true );
 		try {
-			$loaded = '' !== $xml && strlen( $xml ) <= self::MAX_PACKET && false === stripos( $xml, '<!DOCTYPE' ) && $document->loadXML( $xml, LIBXML_NONET | LIBXML_NOBLANKS );
+			$loaded = $document->loadXML( rtrim( $xml, " \t\r\n\0" ), LIBXML_NONET );
 		} finally {
 			libxml_clear_errors();
 			libxml_use_internal_errors( $previous );
 		}
-		if ( '' !== $xml && ! $loaded ) {
-			throw new RuntimeException( 'The existing XMP packet is unreadable; refusing to replace it.' );
+		if ( ! $loaded || null === $document->documentElement ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
-		if ( ! empty( $loaded ) ) {
-			$xpath = new DOMXPath( $document );
-			$xpath->registerNamespace( 'rdf', self::RDF );
-			$xpath->registerNamespace( 'iptc', self::IPTC );
-			$descriptions = $xpath->query( '//rdf:Description' );
-			if ( false === $descriptions || 0 === $descriptions->length || false !== stripos( $xml, 'HasExtendedXMP' ) ) {
-				throw new RuntimeException( 'The existing XMP packet cannot be safely updated.' );
-			}
-			$description = $descriptions->item( 0 );
-		} else {
-			$document->loadXML( '<x:xmpmeta xmlns:x="' . self::X . '"><rdf:RDF xmlns:rdf="' . self::RDF . '"><rdf:Description rdf:about="" xmlns:Iptc4xmpExt="' . self::IPTC . '"/></rdf:RDF></x:xmpmeta>' );
-			$xpath = new DOMXPath( $document );
-			$xpath->registerNamespace( 'rdf', self::RDF );
-			$descriptions = $xpath->query( '//rdf:Description' );
-			if ( false === $descriptions ) {
-				throw new RuntimeException( 'The XMP packet has no RDF description.' );
-			}
-			$description = $descriptions->item( 0 );
-		}
-		if ( ! $description instanceof DOMElement ) {
-			throw new RuntimeException( 'The XMP packet has no RDF description.' );
-		}
-		$description->setAttributeNS( 'http://www.w3.org/2000/xmlns/', 'xmlns:Iptc4xmpExt', self::IPTC );
-		foreach ( array(
-			'DigitalSourceType' => $source_type,
-			'AISystemUsed'      => $ai_system,
-		) as $property => $value ) {
-			foreach ( $descriptions as $rdf_description ) {
-				if ( $rdf_description instanceof DOMElement ) {
-					$rdf_description->removeAttributeNS( self::IPTC, $property );
-				}
-			}
-			$xpath = new DOMXPath( $document );
-			$xpath->registerNamespace( 'rdf', self::RDF );
-			$xpath->registerNamespace( 'iptc', self::IPTC );
-			$nodes = $xpath->query( '//iptc:' . $property );
-			if ( false === $nodes ) {
-				throw new RuntimeException( 'The XMP packet could not be updated.' );
-			}
-			foreach ( $nodes as $node ) {
-				if ( ! $node instanceof \DOMNode ) {
-					continue;
-				}
-				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMNode API property.
-				$node->parentNode?->removeChild( $node );
-			}
-			if ( null !== $value && '' !== $value ) {
-				$description->setAttributeNS( self::IPTC, 'Iptc4xmpExt:' . $property, $value );
-			}
-		}
-		$serialized = $document->saveXML();
-		if ( false === $serialized || strlen( $serialized ) > self::MAX_PACKET ) {
-			throw new RuntimeException( 'The updated XMP packet is too large.' );
-		}
-		return $serialized;
+
+		return $document;
 	}
 
 	/**
-	 * Writes one JPEG APP1 XMP segment.
+	 * The `rdf:Description` to add to: the first one, or a new one in
+	 * `rdf:RDF`.
 	 *
-	 * @param resource $output Output stream.
-	 * @param string   $packet XMP XML.
-	 * @throws RuntimeException When the packet exceeds the JPEG segment limit.
+	 * @param DOMDocument $document Packet.
+	 * @param DOMXPath    $xpath    Its XPath.
+	 * @param string      $format   Format name.
+	 *
+	 * @throws WriteRefused When the packet has no `rdf:RDF`.
 	 */
-	private function write_xmp( $output, string $packet ): void {
-		$segment = self::XMP_ID . $packet;
-		if ( strlen( $segment ) + 2 > 65535 ) {
-			throw new RuntimeException( 'This JPEG XMP packet exceeds the format limit.' );
+	private static function description( DOMDocument $document, DOMXPath $xpath, string $format ): DOMElement {
+		$found = $xpath->query( '//rdf:Description' );
+		$first = false === $found ? null : $found->item( 0 );
+		if ( $first instanceof DOMElement ) {
+			return $first;
 		}
-		$this->put( $output, "\xFF\xE1" . pack( 'n', strlen( $segment ) + 2 ) . $segment );
+
+		$rdf  = $xpath->query( '//rdf:RDF' );
+		$root = false === $rdf ? null : $rdf->item( 0 );
+		if ( ! $root instanceof DOMElement ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+		$description = $document->createElementNS( self::RDF, 'rdf:Description' );
+		$description->setAttributeNS( self::RDF, 'rdf:about', '' );
+		$root->appendChild( $description );
+
+		return $description;
 	}
 
 	/**
-	 * Reads an exact number of bytes from a stream.
+	 * Every value of an IPTC Extension property, as an attribute or an
+	 * element (text or `rdf:resource`), trimmed, empty ones left out.
+	 *
+	 * @param DOMXPath $xpath    Packet.
+	 * @param string   $property Local name.
+	 * @return list<string>
+	 */
+	private static function values( DOMXPath $xpath, string $property ): array {
+		$values = array();
+		$nodes  = $xpath->query( '//@iptc:' . $property . ' | //iptc:' . $property );
+		foreach ( false === $nodes ? array() : $nodes as $node ) {
+			if ( ! $node instanceof DOMNode ) {
+				continue;
+			}
+			$value = $node instanceof DOMElement && $node->hasAttributeNS( self::RDF, 'resource' )
+				? $node->getAttributeNS( self::RDF, 'resource' )
+				: (string) $node->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
+			$value = trim( $value );
+			if ( '' !== $value ) {
+				$values[] = $value;
+			}
+		}
+
+		return $values;
+	}
+
+	/**
+	 * How many nodes an XPath query finds.
+	 *
+	 * @param DOMXPath $xpath Packet.
+	 * @param string   $query Query.
+	 */
+	private static function count( DOMXPath $xpath, string $query ): int {
+		$nodes = $xpath->query( $query );
+
+		return false === $nodes ? 0 : $nodes->length;
+	}
+
+	/**
+	 * The IPTC code of a Digital Source Type value, lower case: the full URI
+	 * (http or https, optional trailing slash), the QCode or the bare code.
+	 *
+	 * @param string $value Value from the file.
+	 */
+	private static function code( string $value ): string {
+		$value = strtolower( trim( $value ) );
+		$value = (string) preg_replace( '#^(https?://cv\.iptc\.org/newscodes/digitalsourcetype/|digsrctype:)#', '', $value );
+
+		return rtrim( $value, '/' );
+	}
+
+	/**
+	 * An existing value as it may be shown: valid UTF-8 within its budget.
+	 *
+	 * @param string $value Value from the file.
+	 */
+	private static function shown( string $value ): string {
+		return BoundedText::cut( $value, WriteRefused::MAX_EXISTING_BYTES );
+	}
+
+	/**
+	 * The AI system name to write: trimmed, null when empty.
+	 *
+	 * @param string|null $name Name from the request.
+	 *
+	 * @throws InvalidArgumentException When it is not plain UTF-8 text within its budget.
+	 */
+	private static function name( ?string $name ): ?string {
+		$name = null === $name ? '' : trim( $name );
+		if ( '' === $name ) {
+			return null;
+		}
+		if ( strlen( $name ) > WriteRecord::MAX_AI_SYSTEM_BYTES || 1 !== preg_match( '/^[^\p{Cc}]+$/uD', $name ) ) {
+			throw new InvalidArgumentException( 'The AI system name must be plain text within its byte budget.' );
+		}
+
+		return $name;
+	}
+
+	/**
+	 * The format of a file, as a name for messages.
+	 *
+	 * @param string $path File.
+	 *
+	 * @throws WriteRefused When the file is not a JPEG or a PNG, or cannot be read.
+	 */
+	private static function format( string $path ): string {
+		try {
+			$format = FormatSniffer::sniff( BoundedReader::open( $path ) );
+		} catch ( UnreadableFile ) {
+			throw new WriteRefused( Refusal::Io ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		$name = match ( $format ) {
+			ImageFormat::Jpeg => 'JPEG',
+			ImageFormat::Png  => 'PNG',
+			ImageFormat::Webp => 'WebP',
+			ImageFormat::Avif => 'AVIF',
+			ImageFormat::Heif => 'HEIC',
+			null              => '',
+		};
+		if ( 'JPEG' !== $name && 'PNG' !== $name ) {
+			throw new WriteRefused( Refusal::UnsupportedFormat, $name ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		return $name;
+	}
+
+	/**
+	 * Exactly $length bytes at $offset.
 	 *
 	 * @param resource $stream Stream.
-	 * @param int      $length Number of bytes.
-	 * @throws RuntimeException When the stream ends before the requested length.
+	 * @param int      $offset Offset.
+	 * @param int      $length Length, at least 0.
+	 * @param string   $format Format name.
+	 *
+	 * @throws WriteRefused When the stream ends first.
 	 */
-	private function read( $stream, int $length ): string {
-		if ( $length < 1 ) {
-			throw new RuntimeException( 'The requested JPEG segment length is invalid.' );
+	private static function read( $stream, int $offset, int $length, string $format ): string {
+		if ( 0 === $length ) {
+			return '';
 		}
-		$value = '';
+		if ( $length < 0 || 0 !== fseek( $stream, $offset ) ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		$bytes = '';
 		$read  = 0;
 		while ( $read < $length ) {
-			$remaining = $length - $read;
-			if ( $remaining < 1 ) {
-				throw new RuntimeException( 'The requested JPEG segment length is invalid.' );
-			}
-			$chunk = fread( $stream, $remaining );
+			$chunk = fread( $stream, max( 1, min( self::STEP, $length - $read ) ) );
 			if ( false === $chunk || '' === $chunk ) {
-				throw new RuntimeException( 'The JPEG ended unexpectedly.' );
+				throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
-			$value .= $chunk;
+			$bytes .= $chunk;
 			$read  += strlen( $chunk );
 		}
-		return $value;
+
+		return $bytes;
 	}
 
 	/**
-	 * Writes bytes completely to a stream.
+	 * Copies $length bytes from $offset, a step at a time.
 	 *
-	 * @param resource $output Output stream.
+	 * @param resource $input  Image.
+	 * @param resource $output Result.
+	 * @param int      $offset Offset.
+	 * @param int      $length Length.
+	 * @param string   $format Format name.
+	 *
+	 * @throws WriteRefused When a read or a write fails.
+	 */
+	private static function copy( $input, $output, int $offset, int $length, string $format ): void {
+		for ( $done = 0; $done < $length; $done += self::STEP ) {
+			self::put( $output, self::read( $input, $offset + $done, min( self::STEP, $length - $done ), $format ), $format );
+		}
+	}
+
+	/**
+	 * Writes every byte.
+	 *
+	 * @param resource $output Result.
 	 * @param string   $bytes  Bytes.
-	 * @throws RuntimeException When the stream cannot accept all bytes.
+	 * @param string   $format Format name.
+	 *
+	 * @throws WriteRefused When the stream does not take them all.
 	 */
-	private function put( $output, string $bytes ): void {
+	private static function put( $output, string $bytes, string $format ): void {
 		if ( strlen( $bytes ) !== fwrite( $output, $bytes ) ) {
-			throw new RuntimeException( 'The updated image could not be written.' );
+			throw new WriteRefused( Refusal::Io, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
 	}
 
 	/**
-	 * Copies the remaining stream in bounded chunks.
+	 * A big-endian 16-bit integer.
 	 *
-	 * @param resource $input  Input stream.
-	 * @param resource $output Output stream.
-	 * @throws RuntimeException When a read or write fails.
+	 * @param string $bytes Two bytes.
 	 */
-	private function copy_stream( $input, $output ): void {
-		while ( ! feof( $input ) ) {
-			$chunk = fread( $input, 1024 * 1024 );
-			if ( false === $chunk ) {
-				throw new RuntimeException( 'The image data could not be read.' );
-			}
-			if ( '' !== $chunk ) {
-				$this->put( $output, $chunk );
-			}
+	private static function u16( string $bytes ): int {
+		return ( ord( $bytes[0] ) << 8 ) | ord( $bytes[1] );
+	}
+
+	/**
+	 * A big-endian 32-bit integer.
+	 *
+	 * @param string $bytes Four bytes.
+	 */
+	private static function u32( string $bytes ): int {
+		return ( ord( $bytes[0] ) << 24 ) | ( ord( $bytes[1] ) << 16 ) | ( ord( $bytes[2] ) << 8 ) | ord( $bytes[3] );
+	}
+
+	/**
+	 * Deletes one of our temporary files.
+	 *
+	 * @param string $path Temporary file.
+	 */
+	private static function remove( string $path ): void {
+		if ( is_file( $path ) ) {
+			unlink( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Our own temporary file; the unit suite has no WordPress.
 		}
 	}
+
 	// phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 	// phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 	// phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fread
 	// phpcs:enable WordPress.WP.AlternativeFunctions.file_system_operations_fwrite
-	// phpcs:enable WordPress.WP.AlternativeFunctions.rename_rename
 }

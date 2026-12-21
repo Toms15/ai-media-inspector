@@ -88,46 +88,6 @@
 	gap: 0.5em;
 }
 
-.aimi-analysis__iptc {
-	margin-block: 1.25em;
-	padding: 1em;
-	border: 1px solid #c3c4c7;
-	background: #fff;
-}
-
-.aimi-analysis__iptc h3 {
-	margin: 0 0 0.5em;
-}
-
-.aimi-analysis__iptc-fields {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-	gap: 0.75em;
-	max-width: 42em;
-	margin-block: 1em;
-}
-
-.aimi-analysis__iptc-fields > div {
-	display: grid;
-	gap: 0.25em;
-}
-
-.aimi-analysis__iptc-fields input,
-.aimi-analysis__iptc-fields select {
-	box-sizing: border-box;
-	width: 100%;
-	max-width: 100%;
-}
-
-.aimi-analysis__iptc-notice {
-	display: block;
-	margin-block: 0.75em;
-}
-
-.aimi-analysis__iptc .description {
-	margin-block: 0.5em 0;
-}
-
 /* Unavailable: dashed border and muted text, not colour alone. */
 .aimi-analysis button[aria-disabled="true"] {
 	border-style: dashed;
@@ -144,4 +104,34 @@
 .aimi-analysis button:focus-visible {
 	outline: 2px solid #2271b1;
 	outline-offset: 2px;
+}
+
+/* Marker writing form. */
+.aimi-analysis__write {
+	margin-block: 1em;
+	padding: 0.75em 1em;
+	border: 1px solid #c3c4c7;
+}
+
+.aimi-analysis__write legend {
+	padding-inline: 0.25em;
+	font-weight: 600;
+}
+
+.aimi-analysis__write-fields {
+	display: grid;
+	gap: 0.75em;
+	max-width: 36em;
+}
+
+.aimi-analysis__write-fields > div {
+	display: grid;
+	gap: 0.25em;
+}
+
+.aimi-analysis__write-fields input,
+.aimi-analysis__write-fields select {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
 }

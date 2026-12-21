@@ -22,6 +22,7 @@ use AiMediaInspector\Cli\ScanCommand;
 use AiMediaInspector\Cli\WpCliOutput;
 use AiMediaInspector\Frontend\ImageBlockLabel;
 use AiMediaInspector\Frontend\Label;
+use AiMediaInspector\Metadata\MarkerWriting;
 use AiMediaInspector\Rest\AnalysisController;
 use AiMediaInspector\Rest\ScanController;
 use AiMediaInspector\Scan\LibraryScanner;
@@ -65,7 +66,7 @@ final class Plugin {
 		$analyzer   = Analyzer::create();
 		$settings   = new SettingsStore();
 		$panel      = new AnalysisPanel( $repository, $settings );
-		$controller = new AnalysisController( $analyzer, $repository, $panel, $settings );
+		$controller = new AnalysisController( $analyzer, $repository, $panel, new MarkerWriting( $analyzer, $repository, $settings ) );
 
 		( new UploadHooks( $analyzer, $repository ) )->register();
 		add_action( 'rest_api_init', array( $controller, 'register_routes' ) );

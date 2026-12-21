@@ -62,10 +62,7 @@ final class Label {
 	 * @param int $attachment_id Attachment ID.
 	 */
 	public function text( int $attachment_id ): ?string {
-		if ( '0' === get_post_meta( $attachment_id, AnalysisRepository::PUBLIC_NOTICE, true ) ) {
-			return null;
-		}
-		return $this->text_for( $this->status( $attachment_id ) );
+		return $this->text_for( $this->status( $attachment_id ), $attachment_id );
 	}
 
 	/**
@@ -76,7 +73,7 @@ final class Label {
 	 */
 	public function html( int $attachment_id ): string {
 		$status = $this->status( $attachment_id );
-		$text   = $this->text_for( $status );
+		$text   = $this->text_for( $status, $attachment_id );
 		if ( null === $text ) {
 			return '';
 		}
@@ -108,13 +105,26 @@ final class Label {
 	}
 
 	/**
-	 * The Label text for an Effective status, or null when it gets none.
+	 * The Label text for an Effective status, or null when it gets none. An
+	 * image marked with "name the AI system" checked gets "Generated with
+	 * {name}" or "Edited with {name}" instead of the site's text (ADR 0018):
+	 * this changes the text, never whether there is a Label.
 	 *
-	 * @param EffectiveStatus $status Effective status.
+	 * @param EffectiveStatus $status        Effective status.
+	 * @param int             $attachment_id Attachment ID.
 	 */
-	private function text_for( EffectiveStatus $status ): ?string {
+	private function text_for( EffectiveStatus $status, int $attachment_id ): ?string {
 		if ( ! EffectiveStatus::is_labelled( $status ) ) {
 			return null;
+		}
+
+		$record = $this->repository->write_record( $attachment_id );
+		if ( null !== $record && $record->names_system && null !== $record->ai_system ) {
+			return EffectiveStatus::Generated === $status
+				/* translators: %s: name of the AI system, such as an image generator. */
+				? sprintf( __( 'Generated with %s', 'ai-media-inspector' ), $record->ai_system )
+				/* translators: %s: name of the AI system, such as an image editor. */
+				: sprintf( __( 'Edited with %s', 'ai-media-inspector' ), $record->ai_system );
 		}
 
 		$settings = $this->settings->get();
