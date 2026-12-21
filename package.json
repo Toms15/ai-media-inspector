@@ -1,6 +1,6 @@
 {
 	"name": "ai-media-inspector",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"private": true,
 	"description": "Development tooling for the AI Media Inspector WordPress plugin.",
 	"license": "GPL-2.0-or-later",

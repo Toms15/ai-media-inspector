@@ -4,7 +4,7 @@ Tags: ai, media, metadata, c2pa, iptc
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -38,7 +38,7 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 * A status column and filter in the Media Library list view.
 * Media > AI analysis: counts per status and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export.
 * `wp aimi scan` for WP-CLI, with `--scope`, `--ids`, `--dry-run` and `--url` on a network.
-* A frontend label for images generated or edited with AI, never for those that only need review: added to core Image blocks (off by default) or printed by the theme with `aimi_render_label()`.
+* A frontend label for images generated or edited with AI, never for those that only need review: added to core Image blocks (off by default) or printed by the theme with `aimi_render_label()`. On Image blocks the label is tied to its image for screen readers.
 * Configurable, translatable label texts. Translations come from translate.wordpress.org.
 * Single site and multisite, with settings per site.
 
@@ -93,13 +93,20 @@ C2PA records provenance, and cameras and editing tools sign images too. Only an 
 
 = How do I show the label in my theme? =
 
-Use `aimi_render_label( $attachment_id )`, which returns escaped HTML or an empty string. `aimi_get_label()` returns the plain text and `aimi_get_status()` the status code. The `aimi_label_html` filter changes the HTML.
+Use `aimi_render_label( $attachment_id )`, which returns escaped HTML or an empty string. `aimi_get_label()` returns the plain text and `aimi_get_status()` the status code. The `aimi_label_html` filter changes the HTML. To tie the label to its image for screen readers, wrap it in an element with a unique `id` and add that `id` to the image's `aria-describedby`.
 
 = What happens to the data when I delete the plugin? =
 
 It stays, unless "Delete this site's data when the plugin is deleted" is on in Media > AI analysis > Settings. On a network, each site follows its own setting.
 
 == Changelog ==
+
+= 1.0.1 =
+* Marker writing, on request: when you know an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. It makes a marked copy by default; writing into the image's own files is an opt-in setting, with no backup and no undo.
+* A status icon over Media Library grid thumbnails shows which images were generated or edited with AI, also to screen readers.
+* The frontend label on Image blocks is now tied to its image, so screen readers announce it with the image. Themes can do the same with `aimi_render_label()`.
+* Images that other plugins convert, resize or compress on upload are now analysed on the original file, before those plugins change it.
+* When an optimizer later rewrites a file without its metadata, the AI status found before stays, and the technical details say the file changed. A real replacement is still analysed as a new image.
 
 = 1.0.0 =
 * First release: metadata analysis on upload, Media Library section, column and filter, Library scan, WP-CLI command, frontend label, optional c2patool signature verifier, uninstall option.
