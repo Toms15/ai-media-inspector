@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Media Inspector 1.0.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
-"POT-Creation-Date: 2026-12-21T09:36:44+00:00\n"
+"POT-Creation-Date: 2026-12-21T09:48:05+00:00\n"
 "PO-Revision-Date: 2026-12-21 00:00+0000\n"
 "Last-Translator: Tommaso Costantini\n"
 "Language-Team: Italiano\n"
@@ -772,112 +772,124 @@ msgstr "Generata con %s"
 msgid "Edited with %s"
 msgstr "Modificata con %s"
 
-#: src/Rest/AnalysisController.php:152
+#: src/Rest/AnalysisController.php:151
 msgid "Sorry, you are not allowed to change the AI analysis of this media item."
 msgstr "Non hai i permessi per modificare l’analisi IA di questo media."
 
-#: src/Rest/AnalysisController.php:163
+#: src/Rest/AnalysisController.php:162
 msgid "Invalid media item ID."
 msgstr "ID del media non valido."
 
 #. translators: %s: status of the media item after the analysis.
-#: src/Rest/AnalysisController.php:192
+#: src/Rest/AnalysisController.php:191
 #, php-format
 msgid "Analysis updated. Status: %s."
 msgstr "Analisi aggiornata. Stato: %s."
 
 #. translators: %s: status of the media item after the choice.
-#: src/Rest/AnalysisController.php:210
+#: src/Rest/AnalysisController.php:209
 #, php-format
 msgid "Manual choice saved. Status: %s."
 msgstr "Scelta manuale salvata. Stato: %s."
 
-#: src/Rest/AnalysisController.php:244
+#: src/Rest/AnalysisController.php:249
 msgid "Open the marked copy"
 msgstr "Apri la copia marcata"
 
-#: src/Rest/AnalysisController.php:258
+#. translators: %d: maximum length in bytes.
+#: src/Rest/AnalysisController.php:279
+#, php-format
+msgid "The AI system name must be plain text on one line, at most %d bytes long (letters with accents count as two bytes or more). Nothing was changed."
+msgstr "Il nome del sistema IA deve essere testo semplice su una sola riga, lungo al massimo %d byte (le lettere accentate contano due byte o più). Non è stato modificato nulla."
+
+#: src/Rest/AnalysisController.php:293
 msgid "The file already carries this Digital Source Type: nothing was written."
 msgstr "Il file contiene già questo Digital Source Type: non è stato scritto nulla."
 
-#: src/Rest/AnalysisController.php:262
+#: src/Rest/AnalysisController.php:297
 msgid "A marked copy was created in the Media Library. This image was not changed."
 msgstr "È stata creata una copia marcata nella Libreria media. Questa immagine non è stata modificata."
 
-#: src/Rest/AnalysisController.php:263
+#: src/Rest/AnalysisController.php:298
 msgid "The Digital Source Type was written to this image’s files."
 msgstr "Il Digital Source Type è stato scritto nei file di questa immagine."
 
 #. translators: %s: comma-separated file names of image sizes.
-#: src/Rest/AnalysisController.php:267
+#: src/Rest/AnalysisController.php:302
 #, php-format
 msgid "These sizes do not carry it, because their format cannot be written or they could not be read: %s."
 msgstr "Queste dimensioni non lo contengono, perché il loro formato non si può scrivere o non è stato possibile leggerle: %s."
 
-#: src/Rest/AnalysisController.php:283
+#: src/Rest/AnalysisController.php:318
 msgid "image"
 msgstr "immagine"
 
-#: src/Rest/AnalysisController.php:285
+#: src/Rest/AnalysisController.php:320
 msgid "Nothing was changed."
 msgstr "Non è stato modificato nulla."
 
-#: src/Rest/AnalysisController.php:291
+#: src/Rest/AnalysisController.php:326
 msgid "This image is already detected as generated or edited with AI: there is nothing to add."
 msgstr "Questa immagine risulta già generata o modificata con IA: non c’è nulla da aggiungere."
 
-#: src/Rest/AnalysisController.php:296
+#: src/Rest/AnalysisController.php:331
 msgid "Writing is possible only on JPEG and PNG images."
 msgstr "La scrittura è possibile solo sulle immagini JPEG e PNG."
 
-#: src/Rest/AnalysisController.php:298
+#: src/Rest/AnalysisController.php:333
 #, php-format
 msgid "Writing is possible only on JPEG and PNG images, not on %s."
 msgstr "La scrittura è possibile solo sulle immagini JPEG e PNG, non su %s."
 
-#: src/Rest/AnalysisController.php:302
+#: src/Rest/AnalysisController.php:337
 msgid "This image has C2PA provenance (an embedded manifest or a remote manifest reference). Writing would invalidate its signature, so it is never written."
 msgstr "Questa immagine ha una provenienza C2PA (un manifest incorporato o un riferimento a un manifest remoto). La scrittura ne invaliderebbe la firma, quindi non viene mai scritta."
 
 #. translators: %s: Digital Source Type found in the file.
-#: src/Rest/AnalysisController.php:307
+#: src/Rest/AnalysisController.php:342
 #, php-format
 msgid "The file already carries another Digital Source Type: %s. The plugin only adds and never replaces it."
 msgstr "Il file contiene già un altro Digital Source Type: %s. Il plugin aggiunge soltanto e non lo sostituisce mai."
 
 #. translators: %s: AI system name found in the file.
-#: src/Rest/AnalysisController.php:313
+#: src/Rest/AnalysisController.php:348
 #, php-format
 msgid "The file already names another AI system: %s. The field now shows it; write again with this name or leave the field empty."
 msgstr "Il file indica già un altro sistema IA: %s. Ora il campo lo mostra; scrivi di nuovo con questo nome o lascia il campo vuoto."
 
 #. translators: %s: image format, JPEG or PNG.
-#: src/Rest/AnalysisController.php:318
+#: src/Rest/AnalysisController.php:353
 #, php-format
 msgid "This %s has Extended XMP, which the plugin does not rewrite."
 msgstr "Questo file %s ha Extended XMP, che il plugin non riscrive."
 
 #. translators: %s: image format, JPEG or PNG.
-#: src/Rest/AnalysisController.php:323
+#: src/Rest/AnalysisController.php:358
 #, php-format
 msgid "This %s has more than one XMP packet, so it is unclear which one to change."
 msgstr "Questo file %s ha più di un pacchetto XMP, quindi non è chiaro quale modificare."
 
 #. translators: %s: image format, JPEG or PNG.
-#: src/Rest/AnalysisController.php:328
+#: src/Rest/AnalysisController.php:363
 #, php-format
 msgid "The XMP metadata of this %s is too large to rewrite safely."
 msgstr "I metadati XMP di questo file %s sono troppo grandi per riscriverli in sicurezza."
 
 #. translators: %s: image format, JPEG or PNG.
-#: src/Rest/AnalysisController.php:333
+#: src/Rest/AnalysisController.php:368
 #, php-format
 msgid "This %s has a damaged structure or unreadable XMP metadata, so it cannot be written safely."
 msgstr "Questo file %s ha una struttura danneggiata o metadati XMP illeggibili, quindi non si può scrivere in sicurezza."
 
-#: src/Rest/AnalysisController.php:337
+#: src/Rest/AnalysisController.php:372
 msgid "The image files could not be read or saved."
 msgstr "Non è stato possibile leggere o salvare i file dell’immagine."
+
+#. translators: %s: file name of the image or of one of its sizes.
+#: src/Rest/AnalysisController.php:377
+#, php-format
+msgid "File: %s."
+msgstr "File: %s."
 
 #: src/Rest/ScanController.php:136
 msgid "Sorry, you are not allowed to run the AI analysis library scan."
