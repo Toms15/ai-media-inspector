@@ -64,11 +64,30 @@ Plugin Check floats on purpose (`plugin-check.latest-stable.zip` in `.wp-env.jso
 
 The distributed plugin has no `vendor/`: `src/autoload.php` loads the classes. On Bedrock, `composer require` uses Composer's autoloader instead.
 
-`.wordpress-org/` holds the files for the plugin's WordPress.org page (banners, icons, `screenshot-<n>.png`); it is left out of the plugin. It may be missing (git keeps no empty folders): then the deploy leaves the plugin's WordPress.org `assets/` as it is, so banners or icons uploaded there by hand survive. Once the folder exists, it is mirrored to `assets/` (a `.gitkeep` left out).
+`.wordpress-org/` holds the files for the plugin's WordPress.org page (banners, icons, `screenshot-<n>.png`); it is left out of the plugin. It may be missing (git keeps no empty folders): then the deploy leaves the plugin's WordPress.org `assets/` as it is, so banners or icons uploaded there by hand survive. Once the folder exists, it is mirrored to `assets/` (a `.gitkeep` left out). Careful: a committed `.wordpress-org/` that holds only `.gitkeep` counts as existing, with nothing to mirror, so the next release empties `assets/` on WordPress.org, deleting the banners and icons uploaded there by hand. Commit the folder only together with its images.
 
 ## Releasing to WordPress.org
 
 `.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/ai-media-inspector`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/`, when it exists, goes to `assets/` (a mirror: a file removed here is removed there; without the folder `assets/` is not touched). Nothing else triggers a deploy; the workflow has no `pull_request` trigger.
+
+### The wizard
+
+`bin/wporg-wizard.sh` walks the owner through the steps only they can take, in two phases, because the review takes weeks. Run it from a clean, up-to-date `main`; the branch to submit or release is an argument, `release/1.0` by default, and can be `main` or any `release/*` branch:
+
+```sh
+bash bin/wporg-wizard.sh submit [branch]    # build the branch's zip, log in, submit it for review
+bash bin/wporg-wizard.sh release [branch]   # after approval: everything below, up to the plugin page
+```
+
+The wizard never switches your checkout: it reads the branch as it is on origin (a local copy of it must match) and builds it in a temporary `git worktree`, removed when the wizard exits, failures included. Both phases check the branch's version with `bin/release-check.mjs` and its CI (below).
+
+`submit` builds the zip into `build/`, guides the login as the readme's `Contributors` account and the upload. Fixes the reviewer asks for go on the release branch through a pull request, then back to `main`; re-run `submit` from `main` to rebuild the zip. `release` checks the SVN repository exists and `tags/<version>` is free, creates [the `wordpress-org` environment](#the-wordpress-org-environment) with its tag rule if missing, sets `SVN_USERNAME` and `SVN_PASSWORD` as its secrets (the password typed hidden), offers the rulesets of **Who can release** and a dry run, then pushes the bare version tag and follows the deploy. It asks before every step that changes GitHub or WordPress.org, writes nothing to `.env` and prints no secret. Re-run it after a failed deploy: it finds the tag already pushed and offers to replace the secrets and re-run that deploy instead.
+
+CI runs on pull requests only, so the wizard looks for the pull request merged as the branch's last commit and requires its CI run to have passed. A pull request without a run is accepted only if it changed nothing but files `ci.yml` ignores (`**.md`, `docs/**`, `LICENSE`); the wizard then checks the commit before it the same way, so a red code change can't hide behind documentation.
+
+The rulesets are recognised by what they do (target, refs, rules), not by name: an existing ruleset that covers the same refs with at least the same rules counts.
+
+The wizard has no tests in CI (see "No meta-tests" in `CODING_STANDARDS.md`).
 
 ### The `wordpress-org` environment
 
@@ -87,10 +106,10 @@ Don't store them as repository secrets as well: those would be readable by a wor
 
 A tag push runs in that environment; a dry run doesn't. Only the commit step receives the secrets, and only on a tag push; `bin/wporg-svn.sh` passes the password to `svn` on stdin, doesn't cache it, and prints neither.
 
-**Who can release.** The real boundary is who can push a `*.*.*` tag and who can push to `release/*`: a tag runs the `deploy.yml` and `bin/require-release-branch.sh` of the commit it points to, so someone who can push a tag and a branch could bring their own versions of both. The tag rule of the environment and the branch check don't stop that. Close it on GitHub:
+**Who can release.** The real boundary is who can push a `*.*.*` tag and who can push to `main` or `release/*`: a tag runs the `deploy.yml` and `bin/require-release-branch.sh` of the commit it points to, so someone who can push a tag and a branch could bring their own versions of both. The tag rule of the environment and the branch check don't stop that. Close it on GitHub:
 
 - a tag ruleset (Settings > Rules > Rulesets, target tags `*.*.*`) that lets only the maintainers create, update or delete release tags;
-- the same protection on `release/*` as on `main` (pull requests and passing CI before a merge, no force pushes);
+- a branch ruleset on `main` (the default branch) and `release/*`: changes only through pull requests, no force pushes, no deletion. CI is not a required check, because `ci.yml` skips documentation-only pull requests, which would then wait forever; the wizard checks CI before tagging instead;
 - optionally, **Required reviewers** on the `wordpress-org` environment, so every deploy waits for a maintainer's approval before it gets the secrets.
 
 ### To release
