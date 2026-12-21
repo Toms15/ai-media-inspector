@@ -29,8 +29,8 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 
 = Features =
 
-* Analysis of every new upload, on the original file before WordPress scales it and before other plugins convert, resize or compress it.
-* When an optimizer later rewrites a file without its metadata, the AI status found before stays; a real replacement is analysed as a new image.
+* Analysis of every new upload, on the original file before WordPress scales it. AI markers are also read before other plugins convert, resize or compress it.
+* When an optimizer later rewrites a file without its metadata, the AI status found before stays; if the image now points to another file with no marker, it is set to "Needs review". A real replacement is analysed as a new image.
 * An "AI analysis" section in the media modal and on the attachment screen: status, signals, C2PA and signature state, technical details, "Analyse again".
 * A manual choice (automatic, generated, edited, not AI) that always wins over the analysis and records who made it and when.
 * Marker writing, on request: when a person knows an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. By default it creates a marked copy and never changes the image; writing into the image's own files is an opt-in setting with no backup and no undo. It only adds, never removes or replaces a value, and never writes to a file with C2PA. It records a declaration; it does not certify provenance.
@@ -93,7 +93,7 @@ C2PA records provenance, and cameras and editing tools sign images too. Only an 
 
 = How do I show the label in my theme? =
 
-Use `aimi_render_label( $attachment_id )`, which returns escaped HTML or an empty string. `aimi_get_label()` returns the plain text and `aimi_get_status()` the status code. The `aimi_label_html` filter changes the HTML. To tie the label to its image for screen readers, wrap it in an element with a unique `id` and add that `id` to the image's `aria-describedby`.
+Use `aimi_render_label( $attachment_id )`, which returns escaped HTML or an empty string. `aimi_get_label()` returns the plain text and `aimi_get_status()` the status code. The `aimi_label_html` filter changes the HTML. To tie the label to its image for screen readers, wrap it in an element with a unique `id` and add that `id` to the image's `aria-describedby`, or to the link's when the image is inside one.
 
 = What happens to the data when I delete the plugin? =
 
@@ -105,8 +105,8 @@ It stays, unless "Delete this site's data when the plugin is deleted" is on in M
 * Marker writing, on request: when you know an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. It makes a marked copy by default; writing into the image's own files is an opt-in setting, with no backup and no undo.
 * A status icon over Media Library grid thumbnails shows which images were generated or edited with AI, also to screen readers.
 * The frontend label on Image blocks is now tied to its image, so screen readers announce it with the image. Themes can do the same with `aimi_render_label()`.
-* Images that other plugins convert, resize or compress on upload are now analysed on the original file, before those plugins change it.
-* When an optimizer later rewrites a file without its metadata, the AI status found before stays, and the technical details say the file changed. A real replacement is still analysed as a new image.
+* AI markers in images that other plugins convert, resize or compress on upload are now read from the original file, before those plugins can strip them.
+* When an optimizer later rewrites a file without its metadata, the AI status found before stays, and the technical details say the file changed. If the image now points to another file with no marker (after a conversion, say), it is set to "Needs review", and the technical details show the earlier result. A real replacement is still analysed as a new image.
 
 = 1.0.0 =
 * First release: metadata analysis on upload, Media Library section, column and filter, Library scan, WP-CLI command, frontend label, optional c2patool signature verifier, uninstall option.

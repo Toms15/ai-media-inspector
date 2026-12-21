@@ -415,8 +415,8 @@ The same entries as `readme.txt`, which WordPress.org shows.
 - Marker writing, on request: when you know an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. It makes a marked copy by default; writing into the image's own files is an opt-in setting, with no backup and no undo.
 - A status icon over Media Library grid thumbnails shows which images were generated or edited with AI, also to screen readers.
 - The frontend label on Image blocks is now tied to its image, so screen readers announce it with the image. Themes can do the same with `aimi_render_label()`.
-- Images that other plugins convert, resize or compress on upload are now analysed on the original file, before those plugins change it.
-- When an optimizer later rewrites a file without its metadata, the AI status found before stays, and the technical details say the file changed. A real replacement is still analysed as a new image.
+- AI markers in images that other plugins convert, resize or compress on upload are now read from the original file, before those plugins can strip them.
+- When an optimizer later rewrites a file without its metadata, the AI status found before stays, and the technical details say the file changed. If the image now points to another file with no marker (after a conversion, say), it is set to "Needs review", and the technical details show the earlier result. A real replacement is still analysed as a new image.
 
 ### 1.0.0
 
