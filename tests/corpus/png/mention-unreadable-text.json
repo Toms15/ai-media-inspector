@@ -1,0 +1,26 @@
+{
+    "file": "mention-unreadable-text.png",
+    "description": "A truncated zTXt Description and an iTXt Comment with a bad CRC are skipped and noted; the file is read, so no_marker and no error.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "skipped_text": [
+        {
+            "container": "png_text",
+            "field": "Description"
+        },
+        {
+            "container": "png_text",
+            "field": "Comment"
+        }
+    ]
+}

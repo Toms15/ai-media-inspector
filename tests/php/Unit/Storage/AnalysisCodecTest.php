@@ -14,6 +14,7 @@ use AiMediaInspector\Domain\Scope;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Storage\AnalysisCodec;
 use DateTimeImmutable;
@@ -38,6 +39,7 @@ final class AnalysisCodecTest extends TestCase {
 			'embedded, unreadable, partial read' => array( new DetectionResult( Status::Edited, array( $signal ), 'Photoshop', new DateTimeImmutable( '2026-11-30T08:15:00+01:00' ), C2paPresence::Embedded, SignatureState::NotVerified, '0.1.0', 'Partial read: damaged APP1', false, null, '1.0' ) ),
 			'remote manifest reference'          => array( new DetectionResult( Status::NoMarker, array(), null, null, C2paPresence::RemoteReference, SignatureState::NotVerified, '0.1.0', null, true, self::URI ) ),
 			'verified, ingredient failure'       => array( new DetectionResult( Status::Review, array( $signal ), null, null, C2paPresence::Embedded, SignatureState::Untrusted, '0.1.0', null, true, null, '1.0', true, array( 'signingCredential.untrusted', 'claimSignature.mismatch' ), 'c2patool 0.29.1' ) ),
+			'AI mention, skipped text'           => array( new DetectionResult( Status::Review, array( new Signal( SignalKind::AiMention, 'AI generated', Container::Iptc, Confidence::Low, field: 'Caption' ) ), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0', skipped_text: array( new SkippedText( Container::PngText, 'Description' ) ) ) ),
 			'no C2PA, error'                     => array( new DetectionResult( Status::Error, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0', 'The file is empty.' ) ),
 		);
 	}

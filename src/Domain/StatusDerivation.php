@@ -17,19 +17,20 @@ defined( 'ABSPATH' ) || exit;
  *
  * Sources, from the highest: Digital Source Type in the C2PA active manifest,
  * Digital Source Type in XMP/IPTC, generation parameters (PNG or EXIF), C2PA ingredients,
- * IPTC AI fields, known generator (ADR 0016). Only Signals that indicate AI take part; the highest source
+ * IPTC AI fields, known generator, AI mention in free text (ADR 0016). Only Signals that indicate AI take part; the highest source
  * among them decides, and within one source the strongest status wins
  * (generated > edited > review). A C2PA manifest with no AI Signal changes
  * nothing. The rules, and why, are in docs/adr/0007-status-derivation-rules.md.
  */
 final class StatusDerivation {
 
-	private const SOURCE_C2PA_ACTIVE = 6;
-	private const SOURCE_METADATA    = 5;
-	private const SOURCE_PARAMETERS  = 4;
-	private const SOURCE_INGREDIENT  = 3;
-	private const SOURCE_IPTC_AI     = 2;
-	private const SOURCE_GENERATOR   = 1;
+	private const SOURCE_C2PA_ACTIVE = 7;
+	private const SOURCE_METADATA    = 6;
+	private const SOURCE_PARAMETERS  = 5;
+	private const SOURCE_INGREDIENT  = 4;
+	private const SOURCE_IPTC_AI     = 3;
+	private const SOURCE_GENERATOR   = 2;
+	private const SOURCE_MENTION     = 1;
 
 	/**
 	 * The Verdict for a file's Signals.
@@ -76,6 +77,7 @@ final class StatusDerivation {
 			SignalKind::DigitalSourceType    => DigitalSourceType::classify( $signal->value ),
 			SignalKind::GenerationParameters => Status::Generated,
 			SignalKind::KnownGenerator,
+			SignalKind::AiMention,
 			SignalKind::IptcAiField          => Status::Review,
 			SignalKind::AiDisclosure,
 			SignalKind::IptcAiInformation    => null,
@@ -97,6 +99,7 @@ final class StatusDerivation {
 			SignalKind::GenerationParameters => array( self::SOURCE_PARAMETERS, Confidence::Medium ),
 			SignalKind::IptcAiField          => array( self::SOURCE_IPTC_AI, Confidence::Low ),
 			SignalKind::KnownGenerator       => array( self::SOURCE_GENERATOR, Confidence::Low ),
+			SignalKind::AiMention            => array( self::SOURCE_MENTION, Confidence::Low ),
 		};
 
 		return array(

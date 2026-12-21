@@ -75,6 +75,9 @@ final class StatusDerivationTest extends TestCase {
 			'iptc ai information alone'         => array( array( self::iptc_ai( SignalKind::IptcAiInformation ) ), $unsigned, Status::NoMarker, null ),
 			'ingredient beats iptc ai field'    => array( array( self::iptc_ai( SignalKind::IptcAiField ), self::c2pa( self::GENERATED, Scope::ParentOf ) ), $valid, Status::Generated, Confidence::Medium ),
 
+			// An AI mention in free text (ADR 0016): review at most, whatever it reports; the ladder is in RuleCatalogueTest.
+			'ai mention is review, low'         => array( array( new Signal( SignalKind::AiMention, 'Midjourney', Container::Xmp, Confidence::High, field: 'title' ) ), $unsigned, Status::Review, Confidence::Low ),
+
 			// Signature (decision 11): only a verified invalid signature stops C2PA winning.
 			'untrusted c2pa still wins'         => array( array( self::xmp( self::GENERATED ), self::c2pa( self::EDITED ) ), SignatureState::Untrusted, Status::Edited, Confidence::High ),
 			'not verified c2pa still wins'      => array( array( self::xmp( self::GENERATED ), self::c2pa( self::EDITED ) ), SignatureState::NotVerified, Status::Edited, Confidence::High ),

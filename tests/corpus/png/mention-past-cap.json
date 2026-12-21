@@ -1,0 +1,25 @@
+{
+    "file": "mention-past-cap.png",
+    "description": "A Description of 100 KiB is read up to 64 KiB: a mention before the cap counts, one after it is not read, and it is no error.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "ai_mention",
+            "value": "Midjourney",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Description"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

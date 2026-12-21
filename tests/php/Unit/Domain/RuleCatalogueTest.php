@@ -36,7 +36,7 @@ final class RuleCatalogueTest extends TestCase {
 		foreach ( false === $files ? array() : $files as $json ) {
 			$case = json_decode( (string) file_get_contents( $json ), true, 8, JSON_THROW_ON_ERROR ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local test file.
 			foreach ( is_array( $case ) ? $case['signals'] : array() as $s ) {
-				$signals[] = new Signal( SignalKind::from( $s['kind'] ), (string) $s['value'], Container::from( $s['container'] ), Confidence::from( $s['confidence'] ), Scope::from( $s['scope'] ) );
+				$signals[] = new Signal( SignalKind::from( $s['kind'] ), (string) $s['value'], Container::from( $s['container'] ), Confidence::from( $s['confidence'] ), Scope::from( $s['scope'] ), $s['field'] ?? null );
 			}
 		}
 
@@ -106,8 +106,8 @@ final class RuleCatalogueTest extends TestCase {
 		}
 	}
 
-	public function test_a_known_generator_or_an_iptc_ai_field_never_confirms_ai(): void {
-		foreach ( array( SignalKind::KnownGenerator, SignalKind::IptcAiField ) as $kind ) {
+	public function test_a_name_a_mention_or_an_iptc_ai_field_never_confirms_ai(): void {
+		foreach ( array( SignalKind::KnownGenerator, SignalKind::AiMention, SignalKind::IptcAiField ) as $kind ) {
 			$this->assertSame( array( Status::Review ), RuleCatalogue::rule( $kind )->statuses, $kind->value );
 		}
 	}
@@ -157,6 +157,7 @@ final class RuleCatalogueTest extends TestCase {
 			Precedence::C2paIngredient       => new Signal( SignalKind::DigitalSourceType, $iptc . 'trainedAlgorithmicMedia', Container::C2pa, Confidence::High, Scope::Ingredient ),
 			Precedence::IptcAiField          => new Signal( SignalKind::IptcAiField, 'AISystemUsed', Container::Xmp, Confidence::Low ),
 			Precedence::KnownGenerator       => new Signal( SignalKind::KnownGenerator, 'Generator', Container::Exif, Confidence::Low ),
+			Precedence::AiMention            => new Signal( SignalKind::AiMention, 'AI generated', Container::Xmp, Confidence::Low, field: 'description' ),
 		};
 	}
 }

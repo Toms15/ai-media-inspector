@@ -9,14 +9,18 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\Container;
+use AiMediaInspector\Domain\SkippedText;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Walks PNG chunks to IEND. For `tEXt`, `zTXt` and `iTXt` it reads the keyword
  * first, and the body only for the keywords the detector uses: XMP and
  * `Software` in full (CRC checked), a tool's generation parameters only their
- * head, and `Comment` up to 64 KiB to tell NovelAI's settings by their shape
- * (ADR 0016). `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every
+ * head, and the free text of `Title`, `Description` and `Comment` up to 64
+ * KiB, to look for an AI mention and to tell NovelAI's settings in `Comment`
+ * by their shape (ADR 0016). `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every
  * other chunk, image data included, is skipped by its length without being
  * read.
  */
@@ -67,10 +71,20 @@ final class PngReader implements ContainerReader {
 	private const COMMENT_KEYWORD = 'Comment';
 
 	/**
-	 * Raw bytes read from a `Comment` chunk: enough to inflate the text cap
+	 * Keywords of free text, in lower case since some tools write them so,
+	 * and the field name kept for each.
+	 */
+	private const FREE_TEXT = array(
+		'title'       => 'Title',
+		'description' => 'Description',
+		'comment'     => 'Comment',
+	);
+
+	/**
+	 * Raw bytes read from a free-text chunk: enough to inflate the text cap
 	 * from data that barely compresses.
 	 */
-	private const COMMENT_PROBE = 2 * GenerationParameters::MAX_TEXT_LENGTH + self::KEYWORD_PROBE;
+	private const FREE_TEXT_PROBE = 2 * GenerationParameters::MAX_TEXT_LENGTH + self::KEYWORD_PROBE;
 
 	/**
 	 * {@inheritDoc}
@@ -147,9 +161,11 @@ final class PngReader implements ContainerReader {
 			return;
 		}
 
-		if ( self::COMMENT_KEYWORD === $keyword ) {
-			// One recognised Comment is enough: the others are not read.
-			$payloads->novelai_comment = $payloads->novelai_comment || $this->novelai_comment( $file, $offset, $type, $length );
+		$field = self::FREE_TEXT[ strtolower( $keyword ) ] ?? null;
+		if ( null !== $field ) {
+			if ( $payloads->admit_text( Container::PngText, $field ) ) {
+				$this->free_text( $file, $offset, $type, $length, $payloads, $field, self::COMMENT_KEYWORD === $keyword );
+			}
 			return;
 		}
 
@@ -178,40 +194,51 @@ final class PngReader implements ContainerReader {
 	}
 
 	/**
-	 * Whether a `Comment` chunk holds NovelAI's settings, read up to
-	 * GenerationParameters::MAX_TEXT_LENGTH. Free text: over the cap it is
-	 * read up to it, and when it is damaged (bad CRC, corrupt or truncated
-	 * zlib, a missing header field) it is skipped, never an error.
+	 * Files one free-text chunk, read up to GenerationParameters::MAX_TEXT_LENGTH:
+	 * over the cap it is read up to it, and when it is damaged (bad CRC,
+	 * corrupt or truncated zlib, a missing header field) it is skipped and
+	 * noted, never an error. A `Comment` holding NovelAI's settings, which a
+	 * person did not type, is only flagged.
 	 *
-	 * @param BoundedReader $file   File.
-	 * @param int           $offset Chunk start.
-	 * @param string        $type   Chunk type.
-	 * @param int           $length Chunk data length.
+	 * @param BoundedReader    $file       File.
+	 * @param int              $offset     Chunk start.
+	 * @param string           $type       Chunk type.
+	 * @param int              $length     Chunk data length.
+	 * @param MetadataPayloads $payloads   Where to put it.
+	 * @param string           $field      Field name to keep.
+	 * @param bool             $is_comment Whether it may hold NovelAI's settings.
 	 *
 	 * @throws UnreadableFile When the file cannot be read.
 	 */
-	private function novelai_comment( BoundedReader $file, int $offset, string $type, int $length ): bool {
-		$whole = $length <= self::COMMENT_PROBE;
-		$data  = $whole ? $this->checked_body( $file, $offset, $type, $length, self::COMMENT_PROBE ) : $file->read( $offset + 8, self::COMMENT_PROBE );
-		if ( null === $data ) {
-			return false;
-		}
+	private function free_text( BoundedReader $file, int $offset, string $type, int $length, MetadataPayloads $payloads, string $field, bool $is_comment ): void {
+		$whole = $length <= self::FREE_TEXT_PROBE;
+		$data  = $whole ? $this->checked_body( $file, $offset, $type, $length, self::FREE_TEXT_PROBE ) : $file->read( $offset + 8, self::FREE_TEXT_PROBE );
+		$max   = GenerationParameters::MAX_TEXT_LENGTH;
+		$ended = true;
+		$cut   = false;
+		$text  = null;
 
-		$max = GenerationParameters::MAX_TEXT_LENGTH;
 		try {
-			[ $text, $compressed ] = self::text_body( $type, $data );
-			if ( $compressed ) {
-				[ $text, $cut, $ended ] = Inflater::inflate( $text, $max );
-				$cut                    = $cut || ! $ended;
-			} else {
-				$cut  = ! $whole || strlen( $text ) > $max;
-				$text = substr( $text, 0, $max );
+			if ( null !== $data ) {
+				[ $body, $compressed ] = self::text_body( $type, $data );
+				if ( $compressed ) {
+					[ $text, $cut, $ended ] = Inflater::inflate( $body, $max );
+				} else {
+					$cut  = ! $whole || strlen( $body ) > $max;
+					$text = substr( $body, 0, $max );
+				}
 			}
 		} catch ( UnreadableFile ) {
-			return false;
+			$text = null;
 		}
 
-		return GenerationParameters::novelai( $text, $cut );
+		if ( null !== $text && $is_comment && GenerationParameters::novelai( $text, $cut || ! $ended ) ) {
+			$payloads->novelai_comment = true;
+		} elseif ( null === $text || ( $whole && ! $cut && ! $ended ) ) {
+			$payloads->skipped_text[] = new SkippedText( Container::PngText, $field );
+		} else {
+			$payloads->free_text[] = array( Container::PngText, $field, $text );
+		}
 	}
 
 	/**

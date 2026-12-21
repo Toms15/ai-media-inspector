@@ -9,14 +9,17 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\Container;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Reads Software (IFD0) and DateTimeOriginal (Exif IFD) from a TIFF block,
  * and tells which fields hold generation parameters: `UserComment` (Exif
  * IFD) and the IFD0 tags ComfyUI writes its JSON into. Only those two IFDs
- * are visited, so a looping IFD chain cannot trap it. Text is tested up to
- * GenerationParameters::MAX_TEXT_LENGTH and never returned.
+ * are visited, so a looping IFD chain cannot trap it. Text is read up to
+ * GenerationParameters::MAX_TEXT_LENGTH and never returned: the one that
+ * does not hold generation parameters is searched for AI mentions (ADR 0016).
  */
 final class ExifParser {
 
@@ -42,21 +45,42 @@ final class ExifParser {
 	);
 
 	/**
+	 * Free-text tags of IFD0: name, and whether the value is UTF-16LE, as
+	 * Windows writes its own (XP) tags.
+	 */
+	private const FREE_TEXT_TAGS = array(
+		0x010E => array( 'ImageDescription', false ),
+		0x010D => array( 'DocumentName', false ),
+		0x9C9B => array( 'XPTitle', true ),
+		0x9C9C => array( 'XPComment', true ),
+		0x9C9F => array( 'XPSubject', true ),
+	);
+
+	/**
+	 * Types whose values are read as text: BYTE, ASCII, UNDEFINED and the
+	 * UTF-8 of EXIF 3.0.
+	 */
+	private const TEXT_TYPES = array( 1, 2, 7, 129 );
+
+	/**
 	 * Character codes of `UserComment`: its first 8 bytes.
 	 */
 	private const CODE_UNICODE = "UNICODE\x00";
+	private const CODES        = array( self::CODE_UNICODE, "ASCII\x00\x00\x00", "JIS\x00\x00\x00\x00\x00", "\x00\x00\x00\x00\x00\x00\x00\x00" );
 	private const CODE_LENGTH  = 8;
 
 	/**
 	 * Software and DateTimeOriginal, each null when absent, and the names of
-	 * the fields holding generation parameters.
+	 * the fields holding generation parameters. The other free text goes to
+	 * $search, last, so that a block given up as damaged leaves nothing there.
 	 *
-	 * @param string $tiff TIFF block, with or without the "Exif\0\0" prefix (untrusted).
+	 * @param string        $tiff   TIFF block, with or without the "Exif\0\0" prefix (untrusted).
+	 * @param MentionSearch $search The file's search for AI mentions.
 	 * @return array{software: ?string, date_time_original: ?string, generation_parameters: list<string>}
 	 *
 	 * @throws UnreadableFile When a length or offset is false.
 	 */
-	public static function parse( string $tiff ): array {
+	public static function parse( string $tiff, MentionSearch $search ): array {
 		if ( str_starts_with( $tiff, "Exif\x00\x00" ) ) {
 			$tiff = substr( $tiff, 6 );
 		}
@@ -70,6 +94,8 @@ final class ExifParser {
 		$ifd0       = self::entries( $tiff, Bytes::u32( $tiff, 4, $big_endian ), $big_endian );
 		$date       = null;
 		$parameters = array();
+		$comment    = null;
+		$candidates = array();
 
 		foreach ( self::COMFYUI_TAGS as $tag => $name ) {
 			if ( isset( $ifd0[ $tag ] ) && 2 === Bytes::u16( $ifd0[ $tag ], 2, $big_endian ) ) {
@@ -84,43 +110,87 @@ final class ExifParser {
 			$exif = self::entries( $tiff, Bytes::u32( $ifd0[ self::TAG_EXIF_IFD ], 8, $big_endian ), $big_endian );
 			$date = isset( $exif[ self::TAG_DATE_TIME_ORIGINAL ] ) ? self::ascii( $tiff, $exif[ self::TAG_DATE_TIME_ORIGINAL ], $big_endian ) : null;
 
-			if ( isset( $exif[ self::TAG_USER_COMMENT ] ) && self::user_comment( $tiff, $exif[ self::TAG_USER_COMMENT ], $big_endian ) ) {
-				$parameters[] = 'UserComment';
+			$comment = $exif[ self::TAG_USER_COMMENT ] ?? null;
+			if ( null !== $comment && self::is_text( $comment, $big_endian ) ) {
+				[ $candidates, $cut ] = self::user_comment( $tiff, $comment, $big_endian );
+				if ( array_filter( $candidates, static fn( string $text ): bool => GenerationParameters::user_comment( $text, $cut ) ) ) {
+					$parameters[] = 'UserComment';
+				}
+			}
+		}
+
+		$software = isset( $ifd0[ self::TAG_SOFTWARE ] ) ? self::ascii( $tiff, $ifd0[ self::TAG_SOFTWARE ], $big_endian ) : null;
+
+		if ( null !== $comment && ! in_array( 'UserComment', $parameters, true ) ) {
+			if ( ! self::is_text( $comment, $big_endian ) ) {
+				$search->skip( Container::Exif, 'UserComment' );
+			} elseif ( $search->admit( Container::Exif, 'UserComment', min( Bytes::u32( $comment, 4, $big_endian ), GenerationParameters::MAX_TEXT_LENGTH ) ) ) {
+				foreach ( $candidates as $text ) {
+					$search->search( Container::Exif, 'UserComment', $text );
+				}
+			}
+		}
+
+		foreach ( self::FREE_TEXT_TAGS as $tag => [ $name, $utf16 ] ) {
+			if ( ! isset( $ifd0[ $tag ] ) || in_array( $name, $parameters, true ) ) {
+				continue;
+			}
+
+			try {
+				$text = self::is_text( $ifd0[ $tag ], $big_endian ) ? self::head( $tiff, $ifd0[ $tag ], $big_endian )[0] : null;
+			} catch ( UnreadableFile ) {
+				// A false offset in a tag read only for the weakest Marker must not hide the stronger ones (ADR 0016).
+				$text = null;
+			}
+
+			if ( null === $text ) {
+				$search->skip( Container::Exif, $name );
+			} elseif ( $search->admit( Container::Exif, $name, strlen( $text ) ) ) {
+				$search->search( Container::Exif, $name, $utf16 ? self::utf16( $text, false ) : rtrim( $text, "\x00" ) );
 			}
 		}
 
 		return array(
-			'software'              => isset( $ifd0[ self::TAG_SOFTWARE ] ) ? self::ascii( $tiff, $ifd0[ self::TAG_SOFTWARE ], $big_endian ) : null,
+			'software'              => $software,
 			'date_time_original'    => $date,
 			'generation_parameters' => $parameters,
 		);
 	}
 
 	/**
-	 * Whether a `UserComment` holds generation parameters. Its first 8 bytes
-	 * name the character code: `UNICODE` is UTF-16, tried by its byte order
-	 * mark, then in the file's byte order, then in the other; `ASCII`, `JIS`
-	 * and undefined (NULs) are tested as they are, since the shapes looked
-	 * for are ASCII (research §4.3).
+	 * Whether an entry is of a type read as text.
+	 *
+	 * @param string $entry      12-byte entry.
+	 * @param bool   $big_endian Byte order of the file.
+	 */
+	private static function is_text( string $entry, bool $big_endian ): bool {
+		return in_array( Bytes::u16( $entry, 2, $big_endian ), self::TEXT_TYPES, true );
+	}
+
+	/**
+	 * The text of a `UserComment`, one per way of reading it, and whether it
+	 * was cut at the cap. Its first 8 bytes name the character code:
+	 * `UNICODE` is UTF-16, read by its byte order mark, or else in the file's
+	 * byte order and in the other; `ASCII`, `JIS` and undefined (NULs) are
+	 * read as they are, since what is looked for is mostly ASCII (research
+	 * §4.3). Some tools leave the code out: any other start is text too.
 	 *
 	 * @param string $tiff       TIFF block.
 	 * @param string $entry      12-byte entry.
 	 * @param bool   $big_endian Byte order of the file.
+	 * @return array{list<string>, bool}
 	 *
 	 * @throws UnreadableFile When the value lies outside the block.
 	 */
-	private static function user_comment( string $tiff, string $entry, bool $big_endian ): bool {
-		$type = Bytes::u16( $entry, 2, $big_endian );
-		if ( 7 !== $type && 2 !== $type && 1 !== $type ) {
-			return false;
-		}
-
+	private static function user_comment( string $tiff, string $entry, bool $big_endian ): array {
 		[ $value, $cut ] = self::head( $tiff, $entry, $big_endian, self::CODE_LENGTH );
 		$code            = substr( $value, 0, self::CODE_LENGTH );
 		$text            = (string) substr( $value, self::CODE_LENGTH );
 
 		if ( self::CODE_UNICODE !== $code ) {
-			return GenerationParameters::user_comment( rtrim( $text, "\x00" ), $cut );
+			$text = in_array( $code, self::CODES, true ) ? $text : $value;
+
+			return array( array( rtrim( $text, "\x00" ) ), $cut );
 		}
 
 		$orders = array( $big_endian, ! $big_endian );
@@ -130,13 +200,7 @@ final class ExifParser {
 			$text   = (string) substr( $text, 2 );
 		}
 
-		foreach ( $orders as $order ) {
-			if ( GenerationParameters::user_comment( self::utf16( $text, $order ), $cut ) ) {
-				return true;
-			}
-		}
-
-		return false;
+		return array( array_map( static fn( bool $order ): string => self::utf16( $text, $order ), $orders ), $cut );
 	}
 
 	/**

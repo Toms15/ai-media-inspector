@@ -14,9 +14,9 @@ use XMLReader;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Reads the few XMP properties the detector needs, and whether the IPTC AI
- * fields are filled in, streaming with XMLReader
- * so no DOM is built. Properties are found by namespace URI and local name,
+ * Reads the few XMP properties the detector needs, whether the IPTC AI
+ * fields are filled in, and the free text that may hold an AI mention,
+ * streaming with XMLReader so no DOM is built. Properties are found by namespace URI and local name,
  * never by prefix (research §3), as an attribute, as element text, as
  * rdf:resource, or as the rdf:li items of an array. The packet is size-capped
  * and must be UTF-8; a DTD is refused outright, so no entity is ever declared,
@@ -66,6 +66,20 @@ final class XmpParser {
 	);
 
 	/**
+	 * The free-text properties read, as "namespace URI local name" => local
+	 * name: descriptions, titles, credit, instructions and comments (ADR 0016).
+	 */
+	private const FREE_TEXT = array(
+		'http://purl.org/dc/elements/1.1/ description'    => 'description',
+		'http://purl.org/dc/elements/1.1/ title'          => 'title',
+		'http://ns.adobe.com/photoshop/1.0/ Headline'     => 'Headline',
+		'http://ns.adobe.com/photoshop/1.0/ Credit'       => 'Credit',
+		'http://ns.adobe.com/photoshop/1.0/ Instructions' => 'Instructions',
+		'http://ns.adobe.com/tiff/1.0/ ImageDescription'  => 'ImageDescription',
+		'http://ns.adobe.com/exif/1.0/ UserComment'       => 'UserComment',
+	);
+
+	/**
 	 * The detector's XMP properties in $xml.
 	 *
 	 * @param string $xml XMP packet (untrusted).
@@ -96,7 +110,14 @@ final class XmpParser {
 		$filled = $values['ai_fields'] ?? array();
 		$ai     = array_values( array_filter( self::AI_FIELDS, static fn( string $field ): bool => in_array( $field, $filled, true ) ) );
 
-		return new XmpFacts( $values['dst'] ?? array(), $software, $date, $guid, $values['provenance'] ?? array(), $ai );
+		$texts = array();
+		foreach ( self::FREE_TEXT as $field ) {
+			foreach ( $values[ 'text ' . $field ] ?? array() as $text ) {
+				$texts[] = array( $field, $text );
+			}
+		}
+
+		return new XmpFacts( $values['dst'] ?? array(), $software, $date, $guid, $values['provenance'] ?? array(), $ai, $texts );
 	}
 
 	/**
@@ -162,6 +183,10 @@ final class XmpParser {
 				}
 			} elseif ( isset( self::AI_FIELDS[ $name ] ) ) {
 				self::add_presence( $values, self::AI_FIELDS[ $name ], self::element_values( $reader ) );
+			} elseif ( isset( self::FREE_TEXT[ $name ] ) ) {
+				foreach ( self::element_values( $reader, AiMentions::MAX_TEXT_LENGTH ) as $value ) {
+					self::add( $values, 'text ' . self::FREE_TEXT[ $name ], $value, AiMentions::MAX_TEXT_LENGTH );
+				}
 			}
 		}
 	}
@@ -184,6 +209,8 @@ final class XmpParser {
 				self::add( $values, $key, $reader->value );
 			} elseif ( isset( self::AI_FIELDS[ $name ] ) ) {
 				self::add_presence( $values, self::AI_FIELDS[ $name ], array( $reader->value ) );
+			} elseif ( isset( self::FREE_TEXT[ $name ] ) ) {
+				self::add( $values, 'text ' . self::FREE_TEXT[ $name ], $reader->value, AiMentions::MAX_TEXT_LENGTH );
 			}
 		} while ( $reader->moveToNextAttribute() );
 
@@ -194,10 +221,11 @@ final class XmpParser {
 	 * The values of the property element under the reader: its rdf:resource,
 	 * its rdf:li items, or its text. Leaves the reader on the element's end.
 	 *
-	 * @param XMLReader $reader Reader on a property element.
+	 * @param XMLReader $reader     Reader on a property element.
+	 * @param int       $max_length Longest text node kept, in bytes.
 	 * @return list<string>
 	 */
-	private static function element_values( XMLReader $reader ): array {
+	private static function element_values( XMLReader $reader, int $max_length = self::MAX_VALUE_LENGTH ): array {
 		$resource = $reader->getAttributeNs( 'resource', self::RDF );
 		if ( null !== $resource ) {
 			return array( $resource );
@@ -221,7 +249,7 @@ final class XmpParser {
 				}
 				$item = '';
 			} elseif ( XMLReader::TEXT === $type || XMLReader::CDATA === $type ) {
-				$value = substr( $reader->value, 0, self::MAX_VALUE_LENGTH );
+				$value = substr( $reader->value, 0, $max_length );
 				if ( null === $item ) {
 					$text .= $value;
 				} else {
@@ -264,14 +292,15 @@ final class XmpParser {
 	}
 
 	/**
-	 * Adds a trimmed, non-empty value under $key, cut to MAX_VALUE_LENGTH.
+	 * Adds a trimmed, non-empty value under $key, cut to $max_length.
 	 *
-	 * @param array<string, list<string>> $values Values found, by key.
-	 * @param string                      $key    Property key.
-	 * @param string                      $value  Raw value.
+	 * @param array<string, list<string>> $values     Values found, by key.
+	 * @param string                      $key        Property key.
+	 * @param string                      $value      Raw value.
+	 * @param int                         $max_length Longest value kept, in bytes.
 	 */
-	private static function add( array &$values, string $key, string $value ): void {
-		$value = trim( substr( $value, 0, self::MAX_VALUE_LENGTH ) );
+	private static function add( array &$values, string $key, string $value, int $max_length = self::MAX_VALUE_LENGTH ): void {
+		$value = trim( substr( $value, 0, $max_length ) );
 		if ( '' !== $value && count( $values[ $key ] ?? array() ) < self::MAX_VALUES ) {
 			$values[ $key ][] = $value;
 		}

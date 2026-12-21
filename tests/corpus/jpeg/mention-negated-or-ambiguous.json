@@ -1,0 +1,16 @@
+{
+    "file": "mention-negated-or-ambiguous.jpg",
+    "description": "A negated phrase, \"imagen\" in Spanish, and Gemini, Runway or Leonardo alone are no Marker; and a negation is no proof of \"not AI\".",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

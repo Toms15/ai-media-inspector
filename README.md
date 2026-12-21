@@ -86,7 +86,7 @@ Each new image is analysed while it is uploaded, on every upload path (Media Lib
 
 | Format | Containers read |
 | --- | --- |
-| JPEG | APP1 (EXIF, XMP, Extended XMP), APP11 (JUMBF/C2PA, also across several segments), APP13 (IPTC) |
+| JPEG | APP1 (EXIF, XMP, Extended XMP), APP11 (JUMBF/C2PA, also across several segments), APP13 (IPTC), comments (COM) |
 | PNG | `iTXt`, `tEXt`, `zTXt` (also compressed), `eXIf`, `caBX` |
 | WebP | `EXIF`, `XMP `, `C2PA` chunks |
 | AVIF, HEIC/HEIF | EXIF and XMP items, C2PA box |
@@ -96,6 +96,7 @@ Signals, from the strongest:
 1. **IPTC Digital Source Type**, in the active C2PA manifest or in XMP/IPTC: `trainedAlgorithmicMedia` means generated, `compositeWithTrainedAlgorithmicMedia` and `compositeSynthetic` mean edited, `composite` and `virtualRecording` need review. `algorithmicMedia` alone is not generative AI.
 2. **Generation parameters** in PNG text chunks (Stable Diffusion, ComfyUI): generated, medium confidence. The prompt itself is never stored.
 3. **A known generator name** in a software or creator-tool field: "Needs review", never "Generated" (list in the `aimi_known_generators` filter).
+4. **An AI mention in free text** (description, title, headline, credit, instructions, comments): a tool name that is not an ordinary word, such as Midjourney, or a phrase in English or Italian such as "AI generated". "Needs review", never "Generated" (lists in the `aimi_ai_mention_names` and `aimi_ai_mention_phrases` filters). "Not AI generated" is ignored, and is no proof that the image is not AI. Only the field and the listed name or phrase are stored, never the text around them.
 
 A C2PA manifest alone is **not** a sign of AI: cameras sign photos too. It is shown as separate provenance information, and its signature is "Not verified" unless the [optional verifier](#optional-signature-verifier-c2patool) checked it. Every signal found is kept and listed in the technical details.
 
@@ -287,6 +288,21 @@ add_filter(
 ```
 
 The list is read when an image is analysed. Changing it does not make existing analyses stale: run a scan of all images to apply it to them.
+
+### `aimi_ai_mention_names` and `aimi_ai_mention_phrases` (filters)
+
+Filter the tool names and the phrases looked for in free text: descriptions, titles, headlines, credits, instructions and comments in XMP, IPTC, EXIF, PNG text and JPEG comments. They are separate from `aimi_known_generators`: free text gives no context, so add only names that are not ordinary words. Entries match as whole words, ignoring case, and a space also matches a hyphen; a phrase right after a negation in English or Italian is ignored. A match alone gives "Needs review", never "Generated". The same limits apply: at most 200 entries of up to 100 bytes (the built-in phrases are 119), and anything but an array keeps the built-in list.
+
+```php
+add_filter(
+	'aimi_ai_mention_phrases',
+	static function ( array $phrases ): array {
+		$phrases[] = 'erzeugt mit KI';
+
+		return $phrases;
+	}
+);
+```
 
 ### `aimi_loaded` (action)
 

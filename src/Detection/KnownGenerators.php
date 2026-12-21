@@ -75,23 +75,35 @@ final class KnownGenerators {
 	private ?string $pattern = null;
 
 	/**
-	 * Builds the list. Anything that is not a non-empty string is dropped,
-	 * names are cut to MAX_NAME_LENGTH and the list to MAX_NAMES.
+	 * A list as it may come from a filter, made safe: anything that is not a
+	 * non-empty string is dropped, entries are trimmed and cut to
+	 * MAX_NAME_LENGTH, and the list to MAX_NAMES. AiMentions uses it too.
+	 *
+	 * @param array<mixed> $names Entries.
+	 * @return list<string>
+	 */
+	public static function clean( array $names ): array {
+		$clean = array();
+		foreach ( $names as $name ) {
+			if ( count( $clean ) >= self::MAX_NAMES ) {
+				break;
+			}
+
+			if ( is_string( $name ) && '' !== trim( $name ) ) {
+				$clean[] = BoundedText::cut( trim( $name ), self::MAX_NAME_LENGTH );
+			}
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Builds the list; junk entries are dropped (clean()).
 	 *
 	 * @param array<mixed> $names Generator names, possibly from a filter.
 	 */
 	public function __construct( array $names ) {
-		$quoted = array();
-		foreach ( $names as $name ) {
-			if ( ! is_string( $name ) || '' === trim( $name ) ) {
-				continue;
-			}
-
-			$quoted[] = preg_quote( BoundedText::cut( trim( $name ), self::MAX_NAME_LENGTH ), '/' );
-			if ( count( $quoted ) >= self::MAX_NAMES ) {
-				break;
-			}
-		}
+		$quoted = array_map( static fn( string $name ): string => preg_quote( $name, '/' ), self::clean( $names ) );
 
 		if ( $quoted ) {
 			$this->pattern = '/(?<![\p{L}\p{N}])(?:' . implode( '|', $quoted ) . ')(?![\p{L}\p{N}])/iu';

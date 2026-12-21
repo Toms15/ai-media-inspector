@@ -16,6 +16,7 @@ use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Domain\StatusDerivation;
 use DateTimeImmutable;
@@ -64,10 +65,12 @@ final class PhpDetector implements Detector {
 	 *
 	 * @param KnownGenerators $generators Generator names that give `review`.
 	 * @param string          $version    Detector version recorded in each result.
+	 * @param AiMentions      $mentions   Names and phrases that give `review` in free text.
 	 */
 	public function __construct(
 		private readonly KnownGenerators $generators,
 		private readonly string $version,
+		private readonly AiMentions $mentions = new AiMentions(),
 	) {}
 
 	/**
@@ -132,6 +135,7 @@ final class PhpDetector implements Detector {
 		$dates    = array();
 		$remote   = array();
 		$ai       = array();
+		$search   = new MentionSearch( $this->mentions );
 		$readable = true;
 
 		$parse = static function ( callable $step ) use ( &$damage ): void {
@@ -141,6 +145,14 @@ final class PhpDetector implements Detector {
 				$damage ??= $e->getMessage();
 			}
 		};
+
+		foreach ( $payloads->skipped_text as $text ) {
+			$search->skip( $text->container, $text->field );
+		}
+		foreach ( $payloads->free_text as [ $container, $field, $text ] ) {
+			$search->read( $container, $field, $text );
+		}
+		$payloads->free_text = array(); // Searched: no text is held longer than needed.
 
 		if ( $payloads->c2pa_found ) {
 			$readable = false;
@@ -166,7 +178,7 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->xmp as $xmp ) {
 			$parse(
-				function () use ( $xmp, $payloads, $parse, &$signals, &$software, &$dates, &$remote, &$ai ): void {
+				function () use ( $xmp, $payloads, $parse, $search, &$signals, &$software, &$dates, &$remote, &$ai ): void {
 					$facts = array( XmpParser::parse( $xmp ) );
 					$guid  = $facts[0]->extended_guid;
 					if ( null !== $guid && isset( $payloads->extended_xmp[ $guid ] ) ) {
@@ -187,6 +199,9 @@ final class PhpDetector implements Detector {
 						$dates[] = $fact->create_date;
 						array_push( $remote, ...$fact->provenance );
 						array_push( $ai, ...$fact->iptc_ai_fields );
+						foreach ( $fact->free_text as [ $field, $text ] ) {
+							$search->read( Container::Xmp, $field, $text );
+						}
 					}
 				}
 			);
@@ -203,8 +218,8 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->exif as $tiff ) {
 			$parse(
-				function () use ( $tiff, &$signals, &$software, &$dates ): void {
-					$exif = ExifParser::parse( $tiff );
+				function () use ( $tiff, $search, &$signals, &$software, &$dates ): void {
+					$exif = ExifParser::parse( $tiff, $search );
 					if ( null !== $exif['software'] ) {
 						$software[] = array( $exif['software'], Container::Exif );
 					}
@@ -218,9 +233,13 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->iptc as $iim ) {
 			$parse(
-				function () use ( $iim, &$software ): void {
-					foreach ( IptcParser::programs( $iim ) as $program ) {
+				function () use ( $iim, $search, &$software ): void {
+					$iptc = IptcParser::parse( $iim );
+					foreach ( $iptc['programs'] as $program ) {
 						$software[] = array( $program, Container::Iptc );
+					}
+					foreach ( $iptc['free_text'] as [ $field, $text ] ) {
+						$search->read( Container::Iptc, $field, $text );
 					}
 				}
 			);
@@ -235,7 +254,8 @@ final class PhpDetector implements Detector {
 			$signals[] = new Signal( SignalKind::GenerationParameters, 'Comment', Container::PngText, Confidence::Medium );
 		}
 
-		$signals  = array_merge( $signals, $this->generator_signals( $software ) );
+		$signals  = array_merge( $signals, $this->generator_signals( $software ), $search->signals() );
+		$skipped  = $search->skipped();
 		$verdict  = StatusDerivation::derive( $signals, SignatureState::Unsigned );
 		$tool     = $software[0][0] ?? null;
 		$tool     = '' === $tool ? null : $tool;
@@ -249,7 +269,7 @@ final class PhpDetector implements Detector {
 		};
 
 		if ( null === $damage ) {
-			return $this->result( $verdict->status, $signals, $tool, $creation, null, $c2pa, $readable, $uri );
+			return $this->result( $verdict->status, $signals, $tool, $creation, null, $c2pa, $readable, $uri, $skipped );
 		}
 
 		// Damage: an AI Signal from an intact container still stands; without one
@@ -257,7 +277,7 @@ final class PhpDetector implements Detector {
 		$status = Status::NoMarker === $verdict->status ? Status::Error : $verdict->status;
 		$error  = Status::Error === $status ? $damage : self::PARTIAL_READ . $damage;
 
-		return $this->result( $status, $signals, $tool, $creation, $error, $c2pa, $readable, $uri );
+		return $this->result( $status, $signals, $tool, $creation, $error, $c2pa, $readable, $uri, $skipped );
 	}
 
 	/**
@@ -366,10 +386,11 @@ final class PhpDetector implements Detector {
 	 * @param C2paPresence           $c2pa          Embedded store, Remote manifest reference, or none.
 	 * @param bool                   $readable      Whether an embedded store could be read.
 	 * @param string|null            $uri           The Remote manifest reference, with C2paPresence::RemoteReference.
+	 * @param SkippedText[]          $skipped       Free-text fields that could not be read.
 	 */
-	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, C2paPresence $c2pa = C2paPresence::None, bool $readable = true, ?string $uri = null ): DetectionResult {
+	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, C2paPresence $c2pa = C2paPresence::None, bool $readable = true, ?string $uri = null, array $skipped = array() ): DetectionResult {
 		$signature = C2paPresence::None === $c2pa ? SignatureState::Unsigned : SignatureState::NotVerified;
 
-		return new DetectionResult( $status, $signals, $tool, $creation_date, $c2pa, $signature, $this->version, $error, $readable, $uri, self::RULES_VERSION );
+		return new DetectionResult( $status, $signals, $tool, $creation_date, $c2pa, $signature, $this->version, $error, $readable, $uri, self::RULES_VERSION, skipped_text: $skipped );
 	}
 }

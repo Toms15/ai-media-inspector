@@ -1,0 +1,30 @@
+{
+    "file": "mention-false-offset.jpg",
+    "description": "An XPTitle offset past the end beside A1111 parameters: a tag read only for AI mentions is skipped and noted, so the stronger Signal stands with no error.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "generation_parameters",
+            "value": "UserComment",
+            "container": "exif",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "skipped_text": [
+        {
+            "container": "exif",
+            "field": "XPTitle"
+        }
+    ]
+}

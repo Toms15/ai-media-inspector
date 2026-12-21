@@ -22,4 +22,9 @@ enum Container: string {
 	case Iptc    = 'iptc';
 	case C2pa    = 'c2pa';
 	case PngText = 'png_text';
+
+	/**
+	 * A JPEG comment (COM segment).
+	 */
+	case JpegComment = 'jpeg_comment';
 }

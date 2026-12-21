@@ -17,6 +17,7 @@ use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Storage\AnalysisRepository;
 use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
@@ -263,6 +264,19 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Rules version: 1.0', $html );
 		$this->assertStringContainsString( 'SHA-256: <code class="aimi-analysis__hash" title="' . $hash . '">aaaaaaaa<span class="aimi-analysis__hash-middle">' . str_repeat( 'b', 48 ) . '</span>cccccccc</code>', $html );
 		$this->assertStringNotContainsString( '<a ', $html, 'The hash is never a link.' );
+	}
+
+	public function test_technical_details_show_the_field_of_a_mention_and_the_skipped_text(): void {
+		$id      = $this->attachment();
+		$mention = new Signal( SignalKind::AiMention, 'AI generated', Container::JpegComment, Confidence::Low, field: 'Comment' );
+		$this->store( $id, new DetectionResult( Status::Review, array( $mention ), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0', skipped_text: array( new SkippedText( Container::PngText, 'Description' ) ) ) );
+
+		$html = ( new AnalysisPanel( $this->repository ) )->summary( $id );
+
+		$this->assertStringContainsString( '<dt>Signal type</dt><dd>AI mention in free text</dd>', $html );
+		$this->assertStringContainsString( '<span class="aimi-analysis__signal-meta">JPEG comment · Low · This file</span><code class="aimi-analysis__signal-value">Comment: AI generated</code>', $html );
+		$this->assertStringContainsString( 'Text that could not be read and was skipped: Description (PNG text chunk).', $html );
+		$this->assertStringNotContainsString( '<dt>Error</dt>', $html );
 	}
 
 	public function test_summary_shows_only_rows_with_something_to_say(): void {

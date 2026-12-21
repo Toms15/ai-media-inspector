@@ -40,6 +40,14 @@ enum SignalKind: string {
 	case KnownGenerator = 'known_generator';
 
 	/**
+	 * An AI tool's name, or a phrase such as "AI generated", in free text a
+	 * person may have typed (ADR 0016). The value is the entry of the
+	 * plugin's lists that matched, the field is kept beside it, and the text
+	 * around it never is.
+	 */
+	case AiMention = 'ai_mention';
+
+	/**
 	 * An IPTC AI field that carries no AI claim of its own: AI Prompt Writer
 	 * Name or AI System Version Used. Information only, like AiDisclosure;
 	 * the value is the field's name, never its text (ADR 0016).

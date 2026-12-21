@@ -1,0 +1,32 @@
+{
+    "file": "mention-beside-generator.jpg",
+    "description": "A known generator in a software field and an AI mention: both Signals are kept.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Midjourney v6",
+            "container": "exif",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "ai_mention",
+            "value": "made with AI",
+            "container": "jpeg_comment",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Comment"
+        }
+    ],
+    "tool": "Midjourney v6",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

@@ -50,6 +50,11 @@ enum Precedence: string {
 	case KnownGenerator = 'known_generator';
 
 	/**
+	 * An AI mention in free text.
+	 */
+	case AiMention = 'ai_mention';
+
+	/**
 	 * The Signal kind this step is about.
 	 */
 	public function kind(): SignalKind {
@@ -61,6 +66,7 @@ enum Precedence: string {
 			self::GenerationParameters => SignalKind::GenerationParameters,
 			self::IptcAiField          => SignalKind::IptcAiField,
 			self::KnownGenerator       => SignalKind::KnownGenerator,
+			self::AiMention            => SignalKind::AiMention,
 		};
 	}
 }

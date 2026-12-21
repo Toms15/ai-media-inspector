@@ -33,6 +33,12 @@ enum StoredValue: string {
 	case Software = 'software';
 
 	/**
+	 * The field's name and the name or phrase of the plugin's lists that
+	 * matched, never the text around it.
+	 */
+	case Mention = 'mention';
+
+	/**
 	 * The model type and level of human oversight a C2PA AI disclosure
 	 * states, or only that it is present.
 	 */
