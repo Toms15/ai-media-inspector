@@ -1,6 +1,6 @@
 # Development
 
-How to set up and test AI Media Inspector. For what the plugin does, see the [README](../README.md); domain terms are defined in [`GLOSSARY.md`](../GLOSSARY.md), test rules in [`CODING_STANDARDS.md`](../CODING_STANDARDS.md#test-budget).
+How to set up, test and release AI Media Inspector. For what the plugin does, see the [README](../README.md); domain terms are defined in [`GLOSSARY.md`](../GLOSSARY.md), test rules in [`CODING_STANDARDS.md`](../CODING_STANDARDS.md#test-budget).
 
 ## Requirements
 
@@ -49,6 +49,7 @@ Skip them once with `LEFTHOOK=0` or `--no-verify`. Personal overrides go in the 
 | --- | --- | --- |
 | `ci.yml` | Pull requests, except documentation-only changes | **Checks** (PHP 8.2: `composer check`; PHP 8.5: unit suite), then **WordPress** (one wp-env start: Plugin Check, integration single site and multisite, Playwright) |
 | `compat.yml` | Weekly and on demand | Integration suite on the minimum WordPress (PHP 8.2) and on the latest WordPress with PHP 8.5 |
+| `deploy.yml` | Version tags, and by hand as a dry run | Publishes the release to WordPress.org (see [Releasing to WordPress.org](#releasing-to-wordpressorg)) |
 
 `ci.yml` skips documentation-only changes with `paths-ignore`. If its jobs ever become required status checks on `main`, replace that with a path filter inside the jobs, or such pull requests will wait for checks that never start.
 
@@ -62,3 +63,56 @@ Plugin Check floats on purpose (`plugin-check.latest-stable.zip` in `.wp-env.jso
 | `npm run zip` | The same, plus `build/ai-media-inspector.zip` |
 
 The distributed plugin has no `vendor/`: `src/autoload.php` loads the classes. On Bedrock, `composer require` uses Composer's autoloader instead.
+
+`.wordpress-org/` holds the files for the plugin's WordPress.org page (banners, icons, `screenshot-<n>.png`); it is left out of the plugin. It may be missing: git keeps no empty folders, and the deploy treats a missing folder as empty.
+
+## Releasing to WordPress.org
+
+`.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/ai-media-inspector`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/` goes to `assets/` (a mirror: a file removed here is removed there). Nothing else triggers a deploy; the workflow has no `pull_request` trigger.
+
+### The `wordpress-org` environment
+
+The deploy needs the credentials of the WordPress.org account with commit access to the plugin, as two secrets of a GitHub Environment named `wordpress-org` that only version tags can deploy to. To set it up (Settings > Environments > New environment):
+
+1. Name it `wordpress-org`.
+2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add one rule of type **Tag** with the pattern `*.*.*`, the shape of a release tag (no branch rules).
+3. Under **Environment secrets**, add:
+
+   | Secret | Value |
+   | --- | --- |
+   | `SVN_USERNAME` | The WordPress.org username |
+   | `SVN_PASSWORD` | Its SVN password (WordPress.org profile > Account & Security > SVN credentials) |
+
+Don't store them as repository secrets as well: those would be readable by a workflow on any branch.
+
+A tag push runs in that environment; a dry run doesn't. Only the commit step receives the secrets, and only on a tag push; `bin/wporg-svn.sh` passes the password to `svn` on stdin, doesn't cache it, and prints neither.
+
+### To release
+
+1. Bump the version in `ai-media-inspector.php` (the `Version` header and the `VERSION` constant) and the `Stable tag` in `readme.txt`, and add the version to the readme's Changelog and Upgrade Notice.
+2. Merge that to `main`, or to a `release/*` branch for fixes to a release already out (`release/1.0`, say), and wait for CI to pass.
+3. Tag that commit with the bare version (no `v`) and push the tag:
+
+   ```sh
+   git tag 1.0.1
+   git push origin 1.0.1
+   ```
+
+   Push one release tag at a time and let its run finish: GitHub keeps only one run waiting behind a running deploy, so a third tag pushed meanwhile cancels the waiting one. Re-run any deploy that shows as cancelled. Dry runs queue separately and never displace a release.
+
+The workflow first checks that the tagged commit is on `main` or on a `release/*` branch (`bin/require-release-branch.sh`), then checks the tag against the plugin's `Version` header, `VERSION` constant and readme `Stable tag`, inside the built zip, and fails naming each one that differs. It also fails if `tags/<version>/` already exists on WordPress.org, so a pushed tag never overwrites a release. All of this happens before anything is committed to SVN. To check a version locally:
+
+```sh
+node bin/release-check.mjs 1.0.1
+```
+
+**Dry run.** Running the workflow by hand (Actions > Deploy to WordPress.org > Run workflow, optionally with a version; it defaults to the plugin's `Version` header) does everything but the commit: builds the zip, checks the version, checks out the SVN repository, stages trunk, the tag and assets, and prints the changes a commit would send and the files of `tags/<version>/` and `assets/`. It never gets the SVN secrets. Until WordPress.org has approved the plugin and created its repository, it prepares against an empty local repository instead (with a warning). The same steps run locally (they need Subversion: `brew install subversion`), against the real repository or a local one:
+
+```sh
+npm run zip
+svnadmin create /tmp/wporg-repo
+svn mkdir --quiet -m 'Empty plugin repository' file:///tmp/wporg-repo/trunk file:///tmp/wporg-repo/tags file:///tmp/wporg-repo/assets
+bash bin/wporg-svn.sh prepare build/ai-media-inspector.zip file:///tmp/wporg-repo 1.0.1 /tmp/wporg-svn
+```
+
+The workflow and these scripts have no tests in CI (see "No meta-tests" in `CODING_STANDARDS.md`): the dry run is how to check them.
