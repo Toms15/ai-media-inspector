@@ -22,14 +22,27 @@ final class Signal {
 	public const MAX_VALUE_LENGTH = 255;
 
 	/**
+	 * Longest field name kept, in bytes.
+	 */
+	public const MAX_FIELD_LENGTH = 40;
+
+	/**
 	 * What was found, cut to MAX_VALUE_LENGTH: the Digital Source Type value,
 	 * the generator name, the name of the chunk or field holding generation
-	 * parameters, or the name of an IPTC AI field. Never a prompt or other
-	 * free text from the file.
+	 * parameters, the name of an IPTC AI field, or the listed name or phrase
+	 * an AI mention matched. Never a prompt or other free text from the file.
 	 *
 	 * @var string
 	 */
 	public readonly string $value;
+
+	/**
+	 * Name of the free-text field an AI mention was found in, cut to
+	 * MAX_FIELD_LENGTH; null for every other kind.
+	 *
+	 * @var string|null
+	 */
+	public readonly ?string $field;
 
 	/**
 	 * Builds a Signal.
@@ -39,6 +52,7 @@ final class Signal {
 	 * @param Container  $container  Where it was read from.
 	 * @param Confidence $confidence How far it can be relied on.
 	 * @param Scope      $scope      The file itself or a C2PA ingredient.
+	 * @param ?string    $field      Free-text field an AI mention was found in; null for any other kind.
 	 */
 	public function __construct(
 		public readonly SignalKind $kind,
@@ -46,7 +60,9 @@ final class Signal {
 		public readonly Container $container,
 		public readonly Confidence $confidence,
 		public readonly Scope $scope = Scope::Active,
+		?string $field = null,
 	) {
+		$this->field = null === $field ? null : BoundedText::cut( $field, self::MAX_FIELD_LENGTH );
 		$this->value = BoundedText::cut( $value, self::MAX_VALUE_LENGTH );
 	}
 }

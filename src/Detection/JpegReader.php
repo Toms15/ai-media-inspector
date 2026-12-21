@@ -9,13 +9,15 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\Container;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Walks JPEG marker segments up to the first scan. Only APP1 (EXIF, XMP,
  * Extended XMP), APP11 (JUMBF) and APP13 (IPTC) are read, each identified by
- * its header before its body is read; every other segment is skipped by its
- * length. APP11 segments are grouped by box instance and joined in sequence
+ * its header before its body is read, and the comments (COM), as free text;
+ * every other segment is skipped by its length. APP11 segments are grouped by box instance and joined in sequence
  * order once the walk ends, and only the group whose first segment holds a
  * C2PA manifest store is read (docs/research/c2pa-jumbf-layout.md §2).
  * Extended XMP chunks are located during the walk, in any order, and only
@@ -34,6 +36,7 @@ final class JpegReader implements ContainerReader {
 	private const APP1  = 0xE1;
 	private const APP11 = 0xEB;
 	private const APP13 = 0xED;
+	private const COM   = 0xFE;
 	private const SOS   = 0xDA;
 	private const EOI   = 0xD9;
 
@@ -125,6 +128,9 @@ final class JpegReader implements ContainerReader {
 
 			if ( self::APP1 === $marker['type'] || self::APP11 === $marker['type'] || self::APP13 === $marker['type'] ) {
 				$this->segment( $file, $marker['type'], $offset + 2, $length - 2, $payloads );
+			} elseif ( self::COM === $marker['type'] && $payloads->admit_text( Container::JpegComment, 'Comment' ) ) {
+				// A segment is always under AiMentions::MAX_TEXT_LENGTH.
+				$payloads->free_text[] = array( Container::JpegComment, 'Comment', $file->read( $offset + 2, $length - 2 ) );
 			}
 
 			$offset += $length;

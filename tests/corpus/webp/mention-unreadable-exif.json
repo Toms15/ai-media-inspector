@@ -1,0 +1,31 @@
+{
+    "file": "mention-unreadable-exif.webp",
+    "description": "An EXIF ImageDescription that is not text is skipped and noted; the UserComment beside it still counts, without a character code.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "ai_mention",
+            "value": "ChatGPT",
+            "container": "exif",
+            "confidence": "low",
+            "scope": "active",
+            "field": "UserComment"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "skipped_text": [
+        {
+            "container": "exif",
+            "field": "ImageDescription"
+        }
+    ]
+}

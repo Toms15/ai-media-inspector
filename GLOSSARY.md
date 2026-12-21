@@ -9,7 +9,7 @@ Something in an image file's metadata that says the image was generated or edite
 _Avoid_: Watermark, tag, flag
 
 **Signal**:
-One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, a C2PA `c2pa.ai-disclosure` assertion, and an IPTC AI Prompt Writer Name or AI System Version Used may be kept as a Signal for the technical details; they never decide the status.
+One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk, JPEG comment), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, a C2PA `c2pa.ai-disclosure` assertion, and an IPTC AI Prompt Writer Name or AI System Version Used may be kept as a Signal for the technical details; they never decide the status.
 _Avoid_: Hit, match, finding
 
 **Known generator**:
@@ -17,7 +17,7 @@ An AI image tool whose name is found in a field that states the software used. I
 _Avoid_: AI software, detected tool
 
 **AI mention**:
-An unambiguous AI tool name, or a phrase such as "AI generated", found in free text a person may have typed: a description, title, credit, instruction or comment. It asks for a Review and never confirms AI; a negated phrase is not one, and does not mean "not AI" either (ADR 0016).
+An unambiguous AI tool name, or a phrase such as "AI generated", found in free text a person may have typed: a description, title, credit, instruction or comment. It asks for a Review and never confirms AI; a negated phrase is not one, and does not mean "not AI" either. Its Signal keeps the field's name and the listed name or phrase that matched, never the text around it (ADR 0016).
 _Avoid_: Known generator (that one is in a software field), hint
 
 **AIGC label**:
@@ -33,7 +33,7 @@ An AI Signal that agrees with an image already `generated` or `edited` by its Di
 _Avoid_: Proof
 
 **Container**:
-The structure inside the file a Signal was read from: JPEG APP1/APP11/APP13 segments, PNG chunks, WebP chunks, ISOBMFF boxes and items.
+The structure inside the file a Signal was read from: JPEG APP1/APP11/APP13 segments and comments, PNG chunks, WebP chunks, ISOBMFF boxes and items.
 _Avoid_: Block, section
 
 **Digital Source Type**:
@@ -110,7 +110,7 @@ An optional component that checks the signature of a file's C2PA manifest and se
 _Avoid_: Validator (alone), c2patool detector
 
 **Detection result**:
-The immutable output of a Detector, with the Signature state a Signature verifier may set: Detected status, Signals, tool, creation date, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state and ingredient failure, detector version (or the Signature verifier's version beside it), Rules version, error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
+The immutable output of a Detector, with the Signature state a Signature verifier may set: Detected status, Signals, tool, creation date, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state and ingredient failure, detector version (or the Signature verifier's version beside it), Rules version, free-text fields that could not be read and were skipped (information only, ADR 0016), error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
 
 **Rules version**:
 The version of the detection rules, carried by the shared fixture corpus: image files with the Detection result each must give. A Detector states the Rules version whose corpus it passes, and a Detection result reports it beside the detector version. Two Detectors on the same Rules version must give the same Detection result for the same file (ADR 0014).

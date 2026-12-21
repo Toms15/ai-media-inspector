@@ -1,0 +1,41 @@
+{
+    "file": "mention-text.png",
+    "description": "PNG Title in tEXt (Latin-1), Description in iTXt and Comment in zTXt.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "ai_mention",
+            "value": "DALL·E",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Title"
+        },
+        {
+            "kind": "ai_mention",
+            "value": "creata con intelligenza artificiale",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Description"
+        },
+        {
+            "kind": "ai_mention",
+            "value": "Leonardo.Ai",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Comment"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

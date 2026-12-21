@@ -19,6 +19,7 @@ use AiMediaInspector\Domain\Scope;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -36,6 +37,7 @@ final class AnalysisCodec {
 
 	public const STATUS              = '_aimi_status';
 	public const SIGNALS             = '_aimi_signals';
+	public const SKIPPED_TEXT        = '_aimi_skipped_text';
 	public const TOOL                = '_aimi_tool';
 	public const CREATION_DATE       = '_aimi_creation_date';
 	public const C2PA_PRESENCE       = '_aimi_c2pa_presence';
@@ -65,6 +67,7 @@ final class AnalysisCodec {
 	public const KEYS = array(
 		self::STATUS,
 		self::SIGNALS,
+		self::SKIPPED_TEXT,
 		self::TOOL,
 		self::CREATION_DATE,
 		self::C2PA_PRESENCE,
@@ -146,12 +149,21 @@ final class AnalysisCodec {
 				'container'  => $signal->container->value,
 				'confidence' => $signal->confidence->value,
 				'scope'      => $signal->scope->value,
+			) + ( null === $signal->field ? array() : array( 'field' => $signal->field ) );
+		}
+
+		$skipped = array();
+		foreach ( array_slice( $result->skipped_text, 0, self::MAX_SIGNALS ) as $text ) {
+			$skipped[] = array(
+				'container' => $text->container->value,
+				'field'     => $text->field,
 			);
 		}
 
 		return array(
 			self::STATUS              => $result->status->value,
 			self::SIGNALS             => (string) json_encode( $signals, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Pure class without WordPress; values are bounded strings.
+			self::SKIPPED_TEXT        => array() === $skipped ? '' : (string) json_encode( $skipped, JSON_UNESCAPED_SLASHES ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Pure class without WordPress; the detector's own field names.
 			self::TOOL                => $result->tool ?? '',
 			self::CREATION_DATE       => $result->creation_date?->format( self::DATE_FORMAT ) ?? '',
 			self::C2PA_PRESENCE       => $result->c2pa_presence->value,
@@ -200,6 +212,7 @@ final class AnalysisCodec {
 				'1' === $get( self::INGREDIENT_FAILURE ),
 				self::failures( $get( self::SIGNATURE_FAILURES ) ),
 				self::optional( $get( self::VERIFIER_VERSION ) ),
+				self::skipped_text( $get( self::SKIPPED_TEXT ) ),
 			);
 		} catch ( Throwable ) {
 			return null;
@@ -248,10 +261,31 @@ final class AnalysisCodec {
 				continue;
 			}
 
-			$signals[] = new Signal( $kind, $entry['value'], $container, $confidence, $scope );
+			$field     = $entry['field'] ?? null;
+			$signals[] = new Signal( $kind, $entry['value'], $container, $confidence, $scope, is_string( $field ) ? $field : null );
 		}
 
 		return $signals;
+	}
+
+	/**
+	 * The free-text fields in a stored JSON list, skipping any entry that is
+	 * not one; an empty list when absent, as in an older Analysis.
+	 *
+	 * @param string $json Stored value.
+	 * @return SkippedText[]
+	 */
+	private static function skipped_text( string $json ): array {
+		$list    = '' === $json ? null : json_decode( $json, true, 3 );
+		$skipped = array();
+		foreach ( is_array( $list ) ? array_slice( $list, 0, self::MAX_SIGNALS ) : array() as $entry ) {
+			$container = is_array( $entry ) ? Container::tryFrom( (string) ( $entry['container'] ?? '' ) ) : null;
+			if ( null !== $container && is_string( $entry['field'] ?? null ) ) {
+				$skipped[] = new SkippedText( $container, $entry['field'] );
+			}
+		}
+
+		return $skipped;
 	}
 
 	/**

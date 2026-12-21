@@ -1,0 +1,33 @@
+{
+    "file": "mention-xmp.jpg",
+    "description": "An Italian phrase in one language of dc:description and a name in photoshop:Credit written as an attribute; the surrounding text is not kept.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "ai_mention",
+            "value": "generata con IA",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active",
+            "field": "description"
+        },
+        {
+            "kind": "ai_mention",
+            "value": "Adobe Firefly",
+            "container": "xmp",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Credit"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

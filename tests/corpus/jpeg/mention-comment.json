@@ -1,0 +1,25 @@
+{
+    "file": "mention-comment.jpg",
+    "description": "A JPEG comment (COM segment) naming a tool twice gives one Signal.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "ai_mention",
+            "value": "Stable Diffusion",
+            "container": "jpeg_comment",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Comment"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

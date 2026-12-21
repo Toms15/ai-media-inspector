@@ -1,0 +1,41 @@
+{
+    "file": "mention-iptc.jpg",
+    "description": "IPTC Special Instructions, Credit and Caption; the caption is in Windows-1252, not UTF-8.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "ai_mention",
+            "value": "AI generated",
+            "container": "iptc",
+            "confidence": "low",
+            "scope": "active",
+            "field": "SpecialInstructions"
+        },
+        {
+            "kind": "ai_mention",
+            "value": "Midjourney",
+            "container": "iptc",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Credit"
+        },
+        {
+            "kind": "ai_mention",
+            "value": "generata dall'IA",
+            "container": "iptc",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Caption"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

@@ -10,6 +10,7 @@ use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignatureCheck;
 use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\SkippedText;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -56,6 +57,7 @@ final class CorpusTest extends TestCase {
 
 		$description = (string) $case['description'];
 		unset( $case['file'], $case['description'], $case['assume'] );
+		$case += array( 'skipped_text' => array() );
 		$this->assertSame( self::canonical( $case ), self::canonical( self::actual( $result ) ), $description );
 		$this->assertSame( trim( (string) file_get_contents( self::CORPUS . '/RULES_VERSION' ) ), $result->rules_version ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local test file.
 	}
@@ -81,7 +83,7 @@ final class CorpusTest extends TestCase {
 					'container'  => $s->container->value,
 					'confidence' => $s->confidence->value,
 					'scope'      => $s->scope->value,
-				),
+				) + ( null === $s->field ? array() : array( 'field' => $s->field ) ),
 				$result->signals
 			),
 			'tool'               => $result->tool,
@@ -94,6 +96,13 @@ final class CorpusTest extends TestCase {
 			'signature_state'    => $result->signature_state->value,
 			'ingredient_failure' => $result->ingredient_failure,
 			'error'              => $error,
+			'skipped_text'       => array_map(
+				static fn( SkippedText $t ): array => array(
+					'container' => $t->container->value,
+					'field'     => $t->field,
+				),
+				$result->skipped_text
+			),
 		);
 	}
 

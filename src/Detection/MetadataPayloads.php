@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\Container;
+use AiMediaInspector\Domain\SkippedText;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -29,6 +32,11 @@ final class MetadataPayloads {
 	 * Most payloads kept from one file.
 	 */
 	public const MAX_PAYLOADS = 256;
+
+	/**
+	 * Most free texts read from one file's PNG text chunks and JPEG comments.
+	 */
+	public const MAX_FREE_TEXTS = 32;
 
 	/**
 	 * XMP packets.
@@ -81,6 +89,29 @@ final class MetadataPayloads {
 	public bool $novelai_comment = false;
 
 	/**
+	 * Free text found in PNG text chunks and JPEG comments, each at most
+	 * AiMentions::MAX_TEXT_LENGTH bytes: container, field name, text. Held
+	 * only while the file is analysed.
+	 *
+	 * @var list<array{Container, string, string}>
+	 */
+	public array $free_text = array();
+
+	/**
+	 * Free-text fields that could not be read and were skipped.
+	 *
+	 * @var list<SkippedText>
+	 */
+	public array $skipped_text = array();
+
+	/**
+	 * Free texts read, or tried, so far.
+	 *
+	 * @var int
+	 */
+	private int $texts = 0;
+
+	/**
 	 * C2PA manifest stores (JUMBF), one per store found.
 	 *
 	 * @var list<string>
@@ -108,6 +139,26 @@ final class MetadataPayloads {
 	 * @var int
 	 */
 	private int $count = 0;
+
+	/**
+	 * Whether one more free text may be read; past MAX_FREE_TEXTS it is
+	 * noted as skipped instead. Free text has a cap of its own, so it can
+	 * never use up the one of the other metadata and turn a readable file
+	 * into an error (ADR 0016).
+	 *
+	 * @param Container $container Where the text is.
+	 * @param string    $field     Name of its field.
+	 */
+	public function admit_text( Container $container, string $field ): bool {
+		if ( $this->texts >= self::MAX_FREE_TEXTS ) {
+			$this->skipped_text[] = new SkippedText( $container, $field );
+			return false;
+		}
+
+		++$this->texts;
+
+		return true;
+	}
 
 	/**
 	 * Counts $payload against the caps.

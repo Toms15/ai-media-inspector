@@ -52,6 +52,12 @@ final class RuleCatalogue {
 				Confidence::Low,
 				StoredValue::Software
 			),
+			SignalKind::AiMention            => new Rule(
+				array( Container::Xmp, Container::Exif, Container::Iptc, Container::PngText, Container::JpegComment ),
+				array( Status::Review ),
+				Confidence::Low,
+				StoredValue::Mention
+			),
 			SignalKind::IptcAiInformation    => new Rule( array( Container::Xmp ), array(), null, StoredValue::FieldName ),
 			SignalKind::AiDisclosure         => new Rule( array( Container::C2pa ), array(), null, StoredValue::DisclosureSummary ),
 		};

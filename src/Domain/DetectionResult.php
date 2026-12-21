@@ -120,6 +120,7 @@ final class DetectionResult {
 	 * @param bool                   $ingredient_failure Whether a Signature verifier found a failure only in an ingredient's manifest (ADR 0015).
 	 * @param string[]               $signature_failures Failure codes the Signature verifier reported.
 	 * @param string|null            $verifier_version Name and version of the Signature verifier, when one set the state.
+	 * @param SkippedText[]          $skipped_text     Free-text fields that could not be read, for the technical details (ADR 0016).
 	 *
 	 * @throws InvalidArgumentException When the signature state, readability or URI contradicts C2PA presence, the URI is not a valid reference, or verifier details come without a verified state.
 	 */
@@ -138,6 +139,7 @@ final class DetectionResult {
 		public readonly bool $ingredient_failure = false,
 		array $signature_failures = array(),
 		?string $verifier_version = null,
+		public readonly array $skipped_text = array(),
 	) {
 		$unsigned = SignatureState::Unsigned === $signature_state;
 		$none     = C2paPresence::None === $c2pa_presence;
@@ -225,6 +227,7 @@ final class DetectionResult {
 			$check->ingredient_failure,
 			$check->failures,
 			$check->verifier_version,
+			$this->skipped_text,
 		);
 	}
 
@@ -257,6 +260,7 @@ final class DetectionResult {
 			$this->ingredient_failure,
 			$this->signature_failures,
 			$this->verifier_version,
+			$this->skipped_text,
 		);
 	}
 

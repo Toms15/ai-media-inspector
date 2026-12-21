@@ -231,6 +231,20 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
 	}
 
+	public function test_the_lists_of_ai_mentions_have_filters_of_their_own(): void {
+		add_filter( 'aimi_known_generators', static fn(): array => array() );
+		$status = fn( string $name, string $comment ): Status => $this->repository->detected_status( $this->upload( $name, F::jpeg( F::segment( 0xFE, $comment ) ) ) );
+
+		$this->assertSame( Status::Review, $status( 'name.jpg', 'Midjourney' ), 'The list for software fields does not apply to free text.' );
+
+		add_filter( 'aimi_ai_mention_names', static fn(): array => array( 'My Model' ) );
+		add_filter( 'aimi_ai_mention_phrases', static fn( array $phrases ): array => array_merge( $phrases, array( 'erzeugt mit KI' ) ) );
+
+		$this->assertSame( Status::NoMarker, $status( 'dropped.jpg', 'Midjourney' ) );
+		$this->assertSame( Status::Review, $status( 'own-name.jpg', 'my model 2' ) );
+		$this->assertSame( Status::Review, $status( 'own-phrase.jpg', 'Erzeugt mit KI' ) );
+	}
+
 	public function test_failing_detector_does_not_break_the_upload(): void {
 		add_filter(
 			'aimi_known_generators',

@@ -16,6 +16,7 @@ use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\Signal;
 use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Domain\StatusDerivation;
 use DateTimeImmutable;
@@ -60,14 +61,22 @@ final class PhpDetector implements Detector {
 	private const IPTC_AI_CLAIMS = array( 'AISystemUsed', 'AIPromptInformation' );
 
 	/**
+	 * Most AI mentions kept from one file: enough for a person to look, and
+	 * a hostile file cannot fill the technical details with them.
+	 */
+	public const MAX_MENTIONS = 16;
+
+	/**
 	 * Builds the detector.
 	 *
 	 * @param KnownGenerators $generators Generator names that give `review`.
 	 * @param string          $version    Detector version recorded in each result.
+	 * @param AiMentions      $mentions   Names and phrases that give `review` in free text.
 	 */
 	public function __construct(
 		private readonly KnownGenerators $generators,
 		private readonly string $version,
+		private readonly AiMentions $mentions = new AiMentions(),
 	) {}
 
 	/**
@@ -132,6 +141,8 @@ final class PhpDetector implements Detector {
 		$dates    = array();
 		$remote   = array();
 		$ai       = array();
+		$texts    = $payloads->free_text;
+		$skipped  = $payloads->skipped_text;
 		$readable = true;
 
 		$parse = static function ( callable $step ) use ( &$damage ): void {
@@ -166,7 +177,7 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->xmp as $xmp ) {
 			$parse(
-				function () use ( $xmp, $payloads, $parse, &$signals, &$software, &$dates, &$remote, &$ai ): void {
+				function () use ( $xmp, $payloads, $parse, &$signals, &$software, &$dates, &$remote, &$ai, &$texts ): void {
 					$facts = array( XmpParser::parse( $xmp ) );
 					$guid  = $facts[0]->extended_guid;
 					if ( null !== $guid && isset( $payloads->extended_xmp[ $guid ] ) ) {
@@ -187,6 +198,9 @@ final class PhpDetector implements Detector {
 						$dates[] = $fact->create_date;
 						array_push( $remote, ...$fact->provenance );
 						array_push( $ai, ...$fact->iptc_ai_fields );
+						foreach ( $fact->free_text as [ $field, $text ] ) {
+							$texts[] = array( Container::Xmp, $field, $text );
+						}
 					}
 				}
 			);
@@ -203,7 +217,7 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->exif as $tiff ) {
 			$parse(
-				function () use ( $tiff, &$signals, &$software, &$dates ): void {
+				function () use ( $tiff, &$signals, &$software, &$dates, &$texts, &$skipped ): void {
 					$exif = ExifParser::parse( $tiff );
 					if ( null !== $exif['software'] ) {
 						$software[] = array( $exif['software'], Container::Exif );
@@ -212,15 +226,25 @@ final class PhpDetector implements Detector {
 					foreach ( $exif['generation_parameters'] as $field ) {
 						$signals[] = new Signal( SignalKind::GenerationParameters, $field, Container::Exif, Confidence::Medium );
 					}
+					foreach ( $exif['free_text'] as [ $field, $text ] ) {
+						$texts[] = array( Container::Exif, $field, $text );
+					}
+					foreach ( $exif['skipped_text'] as $field ) {
+						$skipped[] = new SkippedText( Container::Exif, $field );
+					}
 				}
 			);
 		}
 
 		foreach ( $payloads->iptc as $iim ) {
 			$parse(
-				function () use ( $iim, &$software ): void {
-					foreach ( IptcParser::programs( $iim ) as $program ) {
+				function () use ( $iim, &$software, &$texts ): void {
+					$iptc = IptcParser::parse( $iim );
+					foreach ( $iptc['programs'] as $program ) {
 						$software[] = array( $program, Container::Iptc );
+					}
+					foreach ( $iptc['free_text'] as [ $field, $text ] ) {
+						$texts[] = array( Container::Iptc, $field, $text );
 					}
 				}
 			);
@@ -235,7 +259,8 @@ final class PhpDetector implements Detector {
 			$signals[] = new Signal( SignalKind::GenerationParameters, 'Comment', Container::PngText, Confidence::Medium );
 		}
 
-		$signals  = array_merge( $signals, $this->generator_signals( $software ) );
+		$signals  = array_merge( $signals, $this->generator_signals( $software ), $this->mention_signals( $texts ) );
+		$skipped  = array_values( array_unique( $skipped, SORT_REGULAR ) );
 		$verdict  = StatusDerivation::derive( $signals, SignatureState::Unsigned );
 		$tool     = $software[0][0] ?? null;
 		$tool     = '' === $tool ? null : $tool;
@@ -249,7 +274,7 @@ final class PhpDetector implements Detector {
 		};
 
 		if ( null === $damage ) {
-			return $this->result( $verdict->status, $signals, $tool, $creation, null, $c2pa, $readable, $uri );
+			return $this->result( $verdict->status, $signals, $tool, $creation, null, $c2pa, $readable, $uri, $skipped );
 		}
 
 		// Damage: an AI Signal from an intact container still stands; without one
@@ -257,7 +282,7 @@ final class PhpDetector implements Detector {
 		$status = Status::NoMarker === $verdict->status ? Status::Error : $verdict->status;
 		$error  = Status::Error === $status ? $damage : self::PARTIAL_READ . $damage;
 
-		return $this->result( $status, $signals, $tool, $creation, $error, $c2pa, $readable, $uri );
+		return $this->result( $status, $signals, $tool, $creation, $error, $c2pa, $readable, $uri, $skipped );
 	}
 
 	/**
@@ -298,6 +323,28 @@ final class PhpDetector implements Detector {
 		}
 
 		return $signals;
+	}
+
+	/**
+	 * A Signal for each name or phrase mentioned in a free-text field, once
+	 * per field, at most MAX_MENTIONS. The text itself goes no further.
+	 *
+	 * @param list<array{Container, string, string}> $texts Container, field name, text.
+	 * @return list<Signal>
+	 */
+	private function mention_signals( array $texts ): array {
+		$signals = array();
+
+		foreach ( $texts as [ $container, $field, $text ] ) {
+			foreach ( $this->mentions->find( $text ) as $mention ) {
+				$signals[ $container->value . "\x00" . $field . "\x00" . $mention ] ??= new Signal( SignalKind::AiMention, $mention, $container, Confidence::Low, field: $field );
+				if ( count( $signals ) >= self::MAX_MENTIONS ) {
+					return array_values( $signals );
+				}
+			}
+		}
+
+		return array_values( $signals );
 	}
 
 	/**
@@ -366,10 +413,11 @@ final class PhpDetector implements Detector {
 	 * @param C2paPresence           $c2pa          Embedded store, Remote manifest reference, or none.
 	 * @param bool                   $readable      Whether an embedded store could be read.
 	 * @param string|null            $uri           The Remote manifest reference, with C2paPresence::RemoteReference.
+	 * @param SkippedText[]          $skipped       Free-text fields that could not be read.
 	 */
-	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, C2paPresence $c2pa = C2paPresence::None, bool $readable = true, ?string $uri = null ): DetectionResult {
+	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, C2paPresence $c2pa = C2paPresence::None, bool $readable = true, ?string $uri = null, array $skipped = array() ): DetectionResult {
 		$signature = C2paPresence::None === $c2pa ? SignatureState::Unsigned : SignatureState::NotVerified;
 
-		return new DetectionResult( $status, $signals, $tool, $creation_date, $c2pa, $signature, $this->version, $error, $readable, $uri, self::RULES_VERSION );
+		return new DetectionResult( $status, $signals, $tool, $creation_date, $c2pa, $signature, $this->version, $error, $readable, $uri, self::RULES_VERSION, skipped_text: $skipped );
 	}
 }

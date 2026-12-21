@@ -84,6 +84,7 @@ final class Wording {
 			SignalKind::DigitalSourceType    => __( 'Digital Source Type', 'ai-media-inspector' ),
 			SignalKind::GenerationParameters => __( 'Generation parameters', 'ai-media-inspector' ),
 			SignalKind::KnownGenerator       => __( 'Known generator name', 'ai-media-inspector' ),
+			SignalKind::AiMention            => __( 'AI mention in free text', 'ai-media-inspector' ),
 			SignalKind::IptcAiField          => __( 'IPTC AI field', 'ai-media-inspector' ),
 			SignalKind::IptcAiInformation    => __( 'IPTC AI field (information only)', 'ai-media-inspector' ),
 			SignalKind::AiDisclosure         => __( 'C2PA AI disclosure (information only)', 'ai-media-inspector' ),
@@ -110,11 +111,12 @@ final class Wording {
 	 */
 	public static function container( Container $container ): string {
 		return match ( $container ) {
-			Container::Xmp     => 'XMP',
-			Container::Exif    => 'EXIF',
-			Container::Iptc    => 'IPTC',
-			Container::C2pa    => __( 'C2PA manifest', 'ai-media-inspector' ),
-			Container::PngText => __( 'PNG text chunk', 'ai-media-inspector' ),
+			Container::Xmp         => 'XMP',
+			Container::Exif        => 'EXIF',
+			Container::Iptc        => 'IPTC',
+			Container::C2pa        => __( 'C2PA manifest', 'ai-media-inspector' ),
+			Container::PngText     => __( 'PNG text chunk', 'ai-media-inspector' ),
+			Container::JpegComment => __( 'JPEG comment', 'ai-media-inspector' ),
 		};
 	}
 
@@ -161,6 +163,16 @@ final class Wording {
 			self::confidence( $signal->confidence ),
 			self::scope( $signal->scope )
 		);
+	}
+
+	/**
+	 * What a Signal found, as the technical details show it: its value, after
+	 * the name of the free-text field when it has one.
+	 *
+	 * @param Signal $signal Signal.
+	 */
+	public static function signal_value( Signal $signal ): string {
+		return null === $signal->field ? $signal->value : $signal->field . ': ' . $signal->value;
 	}
 
 	/**

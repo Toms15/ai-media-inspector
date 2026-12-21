@@ -43,7 +43,7 @@ One directory per image format (`jpeg`, `png`, `webp`, `heic`, `avif`) plus `oth
 | `file` | The image's file name, in the same directory. |
 | `description` | What the case checks. Not compared. |
 | `status` | Detected status: `generated`, `edited`, `review`, `no_marker`, `unsupported`, `error`. |
-| `signals` | Every Signal, **in any order**. `kind`: `digital_source_type`, `generation_parameters`, `known_generator`, `ai_disclosure`. `value`: what was found, never a prompt, cut to 255 bytes and never inside a UTF-8 character. `container`: `xmp`, `exif`, `iptc`, `c2pa`, `png_text`. `confidence`: `high`, `medium`, `low`. `scope`: `active`, `parent_of`, `component_of`, `ingredient`. |
+| `signals` | Every Signal, **in any order**. `kind`: `digital_source_type`, `generation_parameters`, `iptc_ai_field`, `known_generator`, `ai_mention`, `iptc_ai_information`, `ai_disclosure`. `value`: what was found, never a prompt, cut to 255 bytes and never inside a UTF-8 character. `container`: `xmp`, `exif`, `iptc`, `c2pa`, `png_text`, `jpeg_comment`. `confidence`: `high`, `medium`, `low`. `scope`: `active`, `parent_of`, `component_of`, `ingredient`. `field`: only with `ai_mention`, the name of the free-text field; `value` is then the entry of the built-in list, as the list writes it. |
 | `tool` | The tool that made the file, cut to 100 bytes and never inside a UTF-8 character, or `null`. |
 | `creation_date` | ISO 8601 with offset (`2026-11-30T09:15:00+00:00`; `+00:00` when the file gives none), or `null`. |
 | `c2pa.presence` | C2PA presence: `embedded`, `remote_reference`, `none`. |
@@ -52,6 +52,8 @@ One directory per image format (`jpeg`, `png`, `webp`, `heic`, `avif`) plus `oth
 | `signature_state` | Without a Signature verifier: `unsigned` with no C2PA presence, `not_verified` otherwise. With `assume`: the assumed state. |
 | `ingredient_failure` | `true` only when `assume` says a Signature verifier found a failure only in an ingredient's manifest; `false` otherwise. |
 | `error` | Error kind, not the message: `null`; `failed` (the Analysis failed, with `status` `error`); `partial_read` (a container was damaged but an intact one gave an AI Signal, ADR 0008). |
+
+`skipped_text` lists the free-text fields that could not be read and were skipped, in any order, each with its `container` and `field` (ADR 0016). It is written only when there are some: without the key, a Detector must report none.
 
 ## Assumed signature (input)
 
@@ -66,7 +68,7 @@ A case may carry an `assume` object, an **input** and not part of the result: wh
 
 `signature_state` is `valid`, `untrusted` or `invalid`, judged on the active manifest alone; `ingredient_failure` is `true` only beside `valid` or `untrusted`. A Detector passes such a case when its result, with that check applied, equals the expected one: the Signals stay, and the status is drawn again from them. With `invalid`, C2PA Signals decide nothing: a source outside C2PA giving `generated` or `edited` stands, otherwise the status is `review` (ADR 0007). With an ingredient failure, every Signal from an ingredient gives `review` at most. An `error` or `unsupported` status never changes, and a file without an embedded store is never verified. Cases without `assume` are checked as the Detector gives them.
 
-Byte lengths count UTF-8 bytes, not characters or UTF-16 code units: a cut that would split a character drops that whole character, so the result can be a few bytes shorter than the limit. The values are the stored vocabulary of the plugin, not class names. A Detector passes a case when every key but `file`, `description` and `assume` is equal, Signals compared as an unordered list. The cases assume the default list of known generator names, with no filter applied.
+Byte lengths count UTF-8 bytes, not characters or UTF-16 code units: a cut that would split a character drops that whole character, so the result can be a few bytes shorter than the limit. The values are the stored vocabulary of the plugin, not class names. A Detector passes a case when every key but `file`, `description` and `assume` is equal, Signals compared as an unordered list. The cases assume the default lists of known generator names and of AI mentions, with no filter applied.
 
 ## Regenerating
 

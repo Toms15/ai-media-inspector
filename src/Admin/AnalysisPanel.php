@@ -15,6 +15,7 @@ use AiMediaInspector\Domain\IptcOrigin;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\ManualChoiceRecord;
 use AiMediaInspector\Domain\SignatureState;
+use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Domain\StatusDerivation;
 use AiMediaInspector\Domain\WriteMode;
@@ -310,7 +311,7 @@ final class AnalysisPanel {
 					'<li><strong class="aimi-analysis__signal-type">%s</strong><span class="aimi-analysis__signal-meta">%s</span><code class="aimi-analysis__signal-value">%s</code></li>',
 					esc_html( Wording::kind( $signal->kind ) ),
 					esc_html( Wording::signal_meta( $signal ) ),
-					esc_html( $signal->value )
+					esc_html( Wording::signal_value( $signal ) )
 				);
 			}
 			$signals .= '</ul>';
@@ -329,6 +330,12 @@ final class AnalysisPanel {
 					? __( 'Content Credentials: manifest store embedded in the file.', 'ai-media-inspector' )
 					: __( 'Content Credentials: manifest store embedded in the file but not readable (compressed or damaged); its signals may be missing.', 'ai-media-inspector' )
 			);
+		}
+
+		if ( array() !== $result->skipped_text ) {
+			$fields = array_map( static fn( SkippedText $text ): string => $text->field . ' (' . Wording::container( $text->container ) . ')', $result->skipped_text );
+			/* translators: %s: comma-separated list of metadata fields, such as "Description (PNG text chunk)". */
+			$lines[] = esc_html( sprintf( __( 'Text that could not be read and was skipped: %s. An AI mention in it would not be listed here.', 'ai-media-inspector' ), implode( ', ', $fields ) ) );
 		}
 
 		if ( null !== $result->verifier_version ) {
