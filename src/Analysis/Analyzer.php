@@ -14,9 +14,10 @@ use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\FileFingerprint;
+use AiMediaInspector\Domain\FileRelation;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\StaleAnalysis;
+use AiMediaInspector\Domain\StandingResult;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Storage\AnalysisRepository;
 use Closure;
@@ -103,9 +104,10 @@ final class Analyzer {
 
 	/**
 	 * Analyses an attachment's file now and stores the result, replacing the
-	 * previous Analysis but never the Manual choice. An earlier result with
-	 * an AI marker outlives a rewrite of its file, unless the new file has a
-	 * marker of its own or is a replacement (ADR 0011). The Signature verifier,
+	 * previous Analysis but never the Manual choice. Which result stands, the
+	 * earlier one, one read early in the upload or the file's own, is decided
+	 * by StandingResult (ADR 0004, ADR 0011); here the file is found, its
+	 * relation to the earlier result told, and the result stored. The Signature verifier,
 	 * when configured, runs on it at once with $verify (Library scan, analyse
 	 * again), otherwise in a WP-Cron event after the request (upload, file
 	 * replaced), so the upload never waits for it (decision 4 in #1).
@@ -124,43 +126,48 @@ final class Analyzer {
 		$replaced = $upload ? null : $this->replacement( $attachment_id, $previous, $attached, $metadata );
 		$target   = $this->target( $attachment_id, $metadata, $replaced ?? $attached, $previous );
 		$new      = $upload || null !== $replaced;
-		$known    = ! $new && null !== $previous && ( null === $target || ! self::is_better( $target, $previous ) ) ? $previous : null; // What is known of the same image.
-		$now      = new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) );
+		$relation = match ( true ) {
+			$new => FileRelation::NewImage,
+			null === $previous || ( null !== $target && self::is_better( $target, $previous ) ) => FileRelation::ReadAfresh,
+			$uploading => FileRelation::SameImageDuringUpload,
+			default => FileRelation::SameImage,
+		};
 
+		$file        = null === $target ? null : self::relative( $target['path'] );
+		$fingerprint = null === $target ? null : Files::fingerprint( $target['path'] );
+		$processed   = null !== $target && ! $new && ! $target['original']
+			&& ( self::is_scaled( $target['path'] ) || ( null !== $previous && $previous->processed_only && $previous->file === $file ) );
+		$read        = fn(): DetectionResult => match ( true ) {
+			null === $target => self::error( self::NO_FILE ),
+			null === $fingerprint => self::error( self::NOT_LOCAL ),
+			default => $this->detect( $target['path'] ),
+		};
+
+		$claim = array(
+			'read'    => null,
+			'changed' => false,
+		);
+		$other = null;
+		if ( $new && null !== $target && null !== $fingerprint ) {
+			$owner = $this->uploads->uploaded_for( $attachment_id, $target['path'] );
+			$claim = $this->uploads->claim( $attachment_id, $target['path'], $fingerprint->hash );
+			$other = null === $owner || null === $replaced ? null : $this->repository->find( $owner );
+			$other = null !== $other && null !== $other->file && wp_normalize_path( self::absolute( $other->file ) ) === wp_normalize_path( $target['path'] ) ? $other : null; // Only an Analysis of this very file.
+			if ( null !== $other && null !== $owner ) {
+				$this->uploads->joins( $owner, $attachment_id );
+			}
+		}
+
+		$analysis = StandingResult::decide( $stored, $relation, $file, $fingerprint, $processed, new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $read, $claim['read']?->result, $claim['changed'], $other );
+
+		$this->repository->save( $attachment_id, $analysis );
 		if ( null === $target ) {
-			$analysis = self::hold( $stored, new Analysis( self::error( self::NO_FILE ), null, null, $now, file_changed: $known->file_changed ?? false ) );
-			$this->repository->save( $attachment_id, $analysis );
 			$this->signatures?->clear( $attachment_id );
 
 			return $analysis;
 		}
 
-		$stored_file = self::relative( $target['path'] );
-		$processed   = ! $new && ! $target['original']
-			&& ( self::is_scaled( $target['path'] ) || ( null !== $previous && $previous->processed_only && $previous->file === $stored_file ) );
-
-		$fingerprint = Files::fingerprint( $target['path'] );
-		if ( null === $fingerprint ) {
-			$analysis = new Analysis( self::error( self::NOT_LOCAL ), $stored_file, null, $now, $processed, file_changed: $known->file_changed ?? false );
-		} elseif ( $new ) {
-			[ 'read' => $read, 'changed' => $changed ] = $this->uploads->claim( $attachment_id, $target['path'], $fingerprint->hash );
-
-			$analysis = null !== $read && $read->result->has_marker()
-				? new Analysis( $read->result, $stored_file, $fingerprint, $now, $processed, $changed )
-				: new Analysis( $this->detect( $target['path'] ), $stored_file, $fingerprint, $now, $processed, file_changed: $changed );
-		} else {
-			$changed  = null !== $known && self::has_changed( $known, $fingerprint );
-			$analysis = $changed && $known->result->has_marker() && ( $known->rewritten || $known->fingerprint?->hash !== $fingerprint->hash )
-				? $this->after_rewrite( $uploading, $known, $target['path'], $fingerprint, $now, $processed )
-				: new Analysis( $this->detect( $target['path'] ), $stored_file, $fingerprint, $now, $processed, file_changed: $changed );
-		}
-
-		if ( ! $new ) {
-			$analysis = self::hold( $stored, $analysis );
-		}
-
-		$this->repository->save( $attachment_id, $analysis );
-		if ( null !== $replaced || $uploading ) {
+		if ( ( null !== $replaced && null === $other ) || $uploading ) {
 			$this->share( $attachment_id, $analysis, $target['path'], null !== $replaced );
 		}
 
@@ -175,19 +182,6 @@ final class Analyzer {
 		$this->signatures->schedule( $attachment_id, $analysis );
 
 		return $analysis;
-	}
-
-	/**
-	 * An `error` never discards an earlier result with an AI marker: it only
-	 * covers it until the file can be read (ADR 0011).
-	 *
-	 * @param Analysis|null $previous Earlier Analysis of the attachment, not replaced.
-	 * @param Analysis      $analysis New Analysis.
-	 */
-	private static function hold( ?Analysis $previous, Analysis $analysis ): Analysis {
-		return Status::Error === $analysis->result->status && null !== $previous && $previous->result->has_marker()
-			? $previous->failed( (string) $analysis->result->error, $analysis->analysed_at )
-			: $analysis;
 	}
 
 	/**
@@ -349,48 +343,6 @@ final class Analyzer {
 		$read_heic = null !== $previous->file && 1 === preg_match( '/\.hei[cf]s?$/iD', $previous->file );
 
 		return $previous->processed_only || ( $target['source'] && ! $read_heic );
-	}
-
-	/**
-	 * Whether a file is not, or no longer, the one first read.
-	 *
-	 * @param Analysis        $previous    Stored Analysis.
-	 * @param FileFingerprint $fingerprint What the file looks like.
-	 */
-	private static function has_changed( Analysis $previous, FileFingerprint $fingerprint ): bool {
-		return $previous->file_changed || ( null !== $previous->fingerprint && $previous->fingerprint->hash !== $fingerprint->hash );
-	}
-
-	/**
-	 * The Analysis of a file changed after $earlier was read, with no sign of
-	 * a replacement. During the upload $earlier stands; so it does when the
-	 * file is the one already looked at. Otherwise a marker in the new file
-	 * wins; without one, $earlier stands for the same path, and becomes
-	 * `review` when the attachment points to another file, even if the one
-	 * it read is still there (a crop, say).
-	 *
-	 * @param bool              $uploading     Whether the file is still being uploaded.
-	 * @param Analysis          $earlier       Stored Analysis.
-	 * @param string            $path          Absolute path of the file now.
-	 * @param FileFingerprint   $fingerprint   What it looks like.
-	 * @param DateTimeImmutable $now           Current time.
-	 * @param bool              $processed     Whether it is only a processed version.
-	 */
-	private function after_rewrite( bool $uploading, Analysis $earlier, string $path, FileFingerprint $fingerprint, DateTimeImmutable $now, bool $processed ): Analysis {
-		$file = self::relative( $path );
-		if ( $uploading || $earlier->fingerprint?->hash === $fingerprint->hash ) {
-			return $earlier->kept( $file, $fingerprint, $now );
-		}
-
-		$result = $this->detect( $path );
-		if ( $result->has_marker() ) {
-			return new Analysis( $result, $file, $fingerprint, $now, $processed, file_changed: true );
-		}
-
-		// A path too long to keep is unknown: not a sign that the attachment moved.
-		return null === $earlier->file || $file === $earlier->file
-			? $earlier->kept( $file, $fingerprint, $now )
-			: $earlier->to_review( $file, $fingerprint, $now );
 	}
 
 	/**
