@@ -54,6 +54,11 @@ final class IptcXmpWriterTest extends TestCase {
 		// Only an https URI in dcterms:provenance is a Remote manifest reference (ADR 0010).
 		$text = F::jpeg( F::jpeg_xmp( F::xmp_packet( 'xmlns:dcterms="http://purl.org/dc/terms/" dcterms:provenance="Scanned from a print"', '' ) ) );
 		$this->assertIsString( self::mark( $text, IptcOrigin::Generated, null ) );
+		$dcterms  = 'xmlns:dcterms="http://purl.org/dc/terms/"';
+		$resource = F::jpeg( F::jpeg_xmp( F::xmp_packet( $dcterms, '<dcterms:provenance rdf:resource="https://example.com/m.c2pa"/>' ) ) );
+		$this->assertSame( Refusal::C2pa, self::refusal( $resource, IptcOrigin::Generated, null )->reason, 'rdf:resource form.' );
+		$bag = F::jpeg( F::jpeg_xmp( F::xmp_packet( $dcterms, '<dcterms:provenance><rdf:Bag><rdf:li>A print</rdf:li><rdf:li>https://example.com/m.c2pa</rdf:li></rdf:Bag></dcterms:provenance>' ) ) );
+		$this->assertSame( Refusal::C2pa, self::refusal( $bag, IptcOrigin::Generated, null )->reason, 'A valid URI after free text in a Bag.' );
 	}
 
 	public function test_png_gets_an_itxt_chunk_before_idat_or_in_place_of_the_old_one_anywhere(): void {

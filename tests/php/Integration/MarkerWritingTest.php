@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AiMediaInspector\Tests\Integration;
 
 use AiMediaInspector\Admin\AnalysisPanel;
+use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\DetectionResult;
@@ -152,7 +153,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 			$this->assertStringContainsString( 'trainedAlgorithmicMedia', (string) file_get_contents( $file ), wp_basename( $file ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a test image.
 		}
 		$this->assertSame( ManualChoice::Generated, $this->repository->manual_choice( $id )->choice, 'Writing never changes the Manual choice.' );
-		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ), (string) wp_json_encode( get_post_meta( $id ) ) );
 		$this->assertSame( WriteMode::Original, $this->repository->write_record( $id )?->mode );
 		$this->assertSame( '', get_post_meta( $id, AnalysisCodec::FILE_CHANGED, true ), 'A fresh read: the plugin’s own writing is no Rewritten file.' );
 		$this->assertSame( 409, $this->write( $id, array( 'origin' => 'generated' ) )->get_status(), 'Not offered again once the file says it.' );
@@ -295,6 +296,11 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 
 		$this->repository->save( $id, new Analysis( new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' ), 'x.jpg', null, new DateTimeImmutable() ) );
 		$this->assertStringNotContainsString( 'data-aimi-write', ( new AnalysisPanel( $this->repository ) )->render( $id ) );
+
+		// A fresh read after writing that fails still keeps the earlier result with an AI marker.
+		wp_delete_file( (string) get_attached_file( $id ) );
+		Analyzer::create()->analyse( $id, fresh: true );
+		$this->assertSame( Status::Generated, $this->repository->find( $id )?->held?->status, 'Held under the error, as after any failed read.' );
 	}
 
 	public function test_the_label_names_the_ai_system_on_every_path_only_when_asked(): void {

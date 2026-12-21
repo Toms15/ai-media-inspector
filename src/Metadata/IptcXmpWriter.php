@@ -14,6 +14,7 @@ use AiMediaInspector\Detection\FormatSniffer;
 use AiMediaInspector\Detection\ImageFormat;
 use AiMediaInspector\Detection\Inflater;
 use AiMediaInspector\Detection\UnreadableFile;
+use AiMediaInspector\Detection\XmpParser;
 use AiMediaInspector\Domain\BoundedText;
 use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\IptcOrigin;
@@ -63,7 +64,6 @@ final class IptcXmpWriter {
 	private const IPTC       = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
 	private const RDF        = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 	private const META       = 'adobe:ns:meta/';
-	private const DCTERMS    = 'http://purl.org/dc/terms/';
 	private const XMP_NOTE   = 'http://ns.adobe.com/xmp/note/';
 
 	/**
@@ -384,13 +384,12 @@ final class IptcXmpWriter {
 		$xpath    = new DOMXPath( $document );
 		$xpath->registerNamespace( 'rdf', self::RDF );
 		$xpath->registerNamespace( 'iptc', self::IPTC );
-		$xpath->registerNamespace( 'dcterms', self::DCTERMS );
 		$xpath->registerNamespace( 'xmpNote', self::XMP_NOTE );
 
 		if ( self::count( $xpath, '//@xmpNote:HasExtendedXMP | //xmpNote:HasExtendedXMP' ) > 0 ) {
 			throw new WriteRefused( Refusal::ExtendedXmp, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
-		if ( self::has_remote_reference( $xpath ) ) {
+		if ( '' !== trim( $xml, " \t\r\n\0" ) && self::has_remote_reference( $xml ) ) {
 			throw new WriteRefused( Refusal::C2pa, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
 
@@ -527,16 +526,21 @@ final class IptcXmpWriter {
 	}
 
 	/**
-	 * Whether the packet holds a Remote manifest reference: a
-	 * `dcterms:provenance` that is a valid https URI, the rule of the
-	 * Detector (ADR 0010). Other text there is no C2PA.
+	 * Whether the packet holds a Remote manifest reference, read as the
+	 * Detector reads it (ADR 0010): every `dcterms:provenance` value, as an
+	 * attribute, an element's text or `rdf:resource`, or `rdf:li` items of a
+	 * Bag, Seq or Alt; one valid https URI among them is enough.
 	 *
-	 * @param DOMXPath $xpath Packet.
+	 * @param string $xml Existing packet (untrusted), already checked for DTDs and size.
 	 */
-	private static function has_remote_reference( DOMXPath $xpath ): bool {
-		$nodes = $xpath->query( '//@dcterms:provenance | //dcterms:provenance' );
-		foreach ( false === $nodes ? array() : $nodes as $node ) {
-			if ( $node instanceof DOMNode && DetectionResult::is_remote_manifest_uri( trim( (string) $node->textContent ) ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
+	private static function has_remote_reference( string $xml ): bool {
+		try {
+			$values = XmpParser::parse( $xml )->provenance;
+		} catch ( UnreadableFile ) {
+			return false; // The writer's own parse refuses what cannot be read.
+		}
+		foreach ( $values as $value ) {
+			if ( DetectionResult::is_remote_manifest_uri( $value ) ) {
 				return true;
 			}
 		}
