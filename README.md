@@ -13,6 +13,7 @@ The specification is [issue #1](https://github.com/Toms15/ai-media-inspector/iss
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [What it does](#what-it-does)
+- [Screenshots](#screenshots)
 - [Settings](#settings)
 - [PHP API](#php-api)
 - [Hooks and filters](#hooks-and-filters)
@@ -146,6 +147,17 @@ A written marker records what a person declared. It does not certify where the i
 ### On the frontend
 
 A **label** is shown only for images whose effective status is `generated` or `edited`, never for `review`, a provisional result or "No marker found". The theme prints it with the [PHP API](#php-api), or the plugin adds it to core Image blocks when that setting is on.
+
+## Screenshots
+
+The screenshots of the WordPress.org page, in [`.wordpress-org/`](.wordpress-org/):
+
+1. [Media Library grid: a star marks images generated with AI, a magic wand images edited with AI. Images without an icon may still be AI: "No marker found" does not mean "not AI".](.wordpress-org/screenshot-1.png)
+2. [The "AI analysis" section in the media modal: status, signals, C2PA presence (provenance information, signature not verified) and technical details.](.wordpress-org/screenshot-2.png)
+3. [A manual choice for an image with no marker, with who made it and when. No scan overwrites it.](.wordpress-org/screenshot-3.png)
+4. [The Media Library list view, with the "AI analysis" column and the status filter.](.wordpress-org/screenshot-4.png)
+5. [Media > AI analysis: images by status and the final report of a Library scan.](.wordpress-org/screenshot-5.png)
+6. [The frontend label on a core Image block, for an image generated with AI.](.wordpress-org/screenshot-6.png)
 
 ## Settings
 

@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1544" height="500" viewBox="0 0 1544 500">
+	<!--
+		Banner of the plugin's WordPress.org page (variant G of issue #79): an image taken apart
+		into thin planes. Pixels are greyed out (not analysed); the metadata plane is read through
+		the icon's lens; the C2PA plane is read as provenance only. It shows an inspection, never
+		a verdict. WordPress.org writes the plugin name over the bottom-left corner: keep it empty.
+
+		render.mjs draws every <text> with its own stroke lettering (lettering.mjs), so the PNGs
+		do not depend on the fonts of the machine; font-family is only for viewing this file.
+	-->
+	<defs>
+		<linearGradient id="ground" x1="0" x2="1">
+			<stop offset="0" stop-color="#f6f3ec"/>
+			<stop offset="1" stop-color="#dfeeea"/>
+		</linearGradient>
+		<clipPath id="pixels-plane">
+			<path d="M1150 56 L1346 120 L1150 184 L954 120 Z"/>
+		</clipPath>
+	</defs>
+	<rect width="1544" height="500" fill="url(#ground)"/>
+
+	<!-- Faint data rows, top-left only. -->
+	<g fill="#0f3b3d" opacity="0.045">
+		<rect x="70" y="64" width="220" height="12" rx="6"/>
+		<rect x="70" y="98" width="340" height="12" rx="6"/>
+		<rect x="70" y="132" width="180" height="12" rx="6"/>
+		<rect x="70" y="166" width="300" height="12" rx="6"/>
+		<rect x="70" y="200" width="260" height="12" rx="6"/>
+	</g>
+
+	<!-- Dashed guides joining the planes. -->
+	<g stroke="#0f3b3d" stroke-width="2" stroke-dasharray="4 8" opacity="0.35">
+		<line x1="954" y1="120" x2="954" y2="380"/>
+		<line x1="1346" y1="120" x2="1346" y2="380"/>
+		<line x1="1150" y1="184" x2="1150" y2="444"/>
+	</g>
+
+	<!-- C2PA manifest: read, provenance only. -->
+	<path d="M1150 316 L1346 380 L1150 444 L954 380 Z" fill="#fbe6bd" stroke="#f0a92e" stroke-width="4" stroke-linejoin="round"/>
+	<g stroke-width="8" stroke-linecap="round">
+		<line x1="1138.2" y1="348" x2="1208.8" y2="371" stroke="#f0a92e"/>
+		<line x1="1106.9" y1="358.2" x2="1153.9" y2="373.6" stroke="#0f3b3d"/>
+		<line x1="1075.5" y1="368.5" x2="1134.3" y2="387.7" stroke="#0f3b3d"/>
+	</g>
+
+	<!-- XMP, IPTC and PNG text: read. -->
+	<path d="M1150 186 L1346 250 L1150 314 L954 250 Z" fill="#ffffff" stroke="#2f7f78" stroke-width="4" stroke-linejoin="round"/>
+	<g stroke-width="9" stroke-linecap="round">
+		<line x1="1146.1" y1="210.3" x2="1240.2" y2="241" stroke="#f0a92e"/>
+		<line x1="1118.6" y1="219.3" x2="1185.3" y2="241" stroke="#0f3b3d"/>
+		<line x1="1091.2" y1="228.2" x2="1173.5" y2="255.1" stroke="#0f3b3d"/>
+		<line x1="1063.8" y1="237.2" x2="1110.8" y2="252.6" stroke="#0f3b3d"/>
+	</g>
+
+	<!-- Pixels: not analysed. -->
+	<g opacity="0.55">
+		<path d="M1150 56 L1346 120 L1150 184 L954 120 Z" fill="#dfeeea"/>
+		<g clip-path="url(#pixels-plane)">
+			<circle cx="1214" cy="96" r="18" fill="#f0a92e"/>
+			<path d="M930 200 L1056 108 L1116 148 L1166 118 L1370 200 Z" fill="#6fb0a6"/>
+		</g>
+		<path d="M1150 56 L1346 120 L1150 184 L954 120 Z" fill="none" stroke="#0f3b3d" stroke-width="3" stroke-dasharray="10 8" stroke-linejoin="round"/>
+	</g>
+
+	<!-- The icon's lens, reading the metadata plane. -->
+	<circle cx="1330" cy="236" r="62" fill="#ffffff" stroke="#0f3b3d" stroke-width="10.5"/>
+	<g stroke-width="11" stroke-linecap="round">
+		<line x1="1297" y1="212" x2="1362" y2="212" stroke="#f0a92e"/>
+		<line x1="1297" y1="236" x2="1344" y2="236" stroke="#2f7f78"/>
+		<line x1="1297" y1="260" x2="1354" y2="260" stroke="#2f7f78"/>
+	</g>
+	<line x1="1376" y1="282" x2="1411" y2="317" stroke="#0f3b3d" stroke-width="17" stroke-linecap="round"/>
+
+	<!-- Labels, right-aligned beside their planes. -->
+	<g font-family="sans-serif">
+		<circle cx="898" cy="110" r="8" fill="#b9c4c2"/>
+		<text x="880" y="118" text-anchor="end" font-size="27" font-weight="700" fill="#0f3b3d">Pixels</text>
+		<text x="880" y="148" text-anchor="end" font-size="22" fill="#2f7f78">not analysed</text>
+
+		<circle cx="898" cy="240" r="8" fill="#2f7f78"/>
+		<text x="880" y="248" text-anchor="end" font-size="27" font-weight="700" fill="#0f3b3d">XMP · IPTC · PNG text</text>
+		<text x="880" y="278" text-anchor="end" font-size="22" fill="#2f7f78">read</text>
+
+		<circle cx="898" cy="370" r="8" fill="#f0a92e"/>
+		<text x="880" y="378" text-anchor="end" font-size="27" font-weight="700" fill="#0f3b3d">C2PA manifest</text>
+		<text x="880" y="408" text-anchor="end" font-size="22" fill="#2f7f78">read, provenance only</text>
+	</g>
+</svg>
