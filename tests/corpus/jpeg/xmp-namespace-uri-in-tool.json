@@ -1,0 +1,16 @@
+{
+    "file": "xmp-namespace-uri-in-tool.jpg",
+    "description": "A default namespace URI of 1025 bytes declared inside the value of xmp:CreatorTool, a property that is read: damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}
