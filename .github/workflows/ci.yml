@@ -54,10 +54,13 @@ jobs:
           key: composer-${{ runner.os }}-${{ matrix.php }}-${{ hashFiles('composer.lock') }}
           restore-keys: composer-${{ runner.os }}-${{ matrix.php }}-
       - run: composer install --no-interaction --no-progress
+      - name: Show the libxml version
+        run: php --ri libxml
       - run: ${{ matrix.command }}
 
-  # One WordPress environment, started once: Plugin Check, the integration
-  # suite (single site and multisite) and the Playwright smoke tests.
+  # One WordPress environment, started once: the unit suite on its libxml 2.9,
+  # Plugin Check, the integration suite (single site and multisite) and the
+  # Playwright smoke tests.
   wordpress:
     name: WordPress
     needs: checks
@@ -97,6 +100,12 @@ jobs:
       - if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
       - run: npm run env:start
+      # The wordpress container has libxml 2.9; cli and the runner have newer ones.
+      - name: Check the container still has libxml 2.9
+        run: |
+          npm run wp-env -- run wordpress php --ri libxml | tee /dev/stderr | grep 'Loaded Version => 209' ||
+            { echo '::error::The wordpress container no longer has libxml 2.9: find another image for test:unit:wp-env, or drop it.'; exit 1; }
+      - run: npm run test:unit:wp-env
       - run: npm run test:wp
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

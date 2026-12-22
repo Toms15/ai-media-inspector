@@ -24,11 +24,12 @@ npx playwright install chromium
 | `composer lint:fix` | PHP only | Fixes what PHPCS can |
 | `npm run env:start` / `env:stop` | Docker | Starts/stops WordPress at <http://localhost:8890> (`admin` / `password`) |
 | `npm run plugin-check` | wp-env | Builds `build/ai-media-inspector` and runs Plugin Check on it |
+| `npm run test:unit:wp-env` | wp-env | PHPUnit `unit`, corpus included, in the `wordpress` container, which has libxml 2.9 (`cli` has a newer one) |
 | `npm run test:integration` | wp-env | PHPUnit `integration` on a single site |
 | `npm run test:multisite` | wp-env | The same on a network |
 | `npm run test:e2e` | wp-env | Playwright smoke tests |
 | `npm run test:wp` | wp-env | Plugin Check, both integration runs, Playwright |
-| `npm test` | wp-env | Everything |
+| `npm test` | wp-env | `composer check` and `npm run test:wp`; not `test:unit:wp-env` |
 
 Plugin Check fails on any error or warning, except the `PrefixAllGlobals` codes: it expects a prefix derived from the slug, while the plugin uses `aimi` (set by the spec), which PHPCS already enforces (`bin/plugin-check.mjs`).
 
@@ -47,7 +48,7 @@ Skip them once with `LEFTHOOK=0` or `--no-verify`. Personal overrides go in the 
 
 | Workflow | When | Jobs |
 | --- | --- | --- |
-| `ci.yml` | Pull requests, except documentation-only changes | **Checks** (PHP 8.2: `composer check`; PHP 8.5: unit suite), then **WordPress** (one wp-env start: Plugin Check, integration single site and multisite, Playwright) |
+| `ci.yml` | Pull requests, except documentation-only changes | **Checks** (PHP 8.2: `composer check`; PHP 8.5: unit suite), then **WordPress** (one wp-env start: unit suite on libxml 2.9, after a check that the container still has it, Plugin Check, integration single site and multisite, Playwright) |
 | `compat.yml` | Weekly and on demand | Integration suite on the minimum WordPress (PHP 8.2) and on the latest WordPress with PHP 8.5 |
 | `deploy.yml` | Version tags, and by hand as a dry run | Publishes the release to WordPress.org (see [Releasing to WordPress.org](#releasing-to-wordpressorg)) |
 
