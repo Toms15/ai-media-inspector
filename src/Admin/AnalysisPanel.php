@@ -327,42 +327,57 @@ final class AnalysisPanel {
 			return '<p>' . esc_html__( 'No signals found.', 'ai-media-inspector' ) . '</p>';
 		}
 
-		$groups = SignalGroups::of( $result );
+		$groups  = SignalGroups::of( $result );
+		$reasons = array_map( static fn( array $entry ): string => Wording::information_reason( $entry[1], $result->status ), $groups->information );
 
 		return self::group( "aimi-deciding-{$attachment_id}", __( 'Deciding signal', 'ai-media-inspector' ), null === $groups->deciding ? array() : array( $groups->deciding ) )
 			. self::group( "aimi-traces-{$attachment_id}", $groups->confirmed ? __( 'Confirmations', 'ai-media-inspector' ) : __( 'Other AI traces', 'ai-media-inspector' ), $groups->traces )
-			. self::group( "aimi-information-{$attachment_id}", __( 'Other information', 'ai-media-inspector' ), $groups->information, __( 'These signals do not indicate AI, conflict with the status or do not count towards it.', 'ai-media-inspector' ) );
+			. self::group( "aimi-information-{$attachment_id}", __( 'Other information', 'ai-media-inspector' ), array_column( $groups->information, 0 ), $reasons );
 	}
 
 	/**
-	 * One group: its title, a note if any, and one item per Signal, whose
-	 * value gets a line of its own, so it wraps inside a narrow column.
+	 * One group: its title and one item per Signal, whose value, and reason
+	 * if any, get a line of their own, so they wrap inside a narrow column.
 	 *
 	 * @param string   $id      Id of the title, which names the list.
 	 * @param string   $title   Title.
 	 * @param Signal[] $signals Signals.
-	 * @param string   $note    Note under the title.
+	 * @param string[] $reasons Why each Signal is in the group, by the same keys, when it needs saying.
 	 */
-	private static function group( string $id, string $title, array $signals, string $note = '' ): string {
+	private static function group( string $id, string $title, array $signals, array $reasons = array() ): string {
 		if ( array() === $signals ) {
 			return '';
 		}
 
 		$items = '';
-		foreach ( $signals as $signal ) {
+		foreach ( $signals as $key => $signal ) {
 			$items .= sprintf(
-				'<li><strong class="aimi-analysis__signal-type">%s</strong><span class="aimi-analysis__signal-meta">%s</span><code class="aimi-analysis__signal-value">%s</code></li>',
+				'<li><strong class="aimi-analysis__signal-type">%s</strong><span class="aimi-analysis__signal-meta">%s</span><code class="aimi-analysis__signal-value">%s</code>%s</li>',
 				esc_html( Wording::kind( $signal->kind ) ),
 				esc_html( Wording::signal_meta( $signal ) ),
-				esc_html( Wording::signal_value( $signal ) )
+				esc_html( Wording::signal_value( $signal ) ),
+				isset( $reasons[ $key ] ) ? '<span class="aimi-analysis__signal-reason">' . esc_html( $reasons[ $key ] ) . '</span>' : ''
 			);
 		}
 
+		return self::titled_list( $id, $title, $items, 'aimi-analysis__signals' );
+	}
+
+	/**
+	 * A list named by the title above it. The `list` role is explicit because
+	 * Safari drops it, and the name, from a list without markers.
+	 *
+	 * @param string $id         Id of the title.
+	 * @param string $title      Title.
+	 * @param string $items      List items, already escaped.
+	 * @param string $class_name Class of the list.
+	 */
+	private static function titled_list( string $id, string $title, string $items, string $class_name ): string {
 		return sprintf(
-			'<p class="aimi-analysis__group" id="%1$s">%2$s</p>%3$s<ul class="aimi-analysis__signals" aria-labelledby="%1$s">%4$s</ul>',
+			'<p class="aimi-analysis__group" id="%1$s">%2$s</p><ul class="%3$s" role="list" aria-labelledby="%1$s">%4$s</ul>',
 			esc_attr( $id ),
 			esc_html( $title ),
-			'' === $note ? '' : '<p class="description">' . esc_html( $note ) . '</p>',
+			esc_attr( $class_name ),
 			$items
 		);
 	}
@@ -462,10 +477,10 @@ final class AnalysisPanel {
 		}
 
 		return sprintf(
-			'<details class="aimi-analysis__technical" data-aimi-technical><summary>%s</summary>%s<ul><li>%s</li></ul></details>',
+			'<details class="aimi-analysis__technical" data-aimi-technical><summary>%s</summary>%s%s</details>',
 			esc_html__( 'Technical details', 'ai-media-inspector' ),
 			$signals,
-			implode( '</li><li>', $lines )
+			self::titled_list( "aimi-about-{$attachment_id}", __( 'About this analysis', 'ai-media-inspector' ), '<li>' . implode( '</li><li>', $lines ) . '</li>', 'aimi-analysis__about' )
 		);
 	}
 

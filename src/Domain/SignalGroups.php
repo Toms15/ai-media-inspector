@@ -23,8 +23,10 @@ final class SignalGroups {
 	 *
 	 * @param Signal|null $deciding    The Signal that decided the status, if one did.
 	 * @param Signal[]    $traces      The other AI Signals that do not conflict with the status.
-	 * @param Signal[]    $information Signals that conflict with the status, do not count, or do not indicate AI.
+	 * @param array[]     $information Every other Signal, each with why it is there.
 	 * @param bool        $confirmed   Whether $traces are Confirmations: a Digital Source Type in IPTC or C2PA already gives the status, `generated` or `edited`.
+	 *
+	 * @phpstan-param list<array{Signal, InformationReason}> $information
 	 */
 	private function __construct(
 		public readonly ?Signal $deciding,
@@ -54,12 +56,11 @@ final class SignalGroups {
 				continue;
 			}
 
-			$indicated = StatusDerivation::indicated( $signal, $result->signature_state, $result->ingredient_failure );
-			$conflicts = null !== $definite && null !== self::definite( $indicated ) && $indicated !== $definite;
-			if ( null === $indicated || $conflicts ) {
-				$information[] = $signal;
-			} else {
+			$reason = self::reason( $signal, $result, $definite );
+			if ( null === $reason ) {
 				$traces[] = $signal;
+			} else {
+				$information[] = array( $signal, $reason );
 			}
 		}
 
@@ -67,6 +68,31 @@ final class SignalGroups {
 		$confirmed    = null !== $definite && StatusDerivation::derive( $source_types, $result->signature_state, $result->ingredient_failure )->status === $definite;
 
 		return new self( $deciding, $traces, $information, $confirmed );
+	}
+
+	/**
+	 * Why a Signal is only other information, or null when it is an AI Signal
+	 * that counts and does not conflict.
+	 *
+	 * @param Signal          $signal   Signal that did not decide.
+	 * @param DetectionResult $result   Its Detection result.
+	 * @param Status|null     $definite The Detected status when its Signals give it and it is `generated` or `edited`.
+	 */
+	private static function reason( Signal $signal, DetectionResult $result, ?Status $definite ): ?InformationReason {
+		if ( ! RuleCatalogue::rule( $signal->kind )->decides() ) {
+			return InformationReason::InformationOnly;
+		}
+		// Read apart from the signature: a value that is no Marker is none in an invalid manifest either.
+		if ( null === StatusDerivation::indicated( $signal, SignatureState::NotVerified ) ) {
+			return InformationReason::NotAMarker;
+		}
+
+		$indicated = StatusDerivation::indicated( $signal, $result->signature_state, $result->ingredient_failure );
+		if ( null === $indicated ) {
+			return InformationReason::InvalidSignature;
+		}
+
+		return null !== $definite && null !== self::definite( $indicated ) && $indicated !== $definite ? InformationReason::Conflict : null;
 	}
 
 	/**

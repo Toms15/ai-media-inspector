@@ -70,6 +70,7 @@ final class ProvenanceDeclarationTest extends TestCase {
 		return array(
 			'generated'                    => array( self::analysis( array( $ai ), $valid ), Declaration::DeclaresAi ),
 			'edit of a generated parent'   => array( self::analysis( array( self::source( 'trainedAlgorithmicMedia', Container::C2pa, Scope::ParentOf ) ), $valid ), Declaration::DeclaresAi ),
+			'the parent fails its check'   => array( self::analysis( array( self::source( 'trainedAlgorithmicMedia', Container::C2pa, Scope::ParentOf ) ), $valid, failure: true ), Declaration::AsksForReview ),
 			'unknown relationship'         => array( self::analysis( array( self::source( 'trainedAlgorithmicMedia', Container::C2pa, Scope::Ingredient ) ), $valid ), Declaration::AsksForReview ),
 			'invalid signature'            => array( self::analysis( array( $ai ), SignatureState::Invalid ), Declaration::AsksForReview ),
 			'camera'                       => array( self::analysis( array( $camera ), $valid ), Declaration::Present ),
@@ -130,10 +131,11 @@ final class ProvenanceDeclarationTest extends TestCase {
 	 * @param Signal[]       $signals   Signals.
 	 * @param SignatureState $signature Unsigned for no C2PA, otherwise an embedded store.
 	 * @param bool           $readable  Whether the store was readable.
+	 * @param bool           $failure   Whether an ingredient's manifest failed verification.
 	 */
-	private static function analysis( array $signals, SignatureState $signature, bool $readable = true ): Analysis {
+	private static function analysis( array $signals, SignatureState $signature, bool $readable = true, bool $failure = false ): Analysis {
 		$presence = SignatureState::Unsigned === $signature ? C2paPresence::None : C2paPresence::Embedded;
 
-		return new Analysis( new DetectionResult( Status::Review, $signals, null, null, $presence, $signature, '1.0.0', null, $readable ), null, null, new DateTimeImmutable() );
+		return new Analysis( new DetectionResult( Status::Review, $signals, null, null, $presence, $signature, '1.0.0', null, $readable, ingredient_failure: $failure ), null, null, new DateTimeImmutable() );
 	}
 }

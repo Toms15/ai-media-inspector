@@ -48,7 +48,8 @@
 
 .aimi-analysis__signal-type,
 .aimi-analysis__signal-meta,
-.aimi-analysis__signal-value {
+.aimi-analysis__signal-value,
+.aimi-analysis__signal-reason {
 	display: block;
 }
 
