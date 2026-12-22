@@ -17,6 +17,7 @@
 		"zip": "bash bin/build.sh --zip",
 		"check": "composer check",
 		"plugin-check": "node bin/plugin-check.mjs",
+		"test:unit:wp-env": "wp-env run wordpress --env-cwd=wp-content/plugins/ai-media-inspector vendor/bin/phpunit --testsuite unit",
 		"test:integration": "wp-env run cli --env-cwd=wp-content/plugins/ai-media-inspector env AIMI_TESTSUITE=integration vendor/bin/phpunit --testsuite integration",
 		"test:multisite": "wp-env run cli --env-cwd=wp-content/plugins/ai-media-inspector env AIMI_TESTSUITE=integration WP_MULTISITE=1 vendor/bin/phpunit --testsuite integration",
 		"test:e2e": "playwright test",
