@@ -19,7 +19,7 @@ People need to find images by the standard metadata they carry, whatever the sta
 
 **CSV.** The new columns (IPTC, C2PA, signature, AI tool, deciding Signal, confidence, Rules version) come after the existing ones, so imports keyed on position keep working. Prompts, free text and C2PA addresses are never exported.
 
-As built (#58): the deciding Signal is given by its kind, container and scope, never its value, since a Known generator Signal keeps the whole software field; the AI tool column holds names of the plugin's lists. An Earlier-rules analysis says "To analyse again" under IPTC and AI tool only: the other columns say what was read then. What was not found is "None found" only when the file was read in full, by the rule of "neither", otherwise "Not known". An image never analysed has these cells empty.
+As built (#58): the deciding Signal is given by its kind, container and scope, never its value, since a Known generator Signal keeps the whole software field; the AI tool column holds names of the plugin's lists. An Earlier-rules analysis says "To analyse again" under IPTC and AI tool only: the other columns say what was read then. What was not found is "None found" only when the file was read in full, by the rule of "neither", otherwise "Not known". The AI tool column asks for more, since a tool can also be named in free text or in the C2PA manifest: with a skipped text, an unreadable manifest store, or a Rewritten file's kept result from earlier rules, it says "Not known" unless a name was found. An image never analysed has these cells empty.
 
 **One release.** Detection and interface ship together in 1.1.0, so a library needs only one new scan.
 

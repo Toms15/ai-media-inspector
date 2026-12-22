@@ -471,6 +471,7 @@ final class ScanPage {
 		$cursor = 0;
 		do {
 			$ids = $this->scanner->ids_after( ScanScope::All, $cursor, self::REPORT_PAGE );
+			update_meta_cache( 'post', $ids ); // One query per page, not one per image.
 			foreach ( $ids as $id ) {
 				$cursor   = $id;
 				$analysis = $this->repository->find( $id );
@@ -504,7 +505,9 @@ final class ScanPage {
 	 * C2PA, signature, AI tool, deciding Signal, confidence, Rules version.
 	 * They never hold text of the file: not a Signal's value, the first
 	 * software found or the address of a Remote manifest reference. What was
-	 * not found is called absent only when the file was read in full.
+	 * not found is called absent only when the file was read in full; an AI
+	 * tool, only when no text that could name one was skipped or unreadable
+	 * and the current rules looked for it.
 	 *
 	 * @param Analysis     $analysis Stored Analysis.
 	 * @param AiToolsQuery $tools    Names the AI tools.
@@ -518,13 +521,14 @@ final class ScanPage {
 		$unknown = __( 'Not known', 'ai-media-inspector' );
 		$absent  = $full ? __( 'None found', 'ai-media-inspector' ) : $unknown;
 		$c2pa    = $full || C2paPresence::None !== $result->c2pa_presence;
+		$looked  = $full && array() === $result->skipped_text && $result->c2pa_readable && AnalysisRepository::is_current_rules( $result->rules_version ?? '' );
 		$names   = implode( ', ', $tools->of( $analysis ) );
 
 		return array(
 			$again ?? ( $result->iptc_present ? __( 'Present', 'ai-media-inspector' ) : $absent ),
 			$c2pa ? Wording::c2pa( $result ) : $unknown,
 			$c2pa ? Wording::signature( $result->signature_state ) : $unknown,
-			$again ?? ( '' === $names ? $absent : $names ),
+			$again ?? ( '' !== $names ? $names : ( $looked ? $absent : $unknown ) ),
 			null === $verdict?->signal ? '' : Wording::signal_source( $verdict->signal ),
 			null === $verdict?->confidence ? '' : Wording::confidence( $verdict->confidence ),
 			$result->rules_version ?? __( 'Unknown', 'ai-media-inspector' ),

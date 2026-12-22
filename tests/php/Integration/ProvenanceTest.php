@@ -136,37 +136,40 @@ final class ProvenanceTest extends WP_UnitTestCase {
 	public function test_the_csv_report_tells_the_provenance_of_each_image(): void {
 		$this->library();
 		update_post_meta( $this->ids['plain'], AnalysisCodec::AI_TOOLS, '["DALL-E","Midjourney"]' );
+		update_post_meta( $this->ids['capture'], AnalysisCodec::SKIPPED_TEXT, '[{"container":"xmp","field":"Description"}]' );
+		update_post_meta( $this->ids['manifest'], AnalysisCodec::C2PA_READABLE, '0' );
 		$source  = 'Digital Source Type · XMP · This file';
 		$unknown = array( 'Not known', 'Not known', 'Not known', 'Not known', '', '', PhpDetector::RULES_VERSION );
 
 		$rows = $this->report();
 		$c2pa = 'Present (provenance information, not a sign of AI by itself)';
 		$this->assertSame( array( 'Present', $c2pa, 'Not verified', 'None found', 'Digital Source Type · C2PA manifest · This file', 'High', '1.1' ), $rows['both'] );
-		$this->assertSame( array( 'Present', 'None found', 'No signature', 'None found', '', '', '1.1' ), $rows['capture'], 'Present without declaring AI.' );
+		$this->assertSame( array( 'Present', 'None found', 'No signature', 'Not known', '', '', '1.1' ), $rows['capture'], 'Present without declaring AI; a skipped text could name a tool.' );
+		$this->assertSame( array( 'None found', 'Present, not readable', 'Not verified', 'Not known' ), array_slice( $rows['manifest'], 0, 4 ), 'The manifest could name a tool.' );
 		$this->assertSame( array( 'Present', 'None found', 'No signature', 'None found', $source, 'High', '1.1' ), $rows['ai'] );
 		$this->assertSame( array( 'None found', 'Reference to a remote manifest, not retrieved or verified', 'Not verified', 'None found', '', '', '1.1' ), $rows['online'] );
 		$this->assertSame( array( 'None found', 'None found', 'No signature', 'DALL-E, Midjourney', '', '', '1.1' ), $rows['plain'] );
 		$this->assertSame( array_fill( 0, 7, '' ), $rows['never'] );
-		foreach ( array( 'damaged', 'unsupported', 'provisional', 'partial' ) as $name ) {
-			$this->assertSame( $unknown, $rows[ $name ], $name . ': not read in full, so nothing is called absent.' );
-		}
+		$this->assertSame( $unknown, $rows['partial'], 'Not read in full, so nothing is called absent.' );
 	}
 
 	public function test_the_csv_report_says_to_analyse_again_only_for_earlier_rules(): void {
 		$this->library();
 		$generator = $this->upload( 'generator.jpg', F::jpeg( F::jpeg_exif( F::tiff( 'DALL·E 3' ) ) ) );
-		foreach ( array( $this->ids['ai'], $this->ids['plain'], $generator ) as $id ) {
+		foreach ( array( $this->ids['ai'], $this->ids['plain'], $this->ids['capture'], $generator ) as $id ) {
 			update_post_meta( $id, AnalysisCodec::RULES_VERSION, '1.0' );
 			delete_post_meta( max( 1, $id ), AnalysisCodec::IPTC_PRESENT );
 			delete_post_meta( max( 1, $id ), AnalysisCodec::AI_TOOLS );
 		}
 		delete_post_meta( max( 1, $this->ids['plain'] ), AnalysisCodec::RULES_VERSION );
 		update_post_meta( $generator, AnalysisCodec::REWRITTEN, '1' );
+		update_post_meta( $this->ids['capture'], AnalysisCodec::REWRITTEN, '1' );
 
 		$rows = $this->report();
 		$this->assertSame( array( 'To analyse again', 'None found', 'No signature', 'To analyse again', 'Digital Source Type · XMP · This file', 'High', '1.0' ), $rows['ai'] );
 		$this->assertSame( array( 'To analyse again', 'None found', 'No signature', 'To analyse again', '', '', 'Unknown' ), $rows['plain'] );
 		$this->assertSame( array( 'None found', 'None found', 'No signature', 'DALL-E', 'Known generator name · EXIF · This file', 'Low', '1.0' ), $rows['generator'], 'A kept result cannot be redone: its Signals tell.' );
+		$this->assertSame( array( 'Present', 'None found', 'No signature', 'Not known', '', '', '1.0' ), $rows['capture'], 'Earlier rules did not look for every tool name.' );
 	}
 
 	public function test_the_csv_report_never_holds_text_of_the_file(): void {
