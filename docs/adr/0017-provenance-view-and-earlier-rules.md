@@ -1,6 +1,6 @@
 # Provenance metadata is a second axis beside the status, and older Analyses say they predate it
 
-Status: accepted (grilling of 2026-12-18), for 1.1.0; not implemented yet.
+Status: accepted (grilling of 2026-12-18), implemented in 1.1.0. The "As built" notes say how each part was built.
 
 People need to find images by the standard metadata they carry, whatever the status: both IPTC and C2PA, IPTC only, C2PA only, or neither. This **Provenance combination** is a separate axis, with its own counts in Media > AI analysis and its own filter in the list view, combinable with the status filter. **Presence is not a declaration of AI**: IPTC counts as present with any Digital Source Type, `digitalCapture` included, and C2PA counts both an embedded store and a Remote manifest reference. "C2PA online only" is an extra filter entry, a subset and not a fifth combination. The single-media section says for each of the two whether it declares AI, is present without declaring it, or is absent.
 
