@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T12:33:35+00:00\n"
+"POT-Creation-Date: 2026-12-22T12:59:21+00:00\n"
 "Project-Id-Version: AI Media Inspector 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
 "X-Domain: ai-media-inspector\n"
@@ -38,7 +38,7 @@ msgstr ""
 #: src/Admin/AdminPage.php:72
 #: src/Admin/AdminPage.php:190
 #: src/Admin/MediaFields.php:67
-#: src/Admin/MediaList.php:68
+#: src/Admin/MediaList.php:72
 msgid "AI analysis"
 msgstr ""
 
@@ -68,7 +68,7 @@ msgid "The request failed. Try again."
 msgstr ""
 
 #: src/Admin/AnalysisPanel.php:108
-#: src/Admin/MediaList.php:88
+#: src/Admin/MediaList.php:92
 #: src/Admin/ScanPage.php:535
 msgid "Manual choice"
 msgstr ""
@@ -1017,19 +1017,19 @@ msgstr ""
 msgid "The plugin supports the disclosure of AI-generated and AI-edited images under the EU AI Act. It does not guarantee compliance: whoever publishes an image remains responsible for it."
 msgstr ""
 
-#: src/Admin/MediaList.php:104
+#: src/Admin/MediaList.php:320
 msgid "Filter by AI analysis"
 msgstr ""
 
-#: src/Admin/MediaList.php:106
+#: src/Admin/MediaList.php:321
 msgid "All AI analysis statuses"
 msgstr ""
 
-#: src/Admin/MediaList.php:118
+#: src/Admin/MediaList.php:333
 msgid "Filter by provenance metadata"
 msgstr ""
 
-#: src/Admin/MediaList.php:120
+#: src/Admin/MediaList.php:334
 msgid "All provenance metadata"
 msgstr ""
 

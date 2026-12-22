@@ -1,8 +1,14 @@
 /**
- * Marks Media Library grid thumbnails whose Effective status is "Generated
+ * The Media Library grid: status badges and filters.
+ *
+ * Marks grid thumbnails whose Effective status is "Generated
  * with AI" or "Edited with AI". Each status has its own glyph, so it never
  * depends on colour, and its label describes the thumbnail's checkbox for
  * screen readers. The badge is not interactive.
+ *
+ * Adds the status and provenance filters of the list view to the grid's
+ * toolbar. PHP sends them, with translated labels, on the Media Library page
+ * only (`MediaList::add_grid_filters()`), and answers the filtered request.
  */
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -104,5 +110,67 @@ export function install( media = window.wp?.media ) {
 	Library.prototype.aimiDecorated = true;
 }
 
-install();
-document.addEventListener( 'DOMContentLoaded', () => install(), { once: true } );
+/**
+ * A toolbar select that sets one property of the library query. "All" sets
+ * it to null, which core leaves out of the request. Core's base view writes
+ * option texts as HTML, so the labels are escaped here.
+ *
+ * @param {Object} media   `wp.media`.
+ * @param {Object} control Filter sent by PHP: name, id, label, all, options.
+ * @return {Function} View class.
+ */
+function filterView( media, control ) {
+	const { escape } = window._;
+	return media.view.AttachmentFilters.extend( {
+		id: control.id,
+		createFilters() {
+			this.filters = { all: { text: escape( control.all ), props: { [ control.name ]: null }, priority: 1 } };
+			control.options.forEach( ( { value, label }, index ) => {
+				this.filters[ value ] = { text: escape( label ), props: { [ control.name ]: value }, priority: index + 2 };
+			} );
+		},
+	} );
+}
+
+/**
+ * Adds the filters to the toolbar of the Media Library grid, after core's
+ * type and date filters and before "Bulk select".
+ *
+ * @param {Object} [media] `wp.media`.
+ */
+export function installFilters( media = window.wp?.media ) {
+	const Browser = media?.view?.AttachmentsBrowser;
+	const controls = media?.view?.settings?.aimiFilters;
+	if ( ! Browser || ! Array.isArray( controls ) || Object.hasOwn( Browser.prototype, 'aimiFiltered' ) ) {
+		return;
+	}
+
+	const createToolbar = Browser.prototype.createToolbar;
+	Browser.prototype.createToolbar = function ( ...args ) {
+		createToolbar.apply( this, args );
+		if ( ! this.controller.isModeActive( 'grid' ) ) {
+			return;
+		}
+
+		controls.forEach( ( control, index ) => {
+			const priority = -74 + index;
+			const label = new media.view.Label( { value: control.label, attributes: { for: control.id }, priority } );
+			const Filter = filterView( media, control );
+			const select = new Filter( { controller: this.controller, model: this.collection.props, priority } );
+			this.toolbar.set( `${ control.id }-label`, label.render() );
+			this.toolbar.set( control.id, select.render() );
+		} );
+	};
+	Browser.prototype.aimiFiltered = true;
+}
+
+/**
+ * Installs both parts, each once.
+ */
+function installAll() {
+	install();
+	installFilters();
+}
+
+installAll();
+document.addEventListener( 'DOMContentLoaded', installAll, { once: true } );

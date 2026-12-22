@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Media Inspector 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
-"POT-Creation-Date: 2026-12-22T12:33:35+00:00\n"
+"POT-Creation-Date: 2026-12-22T12:59:21+00:00\n"
 "PO-Revision-Date: 2026-12-22 00:00+0000\n"
 "Last-Translator: Tommaso Costantini\n"
 "Language-Team: Italiano\n"
@@ -38,7 +38,7 @@ msgstr "https://github.com/Toms15"
 
 #: src/Admin/AdminPage.php:71 src/Admin/AdminPage.php:72
 #: src/Admin/AdminPage.php:190 src/Admin/MediaFields.php:67
-#: src/Admin/MediaList.php:68
+#: src/Admin/MediaList.php:72
 msgid "AI analysis"
 msgstr "Analisi IA"
 
@@ -66,7 +66,7 @@ msgstr "Elaborazione in corso…"
 msgid "The request failed. Try again."
 msgstr "La richiesta non è riuscita. Riprova."
 
-#: src/Admin/AnalysisPanel.php:108 src/Admin/MediaList.php:88
+#: src/Admin/AnalysisPanel.php:108 src/Admin/MediaList.php:92
 #: src/Admin/ScanPage.php:535
 msgid "Manual choice"
 msgstr "Scelta manuale"
@@ -993,19 +993,19 @@ msgstr "La firma di un manifest C2PA viene controllata solo da un verificatore d
 msgid "The plugin supports the disclosure of AI-generated and AI-edited images under the EU AI Act. It does not guarantee compliance: whoever publishes an image remains responsible for it."
 msgstr "Il plugin aiuta a dichiarare le immagini generate e modificate con IA ai sensi dell’AI Act dell’UE. Non garantisce la conformità: la responsabilità resta di chi pubblica l’immagine."
 
-#: src/Admin/MediaList.php:104
+#: src/Admin/MediaList.php:320
 msgid "Filter by AI analysis"
 msgstr "Filtra per analisi IA"
 
-#: src/Admin/MediaList.php:106
+#: src/Admin/MediaList.php:321
 msgid "All AI analysis statuses"
 msgstr "Tutti gli stati dell’analisi IA"
 
-#: src/Admin/MediaList.php:118
+#: src/Admin/MediaList.php:333
 msgid "Filter by provenance metadata"
 msgstr "Filtra per metadati di provenienza"
 
-#: src/Admin/MediaList.php:120
+#: src/Admin/MediaList.php:334
 msgid "All provenance metadata"
 msgstr "Tutti i metadati di provenienza"
 

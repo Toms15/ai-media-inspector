@@ -1,6 +1,6 @@
 <?php
 /**
- * Status column, and status and provenance filters, in the Media Library list view.
+ * Status column in the Media Library list view, and status and provenance filters in both views.
  *
  * @package AiMediaInspector
  */
@@ -21,10 +21,12 @@ use WP_Query;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Shows and filters the Effective status in `upload.php` (list mode). The
- * filter matches what the column shows: a Provisional `no_marker` is listed
- * under "Provisional", never under "No marker found". The provenance filter
- * is a second axis, combined with the first (ADR 0017).
+ * Shows the Effective status in `upload.php` (list mode) and filters by it in
+ * both modes. The filter matches what the column shows: a Provisional
+ * `no_marker` is listed under "Provisional", never under "No marker found".
+ * The provenance filter is a second axis, combined with the first (ADR 0017).
+ * The two views share the controls' content and restrict(), so a filter
+ * keeps the same images in both.
  */
 final class MediaList {
 
@@ -55,6 +57,8 @@ final class MediaList {
 		add_action( 'manage_media_custom_column', array( $this, 'render_column' ), 10, 2 );
 		add_action( 'restrict_manage_posts', array( $this, 'render_filter' ), 10, 2 );
 		add_action( 'pre_get_posts', array( $this, 'filter_query' ) );
+		add_filter( 'media_view_settings', array( $this, 'add_grid_filters' ) );
+		add_filter( 'ajax_query_attachments_args', array( $this, 'read_grid_filters' ) );
 	}
 
 	/**
@@ -100,58 +104,105 @@ final class MediaList {
 			return;
 		}
 
-		$current = self::requested();
-		echo '<label for="aimi-status-filter" class="screen-reader-text">' . esc_html__( 'Filter by AI analysis', 'ai-media-inspector' ) . '</label>';
-		echo '<select name="' . esc_attr( self::FILTER ) . '" id="aimi-status-filter">';
-		echo '<option value="">' . esc_html__( 'All AI analysis statuses', 'ai-media-inspector' ) . '</option>';
-		foreach ( EffectiveStatus::cases() as $status ) {
+		foreach ( self::controls() as $control ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A read-only list filter, like core's own list filters.
+			$current = self::value( $_GET, $control['name'] );
 			printf(
-				'<option value="%s"%s>%s</option>',
-				esc_attr( $status->value ),
-				selected( $status->value, $current?->value, false ),
-				esc_html( Wording::effective( $status ) )
+				'<label for="%1$s" class="screen-reader-text">%2$s</label><select name="%3$s" id="%1$s"><option value="">%4$s</option>',
+				esc_attr( $control['id'] ),
+				esc_html( $control['label'] ),
+				esc_attr( $control['name'] ),
+				esc_html( $control['all'] )
 			);
+			foreach ( $control['options'] as $option ) {
+				printf(
+					'<option value="%s"%s>%s</option>',
+					esc_attr( $option['value'] ),
+					selected( $option['value'], $current, false ),
+					esc_html( $option['label'] )
+				);
+			}
+			echo '</select>';
 		}
-		echo '</select>';
-
-		$current = self::requested_provenance();
-		echo '<label for="aimi-provenance-filter" class="screen-reader-text">' . esc_html__( 'Filter by provenance metadata', 'ai-media-inspector' ) . '</label>';
-		echo '<select name="' . esc_attr( self::PROVENANCE_FILTER ) . '" id="aimi-provenance-filter">';
-		echo '<option value="">' . esc_html__( 'All provenance metadata', 'ai-media-inspector' ) . '</option>';
-		foreach ( ProvenanceFilter::cases() as $filter ) {
-			printf(
-				'<option value="%s"%s>%s</option>',
-				esc_attr( $filter->value ),
-				selected( $filter->value, $current?->value, false ),
-				esc_html( Wording::provenance( $filter ) )
-			);
-		}
-		echo '</select>';
 	}
 
 	/**
-	 * Restricts the Media Library list to the requested Effective status and
-	 * provenance metadata.
+	 * Gives the script the filters of the grid view. Only the Media Library
+	 * page gets them: without them the script adds no control, so the media
+	 * modal of the editors stays as core makes it.
+	 *
+	 * @param array<string, mixed>|mixed $settings Settings of core's media views.
+	 * @return array<string, mixed>|mixed The settings.
+	 */
+	public function add_grid_filters( $settings ) {
+		if ( is_array( $settings ) && is_admin() && 'upload.php' === ( $GLOBALS['pagenow'] ?? '' ) ) {
+			$settings['aimiFilters'] = self::controls();
+		}
+
+		return $settings;
+	}
+
+	/**
+	 * Carries the filters of a `query-attachments` request, which core drops
+	 * from its arguments, over to the query that filter_query() restricts.
+	 * Only the grid's own controls send them. Core has already checked
+	 * `upload_files`.
+	 *
+	 * @param array<string, mixed>|mixed $args Query arguments.
+	 * @return array<string, mixed>|mixed The arguments.
+	 */
+	public function read_grid_filters( $args ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- A read-only filter of a core request without a nonce; value() sanitizes what is read.
+		$request = $_REQUEST['query'] ?? null;
+		if ( ! is_array( $args ) || ! is_array( $request ) ) {
+			return $args;
+		}
+
+		foreach ( array(
+			self::FILTER            => self::status( $request ),
+			self::PROVENANCE_FILTER => self::provenance( $request ),
+		) as $name => $filter ) {
+			if ( null !== $filter ) {
+				$args[ $name ] = $filter->value;
+			}
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Restricts the Media Library, in either view, to the requested Effective
+	 * status and provenance metadata.
 	 *
 	 * @param WP_Query|mixed $query Query.
 	 */
 	public function filter_query( $query ): void {
-		if (
-			! $query instanceof WP_Query
-			|| ! is_admin()
-			|| ! $query->is_main_query()
-			|| 'upload.php' !== ( $GLOBALS['pagenow'] ?? '' )
-		) {
+		if ( ! $query instanceof WP_Query || ! is_admin() ) {
 			return;
 		}
 
-		$provenance = self::requested_provenance();
+		if ( wp_doing_ajax() ) {
+			// Set by read_grid_filters() alone.
+			$this->restrict( $query, self::status( $query->query_vars ), self::provenance( $query->query_vars ) );
+		} elseif ( $query->is_main_query() && 'upload.php' === ( $GLOBALS['pagenow'] ?? '' ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A read-only list filter, like core's own list filters.
+			$this->restrict( $query, self::status( $_GET ), self::provenance( $_GET ) );
+		}
+	}
+
+	/**
+	 * Adds the conditions of the two filters to $query.
+	 *
+	 * @param WP_Query              $query      Query of attachments.
+	 * @param EffectiveStatus|null  $status     Effective status to keep, or null for all.
+	 * @param ProvenanceFilter|null $provenance Provenance metadata to keep, or null for all.
+	 */
+	private function restrict( WP_Query $query, ?EffectiveStatus $status, ?ProvenanceFilter $provenance ): void {
 		if ( null !== $provenance ) {
 			$condition = ( new ProvenanceQuery( $this->repository ) )->condition( $provenance );
 			add_filter( 'posts_where', static fn( $where, $current ) => $current === $query ? $where . ' AND ' . $condition : $where, 10, 2 );
 		}
 
-		$status = self::requested();
 		if ( null === $status ) {
 			return;
 		}
@@ -257,22 +308,68 @@ final class MediaList {
 	}
 
 	/**
-	 * The status the list is filtered by, from the allow-list, or null.
+	 * The two filters, in order, with translated labels: the same in both views.
+	 *
+	 * @return list<array{name: string, id: string, label: string, all: string, options: list<array{value: string, label: string}>}>
 	 */
-	private static function requested(): ?EffectiveStatus {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A read-only list filter, like core's own list filters.
-		$value = isset( $_GET[ self::FILTER ] ) && is_string( $_GET[ self::FILTER ] ) ? sanitize_key( wp_unslash( $_GET[ self::FILTER ] ) ) : '';
-
-		return EffectiveStatus::tryFrom( $value );
+	private static function controls(): array {
+		return array(
+			array(
+				'name'    => self::FILTER,
+				'id'      => 'aimi-status-filter',
+				'label'   => __( 'Filter by AI analysis', 'ai-media-inspector' ),
+				'all'     => __( 'All AI analysis statuses', 'ai-media-inspector' ),
+				'options' => array_map(
+					static fn( EffectiveStatus $status ): array => array(
+						'value' => $status->value,
+						'label' => Wording::effective( $status ),
+					),
+					EffectiveStatus::cases()
+				),
+			),
+			array(
+				'name'    => self::PROVENANCE_FILTER,
+				'id'      => 'aimi-provenance-filter',
+				'label'   => __( 'Filter by provenance metadata', 'ai-media-inspector' ),
+				'all'     => __( 'All provenance metadata', 'ai-media-inspector' ),
+				'options' => array_map(
+					static fn( ProvenanceFilter $filter ): array => array(
+						'value' => $filter->value,
+						'label' => Wording::provenance( $filter ),
+					),
+					ProvenanceFilter::cases()
+				),
+			),
+		);
 	}
 
 	/**
-	 * The provenance entry the list is filtered by, from the allow-list, or null.
+	 * The status $source asks for, from the allow-list, or null.
+	 *
+	 * @param array<int|string, mixed> $source Request data or query variables.
 	 */
-	private static function requested_provenance(): ?ProvenanceFilter {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A read-only list filter, like core's own list filters.
-		$value = isset( $_GET[ self::PROVENANCE_FILTER ] ) && is_string( $_GET[ self::PROVENANCE_FILTER ] ) ? sanitize_key( wp_unslash( $_GET[ self::PROVENANCE_FILTER ] ) ) : '';
+	private static function status( array $source ): ?EffectiveStatus {
+		return EffectiveStatus::tryFrom( self::value( $source, self::FILTER ) );
+	}
 
-		return ProvenanceFilter::tryFrom( $value );
+	/**
+	 * The provenance entry $source asks for, from the allow-list, or null.
+	 *
+	 * @param array<int|string, mixed> $source Request data or query variables.
+	 */
+	private static function provenance( array $source ): ?ProvenanceFilter {
+		return ProvenanceFilter::tryFrom( self::value( $source, self::PROVENANCE_FILTER ) );
+	}
+
+	/**
+	 * One sanitized value of $source; empty when missing or not a string.
+	 *
+	 * @param array<int|string, mixed> $source Request data or query variables.
+	 * @param string                   $name   Name of the filter.
+	 */
+	private static function value( array $source, string $name ): string {
+		$value = $source[ $name ] ?? '';
+
+		return is_string( $value ) ? sanitize_key( wp_unslash( $value ) ) : '';
 	}
 }
