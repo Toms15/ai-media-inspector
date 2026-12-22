@@ -103,6 +103,21 @@ export function scanPage( root ) {
 		}
 	};
 
+	// Replaces what needs attention and the counts. Focus on one of their
+	// links goes to the same link in the new HTML, or to the first heading
+	// when it is gone. Links to the same page are told apart from the last
+	// one back: only the entries at the top come and go.
+	const summarise = ( html ) => {
+		const twins = ( href ) => [ ...el.summary.querySelectorAll( 'a' ) ].filter( ( link ) => link.href === href );
+		const focused = el.summary.contains( document.activeElement ) ? document.activeElement : null;
+		const links = focused ? twins( focused.href ) : [];
+		const place = links.indexOf( focused ) - links.length;
+		el.summary.innerHTML = html;
+		if ( focused ) {
+			( twins( focused.href ).at( place ) ?? el.summary.querySelector( 'h2' ) )?.focus();
+		}
+	};
+
 	const show = ( data, speak = true ) => {
 		state = data;
 		if ( data.token ) {
@@ -110,7 +125,7 @@ export function scanPage( root ) {
 		}
 		el.job.innerHTML = data.html;
 		if ( data.summary ) {
-			el.summary.innerHTML = data.summary;
+			summarise( data.summary );
 		}
 		if ( speak ) {
 			announce( data.message );

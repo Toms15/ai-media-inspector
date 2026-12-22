@@ -393,6 +393,62 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '#aimi_status=not_scanned">Not analysed yet</a></th><td>0</td>#', $html );
 	}
 
+	public function test_the_page_opens_with_what_needs_attention(): void {
+		$list = 'upload.php?mode=list&#038;post_mime_type=image&#038;aimi_status=';
+
+		// No marker found, or a person's choice: nothing waits, and nothing is called clear.
+		$ids = array();
+		foreach ( range( 1, 6 ) as $number ) {
+			$ids[] = $this->upload( "image-{$number}.jpg" );
+		}
+		( new AnalysisRepository() )->save_manual_choice( $ids[5], ManualChoice::NotAi, 1 );
+		update_post_meta( $ids[5], AnalysisCodec::STATUS, Status::Review->value );
+		$this->assertStringStartsWith(
+			'<div class="aimi-scan__attention" data-aimi-attention><h2 tabindex="-1">What needs attention</h2><p>No image waiting for review</p></div><h2>Images by status</h2>',
+			$this->page()->summary()
+		);
+
+		// Only entries with images are listed.
+		update_post_meta( $ids[0], AnalysisCodec::STATUS, Status::Review->value );
+		update_post_meta( $ids[1], AnalysisCodec::STATUS, Status::Review->value );
+		$this->assertSame( array( $list . 'review' => '2 images to review' ), $this->attention() );
+
+		update_post_meta( $ids[2], AnalysisCodec::STATUS, Status::Error->value );
+		delete_post_meta( max( 1, $ids[3] ), AnalysisCodec::STATUS );
+		update_post_meta( $ids[4], AnalysisCodec::RULES_VERSION, '1.0' );
+		$scope = 'upload.php?page=aimi-scan&#038;aimi_scope=earlier-rules#aimi-library-scan';
+		$this->assertSame(
+			array(
+				$list . 'review'      => '2 images to review',
+				$list . 'error'       => '1 image whose analysis ended with an error',
+				$list . 'not_scanned' => '1 image never analysed',
+				$scope                => '1 image analysed with earlier detection rules: go to the library scan',
+			),
+			$this->attention()
+		);
+
+		// The last link selects its scan scope; an unknown one leaves the default.
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin );
+		if ( is_multisite() ) {
+			grant_super_admin( $admin );
+		}
+		foreach ( array(
+			'earlier-rules' => 'earlier-rules',
+			'nonsense'      => 'pending',
+		) as $asked => $selected ) {
+			$_GET['aimi_scope'] = $asked;
+			ob_start();
+			$this->page()->render();
+			$html = (string) ob_get_clean();
+			unset( $_GET['aimi_scope'] );
+
+			$this->assertSame( 1, preg_match_all( '#name="aimi-scope" value="([^"]+)" checked=#', $html, $checked ) );
+			$this->assertSame( array( $selected ), $checked[1] );
+			$this->assertStringContainsString( '<h2 id="aimi-library-scan" tabindex="-1">Library scan</h2>', $html );
+		}
+	}
+
 	public function test_the_csv_export_neutralises_formulas_in_untrusted_text(): void {
 		$id = $this->upload( 'report.jpg' );
 		update_post_meta( $id, '_wp_attached_file', '=HYPERLINK("http://evil.test","x").jpg' );
@@ -499,6 +555,18 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$clock = fn(): int => $this->now;
 
 		return new LibraryScanner( Analyzer::create(), new AnalysisRepository(), new ScanJobStore(), new ScanLock( $clock ), $clock );
+	}
+
+	/**
+	 * The entries that need attention: link text by URL, without the admin's address.
+	 *
+	 * @return array<string, string>
+	 */
+	private function attention(): array {
+		$block = (string) strstr( $this->page()->summary(), '</div>', true );
+		preg_match_all( '#<li><a href="[^"]*/wp-admin/([^"]+)">([^<]+)</a></li>#', $block, $links );
+
+		return array_combine( $links[1], $links[2] );
 	}
 
 	/**
