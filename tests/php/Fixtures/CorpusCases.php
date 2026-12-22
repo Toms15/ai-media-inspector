@@ -62,6 +62,9 @@ final class CorpusCases {
 
 		$beside = static fn( string $attributes, string $more = '' ): string => F::jpeg( F::jpeg_xmp( F::xmp_packet( 'xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" ' . $attributes, $more . '<Iptc4xmpExt:DigitalSourceType>' . self::GENERATED . '</Iptc4xmpExt:DigitalSourceType>' ) ) );
 
+		// A tag past the limit on attributes, wherever it is not a tag.
+		$over = '<a' . str_repeat( ' a=""', 1025 ) . '>';
+
 		return array(
 			'jpeg/xmp-generated.jpg'                 => array( 'XMP Digital Source Type trainedAlgorithmicMedia in APP1.', F::jpeg( F::jpeg_xmp( $generated ) ), $gen ),
 			'jpeg/xmp-edited.jpg'                    => array( 'XMP Digital Source Type compositeWithTrainedAlgorithmicMedia in APP1.', F::jpeg( F::jpeg_xmp( $edited ) ), $edit ),
@@ -71,6 +74,8 @@ final class CorpusCases {
 			'jpeg/xmp-xml-space-invalid.jpg'         => array( 'Well-formed XMP with an unknown xml:space value is read.', $beside( 'xml:space="bogus"' ), $gen ),
 			'jpeg/xmp-xml-id-repeated.jpg'           => array( 'Well-formed XMP with a repeated xml:id is read.', $beside( 'xml:id="i"', '<a xml:id="i"/>' ), $gen ),
 			'jpeg/xmp-namespace-uri-1024.jpg'        => array( 'A namespace URI of exactly 1024 bytes once its character reference is resolved, the longest accepted, is read.', $beside( 'xmlns:q="http://ns.example.com/&#97;' . str_repeat( 'a', 1001 ) . '"' ), $gen ),
+			'jpeg/xmp-attributes-1024.jpg'           => array( 'An element with exactly 1024 attributes, namespace declarations included, the most accepted, is read.', $beside( self::attributes( 1022 ) ), $gen ),
+			'jpeg/xmp-attributes-not-in-a-tag.jpg'   => array( 'What looks like 1025 attributes in a comment, a CDATA section, a processing instruction, text and a quoted value is not counted, and the packet is read.', $beside( "q='>" . str_repeat( ' a=""', 1025 ) . "'", '<!-- ' . $over . ' --><![CDATA[' . $over . ']]><?q ' . $over . '?>' . substr( $over, 2 ) ), $gen ),
 			'jpeg/xmp-digital-capture.jpg'           => array( 'A Digital Source Type that is not a Marker is kept as a Signal and gives no_marker.', F::jpeg( F::jpeg_xmp( F::xmp( 'digitalCapture' ) ) ), self::expect( 'no_marker', array( self::dst( self::CAPTURE ) ) ) ),
 			'jpeg/extended-xmp.jpg'                  => array( 'The Digital Source Type sits in Extended XMP, split in two chunks written out of order.', F::jpeg( F::jpeg_xmp( $main ), F::jpeg_extended_xmp( self::GUID, strlen( $edited ), $half, substr( $edited, $half ) ), F::jpeg_extended_xmp( self::GUID, strlen( $edited ), 0, substr( $edited, 0, $half ) ) ), $edit ),
 			'jpeg/extended-xmp-before-main.jpg'      => array( 'Extended XMP written before the main packet that declares it.', F::jpeg( F::jpeg_extended_xmp( self::GUID, strlen( $generated ), 0, $generated ), F::jpeg_xmp( self::main_xmp( false ) ) ), $gen ),
@@ -83,6 +88,15 @@ final class CorpusCases {
 			'heic/xmp-item-after-exif.heic'          => array( 'XMP item after an Exif item naming a camera.', F::heif( 'heic', array( self::item( 'Exif', F::heif_exif( F::tiff( 'iPhone' ) ) ), self::item( 'mime', $edited ) ) ), self::expect( 'edited', array( self::dst( self::EDITED ) ), 'iPhone' ) ),
 			'avif/xmp-item.avif'                     => array( 'XMP item stored in mdat.', F::heif( 'avif', array( self::item( 'mime', $generated ) ) ), $gen ),
 		);
+	}
+
+	/**
+	 * $count distinct empty attributes, in both kinds of quotes.
+	 *
+	 * @param int $count How many.
+	 */
+	private static function attributes( int $count ): string {
+		return implode( ' ', array_map( static fn( int $i ): string => 'a' . $i . ( 0 === $i % 2 ? '=""' : "=''" ), range( 1, $count ) ) );
 	}
 
 	/**
@@ -250,6 +264,8 @@ final class CorpusCases {
 			'jpeg/xmp-attribute-twice-late.jpg'   => array( 'Two attributes with the same namespace URI and local name, after 100 invalid namespace URIs, are still damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', str_repeat( '<a xmlns:q="a b"/>', 100 ) . '<b xmlns:p="u:x" xmlns:q="u:x" p:c="1" q:c="2"/></rdf:Description>', $xmp ) ) ), $failed ),
 			'jpeg/xmp-namespace-uri-1025.jpg'     => array( 'A namespace URI of 1025 bytes that no name uses, beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( ' xmlns:xmp=', ' xmlns:q="http://ns.example.com/' . str_repeat( 'a', 1003 ) . '" xmlns:xmp=', $xmp ) ) ), $failed ),
 			'jpeg/xmp-namespace-uri-in-value.jpg' => array( 'A default namespace URI of 1026 bytes but 524 characters, declared inside the value of a property that is read: damage, since the limit counts UTF-8 bytes.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<dc:title xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Alt><rdf:li><a xmlns="http://ns.example.com/' . str_repeat( 'é', 502 ) . '"/></rdf:li></rdf:Alt></dc:title></rdf:Description>', $xmp ) ) ), $failed ),
+			'jpeg/xmp-attributes-1025.jpg'        => array( 'An element with 1025 attributes, beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<a ' . self::attributes( 1025 ) . '/></rdf:Description>', $xmp ) ) ), $failed ),
+			'jpeg/xmp-attributes-1025-xmlns.jpg'  => array( 'An element with 1024 attributes and one namespace declaration: damage, since declarations count.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<a xmlns:q="u:x" ' . self::attributes( 1024 ) . '/></rdf:Description>', $xmp ) ) ), $failed ),
 			'jpeg/xmp-version-1-1.jpg'            => array( 'XMP declaring XML version 1.1: only 1.0 is read.', F::jpeg( F::jpeg_xmp( '<?xml version="1.1"?>' . $xmp ) ), $failed ),
 			'jpeg/partial-read-xmp-kept.jpg'      => array( 'Damaged EXIF beside intact XMP: the AI Signal stands, with a partial read.', F::jpeg( F::jpeg_xmp( $xmp ), F::jpeg_exif( $break( $dated ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' ) ),
 			'jpeg/iptc-datasets-over-cap.jpg'     => array( '4097 IPTC datasets in two blocks, one more than is read in one file though neither block is past the cap alone: the whole IPTC container is damage, its Originating Program included, and the XMP Digital Source Type stands with a partial read.', F::jpeg( F::jpeg_xmp( $xmp ), F::jpeg_iptc( F::iim( 2, 65, 'Midjourney' ) . str_repeat( F::iim( 2, 25, '' ), 2047 ) ), F::jpeg_iptc( str_repeat( F::iim( 2, 25, '' ), 2049 ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' ) ),
