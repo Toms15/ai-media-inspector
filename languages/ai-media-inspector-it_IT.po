@@ -2,10 +2,10 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: AI Media Inspector 1.0.1\n"
+"Project-Id-Version: AI Media Inspector 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
-"POT-Creation-Date: 2026-12-21T14:02:30+00:00\n"
-"PO-Revision-Date: 2026-12-21 00:00+0000\n"
+"POT-Creation-Date: 2026-12-22T12:18:34+00:00\n"
+"PO-Revision-Date: 2026-12-22 00:00+0000\n"
 "Last-Translator: Tommaso Costantini\n"
 "Language-Team: Italiano\n"
 "Language: it_IT\n"
@@ -36,448 +36,975 @@ msgstr "Tommaso Costantini"
 msgid "https://github.com/Toms15"
 msgstr "https://github.com/Toms15"
 
-#: src/Admin/AdminPage.php:62 src/Admin/AdminPage.php:63
-#: src/Admin/AdminPage.php:154 src/Admin/MediaFields.php:67
-#: src/Admin/MediaList.php:60
+#: src/Admin/AdminPage.php:71 src/Admin/AdminPage.php:72
+#: src/Admin/AdminPage.php:190 src/Admin/MediaFields.php:67
+#: src/Admin/MediaList.php:68
 msgid "AI analysis"
 msgstr "Analisi IA"
 
-#: src/Admin/AdminPage.php:97 src/Admin/AdminPage.php:140
+#: src/Admin/AdminPage.php:114 src/Admin/AdminPage.php:160
 msgid "Settings"
 msgstr "Impostazioni"
 
-#: src/Admin/AdminPage.php:139
+#: src/Admin/AdminPage.php:159
 msgid "Scan"
 msgstr "Scansione"
 
-#: src/Admin/AdminPage.php:155
+#: src/Admin/AdminPage.php:162
+msgid "How it works"
+msgstr "Come funziona"
+
+#: src/Admin/AdminPage.php:191
 msgid "AI analysis sections"
 msgstr "Sezioni di Analisi IA"
 
-#: src/Admin/AnalysisPanel.php:98
+#: src/Admin/AnalysisPanel.php:104
 msgid "Working…"
 msgstr "Elaborazione in corso…"
 
-#: src/Admin/AnalysisPanel.php:99
+#: src/Admin/AnalysisPanel.php:105
 msgid "The request failed. Try again."
 msgstr "La richiesta non è riuscita. Riprova."
 
-#: src/Admin/AnalysisPanel.php:102 src/Admin/MediaList.php:80
-#: src/Admin/ScanPage.php:327
+#: src/Admin/AnalysisPanel.php:108 src/Admin/MediaList.php:88
+#: src/Admin/ScanPage.php:535
 msgid "Manual choice"
 msgstr "Scelta manuale"
 
-#: src/Admin/AnalysisPanel.php:104
+#: src/Admin/AnalysisPanel.php:110
 msgid "Save choice"
 msgstr "Salva la scelta"
 
-#: src/Admin/AnalysisPanel.php:105
+#: src/Admin/AnalysisPanel.php:111
 msgid "Analyse again"
 msgstr "Analizza di nuovo"
 
-#: src/Admin/AnalysisPanel.php:107
+#: src/Admin/AnalysisPanel.php:113
 msgid "Not saved yet: press Save choice."
 msgstr "Non ancora salvata: premi Salva la scelta."
 
-#: src/Admin/AnalysisPanel.php:129
+#: src/Admin/AnalysisPanel.php:116
+msgid "How the analysis works"
+msgstr "Come funziona l’analisi"
+
+#: src/Admin/AnalysisPanel.php:137
 msgid "Choose an origin"
 msgstr "Scegli un’origine"
 
-#: src/Admin/AnalysisPanel.php:135 src/Admin/AnalysisPanel.php:403
-#: src/Admin/SettingsPage.php:66 src/Admin/Wording.php:41
-#: src/Admin/Wording.php:70 src/Frontend/Label.php:143
+#: src/Admin/AnalysisPanel.php:143 src/Admin/AnalysisPanel.php:495
+#: src/Admin/SettingsPage.php:66 src/Admin/Wording.php:46
+#: src/Admin/Wording.php:75 src/Frontend/Label.php:143
 msgid "Generated with AI"
 msgstr "Generata con IA"
 
-#: src/Admin/AnalysisPanel.php:135 src/Admin/AnalysisPanel.php:403
-#: src/Admin/SettingsPage.php:67 src/Admin/Wording.php:42
-#: src/Admin/Wording.php:71 src/Frontend/Label.php:144
+#: src/Admin/AnalysisPanel.php:143 src/Admin/AnalysisPanel.php:495
+#: src/Admin/SettingsPage.php:67 src/Admin/Wording.php:47
+#: src/Admin/Wording.php:76 src/Frontend/Label.php:144
 msgid "Edited with AI"
 msgstr "Modificata con IA"
 
-#: src/Admin/AnalysisPanel.php:152
+#: src/Admin/AnalysisPanel.php:160
 msgid "Write the AI marker into this image’s files? No backup is kept and this cannot be undone."
 msgstr "Scrivere il marcatore IA nei file di questa immagine? Non viene conservata alcuna copia di sicurezza e l’operazione non si può annullare."
 
-#: src/Admin/AnalysisPanel.php:153
+#: src/Admin/AnalysisPanel.php:161
 msgid "Add an AI marker to the file"
 msgstr "Aggiungi un marcatore IA al file"
 
-#: src/Admin/AnalysisPanel.php:156
+#: src/Admin/AnalysisPanel.php:164
 msgid "Writes the IPTC Digital Source Type into this image’s files: the Original file and every size. No backup is kept and it cannot be undone."
 msgstr "Scrive l’IPTC Digital Source Type nei file di questa immagine: il file originale e ogni dimensione. Non viene conservata alcuna copia di sicurezza e l’operazione non si può annullare."
 
-#: src/Admin/AnalysisPanel.php:157
+#: src/Admin/AnalysisPanel.php:165
 msgid "Creates a new image in the Media Library from the Original file, with the IPTC Digital Source Type in its metadata. This image is not changed."
 msgstr "Crea una nuova immagine nella Libreria media dal file originale, con l’IPTC Digital Source Type nei metadati. Questa immagine non viene modificata."
 
-#: src/Admin/AnalysisPanel.php:160
+#: src/Admin/AnalysisPanel.php:168
 msgid "Origin"
 msgstr "Origine"
 
-#: src/Admin/AnalysisPanel.php:162
+#: src/Admin/AnalysisPanel.php:170
 msgid "AI system used (optional)"
 msgstr "Sistema IA usato (facoltativo)"
 
-#: src/Admin/AnalysisPanel.php:164
+#: src/Admin/AnalysisPanel.php:172
 msgid "Name the AI system in the Label, such as “Generated with {name}”"
 msgstr "Indica il sistema IA nell’etichetta, per esempio “Generata con {nome}”"
 
-#: src/Admin/AnalysisPanel.php:165
+#: src/Admin/AnalysisPanel.php:173
 msgid "Write to this image’s files"
 msgstr "Scrivi nei file di questa immagine"
 
-#: src/Admin/AnalysisPanel.php:165
+#: src/Admin/AnalysisPanel.php:173
 msgid "Create a marked copy"
 msgstr "Crea una copia marcata"
 
-#: src/Admin/AnalysisPanel.php:166
+#: src/Admin/AnalysisPanel.php:174
 msgid "The plugin only adds a marker: it never removes or replaces one, and never writes to an image with C2PA. The marker records what you declare; it does not certify where the image comes from."
 msgstr "Il plugin aggiunge soltanto un marcatore: non ne rimuove né ne sostituisce mai uno e non scrive mai in un’immagine con C2PA. Il marcatore registra ciò che dichiari; non certifica la provenienza dell’immagine."
 
-#: src/Admin/AnalysisPanel.php:167
+#: src/Admin/AnalysisPanel.php:175
 msgid "Choose the origin first."
 msgstr "Scegli prima l’origine."
 
-#: src/Admin/AnalysisPanel.php:219 src/Admin/AnalysisPanel.php:229
-#: src/Admin/ScanPage.php:233 src/Admin/ScanPage.php:325
+#: src/Admin/AnalysisPanel.php:227 src/Admin/AnalysisPanel.php:237
+#: src/Admin/ScanPage.php:274 src/Admin/ScanPage.php:533
 msgid "Status"
 msgstr "Stato"
 
-#: src/Admin/AnalysisPanel.php:222
+#: src/Admin/AnalysisPanel.php:230
 msgid "This file has not been analysed yet."
 msgstr "Questo file non è ancora stato analizzato."
 
-#: src/Admin/AnalysisPanel.php:229 src/Admin/AnalysisPanel.php:236
+#: src/Admin/AnalysisPanel.php:237 src/Admin/AnalysisPanel.php:244
 msgid "(provisional: only a processed version of the upload was analysed)"
 msgstr "(provvisorio: è stata analizzata solo una versione elaborata del file caricato)"
 
-#: src/Admin/AnalysisPanel.php:238 src/Admin/ScanPage.php:328
+#: src/Admin/AnalysisPanel.php:246 src/Admin/ScanPage.php:536
 msgid "Detected status"
 msgstr "Stato rilevato"
 
-#: src/Admin/AnalysisPanel.php:245
+#: src/Admin/AnalysisPanel.php:252
 msgid "Signal type"
 msgstr "Tipo di segnale"
 
-#: src/Admin/AnalysisPanel.php:248
+#: src/Admin/AnalysisPanel.php:255 src/Admin/ScanPage.php:544
 msgid "Confidence"
 msgstr "Affidabilità"
 
-#: src/Admin/AnalysisPanel.php:251
+#: src/Admin/AnalysisPanel.php:258
 msgid "Tool"
 msgstr "Strumento"
 
-#: src/Admin/AnalysisPanel.php:254
+#: src/Admin/AnalysisPanel.php:261
 msgid "Creation date"
 msgstr "Data di creazione"
 
-#: src/Admin/AnalysisPanel.php:256
+#: src/Admin/AnalysisPanel.php:264
+msgid "IPTC (Digital Source Type)"
+msgstr "IPTC (Digital Source Type)"
+
+#: src/Admin/AnalysisPanel.php:265 src/Admin/ScanPage.php:540
 msgid "C2PA"
 msgstr "C2PA"
 
-#: src/Admin/AnalysisPanel.php:257
+#: src/Admin/AnalysisPanel.php:266 src/Admin/ScanPage.php:541
 msgid "Signature"
 msgstr "Firma"
 
-#: src/Admin/AnalysisPanel.php:258
+#: src/Admin/AnalysisPanel.php:266 src/Admin/ScanPage.php:601
+msgid "Not known"
+msgstr "Non noto"
+
+#: src/Admin/AnalysisPanel.php:267
 msgid "Analysed on"
 msgstr "Analizzata il"
 
-#: src/Admin/AnalysisPanel.php:260 src/Admin/ScanPage.php:330
+#: src/Admin/AnalysisPanel.php:269 src/Admin/ScanPage.php:538
 msgid "Error"
 msgstr "Errore"
 
-#: src/Admin/AnalysisPanel.php:278
+#: src/Admin/AnalysisPanel.php:287
 msgid "No marker was found in the file’s metadata. This does not mean the image was made without AI: if AI was used to generate or edit it, declare it with the manual choice."
 msgstr "Nei metadati del file non è stato trovato alcun marcatore. Questo non significa che l’immagine sia stata creata senza IA: se è stata generata o modificata con IA, dichiaralo con la scelta manuale."
 
-#: src/Admin/AnalysisPanel.php:280
+#: src/Admin/AnalysisPanel.php:289
 msgid "Only a processed version of the upload was analysed, so this result is provisional until the original file is analysed."
 msgstr "È stata analizzata solo una versione elaborata del file caricato: l’esito resta provvisorio finché non viene analizzato il file originale."
 
-#: src/Admin/AnalysisPanel.php:284
+#: src/Admin/AnalysisPanel.php:293
 msgid "The file points to Content Credentials stored elsewhere, which were not retrieved: check them with the tool that exported the file before deciding."
 msgstr "Il file rimanda a Content Credentials conservate altrove, che non sono state recuperate: controllale con lo strumento che ha esportato il file prima di decidere."
 
-#: src/Admin/AnalysisPanel.php:301
+#: src/Admin/AnalysisPanel.php:314
+#, php-format
+msgid "%s (to analyse again: read with earlier detection rules)"
+msgstr "%s (da analizzare di nuovo: letta con regole di rilevamento precedenti)"
+
+#: src/Admin/AnalysisPanel.php:315
+msgid "To analyse again: read with earlier detection rules"
+msgstr "Da analizzare di nuovo: letta con regole di rilevamento precedenti"
+
+#: src/Admin/AnalysisPanel.php:327
 msgid "No signals found."
 msgstr "Nessun segnale trovato."
 
-#: src/Admin/AnalysisPanel.php:319
+#: src/Admin/AnalysisPanel.php:333 src/Admin/ScanPage.php:543
+msgid "Deciding signal"
+msgstr "Segnale decisivo"
+
+#: src/Admin/AnalysisPanel.php:334
+msgid "Confirmations"
+msgstr "Conferme"
+
+#: src/Admin/AnalysisPanel.php:334
+msgid "Other AI traces"
+msgstr "Altre tracce di IA"
+
+#: src/Admin/AnalysisPanel.php:335
+msgid "Other information"
+msgstr "Altre informazioni"
+
+#: src/Admin/AnalysisPanel.php:401
 msgid "Content Credentials: reference to a remote manifest, not retrieved or verified"
 msgstr "Content Credentials: riferimento a un manifest remoto, non recuperato né verificato"
 
-#: src/Admin/AnalysisPanel.php:321
+#: src/Admin/AnalysisPanel.php:403
 msgid "(its address was not kept)"
 msgstr "(il suo indirizzo non è stato conservato)"
 
-#: src/Admin/AnalysisPanel.php:326
+#: src/Admin/AnalysisPanel.php:408
 msgid "Content Credentials: manifest store embedded in the file."
 msgstr "Content Credentials: archivio di manifest incorporato nel file."
 
-#: src/Admin/AnalysisPanel.php:327
+#: src/Admin/AnalysisPanel.php:409
 msgid "Content Credentials: manifest store embedded in the file but not readable (compressed or damaged); its signals may be missing."
 msgstr "Content Credentials: archivio di manifest incorporato nel file ma non leggibile (compresso o danneggiato); i suoi segnali potrebbero mancare."
 
+#: src/Admin/AnalysisPanel.php:414
+msgid "Watermark: only declared in the Content Credentials. The plugin does not look for it in the pixels, and it does not mean the image is AI."
+msgstr "Watermark: solo dichiarato nelle Content Credentials. Il plugin non lo cerca nei pixel e la sua presenza non significa che l’immagine sia IA."
+
+#. translators: %s: comma-separated list of metadata fields, such as "Description (PNG text chunk)".
+#: src/Admin/AnalysisPanel.php:420
+#, php-format
+msgid "Text that could not be read and was skipped: %s. An AI mention in it would not be listed here."
+msgstr "Testo che non è stato possibile leggere, saltato: %s. Un’eventuale menzione dell’IA al suo interno non comparirebbe qui."
+
 #. translators: %s: name and version of the signature verifier, such as "c2patool 0.29.1".
-#: src/Admin/AnalysisPanel.php:333
+#: src/Admin/AnalysisPanel.php:425
 #, php-format
 msgid "Signature checked by %s, configured not to use the network."
 msgstr "Firma controllata da %s, configurato per non usare la rete."
 
-#: src/Admin/AnalysisPanel.php:337
+#: src/Admin/AnalysisPanel.php:429
 msgid "Ingredient failure: the Content Credentials of an ingredient failed the signature check. AI signals from ingredients give “Needs review” at most."
 msgstr "Errore in un ingrediente: le Content Credentials di un ingrediente non hanno superato il controllo della firma. I segnali IA degli ingredienti danno al massimo “Da verificare”."
 
 #. translators: %s: comma-separated C2PA failure codes.
-#: src/Admin/AnalysisPanel.php:342
+#: src/Admin/AnalysisPanel.php:434
 #, php-format
 msgid "Signature check failures: %s"
 msgstr "Errori del controllo della firma: %s"
 
 #. translators: %s: earlier status, such as "Generated with AI".
-#: src/Admin/AnalysisPanel.php:347
+#: src/Admin/AnalysisPanel.php:439
 #, php-format
 msgid "The file cannot be read now. Earlier result: %s. It comes back when the file can be read again and the image is analysed. The details listed here come from the earlier analysis."
 msgstr "Ora il file non può essere letto. Risultato precedente: %s. Torna quando il file è di nuovo leggibile e l’immagine viene analizzata. I dettagli elencati qui vengono dall’analisi precedente."
 
 #. translators: %s: earlier status, such as "Generated with AI".
-#: src/Admin/AnalysisPanel.php:350
+#: src/Admin/AnalysisPanel.php:442
 #, php-format
 msgid "The image now points to a file other than the one analysed before, and no AI marker was found in it: a plugin may have converted the image, or it may be a different one. Earlier result: %s. The signals listed here come from the earlier file."
 msgstr "L’immagine ora rimanda a un file diverso da quello analizzato in precedenza, in cui non è stato trovato nessun marcatore IA: un plugin potrebbe averla convertita, oppure potrebbe essere un’altra immagine. Esito precedente: %s. I segnali elencati qui provengono dal file precedente."
 
-#: src/Admin/AnalysisPanel.php:352
+#: src/Admin/AnalysisPanel.php:444
 msgid "This result was read from the original upload, before its file was changed, for example by a plugin that converts, resizes or compresses images. The markers listed here may no longer be in the file."
 msgstr "Questo esito è stato letto dal file caricato in origine, prima che venisse modificato, per esempio da un plugin che converte, ridimensiona o comprime le immagini. I marcatori elencati qui potrebbero non essere più nel file."
 
-#: src/Admin/AnalysisPanel.php:356
+#: src/Admin/AnalysisPanel.php:448
 msgid "The file was changed after it was first read, so the signature of its Content Credentials could not be checked."
 msgstr "Il file è stato modificato dopo la prima lettura, quindi non è stato possibile controllare la firma delle sue Content Credentials."
 
-#: src/Admin/AnalysisPanel.php:360
+#: src/Admin/AnalysisPanel.php:452
 msgid "Only a processed version of the upload was analysed (a browser-made copy or a scaled-down copy). The result becomes final when the original file is analysed."
 msgstr "È stata analizzata solo una versione elaborata del file caricato (una copia creata dal browser o ridimensionata). L’esito diventa definitivo quando viene analizzato il file originale."
 
 #. translators: %s: detector version.
-#: src/Admin/AnalysisPanel.php:364
+#: src/Admin/AnalysisPanel.php:456
 #, php-format
 msgid "Detector version: %s"
 msgstr "Versione del detector: %s"
 
-#: src/Admin/AnalysisPanel.php:366
+#: src/Admin/AnalysisPanel.php:458
 msgid "Rules version: unknown"
 msgstr "Versione delle regole: sconosciuta"
 
 #. translators: %s: version of the detection rules.
-#: src/Admin/AnalysisPanel.php:369
+#: src/Admin/AnalysisPanel.php:461 src/Admin/HowItWorksPage.php:77
 #, php-format
 msgid "Rules version: %s"
 msgstr "Versione delle regole: %s"
 
 #. translators: %s: path of the analysed file, relative to the uploads directory.
-#: src/Admin/AnalysisPanel.php:373
+#: src/Admin/AnalysisPanel.php:465
 #, php-format
 msgid "Analysed file: %s"
 msgstr "File analizzato: %s"
 
 #. translators: %s: size of the analysed file, formatted.
-#: src/Admin/AnalysisPanel.php:378
+#: src/Admin/AnalysisPanel.php:470
 #, php-format
 msgid "Size: %s"
 msgstr "Dimensione: %s"
 
 #. translators: %s: SHA-256 hash of the analysed file, shortened on screen.
-#: src/Admin/AnalysisPanel.php:380
+#: src/Admin/AnalysisPanel.php:472
 #, php-format
 msgid "SHA-256: %s"
 msgstr "SHA-256: %s"
 
-#: src/Admin/AnalysisPanel.php:389
+#: src/Admin/AnalysisPanel.php:481
 msgid "Technical details"
 msgstr "Dettagli tecnici"
 
-#: src/Admin/AnalysisPanel.php:402 src/Admin/AnalysisPanel.php:462
+#: src/Admin/AnalysisPanel.php:483
+msgid "About this analysis"
+msgstr "Informazioni su questa analisi"
+
+#: src/Admin/AnalysisPanel.php:494 src/Admin/AnalysisPanel.php:554
 msgid "an unknown user"
 msgstr "un utente sconosciuto"
 
-#: src/Admin/AnalysisPanel.php:406
+#: src/Admin/AnalysisPanel.php:498
 #, php-format
 msgid "Marker written: %1$s, on this marked copy, by %2$s on %3$s."
 msgstr "Marcatore scritto: %1$s, su questa copia marcata, da %2$s il %3$s."
 
-#: src/Admin/AnalysisPanel.php:408
+#: src/Admin/AnalysisPanel.php:500
 #, php-format
 msgid "Marker written: %1$s, into this image’s files, by %2$s on %3$s."
 msgstr "Marcatore scritto: %1$s, nei file di questa immagine, da %2$s il %3$s."
 
-#: src/Admin/AnalysisPanel.php:412
+#: src/Admin/AnalysisPanel.php:504
 #, php-format
 msgid "AI system: %s (named in the Label)."
 msgstr "Sistema IA: %s (indicato nell’etichetta)."
 
-#: src/Admin/AnalysisPanel.php:414
+#: src/Admin/AnalysisPanel.php:506
 #, php-format
 msgid "AI system: %s."
 msgstr "Sistema IA: %s."
 
 #. translators: %s: name of the person who made the choice.
-#: src/Admin/AnalysisPanel.php:466
+#: src/Admin/AnalysisPanel.php:558
 #, php-format
 msgid "(manual choice by %s)"
 msgstr "(scelta manuale di %s)"
 
 #. translators: 1: name of the person who made the choice, 2: date and time.
-#: src/Admin/AnalysisPanel.php:470
+#: src/Admin/AnalysisPanel.php:562
 #, php-format
 msgid "(manual choice by %1$s on %2$s)"
 msgstr "(scelta manuale di %1$s il %2$s)"
 
-#: src/Admin/MediaList.php:96
+#: src/Admin/HowItWorksPage.php:60
+msgid "What is read"
+msgstr "Che cosa viene letto"
+
+#: src/Admin/HowItWorksPage.php:61
+msgid "When there are several Markers"
+msgstr "Quando i marcatori sono più di uno"
+
+#: src/Admin/HowItWorksPage.php:62
+msgid "What gives Needs review"
+msgstr "Che cosa porta a “Da verificare”"
+
+#: src/Admin/HowItWorksPage.php:63
+msgid "Provenance combinations"
+msgstr "Combinazioni di provenienza"
+
+#: src/Admin/HowItWorksPage.php:64
+msgid "What it cannot tell"
+msgstr "Che cosa non può dire"
+
+#: src/Admin/HowItWorksPage.php:74
+msgid "On this page"
+msgstr "In questa pagina"
+
+#: src/Admin/HowItWorksPage.php:80
+msgid "When an image is uploaded, or analysed again in a scan, the plugin reads the metadata stored in its file and looks for Markers: things that say the image was generated or edited with AI. This page describes the rules it follows. It shows nothing from this site."
+msgstr "Quando un’immagine viene caricata, o analizzata di nuovo in una scansione, il plugin legge i metadati contenuti nel file e cerca i marcatori: ciò che indica che l’immagine è stata generata o modificata con IA. Questa pagina descrive le regole che segue. Non mostra nulla di questo sito."
+
+#: src/Admin/HowItWorksPage.php:104
+msgid "Formats read"
+msgstr "Formati letti"
+
+#. translators: %s: the status of a file in any other format, "Unsupported format".
+#: src/Admin/HowItWorksPage.php:107
+#, php-format
+msgid "Any other format is shown as “%s”."
+msgstr "Qualsiasi altro formato compare come “%s”."
+
+#: src/Admin/HowItWorksPage.php:133
+msgid "Each Marker found becomes a Signal, listed in the technical details of the image: the one that decided the status first, then the others that point to AI, then other information. Information-only Signals are not Markers and never change the status."
+msgstr "Ogni marcatore trovato diventa un segnale, elencato nei dettagli tecnici dell’immagine: prima quello che ha deciso lo stato, poi gli altri che indicano IA, infine le altre informazioni. I segnali solo informativi non sono marcatori e non cambiano mai lo stato."
+
+#: src/Admin/HowItWorksPage.php:143
+msgid "What it leads to"
+msgstr "A che cosa porta"
+
+#: src/Admin/HowItWorksPage.php:146
+msgid "Where it is read"
+msgstr "Dove viene letto"
+
+#. translators: %s: list of containers, such as "XMP and C2PA manifest".
+#: src/Admin/HowItWorksPage.php:148
+#, php-format
+msgid "Read from: %s."
+msgstr "Letto da: %s."
+
+#: src/Admin/HowItWorksPage.php:150
+msgid "What is stored"
+msgstr "Che cosa viene conservato"
+
+#: src/Admin/HowItWorksPage.php:166
+msgid "Information only: never changes the status"
+msgstr "Solo informativo: non cambia mai lo stato"
+
+#. translators: %s: confidence, such as "Medium".
+#: src/Admin/HowItWorksPage.php:177
+#, php-format
+msgid "Confidence up to %s"
+msgstr "Affidabilità massima: %s"
+
+#: src/Admin/HowItWorksPage.php:188
+msgid "The IPTC Digital Source Type in the file’s XMP, and the Digital Source Type of the actions in a C2PA manifest: the active manifest, which describes the file itself, and its ingredients, the files it was made from."
+msgstr "L’IPTC Digital Source Type nell’XMP del file e il Digital Source Type delle azioni in un manifest C2PA: il manifest attivo, che descrive il file stesso, e i suoi ingredienti, cioè i file da cui è stato creato."
+
+#: src/Admin/HowItWorksPage.php:189
+msgid "The machine-readable label that Chinese providers write under the standard GB 45438-2025: the AIGC property in the file’s XMP, the EXIF user comment when it holds the label, and the PNG text chunk named AIGC, up to 64 KiB each. It is separate from IPTC and C2PA, and it is not the label this plugin can show on the site."
+msgstr "L’etichetta leggibile dalle macchine che i fornitori cinesi scrivono secondo lo standard GB 45438-2025: la proprietà AIGC nell’XMP del file, il commento utente EXIF quando contiene l’etichetta e il chunk di testo PNG chiamato AIGC, fino a 64 KiB ciascuno. È separata da IPTC e C2PA e non è l’etichetta che questo plugin può mostrare sul sito."
+
+#: src/Admin/HowItWorksPage.php:190
+msgid "Settings that image generators write: PNG text chunks with their own keywords (those of Stable Diffusion web UIs, ComfyUI and InvokeAI), NovelAI’s settings in a Comment chunk next to its Software name, and EXIF fields only when their content has a recognisable structure (the user comment of Stable Diffusion web UIs and NovelAI, and the fields where ComfyUI writes its workflow)."
+msgstr "Impostazioni scritte dai generatori di immagini: i chunk di testo PNG con parole chiave proprie (quelle delle interfacce web di Stable Diffusion, di ComfyUI e di InvokeAI), le impostazioni di NovelAI in un chunk Comment accanto al suo nome in Software, e i campi EXIF solo quando il contenuto ha una struttura riconoscibile (il commento utente delle interfacce web di Stable Diffusion e di NovelAI, e i campi in cui ComfyUI scrive il proprio workflow)."
+
+#: src/Admin/HowItWorksPage.php:191
+msgid "The IPTC fields AI System Used and AI Prompt Information in the file’s XMP, when one of them is filled in."
+msgstr "I campi IPTC AI System Used e AI Prompt Information nell’XMP del file, quando almeno uno dei due è compilato."
+
+#. translators: %s: names of AI image generators, separated by commas.
+#: src/Admin/HowItWorksPage.php:193
+#, php-format
+msgid "Fields that state the software used: Creator Tool and Software in XMP, Software in EXIF and in PNG text, Originating Program in IPTC, and, in the active C2PA manifest, the claim generator and the software agent of its actions. When one field names both a company and its product, such as “Azure OpenAI DALL-E”, only the product counts as the AI tool. The built-in list of names is: %s. It can be changed with the aimi_known_generators filter."
+msgstr "I campi che indicano il software usato: Creator Tool e Software in XMP, Software in EXIF e nel testo PNG, Originating Program in IPTC e, nel manifest C2PA attivo, il claim generator e il software agent delle sue azioni. Quando un campo nomina sia un’azienda sia un suo prodotto, come “Azure OpenAI DALL-E”, conta come strumento IA solo il prodotto. L’elenco predefinito dei nomi è: %s. Si può cambiare con il filtro aimi_known_generators."
+
+#: src/Admin/HowItWorksPage.php:194
+msgid "Free text that a person may have typed: descriptions, titles, headlines, credits, instructions and comments in XMP, IPTC, EXIF, PNG text and JPEG comments, up to 64 KiB each. The plugin looks for names of AI tools that are not ordinary words, such as Midjourney or Stable Diffusion, and for phrases in English and Italian such as “AI generated”. The lists can be changed with the aimi_ai_mention_names and aimi_ai_mention_phrases filters."
+msgstr "Il testo libero che una persona può aver scritto: descrizioni, titoli, headline, crediti, istruzioni e commenti in XMP, IPTC, EXIF, testo PNG e commenti JPEG, fino a 64 KiB ciascuno. Il plugin cerca nomi di strumenti IA che non sono parole comuni, come Midjourney o Stable Diffusion, e frasi in inglese e in italiano come “generata con IA”. Gli elenchi si possono cambiare con i filtri aimi_ai_mention_names e aimi_ai_mention_phrases."
+
+#: src/Admin/HowItWorksPage.php:195
+msgid "The IPTC fields AI Prompt Writer Name and AI System Version Used in the file’s XMP."
+msgstr "I campi IPTC AI Prompt Writer Name e AI System Version Used nell’XMP del file."
+
+#: src/Admin/HowItWorksPage.php:196
+msgid "An AI disclosure assertion in a C2PA manifest."
+msgstr "Un’asserzione di dichiarazione IA (AI disclosure) in un manifest C2PA."
+
+#: src/Admin/HowItWorksPage.php:197
+msgid "The active C2PA manifest only, never its ingredients: an action that says an invisible watermark was inserted, or a soft binding whose algorithm, such as Adobe TrustMark, is a watermark in the C2PA list of algorithms."
+msgstr "Solo il manifest C2PA attivo, mai i suoi ingredienti: un’azione che dichiara l’inserimento di un watermark invisibile, oppure un soft binding il cui algoritmo, come Adobe TrustMark, è un watermark nell’elenco degli algoritmi C2PA."
+
+#: src/Admin/HowItWorksPage.php:208
+msgid "trainedAlgorithmicMedia, and C2PA’s trainedAlgorithmicData, give Generated with AI; compositeWithTrainedAlgorithmicMedia and compositeSynthetic give Edited with AI; composite and virtualRecording give Needs review. Any other value, digitalCapture and algorithmicMedia included, is not a Marker."
+msgstr "trainedAlgorithmicMedia, e trainedAlgorithmicData di C2PA, portano a “Generata con IA”; compositeWithTrainedAlgorithmicMedia e compositeSynthetic portano a “Modificata con IA”; composite e virtualRecording portano a “Da verificare”. Qualsiasi altro valore, compresi digitalCapture e algorithmicMedia, non è un marcatore."
+
+#: src/Admin/HowItWorksPage.php:209
+msgid "Only a Label value of 1 states that the content is generated or synthesised, and gives Generated with AI. Any other value, a missing one or a label that cannot be read gives Needs review."
+msgstr "Solo il valore 1 di Label dichiara che il contenuto è generato o sintetizzato e porta a “Generata con IA”. Qualsiasi altro valore, un valore mancante o un’etichetta illeggibile portano a “Da verificare”."
+
+#: src/Admin/HowItWorksPage.php:210
+msgid "They are written by the generator itself, so they can confirm AI on their own."
+msgstr "Li scrive il generatore stesso, quindi da soli possono confermare l’uso dell’IA."
+
+#: src/Admin/HowItWorksPage.php:211
+msgid "They say AI was used, not whether the image was generated or edited."
+msgstr "Dicono che è stata usata l’IA, non se l’immagine è stata generata o modificata."
+
+#: src/Admin/HowItWorksPage.php:212
+msgid "A name alone never confirms AI: a person should look at the image."
+msgstr "Un nome da solo non conferma mai l’uso dell’IA: una persona dovrebbe guardare l’immagine."
+
+#: src/Admin/HowItWorksPage.php:213
+msgid "Words in a text never confirm AI: a person should look at the image. A phrase right after a negation, such as “not AI generated”, is ignored, and it does not mean the image is not AI."
+msgstr "Le parole di un testo non confermano mai l’uso dell’IA: una persona dovrebbe guardare l’immagine. Una frase subito dopo una negazione, come “non generata con IA”, viene ignorata e non significa che l’immagine non sia IA."
+
+#: src/Admin/HowItWorksPage.php:214
+msgid "A prompt writer’s name or a system version carries no AI claim of its own."
+msgstr "Il nome di chi ha scritto il prompt o la versione di un sistema non dichiarano da soli l’uso dell’IA."
+
+#: src/Admin/HowItWorksPage.php:215
+msgid "It describes how AI was used, as the manifest states it."
+msgstr "Descrive come è stata usata l’IA, secondo quanto dichiara il manifest."
+
+#: src/Admin/HowItWorksPage.php:216
+msgid "The Content Credentials declare the watermark; the plugin does not look for it in the pixels. It does not mean the image is AI: photos can carry one too."
+msgstr "Le Content Credentials dichiarano il watermark; il plugin non lo cerca nei pixel. Non significa che l’immagine sia IA: anche le fotografie possono averne uno."
+
+#. translators: %d: maximum length in bytes.
+#: src/Admin/HowItWorksPage.php:228
+#, php-format
+msgid "The value as written in the file, up to %d bytes."
+msgstr "Il valore così come è scritto nel file, fino a %d byte."
+
+#: src/Admin/HowItWorksPage.php:229
+msgid "Only whether the label states generated content or is uncertain, never the provider’s code or the content numbers in it."
+msgstr "Solo se l’etichetta dichiara un contenuto generato o è incerta, mai il codice del fornitore o i numeri di contenuto che contiene."
+
+#: src/Admin/HowItWorksPage.php:230
+msgid "Only the field’s name, never its text: a prompt is never stored or shown."
+msgstr "Solo il nome del campo, mai il suo testo: un prompt non viene mai conservato né mostrato."
+
+#: src/Admin/HowItWorksPage.php:231
+msgid "Only the field’s name and, for AI System Used, the names of known AI tools found in it, never the field’s text: a prompt is never stored or shown."
+msgstr "Solo il nome del campo e, per AI System Used, i nomi degli strumenti IA noti trovati al suo interno, mai il testo del campo: un prompt non viene mai conservato né mostrato."
+
+#. translators: %d: maximum length in bytes.
+#: src/Admin/HowItWorksPage.php:233
+#, php-format
+msgid "The software field’s value that names the tool, up to %d bytes."
+msgstr "Il valore del campo software che nomina lo strumento, fino a %d byte."
+
+#: src/Admin/HowItWorksPage.php:234
+msgid "Only the field’s name and the listed name or phrase that was found, never the text around it."
+msgstr "Solo il nome del campo e il nome o la frase dell’elenco che è stata trovata, mai il testo circostante."
+
+#: src/Admin/HowItWorksPage.php:235
+msgid "Only the model type and the level of human oversight it states, or that it is present."
+msgstr "Solo il tipo di modello e il livello di supervisione umana che dichiara, oppure il fatto che è presente."
+
+#. translators: %d: maximum length in bytes.
+#: src/Admin/HowItWorksPage.php:237
+#, php-format
+msgid "Only the name of the watermark’s algorithm, up to %d bytes, or that none is named."
+msgstr "Solo il nome dell’algoritmo del watermark, fino a %d byte, oppure il fatto che non è indicato."
+
+#: src/Admin/HowItWorksPage.php:247
+msgid "The highest step decides the status, from the first:"
+msgstr "Lo stato è deciso dal gradino più alto, a partire dal primo:"
+
+#: src/Admin/HowItWorksPage.php:256
+msgid "Only Markers that indicate AI take part: a Digital Source Type such as digitalCapture beside a filled-in IPTC AI field still gives Needs review."
+msgstr "Contano solo i marcatori che indicano IA: un Digital Source Type come digitalCapture accanto a un campo IA IPTC compilato porta comunque a “Da verificare”."
+
+#: src/Admin/HowItWorksPage.php:257
+msgid "Within the same step, Generated with AI comes before Edited with AI, which comes before Needs review."
+msgstr "A parità di gradino, “Generata con IA” precede “Modificata con IA”, che precede “Da verificare”."
+
+#: src/Admin/HowItWorksPage.php:258
+msgid "A Manual choice always comes before all of them, and no scan changes it."
+msgstr "Una scelta manuale precede sempre tutti questi casi e nessuna scansione la cambia."
+
+#: src/Admin/HowItWorksPage.php:275
+msgid "These cases give Needs review rather than Generated or Edited with AI, so that a person looks at the image:"
+msgstr "Questi casi portano a “Da verificare” anziché a “Generata con IA” o “Modificata con IA”, così che una persona guardi l’immagine:"
+
+#: src/Admin/HowItWorksPage.php:279
+msgid "An IPTC AI field, an uncertain or unreadable AIGC label, a Known generator name or an AI mention in free text, without a Marker from a higher step."
+msgstr "Un campo IA IPTC, un’etichetta AIGC incerta o illeggibile, il nome di un generatore noto o una menzione dell’IA nel testo libero, senza un marcatore di un gradino più alto."
+
+#: src/Admin/HowItWorksPage.php:280
+msgid "The Digital Source Type values composite and virtualRecording."
+msgstr "I valori composite e virtualRecording del Digital Source Type."
+
+#: src/Admin/HowItWorksPage.php:281
+msgid "A Marker in a C2PA ingredient whose relationship to the file cannot be told."
+msgstr "Un marcatore in un ingrediente C2PA la cui relazione con il file non si può stabilire."
+
+#: src/Admin/HowItWorksPage.php:282
+msgid "A C2PA manifest whose signature a signature verifier found invalid, unless a source outside C2PA gives Generated with AI or Edited with AI. After a failure only in an ingredient’s manifest, every Marker from an ingredient gives Needs review at most."
+msgstr "Un manifest C2PA la cui firma è risultata non valida a un verificatore di firme, a meno che una fonte esterna a C2PA porti a “Generata con IA” o “Modificata con IA”. Dopo un errore nel solo manifest di un ingrediente, ogni marcatore di un ingrediente porta al massimo a “Da verificare”."
+
+#: src/Admin/HowItWorksPage.php:283
+msgid "An image that now points to a different file with no Marker, when the file read before had one."
+msgstr "Un’immagine che ora rimanda a un file diverso e senza marcatori, quando il file letto in precedenza ne aveva uno."
+
+#: src/Admin/HowItWorksPage.php:300
+msgid "A Digital Source Type in the C2PA active manifest."
+msgstr "Un Digital Source Type nel manifest C2PA attivo."
+
+#: src/Admin/HowItWorksPage.php:301
+msgid "A Digital Source Type in XMP."
+msgstr "Un Digital Source Type in XMP."
+
+#: src/Admin/HowItWorksPage.php:302
+msgid "An AIGC label that states generated content."
+msgstr "Un’etichetta AIGC che dichiara un contenuto generato."
+
+#: src/Admin/HowItWorksPage.php:303
+msgid "Generation parameters, in PNG text or EXIF."
+msgstr "Parametri di generazione, nel testo PNG o in EXIF."
+
+#: src/Admin/HowItWorksPage.php:304
+msgid "A Marker in a C2PA ingredient: the ingredient’s status when the file is an edit of it, Edited with AI when a generated or edited ingredient was placed into the file, otherwise Needs review."
+msgstr "Un marcatore in un ingrediente C2PA: lo stato dell’ingrediente quando il file ne è una modifica, “Modificata con IA” quando un ingrediente generato o modificato è stato inserito nel file, altrimenti “Da verificare”."
+
+#: src/Admin/HowItWorksPage.php:305
+msgid "An IPTC AI field, or an AIGC label that is uncertain or cannot be read."
+msgstr "Un campo IA IPTC, oppure un’etichetta AIGC incerta o illeggibile."
+
+#: src/Admin/HowItWorksPage.php:306
+msgid "A Known generator name in a software field."
+msgstr "Il nome di un generatore noto in un campo software."
+
+#: src/Admin/HowItWorksPage.php:307
+msgid "An AI mention in free text."
+msgstr "Una menzione dell’IA nel testo libero."
+
+#: src/Admin/HowItWorksPage.php:318
+msgid "Which of the two provenance standards a file carries is a separate question from its status."
+msgstr "Quale dei due standard di provenienza contiene un file è una questione separata dal suo stato."
+
+#: src/Admin/HowItWorksPage.php:327 src/Admin/Wording.php:280
+msgid "IPTC and C2PA"
+msgstr "IPTC e C2PA"
+
+#: src/Admin/HowItWorksPage.php:327
+msgid "The file carries both standards."
+msgstr "Il file contiene entrambi gli standard."
+
+#: src/Admin/HowItWorksPage.php:328 src/Admin/Wording.php:281
+msgid "IPTC only"
+msgstr "Solo IPTC"
+
+#: src/Admin/HowItWorksPage.php:328
+msgid "The file carries a Digital Source Type in its XMP and no C2PA."
+msgstr "Il file contiene un Digital Source Type nell’XMP e nessun dato C2PA."
+
+#: src/Admin/HowItWorksPage.php:329 src/Admin/Wording.php:282
+msgid "C2PA only"
+msgstr "Solo C2PA"
+
+#: src/Admin/HowItWorksPage.php:329
+msgid "The file carries C2PA and no Digital Source Type in its XMP."
+msgstr "Il file contiene C2PA e nessun Digital Source Type nell’XMP."
+
+#: src/Admin/HowItWorksPage.php:330
+msgid "Neither"
+msgstr "Nessuno dei due"
+
+#: src/Admin/HowItWorksPage.php:330
+msgid "The file carries neither standard. This does not mean the image is not AI."
+msgstr "Il file non contiene nessuno dei due standard. Questo non significa che l’immagine non sia IA."
+
+#: src/Admin/HowItWorksPage.php:333
+msgid "IPTC counts when the file’s XMP carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC."
+msgstr "IPTC conta quando l’XMP del file contiene un Digital Source Type, qualunque sia il valore, digitalCapture compreso. Un Digital Source Type presente solo dentro un manifest C2PA conta come C2PA, non come IPTC."
+
+#: src/Admin/HowItWorksPage.php:334
+msgid "C2PA counts when a manifest store is embedded in the file, readable or not, or when the file carries only a Remote manifest reference, an address of a manifest stored elsewhere, which is never retrieved."
+msgstr "C2PA conta quando nel file è incorporato un archivio di manifest, leggibile o no, oppure quando il file contiene solo un riferimento a un manifest remoto, cioè l’indirizzo di un manifest conservato altrove, che non viene mai recuperato."
+
+#: src/Admin/HowItWorksPage.php:335
+msgid "The AI analysis section of an image says, for each standard, whether it declares AI, is present without declaring it, or was not found. A value that only asks for a review is not a declaration of AI. When one of the two already gives Generated with AI or Edited with AI, the other Markers that agree are listed as Confirmations, otherwise as Other AI traces."
+msgstr "La sezione Analisi IA di un’immagine dice, per ciascuno standard, se dichiara IA, se è presente senza dichiararla o se non è stato trovato. Un valore che chiede solo una verifica non è una dichiarazione di IA. Quando uno dei due porta già a “Generata con IA” o “Modificata con IA”, gli altri marcatori concordi sono elencati come Conferme, altrimenti come Altre tracce di IA."
+
+#: src/Admin/HowItWorksPage.php:344 src/Admin/ScanPage.php:400
+msgid "It says the metadata is there, not that it declares AI: cameras and editing software write it too."
+msgstr "Dice che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco."
+
+#: src/Admin/HowItWorksPage.php:345
+msgid "Provenance combinations: IPTC in the rows, C2PA in the columns"
+msgstr "Combinazioni di provenienza: IPTC nelle righe, C2PA nelle colonne"
+
+#: src/Admin/HowItWorksPage.php:346
+msgid "C2PA: yes"
+msgstr "C2PA: sì"
+
+#: src/Admin/HowItWorksPage.php:347
+msgid "C2PA: no"
+msgstr "C2PA: no"
+
+#: src/Admin/HowItWorksPage.php:348
+msgid "IPTC: yes"
+msgstr "IPTC: sì"
+
+#: src/Admin/HowItWorksPage.php:349
+msgid "IPTC: no"
+msgstr "IPTC: no"
+
+#: src/Admin/HowItWorksPage.php:362
+msgid "A status is only as good as the metadata the file still carries."
+msgstr "Uno stato vale quanto i metadati che il file contiene ancora."
+
+#: src/Admin/HowItWorksPage.php:366
+msgid "It reads metadata only. It never looks at the pixels, so it cannot see invisible watermarks such as SynthID, only report one that the Content Credentials declare, and it never uses the network."
+msgstr "Legge solo i metadati. Non guarda mai i pixel, quindi non può vedere watermark invisibili come SynthID, ma solo segnalare quello dichiarato dalle Content Credentials, e non usa mai la rete."
+
+#: src/Admin/HowItWorksPage.php:367
+msgid "Metadata is easily lost: many apps, sites and image optimisation plugins remove it. An image made with AI can carry no Marker at all."
+msgstr "I metadati si perdono facilmente: molte app, siti e plugin di ottimizzazione delle immagini li rimuovono. Un’immagine creata con IA può non contenere alcun marcatore."
+
+#: src/Admin/HowItWorksPage.php:368
+msgid "“No marker found” never means the image is not AI."
+msgstr "“Nessun marcatore trovato” non significa mai che l’immagine non sia IA."
+
+#: src/Admin/HowItWorksPage.php:369
+msgid "Only a Manual choice, made by a person, can say an image is not AI."
+msgstr "Solo una scelta manuale, fatta da una persona, può dire che un’immagine non è IA."
+
+#: src/Admin/HowItWorksPage.php:370
+msgid "The signature of a C2PA manifest is checked only by a signature verifier, when one is configured; otherwise it is “Not verified”."
+msgstr "La firma di un manifest C2PA viene controllata solo da un verificatore di firme, quando è configurato; altrimenti risulta “Non verificata”."
+
+#: src/Admin/HowItWorksPage.php:371
+msgid "The plugin supports the disclosure of AI-generated and AI-edited images under the EU AI Act. It does not guarantee compliance: whoever publishes an image remains responsible for it."
+msgstr "Il plugin aiuta a dichiarare le immagini generate e modificate con IA ai sensi dell’AI Act dell’UE. Non garantisce la conformità: la responsabilità resta di chi pubblica l’immagine."
+
+#: src/Admin/MediaList.php:104
 msgid "Filter by AI analysis"
 msgstr "Filtra per analisi IA"
 
-#: src/Admin/MediaList.php:98
+#: src/Admin/MediaList.php:106
 msgid "All AI analysis statuses"
 msgstr "Tutti gli stati dell’analisi IA"
 
-#: src/Admin/ScanPage.php:112
+#: src/Admin/MediaList.php:118
+msgid "Filter by provenance metadata"
+msgstr "Filtra per metadati di provenienza"
+
+#: src/Admin/MediaList.php:120
+msgid "All provenance metadata"
+msgstr "Tutti i metadati di provenienza"
+
+#: src/Admin/ScanPage.php:136
 msgid "The request failed. The scan has stopped in this window; press Resume to go on."
 msgstr "La richiesta non è riuscita. La scansione si è fermata in questa finestra; premi Riprendi per continuare."
 
-#: src/Admin/ScanPage.php:113
+#: src/Admin/ScanPage.php:137
 msgid "Pausing after the current batch…"
 msgstr "Pausa dopo il lotto in corso…"
 
-#: src/Admin/ScanPage.php:114
+#: src/Admin/ScanPage.php:138
 msgid "Cancelling after the current batch…"
 msgstr "Annullamento dopo il lotto in corso…"
 
-#: src/Admin/ScanPage.php:115
+#: src/Admin/ScanPage.php:139
 msgid "Starting the scan…"
 msgstr "Avvio della scansione…"
 
-#: src/Admin/ScanPage.php:143
-msgid "Images by status"
-msgstr "Immagini per stato"
-
-#: src/Admin/ScanPage.php:145
+#: src/Admin/ScanPage.php:168
 msgid "Library scan"
 msgstr "Scansione della libreria"
 
-#: src/Admin/ScanPage.php:146
+#: src/Admin/ScanPage.php:169
 msgid "The scan analyses images in small batches while this page is open. You can pause it, close the page and resume it later. A manual choice is never changed by a scan."
 msgstr "La scansione analizza le immagini a piccoli lotti mentre questa pagina è aperta. Puoi metterla in pausa, chiudere la pagina e riprenderla più tardi. Una scansione non cambia mai una scelta manuale."
 
-#: src/Admin/ScanPage.php:148 src/Admin/ScanPage.php:253
+#: src/Admin/ScanPage.php:171 src/Admin/ScanPage.php:461
 msgid "Images to analyse"
 msgstr "Immagini da analizzare"
 
-#: src/Admin/ScanPage.php:150
+#: src/Admin/ScanPage.php:173
 msgid "Start scan"
 msgstr "Avvia scansione"
 
-#: src/Admin/ScanPage.php:152
+#: src/Admin/ScanPage.php:175
 msgid "Pause"
 msgstr "Pausa"
 
-#: src/Admin/ScanPage.php:154
+#: src/Admin/ScanPage.php:177
 msgid "Resume"
 msgstr "Riprendi"
 
-#: src/Admin/ScanPage.php:155
+#: src/Admin/ScanPage.php:178
 msgid "Cancel scan"
 msgstr "Annulla scansione"
 
-#: src/Admin/ScanPage.php:156
+#: src/Admin/ScanPage.php:179
 msgid "Report"
 msgstr "Report"
 
-#: src/Admin/ScanPage.php:157
-msgid "One row per image with its current status, manual choice and analysis date."
-msgstr "Una riga per immagine con lo stato attuale, la scelta manuale e la data dell’analisi."
+#: src/Admin/ScanPage.php:180
+msgid "One row per image with its current status, manual choice, analysis date, provenance metadata and AI tools named. It never contains prompts, other text from the file or addresses of remote manifests."
+msgstr "Una riga per immagine con lo stato attuale, la scelta manuale, la data dell’analisi, i metadati di provenienza e gli strumenti IA nominati. Non contiene mai prompt, altro testo del file o indirizzi di manifest remoti."
 
-#: src/Admin/ScanPage.php:159
+#: src/Admin/ScanPage.php:182
 msgid "Download the report (CSV)"
 msgstr "Scarica il report (CSV)"
 
-#: src/Admin/ScanPage.php:234
+#: src/Admin/ScanPage.php:273
+msgid "Images by status"
+msgstr "Immagini per stato"
+
+#: src/Admin/ScanPage.php:275 src/Admin/ScanPage.php:368
+#: src/Admin/ScanPage.php:402
 msgid "Images"
 msgstr "Immagini"
 
-#: src/Admin/ScanPage.php:247
+#. translators: %s: number of images.
+#: src/Admin/ScanPage.php:280
+#, php-format
+msgid "Analysed with earlier detection rules: %s image. Its status stays as it is until a scan analyses it again; nothing is scanned automatically."
+msgid_plural "Analysed with earlier detection rules: %s images. Their status stays as it is until a scan analyses them again; nothing is scanned automatically."
+msgstr[0] "Analizzata con regole di rilevamento precedenti: %s immagine. Il suo stato resta com’è finché una scansione non la analizza di nuovo; nulla viene analizzato automaticamente."
+msgstr[1] "Analizzate con regole di rilevamento precedenti: %s immagini. Il loro stato resta com’è finché una scansione non le analizza di nuovo; nulla viene analizzato automaticamente."
+
+#. translators: %s: number of images.
+#: src/Admin/ScanPage.php:309
+#, php-format
+msgid "%s image to review"
+msgid_plural "%s images to review"
+msgstr[0] "%s immagine da verificare"
+msgstr[1] "%s immagini da verificare"
+
+#. translators: %s: number of images.
+#: src/Admin/ScanPage.php:315
+#, php-format
+msgid "%s image whose analysis ended with an error"
+msgid_plural "%s images whose analysis ended with an error"
+msgstr[0] "%s immagine la cui analisi è terminata con un errore"
+msgstr[1] "%s immagini la cui analisi è terminata con un errore"
+
+#. translators: %s: number of images.
+#: src/Admin/ScanPage.php:321
+#, php-format
+msgid "%s image never analysed"
+msgid_plural "%s images never analysed"
+msgstr[0] "%s immagine mai analizzata"
+msgstr[1] "%s immagini mai analizzate"
+
+#. translators: %s: number of images. The link leads to the scan form, with these images selected; it does not start the scan.
+#: src/Admin/ScanPage.php:327
+#, php-format
+msgid "%s image analysed with earlier detection rules: go to the library scan"
+msgid_plural "%s images analysed with earlier detection rules: go to the library scan"
+msgstr[0] "%s immagine analizzata con regole di rilevamento precedenti: vai alla scansione della libreria"
+msgstr[1] "%s immagini analizzate con regole di rilevamento precedenti: vai alla scansione della libreria"
+
+#: src/Admin/ScanPage.php:341
+msgid "What needs attention"
+msgstr "Che cosa richiede attenzione"
+
+#: src/Admin/ScanPage.php:342
+msgid "No image waiting for review"
+msgstr "Nessuna immagine in attesa di verifica"
+
+#: src/Admin/ScanPage.php:361
+msgid "AI tools mentioned in the metadata"
+msgstr "Strumenti IA menzionati nei metadati"
+
+#: src/Admin/ScanPage.php:362
+msgid "The ten names found in most images, among the AI tools the plugin knows. A name does not prove that the tool was used. An image counts once for each tool it names; for an image changed by another plugin after it was read, the names are those found before the change."
+msgstr "I dieci nomi trovati nel maggior numero di immagini, tra gli strumenti IA che il plugin conosce. Un nome non prova che lo strumento sia stato usato. Un’immagine conta una volta per ogni strumento che nomina; per un’immagine cambiata da un altro plugin dopo la lettura, i nomi sono quelli trovati prima della modifica."
+
+#: src/Admin/ScanPage.php:364
+msgid "No AI tool name was found in the images analysed with the current detection rules. This does not mean that no AI was used."
+msgstr "Nelle immagini analizzate con le regole di rilevamento attuali non è stato trovato alcun nome di strumento IA. Questo non significa che non sia stata usata l’IA."
+
+#: src/Admin/ScanPage.php:367 src/Admin/ScanPage.php:542
+msgid "AI tool"
+msgstr "Strumento IA"
+
+#: src/Admin/ScanPage.php:376
+msgid "Analysed with earlier detection rules, which did not record the AI tools as these do: they are not counted here."
+msgstr "Analizzate con regole di rilevamento precedenti, che non registravano gli strumenti IA come quelle attuali: qui non sono contate."
+
+#: src/Admin/ScanPage.php:399
+msgid "Images by provenance metadata"
+msgstr "Immagini per metadati di provenienza"
+
+#: src/Admin/ScanPage.php:401
+msgid "Provenance metadata"
+msgstr "Metadati di provenienza"
+
+#: src/Admin/ScanPage.php:407
+msgid "The file only points to a manifest stored elsewhere. These images are already counted above."
+msgstr "Il file rimanda soltanto a un manifest conservato altrove. Queste immagini sono già contate sopra."
+
+#: src/Admin/ScanPage.php:408
+msgid "“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read or read only in a processed version are not counted there."
+msgstr "“Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non ancora analizzate, non supportate, non lette per intero o lette solo in una versione elaborata non sono contate in quella riga."
+
+#: src/Admin/ScanPage.php:409
+msgid "For an image changed by another plugin after it was read, the counts show what was found before the change."
+msgstr "Per un’immagine cambiata da un altro plugin dopo la lettura, i conteggi mostrano ciò che era stato trovato prima della modifica."
+
+#: src/Admin/ScanPage.php:455
 msgid "No scan has run yet."
 msgstr "Non è ancora stata eseguita alcuna scansione."
 
-#: src/Admin/ScanPage.php:252
+#: src/Admin/ScanPage.php:460
 msgid "State"
 msgstr "Stato"
 
-#: src/Admin/ScanPage.php:254
+#: src/Admin/ScanPage.php:462
 msgid "Analysed"
 msgstr "Analizzate"
 
-#: src/Admin/ScanPage.php:255
+#: src/Admin/ScanPage.php:463
 msgid "Skipped, already up to date"
 msgstr "Saltate, già aggiornate"
 
-#: src/Admin/ScanPage.php:256
+#: src/Admin/ScanPage.php:464
 msgid "Could not be processed"
 msgstr "Non elaborabili"
 
-#: src/Admin/ScanPage.php:277
+#: src/Admin/ScanPage.php:485
 msgid "Final report"
 msgstr "Report finale"
 
-#: src/Admin/ScanPage.php:277
+#: src/Admin/ScanPage.php:485
 msgid "Progress"
 msgstr "Avanzamento"
 
-#: src/Admin/ScanPage.php:281
+#: src/Admin/ScanPage.php:489
 msgid "Analysed images by status:"
 msgstr "Immagini analizzate per stato:"
 
-#: src/Admin/ScanPage.php:291
+#: src/Admin/ScanPage.php:499
 msgid "Sorry, you are not allowed to export the AI analysis report."
 msgstr "Non hai i permessi per esportare il report dell’analisi IA."
 
-#: src/Admin/ScanPage.php:323
+#: src/Admin/ScanPage.php:531
 msgid "ID"
 msgstr "ID"
 
-#: src/Admin/ScanPage.php:324
+#: src/Admin/ScanPage.php:532
 msgid "File"
 msgstr "File"
 
-#: src/Admin/ScanPage.php:326
+#: src/Admin/ScanPage.php:534
 msgid "Status code"
 msgstr "Codice stato"
 
-#: src/Admin/ScanPage.php:329
+#: src/Admin/ScanPage.php:537
 msgid "Analysed at (UTC)"
 msgstr "Analizzata il (UTC)"
 
+#: src/Admin/ScanPage.php:539
+msgid "IPTC"
+msgstr "IPTC"
+
+#: src/Admin/ScanPage.php:545
+msgid "Rules version"
+msgstr "Versione delle regole"
+
+#: src/Admin/ScanPage.php:602 src/Admin/Wording.php:217
+#: src/Admin/Wording.php:235
+msgid "None found"
+msgstr "Nessuno trovato"
+
+#: src/Admin/ScanPage.php:608
+msgid "Present"
+msgstr "Presente"
+
+#: src/Admin/ScanPage.php:614
+msgid "Unknown"
+msgstr "Sconosciuta"
+
 #. translators: 1: images examined, 2: images in scope, 3: percentage.
-#: src/Admin/ScanPage.php:373
+#: src/Admin/ScanPage.php:626
 #, php-format
 msgid "Examined %1$s of %2$s images (%3$d%%)."
 msgstr "Esaminate %1$s immagini su %2$s (%3$d%%)."
 
-#: src/Admin/ScanPage.php:389
+#: src/Admin/ScanPage.php:642
 msgid "Scan paused."
 msgstr "Scansione in pausa."
 
-#: src/Admin/ScanPage.php:390
+#: src/Admin/ScanPage.php:643
 msgid "Scan cancelled."
 msgstr "Scansione annullata."
 
-#: src/Admin/ScanPage.php:391
+#: src/Admin/ScanPage.php:644
 msgid "Scan complete."
 msgstr "Scansione completata."
 
 #. translators: 1: images analysed, 2: images skipped as up to date, 3: images that could not be processed.
-#: src/Admin/ScanPage.php:396
+#: src/Admin/ScanPage.php:649
 #, php-format
 msgid "Analysed %1$s, up to date %2$s, could not be processed %3$s."
 msgstr "Analizzate %1$s, già aggiornate %2$s, non elaborabili %3$s."
@@ -544,188 +1071,282 @@ msgstr "Vengono rimosse le analisi, le scelte manuali e le impostazioni di quest
 msgid "Leave empty to use “%s”, translated into the site’s language."
 msgstr "Lascia vuoto per usare “%s”, tradotto nella lingua del sito."
 
-#: src/Admin/Wording.php:43
+#: src/Admin/Wording.php:48
 msgid "Needs review"
 msgstr "Da verificare"
 
-#: src/Admin/Wording.php:44
+#: src/Admin/Wording.php:49
 msgid "No marker found"
 msgstr "Nessun marcatore trovato"
 
-#: src/Admin/Wording.php:45
+#: src/Admin/Wording.php:50
 msgid "Unsupported format"
 msgstr "Formato non supportato"
 
-#: src/Admin/Wording.php:46
+#: src/Admin/Wording.php:51
 msgid "Analysis error"
 msgstr "Errore di analisi"
 
-#: src/Admin/Wording.php:47
+#: src/Admin/Wording.php:52
 msgid "Not analysed yet"
 msgstr "Mai analizzata"
 
-#: src/Admin/Wording.php:48
+#: src/Admin/Wording.php:53
 msgid "Not AI (declared by a person)"
 msgstr "Non IA (dichiarato da una persona)"
 
-#: src/Admin/Wording.php:49
+#: src/Admin/Wording.php:54
 msgid "Provisional: only a processed version analysed"
 msgstr "Provvisorio: analizzata solo una versione elaborata"
 
-#: src/Admin/Wording.php:69
+#: src/Admin/Wording.php:74
 msgid "Automatic (use the analysis)"
 msgstr "Automatica (usa l’analisi)"
 
-#: src/Admin/Wording.php:72
+#: src/Admin/Wording.php:77
 msgid "Not AI"
 msgstr "Non IA"
 
-#: src/Admin/Wording.php:83
+#: src/Admin/Wording.php:88
 msgid "Digital Source Type"
 msgstr "Digital Source Type"
 
-#: src/Admin/Wording.php:84
+#: src/Admin/Wording.php:89
+msgid "AIGC label"
+msgstr "Etichetta AIGC"
+
+#: src/Admin/Wording.php:90
 msgid "Generation parameters"
 msgstr "Parametri di generazione"
 
-#: src/Admin/Wording.php:85
+#: src/Admin/Wording.php:91
 msgid "Known generator name"
 msgstr "Nome di un generatore noto"
 
-#: src/Admin/Wording.php:86
+#: src/Admin/Wording.php:92
+msgid "AI mention in free text"
+msgstr "Menzione dell’IA nel testo libero"
+
+#: src/Admin/Wording.php:93
+msgid "IPTC AI field"
+msgstr "Campo IA IPTC"
+
+#: src/Admin/Wording.php:94
+msgid "IPTC AI field (information only)"
+msgstr "Campo IA IPTC (solo informativo)"
+
+#: src/Admin/Wording.php:95
 msgid "C2PA AI disclosure (information only)"
 msgstr "Dichiarazione IA C2PA (solo informativa)"
 
-#: src/Admin/Wording.php:97
+#: src/Admin/Wording.php:96
+msgid "Watermark declared in the Content Credentials (information only)"
+msgstr "Watermark dichiarato nelle Content Credentials (solo informativo)"
+
+#: src/Admin/Wording.php:107
 msgid "High"
 msgstr "Alta"
 
-#: src/Admin/Wording.php:98
+#: src/Admin/Wording.php:108
 msgid "Medium"
 msgstr "Media"
 
-#: src/Admin/Wording.php:99
+#: src/Admin/Wording.php:109
 msgid "Low"
 msgstr "Bassa"
 
-#: src/Admin/Wording.php:113
+#: src/Admin/Wording.php:123
 msgid "C2PA manifest"
 msgstr "Manifest C2PA"
 
-#: src/Admin/Wording.php:114
+#: src/Admin/Wording.php:124
 msgid "PNG text chunk"
 msgstr "Chunk di testo PNG"
 
 #: src/Admin/Wording.php:125
+msgid "JPEG comment"
+msgstr "Commento JPEG"
+
+#: src/Admin/Wording.php:151
 msgid "This file"
 msgstr "Questo file"
 
-#: src/Admin/Wording.php:126
+#: src/Admin/Wording.php:152
 msgid "Ingredient: the file is an edit of it"
 msgstr "Ingrediente: il file ne è una modifica"
 
-#: src/Admin/Wording.php:127
+#: src/Admin/Wording.php:153
 msgid "Ingredient: placed into the file"
 msgstr "Ingrediente: inserito nel file"
 
-#: src/Admin/Wording.php:128
+#: src/Admin/Wording.php:154
 msgid "Ingredient: relationship unknown"
 msgstr "Ingrediente: relazione sconosciuta"
 
 #. translators: 1: container (XMP, EXIF…), 2: confidence, 3: scope (this file or an ingredient).
-#: src/Admin/Wording.php:141
+#: src/Admin/Wording.php:167
 #, php-format
 msgid "%1$s · %2$s · %3$s"
 msgstr "%1$s · %2$s · %3$s"
 
-#: src/Admin/Wording.php:157
+#: src/Admin/Wording.php:194
+msgid "States generated or synthesised content"
+msgstr "Dichiara un contenuto generato o sintetizzato"
+
+#: src/Admin/Wording.php:195
+msgid "Does not state generated content with certainty, or cannot be read"
+msgstr "Non dichiara con certezza un contenuto generato, oppure è illeggibile"
+
+#: src/Admin/Wording.php:199
+msgid "Algorithm not named"
+msgstr "Algoritmo non indicato"
+
+#: src/Admin/Wording.php:214
 msgid "Present (provenance information, not a sign of AI by itself)"
 msgstr "Presente (informazione sulla provenienza, da sola non indica IA)"
 
-#: src/Admin/Wording.php:158
+#: src/Admin/Wording.php:215
 msgid "Present, not readable"
 msgstr "Presente, non leggibile"
 
-#: src/Admin/Wording.php:159
+#: src/Admin/Wording.php:216
 msgid "Reference to a remote manifest, not retrieved or verified"
 msgstr "Riferimento a un manifest remoto, non recuperato né verificato"
 
-#: src/Admin/Wording.php:160
-msgid "None found"
-msgstr "Nessuno trovato"
+#: src/Admin/Wording.php:229
+msgid "Declares AI"
+msgstr "Dichiara IA"
 
-#: src/Admin/Wording.php:171
+#: src/Admin/Wording.php:230
+msgid "Present, does not clearly declare AI"
+msgstr "Presente, non dichiara chiaramente IA"
+
+#: src/Admin/Wording.php:231
+msgid "Present, does not declare AI"
+msgstr "Presente, non dichiara IA"
+
+#: src/Admin/Wording.php:232
+msgid "Present, with an AI disclosure (information only: the plugin does not use it to set the detected status)"
+msgstr "Presente, con una dichiarazione IA (solo informativa: il plugin non la usa per determinare lo stato rilevato)"
+
+#: src/Admin/Wording.php:233
+msgid "Present, not readable: whether it declares AI is not known"
+msgstr "Presente, non leggibile: non è noto se dichiari IA"
+
+#: src/Admin/Wording.php:234
+msgid "Present as a reference to a remote manifest, not retrieved: whether it declares AI is not known"
+msgstr "Presente come riferimento a un manifest remoto, non recuperato: non è noto se dichiari IA"
+
+#: src/Admin/Wording.php:236
+msgid "Not known: the original file was not read in full"
+msgstr "Non noto: il file originale non è stato letto per intero"
+
+#: src/Admin/Wording.php:249
+msgid "Never used to set the detected status"
+msgstr "Mai usato per determinare lo stato rilevato"
+
+#: src/Admin/Wording.php:250
+msgid "This value is not an AI marker"
+msgstr "Questo valore non è un marcatore IA"
+
+#: src/Admin/Wording.php:251
+msgid "Not counted: the signature of the C2PA manifest is invalid"
+msgstr "Non conteggiato: la firma del manifest C2PA non è valida"
+
+#. translators: %s: detected status, such as "Generated with AI".
+#: src/Admin/Wording.php:253
+#, php-format
+msgid "Conflicts with the detected status: %s"
+msgstr "In conflitto con lo stato rilevato: %s"
+
+#: src/Admin/Wording.php:264
 msgid "No signature"
 msgstr "Nessuna firma"
 
-#: src/Admin/Wording.php:172
+#: src/Admin/Wording.php:265
 msgid "Not verified"
 msgstr "Non verificata"
 
-#: src/Admin/Wording.php:173
+#: src/Admin/Wording.php:266
 msgid "Valid"
 msgstr "Valida"
 
-#: src/Admin/Wording.php:174
+#: src/Admin/Wording.php:267
 msgid "Valid, issuer not verified"
 msgstr "Valida, emittente non verificato"
 
-#: src/Admin/Wording.php:175
+#: src/Admin/Wording.php:268
 msgid "Invalid"
 msgstr "Non valida"
 
-#: src/Admin/Wording.php:186
+#: src/Admin/Wording.php:283
+msgid "Neither IPTC nor C2PA"
+msgstr "Né IPTC né C2PA"
+
+#: src/Admin/Wording.php:284
+msgid "C2PA online only"
+msgstr "C2PA solo online"
+
+#: src/Admin/Wording.php:285
+msgid "To analyse again"
+msgstr "Da analizzare di nuovo"
+
+#: src/Admin/Wording.php:296
 msgid "Images not analysed yet, or changed since their analysis (recommended)"
 msgstr "Immagini mai analizzate o cambiate dopo l’analisi (consigliato)"
 
-#: src/Admin/Wording.php:187
+#: src/Admin/Wording.php:297
 msgid "Only images whose analysis ended with an error"
 msgstr "Solo le immagini la cui analisi è terminata con un errore"
 
-#: src/Admin/Wording.php:188
+#: src/Admin/Wording.php:298
+msgid "Only images analysed with earlier detection rules"
+msgstr "Solo le immagini analizzate con regole di rilevamento precedenti"
+
+#: src/Admin/Wording.php:299
 msgid "All images, including those already analysed"
 msgstr "Tutte le immagini, anche quelle già analizzate"
 
-#: src/Admin/Wording.php:199
+#: src/Admin/Wording.php:310
 msgid "Running"
 msgstr "In corso"
 
-#: src/Admin/Wording.php:200
+#: src/Admin/Wording.php:311
 msgid "Paused"
 msgstr "In pausa"
 
-#: src/Admin/Wording.php:201
+#: src/Admin/Wording.php:312
 msgid "Cancelled"
 msgstr "Annullata"
 
-#: src/Admin/Wording.php:202
+#: src/Admin/Wording.php:313
 msgid "Complete"
 msgstr "Completata"
 
-#: src/Cli/ScanCommand.php:98
-msgid "Unknown --scope. Use pending, errors or all."
-msgstr "--scope sconosciuto. Usa pending, errors o all."
+#: src/Cli/ScanCommand.php:100
+msgid "Unknown --scope. Use pending, errors, earlier-rules or all."
+msgstr "--scope sconosciuto. Usa pending, errors, earlier-rules o all."
 
 #. translators: %s: error message.
-#: src/Cli/ScanCommand.php:129
+#: src/Cli/ScanCommand.php:131
 #, php-format
 msgid "The scan stopped: %s"
 msgstr "La scansione si è fermata: %s"
 
-#: src/Cli/ScanCommand.php:134
+#: src/Cli/ScanCommand.php:136
 msgid "The scan is paused: resume it in Media > AI analysis."
 msgstr "La scansione è in pausa: riprendila in Media > Analisi IA."
 
-#: src/Cli/ScanCommand.php:231
+#: src/Cli/ScanCommand.php:233
 msgid "No marker found does not prove an image is not AI-generated. Declare it in the Media Library if you know it is."
 msgstr "“Nessun marcatore trovato” non prova che un’immagine non sia generata con IA. Se sai che lo è, dichiaralo nella Libreria media."
 
-#: src/Cli/ScanCommand.php:257
+#: src/Cli/ScanCommand.php:259
 msgid "A scan is in progress: a real run would be refused until it ends or is cancelled."
 msgstr "C’è una scansione in corso: un’esecuzione reale verrebbe rifiutata finché non termina o non viene annullata."
 
 #. translators: %s: number of images.
-#: src/Cli/ScanCommand.php:276
+#: src/Cli/ScanCommand.php:278
 #, php-format
 msgid "Dry run: %s image would be analysed. Nothing was analysed or saved."
 msgid_plural "Dry run: %s images would be analysed. Nothing was analysed or saved."
@@ -733,32 +1354,32 @@ msgstr[0] "Prova: verrebbe analizzata %s immagine. Non è stato analizzato né s
 msgstr[1] "Prova: verrebbero analizzate %s immagini. Non è stato analizzato né salvato nulla."
 
 #. translators: %s: the value given.
-#: src/Cli/ScanCommand.php:299
+#: src/Cli/ScanCommand.php:301
 #, php-format
 msgid "Invalid ID \"%s\": --ids takes a comma-separated list of positive integers."
 msgstr "ID non valido \"%s\": --ids accetta un elenco di interi positivi separati da virgole."
 
 #. translators: %s: comma-separated IDs.
-#: src/Cli/ScanCommand.php:315
+#: src/Cli/ScanCommand.php:317
 #, php-format
 msgid "Not image attachments on this site: %s."
 msgstr "Non sono allegati immagine di questo sito: %s."
 
 #. translators: %s: which images (the scope).
-#: src/Cli/ScanCommand.php:354
+#: src/Cli/ScanCommand.php:356
 #, php-format
 msgid "Analysing: %s"
 msgstr "Analisi in corso: %s"
 
-#: src/Cli/ScanCommand.php:366
+#: src/Cli/ScanCommand.php:368
 msgid "A scan is already in progress (running or paused). Resume or cancel it in Media > AI analysis first."
 msgstr "C’è già una scansione in corso (attiva o in pausa). Prima riprendila o annullala in Media > Analisi IA."
 
-#: src/Cli/ScanCommand.php:367 src/Rest/ScanController.php:236
+#: src/Cli/ScanCommand.php:369 src/Rest/ScanController.php:236
 msgid "The scan is being run from another window or by WP-CLI. Wait for it, or cancel it."
 msgstr "La scansione è in esecuzione in un’altra finestra o da WP-CLI. Attendi che finisca o annullala."
 
-#: src/Cli/ScanCommand.php:368
+#: src/Cli/ScanCommand.php:370
 msgid "The scan is not in a state that allows this. Check Media > AI analysis."
 msgstr "La scansione non è in uno stato che lo consente. Controlla Media > Analisi IA."
 
