@@ -4,7 +4,7 @@ Read by the **reviewer** of every PR. Mechanical rules live in PHPCS, PHPStan, P
 
 ## Test budget
 
-The suite must stay fast. CI runs on pull requests only, skips documentation-only changes, and has two jobs: **Checks** (no Docker, about a minute) and **WordPress** (one wp-env start). The weekly **Compatibility** workflow covers the minimum WordPress and the newest PHP; pull requests never run the suite twice.
+The suite must stay fast. CI runs on pull requests only, skips documentation-only changes, and has two jobs: **Checks** (no Docker, about a minute) and **WordPress** (one wp-env start). The weekly **Compatibility** workflow covers the minimum WordPress and the newest PHP for the integration suite; pull requests never run the integration or Playwright suites on a second WordPress or PHP version. Only the unit suite runs more than once, because it takes seconds: on the minimum and the newest PHP in **Checks**, and on libxml 2.9 in **WordPress**, whose XML parser behaves differently on hostile input.
 
 Put each test at the cheapest seam that can see the behaviour:
 

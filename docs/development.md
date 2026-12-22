@@ -29,7 +29,7 @@ npx playwright install chromium
 | `npm run test:multisite` | wp-env | The same on a network |
 | `npm run test:e2e` | wp-env | Playwright smoke tests |
 | `npm run test:wp` | wp-env | Plugin Check, both integration runs, Playwright |
-| `npm test` | wp-env | Everything |
+| `npm test` | wp-env | `composer check` and `npm run test:wp`; not `test:unit:wp-env` |
 
 Plugin Check fails on any error or warning, except the `PrefixAllGlobals` codes: it expects a prefix derived from the slug, while the plugin uses `aimi` (set by the spec), which PHPCS already enforces (`bin/plugin-check.mjs`).
 
