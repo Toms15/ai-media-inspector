@@ -1,6 +1,6 @@
 {
-    "file": "xmp-value-over-cap.png",
-    "description": "An attribute value one byte over 256 KiB, beside a valid Digital Source Type: damage.",
+    "file": "xmp-value-gt-1025.jpg",
+    "description": "1025 \">\" characters in the quoted values of one element, 512 in one attribute and 513 in another, beside a valid Digital Source Type: damage.",
     "status": "error",
     "signals": [],
     "tool": null,

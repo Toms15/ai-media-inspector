@@ -1,6 +1,6 @@
 {
     "file": "xmp-lengths-at-cap.png",
-    "description": "An attribute value, a comment, a CDATA section and a processing instruction (name included) of exactly 256 KiB each between their delimiters, the longest accepted, are read.",
+    "description": "A comment, a CDATA section and a processing instruction (name included) of exactly 256 KiB each between their delimiters, the longest accepted, are read.",
     "status": "generated",
     "signals": [
         {
