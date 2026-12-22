@@ -199,15 +199,17 @@ final class PhpDetector implements Detector {
 			);
 		}
 
-		foreach ( $payloads->iptc as $iim ) {
-			$parse(
-				function () use ( $iim, &$software ): void {
-					foreach ( IptcParser::programs( $iim ) as $program ) {
-						$software[] = array( $program, Container::Iptc );
-					}
+		$parse(
+			function () use ( $payloads, &$software ): void {
+				$iptc = IptcParser::programs( $payloads->iptc );
+				foreach ( $iptc['programs'] as $program ) {
+					$software[] = array( $program, Container::Iptc );
 				}
-			);
-		}
+				if ( null !== $iptc['damage'] ) {
+					throw $iptc['damage'];
+				}
+			}
+		);
 
 		foreach ( $payloads->png_software as $value ) {
 			$software[] = array( trim( $value ), Container::PngText );
