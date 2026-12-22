@@ -516,7 +516,7 @@ final class XmpParser {
 		}
 
 		if ( $ended ) {
-			// A packet with no root element fails only here, past the last node.
+			// An element left open can show only here, past the last node.
 			self::judge_errors( $recoverable );
 		}
 
