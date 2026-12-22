@@ -48,7 +48,7 @@ Skip them once with `LEFTHOOK=0` or `--no-verify`. Personal overrides go in the 
 
 | Workflow | When | Jobs |
 | --- | --- | --- |
-| `ci.yml` | Pull requests, except documentation-only changes | **Checks** (PHP 8.2: `composer check`; PHP 8.5: unit suite), then **WordPress** (one wp-env start: unit suite on libxml 2.9, Plugin Check, integration single site and multisite, Playwright) |
+| `ci.yml` | Pull requests, except documentation-only changes | **Checks** (PHP 8.2: `composer check`; PHP 8.5: unit suite), then **WordPress** (one wp-env start: unit suite on libxml 2.9, after a check that the container still has it, Plugin Check, integration single site and multisite, Playwright) |
 | `compat.yml` | Weekly and on demand | Integration suite on the minimum WordPress (PHP 8.2) and on the latest WordPress with PHP 8.5 |
 | `deploy.yml` | Version tags, and by hand as a dry run | Publishes the release to WordPress.org (see [Releasing to WordPress.org](#releasing-to-wordpressorg)) |
 
