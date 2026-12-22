@@ -2,7 +2,8 @@
 
 /* The admin removes list markers, and with them the list role in some browsers. */
 .aimi-scan__attention ul {
-	margin: 0 0 1em 1.5em;
+	margin: 0 0 1em;
+	margin-inline-start: 1.5em;
 	list-style: disc;
 }
 

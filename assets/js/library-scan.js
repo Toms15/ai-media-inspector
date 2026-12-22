@@ -105,16 +105,16 @@ export function scanPage( root ) {
 
 	// Replaces what needs attention and the counts. Focus on one of their
 	// links goes to the same link in the new HTML, or to the first heading
-	// when it is gone. Links to the same page are told apart from the last
-	// one back: only the entries at the top come and go.
+	// when it is gone. Links to the same page are told apart by where they
+	// sit: a list entry, a table row or a paragraph, each of which may go.
 	const summarise = ( html ) => {
-		const twins = ( href ) => [ ...el.summary.querySelectorAll( 'a' ) ].filter( ( link ) => link.href === href );
+		const place = ( link ) => link.closest( 'li, tr, p' )?.tagName;
 		const focused = el.summary.contains( document.activeElement ) ? document.activeElement : null;
-		const links = focused ? twins( focused.href ) : [];
-		const place = links.indexOf( focused ) - links.length;
+		const from = focused && place( focused );
 		el.summary.innerHTML = html;
 		if ( focused ) {
-			( twins( focused.href ).at( place ) ?? el.summary.querySelector( 'h2' ) )?.focus();
+			const same = [ ...el.summary.querySelectorAll( 'a' ) ].find( ( link ) => link.href === focused.href && place( link ) === from );
+			( same ?? el.summary.querySelector( 'h2' ) )?.focus();
 		}
 	};
 
@@ -233,6 +233,17 @@ export function scanPage( root ) {
 			actions.pause();
 		} else if ( button === el.cancel ) {
 			actions.cancel();
+		}
+	} );
+
+	// A link to a scan scope that is already the page's URL only jumps to the
+	// form, without a reload: select its scope here too. It starts nothing.
+	el.summary.addEventListener( 'click', ( event ) => {
+		const link = event.target.closest?.( 'a' );
+		const scope = link && new URL( link.href ).searchParams.get( 'aimi_scope' );
+		const radio = [ ...el.form.querySelectorAll( 'input[name="aimi-scope"]' ) ].find( ( input ) => input.value === scope );
+		if ( radio && ! ( event.ctrlKey || event.metaKey || event.shiftKey ) ) {
+			radio.checked = true;
 		}
 	} );
 

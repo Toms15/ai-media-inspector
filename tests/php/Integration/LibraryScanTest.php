@@ -414,6 +414,7 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$this->assertSame( array( $list . 'review' => '2 images to review' ), $this->attention() );
 
 		update_post_meta( $ids[2], AnalysisCodec::STATUS, Status::Error->value );
+		// max() only tells PHPStan that the ID is positive, as delete_post_meta() asks.
 		delete_post_meta( max( 1, $ids[3] ), AnalysisCodec::STATUS );
 		update_post_meta( $ids[4], AnalysisCodec::RULES_VERSION, '1.0' );
 		$scope = 'upload.php?page=aimi-scan&#038;aimi_scope=earlier-rules#aimi-library-scan';
