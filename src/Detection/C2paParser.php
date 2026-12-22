@@ -252,21 +252,23 @@ final class C2paParser {
 	}
 
 	/**
-	 * Notes the algorithm of a soft binding. One that cannot be read is
-	 * skipped: information only must not turn a readable file into `error`.
+	 * Notes the algorithm of a soft binding. One that cannot be read, or is
+	 * over the cap, is only noted as such: information only must not turn a
+	 * readable file into `error`.
 	 *
 	 * @param string $type  Content type.
 	 * @param string $bytes Content.
 	 */
 	private function read_soft_binding( string $type, string $bytes ): void {
 		if ( ++$this->soft_bindings > self::MAX_SOFT_BINDINGS ) {
+			$this->watermarks->unread_soft_binding();
 			return;
 		}
 
 		try {
 			$this->watermarks->soft_binding( self::decode( $type, $bytes )['alg'] ?? null );
 		} catch ( UnreadableFile ) {
-			return;
+			$this->watermarks->unread_soft_binding();
 		}
 	}
 

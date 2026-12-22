@@ -132,8 +132,8 @@ final class DeclaredWatermarks {
 	private array $listed = array();
 
 	/**
-	 * Algorithms of the soft bindings that are not in the list, as keys; ''
-	 * for a name that cannot be shown.
+	 * Algorithms of the soft bindings that are not in the list, as keys, not
+	 * cut yet; '' for one that is not known or cannot be shown.
 	 *
 	 * @var array<array-key, true>
 	 */
@@ -156,7 +156,12 @@ final class DeclaredWatermarks {
 	 * @param mixed $algorithm Decoded `alg` value (untrusted).
 	 */
 	public function soft_binding( mixed $algorithm ): void {
-		if ( ! is_string( $algorithm ) || in_array( $algorithm, self::FINGERPRINTS, true ) ) {
+		if ( ! is_string( $algorithm ) ) {
+			$this->unread_soft_binding();
+			return;
+		}
+
+		if ( in_array( $algorithm, self::FINGERPRINTS, true ) ) {
 			return;
 		}
 
@@ -167,7 +172,16 @@ final class DeclaredWatermarks {
 
 		$is_name = 1 === preg_match( '/^[\x21-\x7E]+$/D', $algorithm );
 
-		$this->unlisted[ $is_name ? BoundedText::cut( $algorithm, self::MAX_NAME_LENGTH ) : '' ] = true;
+		$this->unlisted[ $is_name ? $algorithm : '' ] = true;
+	}
+
+	/**
+	 * Notes a soft binding whose algorithm is not known: damaged, without a
+	 * text `alg`, or not read. It could be the one that describes the
+	 * watermark, so no unlisted algorithm is named beside it.
+	 */
+	public function unread_soft_binding(): void {
+		$this->unlisted[''] = true;
 	}
 
 	/**
@@ -180,7 +194,7 @@ final class DeclaredWatermarks {
 		$names = array_keys( $this->listed );
 
 		if ( $this->bound && array() === $names ) {
-			$names[] = 1 === count( $this->unlisted ) ? (string) array_key_first( $this->unlisted ) : '';
+			$names[] = 1 === count( $this->unlisted ) ? BoundedText::cut( (string) array_key_first( $this->unlisted ), self::MAX_NAME_LENGTH ) : '';
 		}
 		if ( $this->unbound && ! in_array( '', $names, true ) ) {
 			$names[] = '';

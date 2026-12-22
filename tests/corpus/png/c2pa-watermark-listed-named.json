@@ -1,0 +1,24 @@
+{
+    "file": "c2pa-watermark-listed-named.png",
+    "description": "A listed watermark algorithm is still named beside a damaged soft binding.",
+    "status": "no_marker",
+    "signals": [
+        {
+            "kind": "declared_watermark",
+            "value": "com.adobe.trustmark.P",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null
+}

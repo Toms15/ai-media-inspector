@@ -28,7 +28,7 @@ With `c2pa.watermarked.bound`, "a soft binding assertion shall also be included 
 
 ## 3. The algorithm list
 
-`alg` "should be among those algorithms listed" in the C2PA soft binding algorithm list ([2.5 §12.2.3.2][25-ref]), a JSON file at <https://sbal.c2pa.org>. Each entry has a `type`, "either 'watermark' or 'fingerprint'" ([2.5 §16.3.7.4][25-list]). In 2.1 and 2.2 a listed algorithm was mandatory ("shall", [2.1 §9.3.1][21-ref]); 1.4 had no list at all, "no soft binding algorithms defined" ([1.4 §10.3.1][14-pre]), and its example uses `phash`.
+`alg` "should be among those algorithms listed" in the C2PA soft binding algorithm list ([2.5 §12.2.3.2][25-ref]), a JSON file at <https://sbal.c2pa.org>. Each entry has a `type`, "either 'watermark' or 'fingerprint'" ([2.5 §16.3.7.4][25-list]). In 2.1 and 2.2 a listed algorithm was mandatory ("shall", [2.1 §9.3.1][21-ref]); 1.4 and 2.0 had no list, "no soft binding algorithms defined" ([1.4 §10.3.1][14-pre], [2.0 §9.3.1][20-pre]), and the example in 1.4 uses `phash`.
 
 The list read here is commit [`f789761`][list-commit] of `c2pa-org/specifications` (2026-12-14, CC BY 4.0), with 87 entries: 20 fingerprints and 67 watermarks, 35 of them for images. Examples:
 
@@ -46,8 +46,8 @@ The longest name in it has 42 bytes.
 | Open point | Conservative reading |
 |---|---|
 | A soft binding does not say whether it is a watermark. | Alone, it declares one only when the list gives its `alg` the type `watermark`. A listed fingerprint never counts. An unlisted `alg` alone is not reported. |
-| With an action and several soft bindings, `relatedAssertions` is optional, so the one that describes the watermark may not be marked. | Listed watermarks are named. Without one, an unlisted `alg` is named only when it is the only one left after the fingerprints; otherwise the watermark is reported without a name. `relatedAssertions` is not followed: it would only add a name in that last case. |
-| The CDDL comment lets a missing `alg` come from `alg_soft` in the enclosing structure, while the schema and [2.5 §16.3.7.3][25-req] require `alg` itself. | A soft binding without `alg` gives no name. |
+| With an action and several soft bindings, `relatedAssertions` is optional, so the one that describes the watermark may not be marked. | Listed watermarks are named. Without one, an unlisted `alg` is named only when it is the only one left after the fingerprints; otherwise, or when another soft binding could not be read, the watermark is reported without a name. `relatedAssertions` is not followed: it would only add a name in that last case. |
+| The CDDL comment lets a missing `alg` come from `alg_soft` in the enclosing structure, while the schema and [2.5 §16.3.7.3][25-req] require `alg` itself. | A soft binding without `alg` gives no name, and counts as one that could not be read. |
 | The list grows. | The entries are copied into the code, because the plugin makes no network request; an algorithm added later is unlisted until the copy is updated. |
 | An update manifest may carry only `c2pa.edited.metadata`, `c2pa.opened`, `c2pa.published` and `c2pa.redacted` actions ([2.5 §11.3.3][25-update]), so the watermark action of an updated file is in its parent. | Only the active manifest is read (#52), so such a watermark is not reported. |
 
@@ -55,6 +55,7 @@ Not a declaration about this file, and not read: `softBindingsMatched` and `soft
 
 [14-sb]: https://spec.c2pa.org/specifications/specifications/1.4/specs/C2PA_Specification.html#_soft_binding_2
 [14-pre]: https://spec.c2pa.org/specifications/specifications/1.4/specs/C2PA_Specification.html#_pre_defined
+[20-pre]: https://spec.c2pa.org/specifications/specifications/2.0/specs/C2PA_Specification.html#_pre_defined
 [20-actions]: https://spec.c2pa.org/specifications/specifications/2.0/specs/C2PA_Specification.html#_actions
 [20-wm]: https://spec.c2pa.org/specifications/specifications/2.0/specs/C2PA_Specification.html#_watermarking
 [21-ref]: https://spec.c2pa.org/specifications/specifications/2.1/specs/C2PA_Specification.html#_list_of_allowed_soft_binding_algorithms
