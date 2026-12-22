@@ -83,12 +83,15 @@ final class CorpusCases {
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	private static function generators(): array {
-		$review = static fn( string $name, string $container ): array => self::expect( 'review', array( self::generator( $name, $container ) ), $name );
+		$program = F::iim( 2, 65, 'Midjourney' );
+		$empty   = F::iim( 2, 25, '' );
+		$review  = static fn( string $name, string $container ): array => self::expect( 'review', array( self::generator( $name, $container ) ), $name );
 
 		return array(
 			'jpeg/exif-software-generator.jpg'     => array( 'A known generator in EXIF Software alone gives review.', F::jpeg( F::jpeg_exif( F::tiff( 'Midjourney v6' ) ) ), $review( 'Midjourney v6', 'exif' ) ),
 			'jpeg/xmp-creator-tool-generator.jpg'  => array( 'A known generator in xmp:CreatorTool alone gives review.', F::jpeg( F::jpeg_xmp( F::xmp( null, 'Adobe Firefly' ) ) ), $review( 'Adobe Firefly', 'xmp' ) ),
 			'jpeg/iptc-program-generator.jpg'      => array( 'A known generator in IPTC Originating Program alone gives review.', F::jpeg( F::jpeg_iptc( F::iim( 2, 65, 'DALL-E 3' ) ) ), $review( 'DALL-E 3', 'iptc' ) ),
+			'jpeg/iptc-datasets-at-cap.jpg'        => array( '4096 IPTC datasets in two blocks, the most read in one file, with an Originating Program repeated in both: read as usual.', F::jpeg( F::jpeg_iptc( $program . str_repeat( $empty, 2047 ) ), F::jpeg_iptc( str_repeat( $empty, 2047 ) . $program ) ), $review( 'Midjourney', 'iptc' ) ),
 			'jpeg/exif-tool-and-date.jpg'          => array( 'Tool and creation date are read without inventing a Signal.', F::jpeg( F::jpeg_exif( F::tiff( 'GIMP 2.10', '2026:11:30 09:15:00' ) ) ), self::expect( 'no_marker', array(), 'GIMP 2.10', '2026-11-30T09:15:00+00:00' ) ),
 			'jpeg/exif-software-generator-cut.jpg' => array( 'A known generator in an EXIF Software of 314 bytes: the Signal value is cut to 255 bytes and the tool to 100, never inside a UTF-8 character (each euro sign is 3 bytes).', F::jpeg( F::jpeg_exif( F::tiff( 'Midjourney v6 ' . str_repeat( '€', 100 ) ) ) ), self::expect( 'review', array( self::generator( 'Midjourney v6 ' . str_repeat( '€', 80 ), 'exif' ) ), 'Midjourney v6 ' . str_repeat( '€', 28 ) ) ),
 			'jpeg/xmp-creator-tool-cut.jpg'        => array( 'An xmp:CreatorTool of 137 bytes: the tool is cut to 100 bytes, never inside a UTF-8 character (each euro sign is 3 bytes).', F::jpeg( F::jpeg_xmp( F::xmp( null, 'Photo Studio Pro ' . str_repeat( '€', 40 ) ) ) ), self::expect( 'no_marker', array(), 'Photo Studio Pro ' . str_repeat( '€', 27 ) ) ),
@@ -163,6 +166,7 @@ final class CorpusCases {
 			'jpeg/extended-xmp-missing.jpg'       => array( 'Declared Extended XMP that is not in the file.', F::jpeg( F::jpeg_xmp( self::main_xmp( false ) ) ), $failed ),
 			'jpeg/xmp-external-entity.jpg'        => array( 'XMP with a DTD and an external entity is never resolved.', F::jpeg( F::jpeg_xmp( '<!DOCTYPE x [<!ENTITY e SYSTEM "http://example.com/">]><x>&e;</x>' ) ), $failed ),
 			'jpeg/partial-read-xmp-kept.jpg'      => array( 'Damaged EXIF beside intact XMP: the AI Signal stands, with a partial read.', F::jpeg( F::jpeg_xmp( $xmp ), F::jpeg_exif( $break( $dated ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' ) ),
+			'jpeg/iptc-datasets-over-cap.jpg'     => array( '4097 IPTC datasets in two blocks, one more than is read in one file though neither block is past the cap alone: the whole IPTC container is damage, its Originating Program included, and the XMP Digital Source Type stands with a partial read.', F::jpeg( F::jpeg_xmp( $xmp ), F::jpeg_iptc( F::iim( 2, 65, 'Midjourney' ) . str_repeat( F::iim( 2, 25, '' ), 2047 ) ), F::jpeg_iptc( str_repeat( F::iim( 2, 25, '' ), 2049 ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' ) ),
 			'jpeg/damage-without-ai-signal.jpg'   => array( 'Damaged EXIF and no AI Signal: error, never no_marker.', F::jpeg( F::jpeg_xmp( F::xmp( 'digitalCapture' ) ), F::jpeg_exif( $break( $gimp ) ) ), self::expect( 'error', array( self::dst( self::CAPTURE ) ), error: 'failed' ) ),
 			'png/chunk-longer-than-file.png'      => array( 'A chunk length past the end of the file.', substr( $png, 0, 33 ) . pack( 'N', 0x7FFFFFF0 ) . substr( $png, 37 ), $failed ),
 			'png/truncated-in-chunk.png'          => array( 'Truncated inside a chunk; the Software chunk read before it gives the tool.', substr( $png, 0, -20 ), self::expect( 'error', array(), 'x', error: 'failed' ) ),
