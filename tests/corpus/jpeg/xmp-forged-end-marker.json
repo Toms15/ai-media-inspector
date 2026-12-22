@@ -1,0 +1,16 @@
+{
+    "file": "xmp-forged-end-marker.jpg",
+    "description": "XMP with an invalid namespace URI, then a processing instruction named like a parser's own end marker and stray text after the root element: damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

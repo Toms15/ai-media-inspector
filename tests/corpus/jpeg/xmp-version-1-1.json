@@ -1,0 +1,16 @@
+{
+    "file": "xmp-version-1-1.jpg",
+    "description": "XMP declaring XML version 1.1: only 1.0 is read.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

@@ -1,0 +1,16 @@
+{
+    "file": "xmp-attribute-twice-late.jpg",
+    "description": "Two attributes with the same namespace URI and local name, after 100 invalid namespace URIs, are still damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}
