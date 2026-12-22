@@ -38,7 +38,7 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 * A manual choice (automatic, generated, edited, not AI) that always wins over the analysis and records who made it and when.
 * Marker writing, on request: when a person knows an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. By default it creates a marked copy and never changes the image; writing into the image's own files is an opt-in setting with no backup and no undo. It only adds, never removes or replaces a value, and never writes to a file with C2PA. It records a declaration; it does not certify provenance.
 * A status icon over Media Library grid thumbnails for images generated (a star) or edited (a magic wand) with AI, also read by screen readers.
-* A status column and filter in the Media Library list view, and a filter by provenance metadata: IPTC and C2PA, IPTC only, C2PA only, neither, or to analyse again.
+* A status column in the Media Library list view and, in both the list and the grid view, a filter by status and one by provenance metadata: IPTC and C2PA, IPTC only, C2PA only, neither, or to analyse again.
 * Media > AI analysis: what needs attention first (images to review, errors, never analysed, analysed with earlier detection rules), counts per status and per provenance metadata, the ten AI tools mentioned most in the metadata (a name does not prove the tool was used), and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export with the provenance metadata, AI tools and deciding signal of each image.
 * Media > AI analysis > How it works, for everyone who can upload media: what is read, what each marker leads to and what the plugin cannot tell.
 * `wp aimi scan` for WP-CLI, with `--scope` (`pending`, `errors`, `earlier-rules` or `all`), `--ids`, `--dry-run` and `--url` on a network.
@@ -145,7 +145,7 @@ It stays, unless "Delete this site's data when the plugin is deleted" is on in M
 * The reason of an analysis error is shown in the language of the admin, no longer only in English.
 * When a request from the admin cannot reach the server, the message is shown in the language of the admin, not in the browser's own words.
 * Media > AI analysis opens with what needs attention: images to review, errors, never analysed, and analysed with earlier detection rules.
-* Images are counted by provenance metadata (IPTC and C2PA, IPTC only, C2PA only, neither), with a matching filter in the Media Library list view.
+* Images are counted by provenance metadata (IPTC and C2PA, IPTC only, C2PA only, neither), with a matching filter in the Media Library. The status and provenance filters work in both the list view and the grid view.
 * The ten AI tools mentioned in most images are listed. A software field that names both a company and its product counts as one tool, the product; `gpt-image` and `GPT-4o` are shown as OpenAI. A name does not prove the tool was used.
 * A "How it works" tab, for everyone who can upload media, explains what is read, what each marker leads to and what the plugin cannot tell.
 * A scan scope for images analysed with earlier detection rules, on the page and in WP-CLI (`--scope=earlier-rules`).

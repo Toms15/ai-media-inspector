@@ -136,6 +136,36 @@ test( 'media grid: status badge follows the effective status', async ( { page, r
 	await expect( thumbnail ).not.toHaveAttribute( 'aria-describedby' );
 } );
 
+// The grid filters, by keyboard: a status the image does not have empties the
+// grid of it, the one it has keeps it, and the two filters combine.
+test( 'media grid: the AI filters narrow the grid', async ( { page, request } ) => {
+	const declared = await request.post( `/?rest_route=/aimi/v1/attachments/${ id }/manual-choice`, {
+		headers: { 'X-WP-Nonce': nonce },
+		data: { choice: 'not_ai' },
+	} );
+	expect( declared.ok() ).toBeTruthy();
+
+	await page.goto( '/wp-admin/upload.php?mode=grid' );
+	const thumbnail = page.locator( `.attachment[data-id="${ id }"]` );
+	const status = page.getByLabel( 'Filter by AI analysis' );
+	const provenance = page.getByLabel( 'Filter by provenance metadata' );
+	await expect( thumbnail ).toBeVisible();
+
+	await page.getByLabel( 'Filter by date' ).focus();
+	await page.keyboard.press( 'Tab' );
+	await expect( status ).toBeFocused();
+	await page.keyboard.type( 'Generated' );
+	await expect( status ).toHaveValue( 'generated' );
+	await expect( thumbnail ).toHaveCount( 0 );
+
+	await status.selectOption( 'not_ai' );
+	await expect( thumbnail ).toBeVisible();
+	await provenance.selectOption( 'iptc' );
+	await expect( thumbnail ).toHaveCount( 0 );
+	await provenance.selectOption( 'neither' );
+	await expect( thumbnail ).toBeVisible();
+} );
+
 // Marker writing on a Marked copy: the origin, the AI system and the Label
 // choice, the result announced in the live region with a link to the copy.
 test( 'media modal: create a marked copy', async ( { page, request } ) => {

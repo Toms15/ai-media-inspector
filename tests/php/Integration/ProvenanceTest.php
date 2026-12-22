@@ -39,7 +39,7 @@ final class ProvenanceTest extends WP_UnitTestCase {
 
 	public function tear_down(): void {
 		$this->remove_uploads();
-		unset( $GLOBALS['pagenow'], $_GET[ MediaList::FILTER ], $_GET[ MediaList::PROVENANCE_FILTER ] );
+		unset( $GLOBALS['pagenow'], $_GET[ MediaList::FILTER ], $_GET[ MediaList::PROVENANCE_FILTER ], $_REQUEST['query'] );
 		set_current_screen( 'front' );
 		parent::tear_down();
 	}
@@ -108,6 +108,104 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<label for="aimi-provenance-filter" class="screen-reader-text">Filter by provenance metadata</label>', $html );
 		$this->assertStringContainsString( '<option value="c2pa_online" selected=\'selected\'>C2PA online only</option>', $html );
 		$this->assertStringContainsString( '<option value="earlier_rules">To analyse again</option>', $html );
+	}
+
+	public function test_the_grid_view_keeps_the_same_images_as_the_list_view(): void {
+		$this->library();
+		( new AnalysisRepository() )->save_manual_choice( $this->ids['capture'], ManualChoice::Generated, 1 );
+
+		foreach ( array(
+			array( 'aimi_status' => 'generated' ),
+			array( 'aimi_provenance' => 'iptc' ),
+			array(
+				'aimi_status'     => 'generated',
+				'aimi_provenance' => 'iptc',
+			),
+		) as $filters ) {
+			$listed = $this->listed( $filters['aimi_provenance'] ?? '', $filters['aimi_status'] ?? '' );
+			$this->assertNotEmpty( $listed );
+			$this->assertLessThan( count( $this->ids ), count( $listed ) );
+			$this->assertSame( $listed, $this->in_grid( $filters ) );
+		}
+
+		$both = array(
+			'aimi_status'     => 'generated',
+			'aimi_provenance' => 'iptc',
+		);
+		$this->assertSame(
+			$this->ids_of( 'capture' ),
+			$this->in_grid(
+				$both,
+				array(
+					'post__in'       => $this->ids_of( 'capture', 'ai', 'plain' ),
+					'post_mime_type' => 'image',
+					'year'           => (int) get_the_date( 'Y', $this->ids['capture'] ),
+					'monthnum'       => (int) get_the_date( 'n', $this->ids['capture'] ),
+					's'              => get_the_title( $this->ids['capture'] ),
+				)
+			),
+			"With core's type, date and search: the filters leave out plain, the search leaves out ai."
+		);
+		$this->assertSame(
+			$this->ids_of( 'capture' ),
+			$this->in_grid(
+				$both,
+				array(
+					// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- A condition another plugin may add.
+					'meta_query' => array(
+						array(
+							'key'   => AnalysisRepository::MANUAL_CHOICE,
+							'value' => 'generated',
+						),
+					),
+				)
+			),
+			'With a meta query already there.'
+		);
+	}
+
+	public function test_a_grid_request_ignores_unknown_values_and_one_without_filters_is_unchanged(): void {
+		$this->library();
+
+		foreach ( array(
+			'no filter, as from the media modal' => array(),
+			'unknown'                            => array(
+				'aimi_status'     => 'bogus',
+				'aimi_provenance' => "iptc' OR 1=1 -- ",
+			),
+			'not strings'                        => array(
+				'aimi_status'     => array( 'generated' ),
+				'aimi_provenance' => array( 'x' => 'iptc' ),
+			),
+		) as $name => $filters ) {
+			$_REQUEST['query'] = wp_slash( $filters );
+			$args              = array( 'post_type' => 'attachment' );
+			$this->assertSame( $args, apply_filters( 'ajax_query_attachments_args', $args ), $name ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook.
+			$this->assertCount( count( $this->ids ), $this->in_grid( $filters ), $name );
+		}
+
+		$_REQUEST['query'] = 'generated';
+		$this->assertSame( $args, apply_filters( 'ajax_query_attachments_args', $args ), 'Not an array.' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Same.
+	}
+
+	public function test_only_the_media_library_gets_the_grid_filters_with_the_options_of_the_list_view(): void {
+		set_current_screen( 'post' );
+		$GLOBALS['pagenow'] = 'post.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulates the editor.
+		$this->assertSame( array( 'x' => 1 ), apply_filters( 'media_view_settings', array( 'x' => 1 ) ), 'The media modal of the editor.' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook.
+
+		set_current_screen( 'upload' );
+		$GLOBALS['pagenow'] = 'upload.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulates the Media Library.
+		$settings           = apply_filters( 'media_view_settings', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook.
+		ob_start();
+		do_action( 'restrict_manage_posts', 'attachment', 'bar' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook, as the media list fires it.
+		$list = (string) ob_get_clean();
+
+		$grid = '';
+		foreach ( $settings['aimiFilters'] as $filter ) {
+			$grid .= $filter['label'] . $filter['all'] . implode( '', array_column( $filter['options'], 'label' ) );
+		}
+		$this->assertStringStartsWith( 'Filter by AI analysisAll AI analysis statuses', $grid );
+		$this->assertSame( html_entity_decode( wp_strip_all_tags( $list ), ENT_QUOTES ), $grid );
 	}
 
 	public function test_the_page_links_each_count_and_never_calls_the_metadata_a_declaration_of_ai(): void {
@@ -302,5 +400,35 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		);
 
 		return array_values( array_map( 'intval', $found ) );
+	}
+
+	/**
+	 * IDs a `query-attachments` request with $filters answers, in ID order.
+	 *
+	 * @param array<string, mixed> $filters Filters of the request.
+	 * @param array<string, mixed> $args    More query arguments.
+	 * @return list<int>
+	 */
+	private function in_grid( array $filters, array $args = array() ): array {
+		set_current_screen( 'upload' );
+		$GLOBALS['pagenow'] = 'admin-ajax.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulates the grid's request.
+		$_REQUEST['query']  = wp_slash( $filters );
+		add_filter( 'wp_doing_ajax', '__return_true' );
+
+		$query = apply_filters(
+			'ajax_query_attachments_args', // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook, as wp_ajax_query_attachments() fires it.
+			$args + array(
+				'post_type'      => 'attachment',
+				'post_status'    => 'inherit,private',
+				'posts_per_page' => 80,
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+				'fields'         => 'ids',
+			)
+		);
+		$found = ( new WP_Query() )->query( $query );
+		remove_filter( 'wp_doing_ajax', '__return_true' );
+
+		return array_values( array_filter( $found, 'is_int' ) );
 	}
 }
