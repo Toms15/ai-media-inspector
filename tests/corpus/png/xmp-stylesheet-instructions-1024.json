@@ -1,0 +1,24 @@
+{
+    "file": "xmp-stylesheet-instructions-1024.png",
+    "description": "Exactly 1024 \"xml-stylesheet\" and \"xml-model\" processing instructions, whose names start with \"xml\" but give no libxml warning, the most accepted, beside others whose name only holds it: read.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}
