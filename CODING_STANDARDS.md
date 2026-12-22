@@ -43,6 +43,13 @@ Image metadata is hostile input.
 - XML: no external entities, no DTD, no network (`LIBXML_NONET`, no `LIBXML_NOENT`).
 - Never store a prompt or other free text from the file. Record only that it is present. Truncate every stored value to its documented maximum.
 
+Before proposing or accepting a limit against hostile input, answer all four in the PR or the review:
+
+1. **Can it be bypassed** by splitting the content over several attributes, blocks or elements?
+2. **Does it refuse real files?** Cite the size the field has in real formats. Example: Google's `GImage:Data` holds a whole base64 image in one attribute, so 256 KiB is too low for it.
+3. **What does it cost?** Measure time and memory of the worst input still accepted; for XML, on libxml 2.9 and on a recent version. By hand, never as a timing test.
+4. **Is it pinned?** A test must fail if the limit moves by one, up or down: a corpus case for a detection limit, otherwise the cheapest seam. If that needs a large file, say so in the PR.
+
 ## Status semantics
 
 - Nothing automatic ever says "not AI". `no_marker` is "No marker found", and the UI invites a manual declaration.
