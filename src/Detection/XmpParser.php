@@ -42,6 +42,33 @@ final class XmpParser {
 	private const MAX_ATTRIBUTES = 1024;
 
 	/**
+	 * Most namespace declarations accepted in the whole packet: libxml 2.9 goes
+	 * through those in scope for every name.
+	 */
+	private const MAX_DECLARATIONS = 1024;
+
+	/**
+	 * Most processing instructions accepted whose name starts with `xml`, in any
+	 * case, the XML declaration included: libxml 2.9 keeps a warning for each.
+	 * Within the limit that warning is damage too, see step().
+	 */
+	private const MAX_RESERVED_INSTRUCTIONS = 1024;
+
+	/**
+	 * Most `>` characters accepted, as written, in all the quoted values of one
+	 * element: libxml 2.9 goes through the tag again for each. The length of a
+	 * value has no limit of its own, since some apps store a whole image in one.
+	 */
+	private const MAX_QUOTED_GT = 1024;
+
+	/**
+	 * Longest comment, CDATA section or processing instruction accepted, in
+	 * bytes between its delimiters: in libxml 2.9 the time to read one can grow
+	 * with the square of its length.
+	 */
+	private const MAX_MARKUP_LENGTH = 256 * 1024;
+
+	/**
 	 * Most values kept per property.
 	 */
 	private const MAX_VALUES = 32;
@@ -75,7 +102,7 @@ final class XmpParser {
 	 *
 	 * @param string $xml XMP packet (untrusted).
 	 *
-	 * @throws UnreadableFile When the packet, one of its namespace URIs or the attributes of an element are over their cap, or the packet is not UTF-8, holds a DTD, or is not well-formed.
+	 * @throws UnreadableFile When the packet or something in it is over its cap (ADR 0008), or the packet is not UTF-8, holds a DTD, or is not well-formed.
 	 */
 	public static function parse( string $xml ): XmpFacts {
 		if ( strlen( $xml ) > self::MAX_XMP_LENGTH ) {
@@ -106,28 +133,41 @@ final class XmpParser {
 	/**
 	 * Refuses, in one pass over the bytes and before libxml starts, the markup
 	 * that libxml 2.9 handles badly inside a single read(), where nothing can
-	 * stop it: more than MAX_ATTRIBUTES attributes on an element, and damage it
-	 * can report without limit, which is `--` in comments, bad references in
-	 * quoted values, colons in processing instruction names, and whatever does
-	 * not end. Never refuses well-formed XML within the limit; other damage is
-	 * left to libxml, which stops there, so what is seen from then on does not
-	 * matter.
+	 * stop it: whatever is over MAX_ATTRIBUTES, MAX_QUOTED_GT,
+	 * MAX_DECLARATIONS, MAX_RESERVED_INSTRUCTIONS or MAX_MARKUP_LENGTH, and
+	 * damage it can report without limit, which is `--` in comments, bad
+	 * references in text and quoted values, colons in processing instruction
+	 * names, and whatever does not end. Never refuses well-formed XML within the
+	 * limits; other damage is left to libxml, which stops there, so what is seen
+	 * from then on does not matter.
 	 *
 	 * @param string $xml UTF-8 XMP packet with no DTD.
 	 *
-	 * @throws UnreadableFile When an element has too many attributes, or the XML is not well-formed.
+	 * @throws UnreadableFile When something is over its cap, or the XML is not well-formed.
 	 */
 	private static function check_markup( string $xml ): void {
-		$at = strpos( $xml, '<' );
+		$declarations = 0;
+		$reserved     = 0;
+		$end          = 0;
 
-		while ( false !== $at ) {
+		while ( true ) {
+			$at = strpos( $xml, '<', $end );
+			if ( self::has_bad_reference( $xml, $end, false === $at ? strlen( $xml ) : $at ) ) {
+				throw new UnreadableFile( 'The XMP metadata is not well-formed.' );
+			}
+			if ( false === $at ) {
+				return;
+			}
+
 			$next = $xml[ $at + 1 ] ?? '';
-			$end  = '?' === $next || '!' === $next ? self::skip_non_tag( $xml, $at ) : self::skip_tag( $xml, $at + 1 );
+			if ( '?' === $next && 0 === substr_compare( $xml, 'xml', $at + 2, 3, true ) && ++$reserved > self::MAX_RESERVED_INSTRUCTIONS ) {
+				throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
+			}
+
+			$end = '?' === $next || '!' === $next ? self::skip_non_tag( $xml, $at ) : self::skip_tag( $xml, $at + 1, $declarations );
 			if ( null === $end ) {
 				throw new UnreadableFile( 'The XMP metadata is not well-formed.' );
 			}
-
-			$at = strpos( $xml, '<', $end );
 		}
 	}
 
@@ -138,6 +178,8 @@ final class XmpParser {
 	 *
 	 * @param string $xml The packet.
 	 * @param int    $at  Offset of its `<`.
+	 *
+	 * @throws UnreadableFile When it is longer than MAX_MARKUP_LENGTH.
 	 */
 	private static function skip_non_tag( string $xml, int $at ): ?int {
 		if ( '?' === $xml[ $at + 1 ] ) {
@@ -147,10 +189,8 @@ final class XmpParser {
 			}
 			$close = '?>';
 		} elseif ( 0 === substr_compare( $xml, '<!--', $at, 4 ) ) {
-			// A comment ends at its first `--`, or is damaged.
-			$end = strpos( $xml, '--', $at + 4 );
-
-			return false !== $end && '>' === ( $xml[ $end + 2 ] ?? '' ) ? $end + 3 : null;
+			$at   += 4;
+			$close = '--'; // A comment ends at its first `--`, or is damaged.
 		} elseif ( 0 === substr_compare( $xml, '<![CDATA[', $at, 9 ) ) {
 			$at   += 9;
 			$close = ']]>';
@@ -159,24 +199,36 @@ final class XmpParser {
 		}
 
 		$end = strpos( $xml, $close, $at );
+		if ( false === $end || ( '--' === $close && '>' !== ( $xml[ $end + 2 ] ?? '' ) ) ) {
+			return null;
+		}
+		if ( $end - $at > self::MAX_MARKUP_LENGTH ) {
+			throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
+		}
 
-		return false === $end ? null : $end + strlen( $close );
+		return $end + ( '--' === $close ? 3 : strlen( $close ) );
 	}
 
 	/**
 	 * The offset after the start or end tag whose name is at $at; null when it
 	 * does not end or a quoted value holds a bad reference. Each quoted value is
-	 * an attribute, and only their count is kept.
+	 * an attribute, whose name is what follows the element's name or the
+	 * previous value.
 	 *
-	 * @param string $xml The packet.
-	 * @param int    $at  Offset after its `<`.
+	 * @param string $xml          The packet.
+	 * @param int    $at           Offset after its `<`.
+	 * @param int    $declarations Namespace declarations met so far in the packet.
 	 *
-	 * @throws UnreadableFile When the tag has more than MAX_ATTRIBUTES attributes.
+	 * @throws UnreadableFile When the tag has more than MAX_ATTRIBUTES attributes or MAX_QUOTED_GT `>` in their values, or the packet more than MAX_DECLARATIONS namespace declarations.
 	 */
-	private static function skip_tag( string $xml, int $at ): ?int {
+	private static function skip_tag( string $xml, int $at, int &$declarations ): ?int {
 		$count = 0;
+		$gt    = 0;
+		$at   += strcspn( $xml, " \t\r\n\"'>", $at );
 
 		while ( true ) {
+			$at   += strspn( $xml, " \t\r\n", $at );
+			$name  = $at;
 			$at   += strcspn( $xml, '"\'>', $at );
 			$quote = $xml[ $at ] ?? null;
 			if ( null === $quote ) {
@@ -191,7 +243,13 @@ final class XmpParser {
 			if ( false === $end || self::has_bad_reference( $xml, $at, $end ) ) {
 				return null;
 			}
-			if ( ++$count > self::MAX_ATTRIBUTES ) {
+			$gt += substr_count( $xml, '>', $at, $end - $at );
+
+			// `xmlns` or `xmlns:prefix`, but not a longer name such as `xmlnsq`.
+			if ( 0 === substr_compare( $xml, 'xmlns', $name, 5 ) && 1 === strspn( $xml, ":= \t\r\n", $name + 5, 1 ) ) {
+				++$declarations;
+			}
+			if ( ++$count > self::MAX_ATTRIBUTES || $gt > self::MAX_QUOTED_GT || $declarations > self::MAX_DECLARATIONS ) {
 				throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
 			}
 			$at = $end + 1;
