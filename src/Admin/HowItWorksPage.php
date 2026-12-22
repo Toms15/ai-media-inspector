@@ -73,7 +73,7 @@ final class HowItWorksPage {
 			'<div class="aimi-how"><nav class="aimi-how__toc" aria-labelledby="aimi-how-toc-title"><p class="aimi-how__toc-title" id="aimi-how-toc-title">%1$s</p><ol>%2$s</ol><p class="aimi-how__version">%3$s</p></nav><div class="aimi-how__doc">',
 			esc_html__( 'On this page', 'ai-media-inspector' ),
 			$links, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
-			/* translators: %s: version of the detection rules, such as "1.1". */
+			/* translators: %s: version of the detection rules. */
 			esc_html( sprintf( __( 'Rules version: %s', 'ai-media-inspector' ), PhpDetector::RULES_VERSION ) )
 		);
 

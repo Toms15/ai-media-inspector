@@ -1,6 +1,6 @@
 # AI traces outside IPTC and C2PA: structured ones can decide, free text only asks for a review
 
-Status: accepted (grilling of 2026-12-18), for 1.1.0 with Rules version 1.1; not implemented yet. Until then ADR 0007 and ADR 0008 describe the code as it is.
+Status: accepted (grilling of 2026-12-18), implemented in 1.1.0 with Rules version 1.1. The amendments below, one per ticket, say how each trace was built.
 
 Many tools declare AI use outside Digital Source Type and C2PA, so files that plainly say it end as `no_marker`. From Rules version 1.1 the Detector also reads the traces below. The line is drawn by **structure**: a machine-written, recognisable structure may give `generated`; a name or a phrase that a person could have typed gives `review` at most.
 

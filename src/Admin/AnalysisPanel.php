@@ -266,7 +266,7 @@ final class AnalysisPanel {
 		$rows[ __( 'Signature', 'ai-media-inspector' ) ]                  = esc_html( ProvenanceDeclaration::Unknown === $c2pa ? __( 'Not known', 'ai-media-inspector' ) : Wording::signature( $result->signature_state ) );
 		$rows[ __( 'Analysed on', 'ai-media-inspector' ) ]                = esc_html( self::date( $analysis->analysed_at ) );
 		if ( null !== $result->error ) {
-			$rows[ __( 'Error', 'ai-media-inspector' ) ] = esc_html( $result->error );
+			$rows[ __( 'Error', 'ai-media-inspector' ) ] = esc_html( ErrorText::of( $result->error ) );
 		}
 
 		return self::fields( $rows ) . $this->notice( $analysis, $record ) . self::technical( $attachment_id, $analysis, $this->repository->write_record( $attachment_id ) );

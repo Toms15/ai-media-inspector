@@ -6,7 +6,7 @@
 ![WordPress 6.6+](https://img.shields.io/badge/WordPress-6.6%2B-21759b.svg)
 ![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777bb4.svg)
 
-WordPress plugin that looks for AI-generation markers in image metadata (IPTC Digital Source Type, C2PA manifests, generation parameters, known generator names), stores the result, shows it in the Media Library and can display a label on the frontend.
+WordPress plugin that looks for AI-generation markers in image metadata (IPTC Digital Source Type and AI fields, C2PA manifests, the AIGC label, generation parameters, known generator names, AI mentions in free text), stores the result, shows it in the Media Library and can display a label on the frontend.
 
 > **No marker found does not mean "not AI".** Metadata can be missing, stripped by an optimizer or a social network, or never written. The plugin reports "No marker found", and only a person can declare an image not AI.
 >
@@ -18,6 +18,7 @@ The specification is [issue #1](https://github.com/Toms15/ai-media-inspector/iss
 
 - [Requirements](#requirements)
 - [Installation](#installation)
+- [Updating from 1.0.x](#updating-from-10x)
 - [What it does](#what-it-does)
 - [Screenshots](#screenshots)
 - [Settings](#settings)
@@ -76,6 +77,17 @@ The interface is in English, with the text domain `ai-media-inspector`. The repo
 
 The zip built for WordPress.org (`npm run zip`) leaves the `.po` and `.mo` files out, because translate.wordpress.org provides them as language packs. It keeps only the template, `languages/ai-media-inspector.pot`. Without the `.mo` the plugin runs in English, or in the language pack's language when one is installed. A language pack in `wp-content/languages/plugins/` always wins over the bundled file.
 
+## Updating from 1.0.x
+
+Version 1.1.0 brings new detection rules (**Rules version 1.1**), which find markers that 1.0.x did not look for. Images already analysed stay valid and keep their status, and the label that goes with it, until they are scanned again. Nothing is scanned automatically, so **scan them once after the update**:
+
+- **In the admin** (`manage_options`): in **Media > AI analysis**, "What needs attention" says how many images were analysed with earlier detection rules. Its link selects "Only images analysed with earlier detection rules" in the Library scan; then press **Start scan**.
+- **With WP-CLI**: `wp aimi scan --scope=earlier-rules`, preceded by the same command with `--dry-run` to see which images it would analyse. On a network, run it for each site with `--url`.
+
+The scan never changes a manual choice. Some images may go from "No marker found" to "Generated with AI" or "Needs review"; where the site shows labels, those now "Generated with AI" get one. An image that another plugin rewrote without its metadata keeps its earlier result: its markers are no longer in the file to be read again.
+
+A site that removes `Adobe Firefly` from the `aimi_known_generators` list must now remove `Firefly`: see [the filter](#aimi_known_generators-filter).
+
 ## What it does
 
 ![Media Library grid: a star marks images generated with AI, a magic wand images edited with AI; images without an icon may still be AI](.wordpress-org/screenshot-1.png)
@@ -91,13 +103,15 @@ Each new image is analysed while it is uploaded, on every upload path (Media Lib
 | WebP | `EXIF`, `XMP `, `C2PA` chunks |
 | AVIF, HEIC/HEIF | EXIF and XMP items, C2PA box |
 
-Signals, from the strongest:
+Signals, from the strongest; when a file has several, the highest in the list decides the status:
 
-1. **IPTC Digital Source Type**, in the active C2PA manifest or in XMP/IPTC: `trainedAlgorithmicMedia` means generated, `compositeWithTrainedAlgorithmicMedia` and `compositeSynthetic` mean edited, `composite` and `virtualRecording` need review. `algorithmicMedia` alone is not generative AI.
-2. **An AIGC label** (GB 45438-2025, written by Chinese providers), in XMP, EXIF `UserComment` or a PNG `AIGC` text chunk: generated, medium confidence, only when its `Label` is 1; any other value or an unreadable label gives "Needs review", and then ranks below generation parameters. It is separate from IPTC and C2PA, and is not the label the plugin can show on the frontend. The codes in it are never stored.
-3. **Generation parameters** in PNG text chunks (Stable Diffusion, ComfyUI): generated, medium confidence. The prompt itself is never stored.
-4. **A known generator name** in a software or creator-tool field (XMP Creator Tool and Software, EXIF Software, PNG `Software` text, IPTC Originating Program, and the claim generator and the actions' `softwareAgent` in the active C2PA manifest): "Needs review", never "Generated". The built-in list, which the `aimi_known_generators` filter can change: Automatic1111, ChatGPT, ComfyUI, DALL-E, DALL·E, Firefly, FLUX, Fooocus, Gemini, GPT-4o, gpt-image, Grok, Ideogram, Imagen, InvokeAI, Kling, Leonardo.Ai, Midjourney, NovelAI, OpenAI, Recraft, Runway, RunwayML, SD.Next, Seedream, Stable Diffusion.
-5. **An AI mention in free text** (description, title, headline, credit, instructions, comments): a tool name that is not an ordinary word, such as Midjourney, or a phrase in English or Italian such as "AI generated". "Needs review", never "Generated" (lists in the `aimi_ai_mention_names` and `aimi_ai_mention_phrases` filters). "Not AI generated" is ignored, and is no proof that the image is not AI. Only the field and the listed name or phrase are stored, never the text around them.
+1. **IPTC Digital Source Type**, in the active C2PA manifest, then in XMP: `trainedAlgorithmicMedia` means generated, `compositeWithTrainedAlgorithmicMedia` and `compositeSynthetic` mean edited, `composite` and `virtualRecording` need review. `algorithmicMedia` alone is not generative AI.
+2. **An AIGC label** (GB 45438-2025, written by Chinese providers), in XMP, EXIF `UserComment` or a PNG `AIGC` text chunk: generated, medium confidence, only when its `Label` is 1; any other value or an unreadable label gives "Needs review", and then ranks lower, with the IPTC AI fields (5). It is separate from IPTC and C2PA, and is not the label the plugin can show on the frontend. The codes in it are never stored.
+3. **Generation parameters**, recognised by their structure: generated, medium confidence. In PNG text, those of Stable Diffusion web UIs, ComfyUI, InvokeAI and NovelAI; in EXIF (JPEG, WebP, AVIF, HEIC and PNG), those of Stable Diffusion web UIs, ComfyUI and NovelAI. The prompt itself is never stored.
+4. **An AI marker in a C2PA ingredient**, a file this one was made from: its own status when this file is an edit of it, "Edited with AI" when a generated or edited ingredient was placed into this file, otherwise "Needs review".
+5. **An IPTC AI field** (IPTC 2025.1, in XMP), AI System Used or AI Prompt Information, when filled in: "Needs review", because it says AI was used, not whether the image was generated or edited. Only the field's name is stored, and the names of the known tools found in AI System Used. AI Prompt Writer Name and AI System Version Used are information only.
+6. **A known generator name** in a software or creator-tool field (XMP Creator Tool and Software, EXIF Software, PNG `Software` text, IPTC Originating Program, and the claim generator and the actions' `softwareAgent` in the active C2PA manifest): "Needs review", never "Generated". The built-in list, which the `aimi_known_generators` filter can change: Automatic1111, ChatGPT, ComfyUI, DALL-E, DALL·E, Firefly, FLUX, Fooocus, Gemini, GPT-4o, gpt-image, Grok, Ideogram, Imagen, InvokeAI, Kling, Leonardo.Ai, Midjourney, NovelAI, OpenAI, Recraft, Runway, RunwayML, SD.Next, Seedream, Stable Diffusion.
+7. **An AI mention in free text** (description, title, headline, credit, instructions, comments): a tool name that is not an ordinary word, such as Midjourney, or a phrase in English or Italian such as "AI generated". "Needs review", never "Generated" (lists in the `aimi_ai_mention_names` and `aimi_ai_mention_phrases` filters). "Not AI generated" is ignored, and is no proof that the image is not AI. Only the field and the listed name or phrase are stored, never the text around them.
 
 A C2PA manifest alone is **not** a sign of AI: cameras sign photos too. It is shown as separate provenance information, and its signature is "Not verified" unless the [optional verifier](#optional-signature-verifier-c2patool) checked it. Every signal found is kept and listed in the technical details: the deciding signal first; then the other AI signals, called "Confirmations" when IPTC or C2PA already gives "Generated" or "Edited", otherwise "Other AI traces"; then, under "Other information", those that conflict with the detected status, do not count towards it or are not AI markers, each with its reason.
 
@@ -171,23 +185,27 @@ The screenshots of the WordPress.org page, in [`.wordpress-org/`](.wordpress-org
 
 ![The AI analysis section in the media modal](.wordpress-org/screenshot-2.png)
 
-2. The "AI analysis" section in the media modal: status, signals, C2PA presence (provenance information, signature not verified) and technical details.
+2. The "AI analysis" section in the media modal: status, what IPTC and C2PA each say, signature (not verified), and technical details with the deciding signal first.
 
 ![A manual choice for an image with no marker](.wordpress-org/screenshot-3.png)
 
 3. A manual choice for an image with no marker, with who made it and when. No scan overwrites it.
 
-![Media Library list view with the AI analysis column and status filter](.wordpress-org/screenshot-4.png)
+![Media Library list view with the AI analysis column, the status filter and the provenance filter](.wordpress-org/screenshot-4.png)
 
-4. The Media Library list view, with the "AI analysis" column and the status filter.
+4. The Media Library list view, with the "AI analysis" column, the status filter and the provenance metadata filter.
 
 ![The Media > AI analysis screen with a Library scan report](.wordpress-org/screenshot-5.png)
 
-5. Media > AI analysis: images by status and the final report of a Library scan.
+5. Media > AI analysis: what needs attention, images by status and by provenance metadata, the AI tools mentioned in the metadata, and the final report of a Library scan. A name does not prove the tool was used.
 
 ![The frontend label on a core Image block](.wordpress-org/screenshot-6.png)
 
 6. The frontend label on a core Image block, for an image generated with AI.
+
+![The How it works tab](.wordpress-org/screenshot-7.png)
+
+7. Media > AI analysis > How it works: what the plugin reads, what each marker leads to and what it cannot tell.
 
 ## Settings
 
@@ -289,6 +307,8 @@ add_filter(
 	}
 );
 ```
+
+Since 1.1.0 the built-in list holds `Firefly` instead of `Adobe Firefly`. It still matches "Adobe Firefly", but code that removes `Adobe Firefly` from the list must now remove `Firefly`.
 
 The list is read when an image is analysed. Changing it does not make existing analyses stale: run a scan of all images to apply it to them.
 
@@ -433,12 +453,15 @@ Deactivating the plugin deletes nothing.
 - **Metadata already removed cannot be recovered.** A file stripped before the upload, or before this plugin was installed, shows "No marker found", unless the original is still on the server. Another plugin can also register its upload callback at the same priority and run first, and a few upload paths (XML-RPC, some importers) offer no earlier moment to read the file.
 - **Files overwritten outside WordPress.** If a different image is written over an AI image by FTP, say, the old AI status stays until a person changes it.
 - **Signatures of changed files** are not checked: once another plugin has changed the file, its C2PA signature is "Not verified", even if the manifest is still there. A signature checked before the change stays with the result it belongs to.
+- **Free text** is searched for phrases in English and Italian only, unless the [filters](#aimi_ai_mention_names-and-aimi_ai_mention_phrases-filters) add others, and up to 64 KiB per text. Names that are ordinary words, such as Gemini or Runway, count only in software fields. In EXIF, the settings of a Stable Diffusion web UI that follow a prompt longer than 64 KiB are not found.
+- **AI tools without a name.** Some tools write no name in a field the plugin reads: Gemini, for one, signs its images with a generic library name. Such an image can be "Generated with AI" with no AI tool listed.
+- **C2PA manifests outside the file**, behind a remote reference or in a `.c2pa` sidecar file, are never read.
 - **Metadata can be wrong.** Markers can be added, removed or forged with ordinary tools. Without the verifier, C2PA signatures are not checked.
 - **Not an AI Act compliance guarantee.** The plugin helps a person disclose; it does not decide what must be disclosed.
 - **CSS backgrounds and images outside the core Image block** are handled by the theme, with `aimi_render_label()`. The automatic label covers the core Image block only (also inside a Gallery), not featured images, cover blocks, other blocks or page builders.
 - **Core Gallery, uncropped.** On a very short image, the caption that core lays over the image already covers most of it, and the label sits over that area.
 - **Themes tested.** The label on core Image blocks was checked on Twenty Twenty-Five (a block theme) only. Classic themes, and the lightbox hover rule of WordPress 6.6, were simulated in tests, not checked on a real install.
-- **WPML** is not integrated in 1.0 ([#15](https://github.com/Toms15/ai-media-inspector/issues/15)). Each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
+- **WPML** is not integrated yet ([#15](https://github.com/Toms15/ai-media-inspector/issues/15)). Each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
 - **c2patool on upload depends on WP-Cron**: see [above](#optional-signature-verifier-c2patool). Without WP-Cron, signatures are checked by the next scan or by "Analyse again".
 - **Remote storage.** An image whose file is not on the server (for example offloaded to S3) gets "Analysis error" with a message saying so. The plugin never downloads it. An AI status found before is not lost: it comes back, under the rules above, when the file can be read again and the image is analysed.
 - **C2PA manifests compressed with Brotli** are reported as "present, not readable" and give no signal.
@@ -451,14 +474,16 @@ Deactivating the plugin deletes nothing.
 **Automatically**, on every pull request (see [Test budget](CODING_STANDARDS.md#test-budget)):
 
 - PHPCS (WordPress Coding Standards adapted to PSR-4), PHPStan level 8 and Plugin Check.
-- **Unit suite** (no WordPress): the parsers, the XMP writer against hostile files (false lengths, DTD and entities, Extended XMP, multiple packets, the cap on compressed `iTXt`, C2PA), the PHP detector against the shared fixture corpus (`tests/corpus`: generated and edited via XMP and C2PA, a camera C2PA manifest without AI, compressed PNG generation parameters, no metadata, unsupported format, damaged files with false lengths, known generator only, ingredients, signature states), status derivation, staleness, the `c2patool` verifier against a fake executable, settings, CSV escaping.
+- **Unit suite** (no WordPress): the parsers, the XMP writer against hostile files (false lengths, DTD and entities, Extended XMP, multiple packets, the cap on compressed `iTXt`, C2PA), the PHP detector against the shared fixture corpus (`tests/corpus`: generated and edited via XMP and C2PA, a camera C2PA manifest without AI, generation parameters in PNG text and EXIF, AIGC labels, IPTC AI fields, AI mentions and negated ones, declared watermarks, no metadata, unsupported format, damaged files with false lengths, known generator only, software agents, ingredients, signature states), status derivation, staleness, the `c2patool` verifier against a fake executable, settings, CSV escaping.
 - **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, REST permissions, Marker writing (copy, in place with rollback, refusals, permissions, label text), the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filters, the provenance counts, the AI tools summary, the frontend label and the Image block, per-site settings, uninstall, the Italian translation.
-- **Playwright** (Chromium): the single-media section and the Library scan, by keyboard.
+- **Playwright** (Chromium): the single-media section and the Library scan, by keyboard, and "What needs attention" refreshed when a scan ends.
 
 **By hand only**, because the CI environment cannot provide them:
 
-- **WPML**: a real WPML install, to confirm duplicates are analysed separately (1.0 does no more).
+- **WPML**: a real WPML install, to confirm duplicates are analysed separately (the plugin does no more).
 - **Real C2PA files** from cameras, editing tools and AI generators. The corpus is generated in code from the specifications; files written by real tools, and new versions of those tools, need a check by hand.
+- **Real files with non-standard traces** (generation parameters, AIGC labels, IPTC AI fields): the corpus follows the published formats, not samples from the tools.
+- **Screen readers**, and right-to-left languages in the admin.
 - **The real `c2patool` binary**: the automated tests use a fake executable. v0.29.1 was checked by hand (see above); other versions and platforms are not.
 - **Remote storage such as S3**: the "file not on the server" case is tested with a missing file, not with a real offload plugin.
 - **Themes**: the label on classic themes and with the WordPress 6.6 lightbox on a real install.
@@ -466,6 +491,26 @@ Deactivating the plugin deletes nothing.
 ## Changelog
 
 The same entries as `readme.txt`, which WordPress.org shows.
+
+### 1.1.0
+
+- New detection rules (Rules version 1.1): the plugin now recognises more images whose file declares AI outside the IPTC Digital Source Type and C2PA. **Updating from 1.0.x:** images already analysed keep their status until you scan them again, and nothing is scanned automatically. Go to Media > AI analysis, choose "Only images analysed with earlier detection rules" and press Start scan, or run `wp aimi scan --scope=earlier-rules`. Manual choices are not changed.
+- Generation parameters are also read in EXIF (Stable Diffusion web UIs, ComfyUI, NovelAI) and in the PNG text of InvokeAI and NovelAI: "Generated with AI". The prompt is never stored.
+- The AIGC label that Chinese providers write (GB 45438-2025) is read: "Generated with AI" when it says so with certainty, otherwise "Needs review".
+- The IPTC fields AI System Used and AI Prompt Information, when filled in, give "Needs review".
+- AI tool names and phrases such as "AI generated", in English and Italian, in titles, descriptions, credits, instructions and comments give "Needs review".
+- More known generator names in software fields: FLUX, Gemini, GPT-4o, gpt-image, Grok, Kling, OpenAI, Recraft, Runway, RunwayML, SD.Next and Seedream. The software named by the actions of a C2PA manifest is read too. They give "Needs review", never more.
+- An invisible watermark declared in a C2PA manifest, such as Adobe TrustMark, is shown in the technical details as information only: it is not looked for in the pixels and never changes the status.
+- The "AI analysis" section of an image says what IPTC and C2PA each declare, and the technical details keep the deciding signal apart from confirmations, other AI traces and other information.
+- In the media modal, the grey values in the technical details, such as the signal value and the SHA-256, are darker and easier to read (WCAG AA contrast).
+- The reason of an analysis error is shown in the language of the admin, no longer only in English.
+- Media > AI analysis opens with what needs attention: images to review, errors, never analysed, and analysed with earlier detection rules.
+- Images are counted by provenance metadata (IPTC and C2PA, IPTC only, C2PA only, neither), with a matching filter in the Media Library list view.
+- The ten AI tools mentioned in most images are listed. A software field that names both a company and its product counts as one tool, the product; `gpt-image` and `GPT-4o` are shown as OpenAI. A name does not prove the tool was used.
+- A "How it works" tab, for everyone who can upload media, explains what is read, what each marker leads to and what the plugin cannot tell.
+- A scan scope for images analysed with earlier detection rules, on the page and in WP-CLI (`--scope=earlier-rules`).
+- The CSV report has new last columns: IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version.
+- For developers: new filters `aimi_ai_mention_names` and `aimi_ai_mention_phrases`. In the list passed to `aimi_known_generators`, `Firefly` replaces `Adobe Firefly` and still matches it: a site that removes `Adobe Firefly` from the list must now remove `Firefly`.
 
 ### 1.0.1
 

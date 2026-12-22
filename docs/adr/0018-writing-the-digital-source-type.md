@@ -1,8 +1,8 @@
 # The plugin may add a Digital Source Type, only when a person asks and only by adding
 
-Status: accepted (grilling of 2026-12-21, #66). Until #66 is merged the plugin writes nothing.
+Status: accepted (grilling of 2026-12-21), implemented in #66 and released in 1.0.1.
 
-Until now the plugin only read files. An editor who knows that an image was generated or edited with AI, when the file says nothing, needs to record that in the file itself, so that other tools and other sites can read it. **Marker writing** adds the IPTC Digital Source Type, and optionally the AI system used, to a JPEG or PNG on a person's request. It never removes, replaces or "cleans" anything.
+Before this decision the plugin only read files. An editor who knows that an image was generated or edited with AI, when the file says nothing, needs to record that in the file itself, so that other tools and other sites can read it. **Marker writing** adds the IPTC Digital Source Type, and optionally the AI system used, to a JPEG or PNG on a person's request. It never removes, replaces or "cleans" anything.
 
 **Two modes.** The default creates a **Marked copy**: a new attachment made from the Original file (`wp_get_original_image_path()`), never from the `-scaled` file, that takes the source's title, alternative text, caption, description and parent post, with a suffix on the file name (`photo-ai.jpg`). It takes no Manual choice and no `_aimi_*` meta: the copy is analysed from scratch. Writing to the attachment's own files is a per-site setting, off by default, that only `manage_options` can turn on; it then writes to the Original file, the `-scaled` file and every generated size as one transaction (temporary file, then rename; any failure restores every file already written). No permanent backup is kept and there is no "undo": the README and the confirmation say so. Who may act is the same in both modes: `upload_files` and `edit_post` on the attachment.
 

@@ -12,4 +12,4 @@ With 1.1 the plugin reads many traces (IPTC, C2PA, EXIF and PNG generation param
 
 **Wording that must not overclaim.** The "What it cannot tell" section says the plugin reads metadata only (no pixels, no invisible watermarks such as SynthID, no network), that `no_marker` never means not AI, that only a Manual choice can say `not_ai`, and that the plugin supports AI Act disclosure without guaranteeing compliance.
 
-Left out: the standalone tool (ADR 0014). The Italian translation and a WordPress.org screenshot of the tab come with the 1.1.0 delivery (#59).
+Left out: the standalone tool (ADR 0014). The Italian translation and the WordPress.org screenshot of the tab came with the 1.1.0 delivery (#59).

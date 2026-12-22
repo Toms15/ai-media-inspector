@@ -569,7 +569,7 @@ final class ScanPage {
 							$this->repository->manual_choice( $id )->choice->value,
 							null === $analysis ? 'not_scanned' : $analysis->result->status->value,
 							$analysis?->analysed_at->format( 'Y-m-d H:i:s' ),
-							$analysis?->result->error,
+							null === $analysis?->result->error ? null : ErrorText::of( $analysis->result->error ),
 							...( null === $analysis ? array_fill( 0, 7, '' ) : self::provenance_cells( $analysis, $tools ) ),
 						)
 					)

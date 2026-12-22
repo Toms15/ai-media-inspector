@@ -39,7 +39,7 @@ const TOOL = [ Buffer.from( 'Test Tool' ), Buffer.from( 'Fernquill' ) ];
 const OPTIONS = [ 'WPLANG', 'blogname', 'show_avatars', 'aimi_settings' ];
 
 // Images, in upload order (the grid shows the newest first). Each has a name,
-// a corpus case for its metadata and a scene for its pixels.
+// a corpus case (or several of the same format) for its metadata and a scene for its pixels.
 const IMAGES = [
 	{ name: 'meadow-path.jpg', corpus: 'jpeg/xmp-digital-capture.jpg', scene: 'hills', palette: 0 },
 	{ name: 'wave-study.png', corpus: 'png/comfyui-workflow-itxt.png', scene: 'waves', palette: 1 },
@@ -47,7 +47,7 @@ const IMAGES = [
 	{ name: 'rice-terraces.png', corpus: 'png/no-metadata.png', scene: 'terraces', palette: 3 },
 	{ name: 'orchard-collage.png', corpus: 'png/c2pa-template-edited.png', scene: 'pattern', palette: 7 },
 	{ name: 'glass-city.png', corpus: 'png/parameters-text.png', scene: 'city', palette: 9 },
-	{ name: 'harbour-lights.jpg', corpus: 'jpeg/c2pa-app11-segments.jpg', scene: 'lake', palette: 10 },
+	{ name: 'harbour-lights.jpg', corpus: [ 'jpeg/c2pa-app11-segments.jpg', 'jpeg/xmp-generated.jpg' ], scene: 'lake', palette: 10 },
 	{ name: 'lake-morning.jpg', corpus: 'jpeg/c2pa-camera-capture.jpg', scene: 'lake', palette: 5 },
 	{ name: 'paper-cranes.jpg', corpus: 'jpeg/no-metadata.jpg', scene: 'pattern', palette: 4 },
 	{ name: 'canyon-render.jpg', corpus: 'jpeg/exif-software-generator.jpg', scene: 'mountains', palette: 6 },
@@ -164,20 +164,20 @@ function pngMetadata( png ) {
 }
 
 /**
- * Puts the metadata of a corpus file into a drawn image of the same format:
+ * Puts the metadata of corpus files into a drawn image of the same format:
  * JPEG segments after the drawn file's APP0, PNG chunks after its IHDR.
  *
- * @param {Buffer} drawn  The drawn image.
- * @param {Buffer} corpus The corpus file.
+ * @param {Buffer}   drawn  The drawn image.
+ * @param {Buffer[]} corpus The corpus files.
  * @return {Buffer} The drawn image with the corpus metadata.
  */
 function splice( drawn, corpus ) {
 	if ( drawn[ 0 ] === 0xff ) {
 		const app0 = drawn[ 3 ] === 0xe0 ? 4 + drawn.readUInt16BE( 4 ) : 2;
-		return Buffer.concat( [ drawn.subarray( 0, app0 ), ...jpegMetadata( corpus ), drawn.subarray( app0 ) ] );
+		return Buffer.concat( [ drawn.subarray( 0, app0 ), ...corpus.flatMap( jpegMetadata ), drawn.subarray( app0 ) ] );
 	}
 	const ihdr = 8 + 12 + drawn.readUInt32BE( 8 );
-	return Buffer.concat( [ drawn.subarray( 0, ihdr ), ...pngMetadata( corpus ), drawn.subarray( ihdr ) ] );
+	return Buffer.concat( [ drawn.subarray( 0, ihdr ), ...corpus.flatMap( pngMetadata ), drawn.subarray( ihdr ) ] );
 }
 
 /**
@@ -401,7 +401,7 @@ try {
 		const type = name.endsWith( '.png' ) ? 'image/png' : 'image/jpeg';
 		const url = await page.evaluate( draw, { scene, palette, type } );
 		const drawn = Buffer.from( url.slice( url.indexOf( ',' ) + 1 ), 'base64' );
-		const data = splice( drawn, corpusFile( corpus ) );
+		const data = splice( drawn, [ corpus ].flat().map( corpusFile ) );
 		const response = await api.post( '/?rest_route=/wp/v2/media', {
 			headers: { ...headers, 'Content-Type': type, 'Content-Disposition': `attachment; filename="${ name }"` },
 			data,
@@ -420,11 +420,10 @@ try {
 	await page.locator( '[data-aimi-grid-status]' ).first().waitFor();
 	await shoot( page, 1 );
 
-	// 2. The AI analysis section of an image with signals and C2PA.
+	// 2. The AI analysis section of an image that declares AI in both IPTC and C2PA.
 	let section = await openModal( page, ids[ 'harbour-lights.jpg' ] );
 	await section.locator( '[data-aimi-technical] summary' ).click();
-	await page.locator( '.media-modal .attachment-info' ).evaluate( ( info ) => info.scrollTo( 0, info.scrollHeight ) );
-	await section.locator( '[data-aimi-summary]' ).scrollIntoViewIfNeeded();
+	await section.locator( '[data-aimi-summary]' ).evaluate( ( summary ) => summary.scrollIntoView() );
 	await shoot( page, 2 );
 
 	// 3. A manual choice saved for an image with no marker.
@@ -435,11 +434,11 @@ try {
 	await section.locator( '[data-aimi-summary]' ).scrollIntoViewIfNeeded();
 	await shoot( page, 3 );
 
-	// 4. The list view, with the status column and filter.
+	// 4. The list view, with the status column and the status and provenance filters.
 	await page.goto( '/wp-admin/upload.php?mode=list' );
 	await shoot( page, 4 );
 
-	// 5. Media > AI analysis: counts and a finished Library scan.
+	// 5. Media > AI analysis: what needs attention, counts and a finished Library scan.
 	await page.goto( '/wp-admin/upload.php?page=aimi-scan' );
 	const scan = page.locator( '[data-aimi-scan]' );
 	await scan.getByLabel( 'All images, including those already analysed' ).check();
@@ -461,6 +460,11 @@ try {
 		return { top: rect.top + window.scrollY, height: rect.height };
 	} );
 	await shoot( page, 6, { x: 0, y: Math.max( 0, area.top - 48 ), width: VIEWPORT.width, height: area.height + 96 }, true );
+
+	// 7. The How it works tab, from its top.
+	await page.goto( '/wp-admin/upload.php?page=aimi-scan&tab=how-it-works' );
+	await page.locator( '#aimi-how-markers' ).waitFor();
+	await shoot( page, 7 );
 } finally {
 	await browser?.close();
 	// Each step on its own, so one that fails does not keep the others from running.
