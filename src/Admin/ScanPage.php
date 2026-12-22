@@ -1,6 +1,6 @@
 <?php
 /**
- * The Scan tab of Media > AI analysis: status counts and the Library scan.
+ * The Scan tab of Media > AI analysis: what needs attention, the counts and the Library scan.
  *
  * @package AiMediaInspector
  */
@@ -31,11 +31,11 @@ use const AiMediaInspector\VERSION;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The Scan tab of Media > AI analysis (`manage_options`, AdminPage): images
- * per Effective status and per Provenance combination, each count linked to
- * the Media Library filtered by it, the AI tools mentioned most, and the
- * Library scan with its progress,
- * final report and CSV export. As in the single-media section, every piece
+ * The Scan tab of Media > AI analysis (`manage_options`, AdminPage): what
+ * needs attention, images per Effective status and per Provenance
+ * combination, each count linked to the Media Library filtered by it, the
+ * AI tools mentioned most, and the Library scan with its progress, final
+ * report and CSV export. As in the single-media section, every piece
  * of HTML is rendered and escaped here; the script only swaps it in and moves
  * focus (ADR 0012, ADR 0013). Nothing is scanned until someone presses
  * "Start scan": there is no scan on activation.
@@ -51,6 +51,17 @@ final class ScanPage {
 	 * `admin-post.php` action and nonce action of the CSV export.
 	 */
 	public const REPORT_ACTION = 'aimi_scan_report';
+
+	/**
+	 * Query argument that opens the page with a scan scope selected; it
+	 * starts nothing.
+	 */
+	public const SCOPE = 'aimi_scope';
+
+	/**
+	 * HTML id of the Library scan's heading, where links to a scope land.
+	 */
+	private const SCAN_ID = 'aimi-library-scan';
 
 	/**
 	 * AI tools listed.
@@ -99,12 +110,13 @@ final class ScanPage {
 		$job   = $this->scanner->current();
 		$state = $this->data( $job, '', null );
 
-		$scopes = '';
+		$selected = self::requested_scope();
+		$scopes   = '';
 		foreach ( ScanScope::cases() as $scope ) {
 			$scopes .= sprintf(
 				'<p><label><input type="radio" name="aimi-scope" value="%s"%s> %s</label></p>',
 				esc_attr( $scope->value ),
-				checked( ScanScope::Pending->value, $scope->value, false ),
+				checked( $selected->value, $scope->value, false ),
 				esc_html( Wording::scan_scope( $scope ) )
 			);
 		}
@@ -129,9 +141,8 @@ final class ScanPage {
 
 		printf(
 			'<div class="aimi-scan" data-aimi-scan data-aimi-urls="%1$s" data-aimi-nonce="%2$s" data-aimi-state="%3$s" data-aimi-strings="%4$s">'
-				. '<h2>%5$s</h2>'
-				. '<div data-aimi-summary>%6$s</div>'
-				. '<h2>%7$s</h2>'
+				. '<div data-aimi-summary>%5$s</div>'
+				. '<h2 id="%6$s" tabindex="-1">%7$s</h2>'
 				. '<p>%8$s</p>'
 				. '<div data-aimi-start-form%9$s>'
 				. '<fieldset><legend class="aimi-scan__legend">%10$s</legend>%11$s</fieldset>'
@@ -152,8 +163,8 @@ final class ScanPage {
 			esc_attr( wp_create_nonce( 'wp_rest' ) ),
 			esc_attr( self::json_attribute( $state ) ),
 			esc_attr( self::json_attribute( $strings ) ),
-			esc_html__( 'Images by status', 'ai-media-inspector' ),
-			$this->summary(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in summary().
+			$state['summary'] ?? $this->summary(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in summary().
+			esc_attr( self::SCAN_ID ),
 			esc_html__( 'Library scan', 'ai-media-inspector' ),
 			esc_html__( 'The scan analyses images in small batches while this page is open. You can pause it, close the page and resume it later. A manual choice is never changed by a scan.', 'ai-media-inspector' ),
 			$active ? ' hidden' : '',
@@ -170,6 +181,17 @@ final class ScanPage {
 			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . self::REPORT_ACTION ), self::REPORT_ACTION ) ),
 			esc_html__( 'Download the report (CSV)', 'ai-media-inspector' )
 		);
+	}
+
+	/**
+	 * The scan scope the URL asks to select, from the allow-list; the
+	 * default one otherwise.
+	 */
+	private static function requested_scope(): ScanScope {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only selects a radio button; starting a scan is a REST request with its own nonce.
+		$value = isset( $_GET[ self::SCOPE ] ) && is_string( $_GET[ self::SCOPE ] ) ? sanitize_key( wp_unslash( $_GET[ self::SCOPE ] ) ) : '';
+
+		return ScanScope::tryFrom( $value ) ?? ScanScope::Pending;
 	}
 
 	/**
@@ -214,14 +236,15 @@ final class ScanPage {
 	}
 
 	/**
-	 * Images per Effective status, each linked to the list view filtered by
-	 * it, the number of Earlier-rules analyses when there are any, the images
-	 * per Provenance combination and the AI tools mentioned most (ADR 0017).
-	 * Status counts read the
-	 * Effective status, as the column and filter do.
+	 * What needs attention, then images per Effective status, each linked to
+	 * the list view filtered by it, the number of Earlier-rules analyses when
+	 * there are any, the images per Provenance combination and the AI tools
+	 * mentioned most (ADR 0017). Status counts read the Effective status, as
+	 * the column and filter do.
 	 */
 	public function summary(): string {
-		$rows = '';
+		$rows   = '';
+		$counts = array();
 		foreach ( EffectiveStatus::cases() as $status ) {
 			$query = new WP_Query(
 				array(
@@ -237,14 +260,17 @@ final class ScanPage {
 				)
 			);
 
+			$counts[ $status->value ] = $query->found_posts;
+
 			$rows .= self::count_row( MediaList::FILTER, $status->value, Wording::effective( $status ), $query->found_posts );
 		}
 
 		$provenance = ( new ProvenanceQuery( $this->repository ) )->counts();
 		$earlier    = $provenance[ ProvenanceFilter::EarlierRules->value ];
 
-		return sprintf(
-			'<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>%s',
+		return self::attention( $counts, $earlier ) . sprintf(
+			'<h2>%s</h2><table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>%s',
+			esc_html__( 'Images by status', 'ai-media-inspector' ),
 			esc_html__( 'Status', 'ai-media-inspector' ),
 			esc_html__( 'Images', 'ai-media-inspector' ),
 			$rows,
@@ -261,6 +287,60 @@ final class ScanPage {
 				)
 			) . '</p>'
 		) . self::provenance( $provenance ) . self::ai_tools( ( new AiToolsQuery( DetectorFactory::known_generators() ) )->top( self::TOP_TOOLS ), $earlier );
+	}
+
+	/**
+	 * What a person should look at, from the counts of the tables below: only
+	 * entries with images, each a link that says where it leads. When there
+	 * are none it says so and no more: that is not an "all clear", since no
+	 * Marker does not mean no AI (ADR 0017).
+	 *
+	 * @param array<string, int> $counts  Images per Effective status value.
+	 * @param int                $earlier Number of Earlier-rules analyses.
+	 */
+	private static function attention( array $counts, int $earlier ): string {
+		$review  = $counts[ EffectiveStatus::Review->value ] ?? 0;
+		$errors  = $counts[ EffectiveStatus::Error->value ] ?? 0;
+		$never   = $counts[ EffectiveStatus::NotScanned->value ] ?? 0;
+		$entries = array(
+			array(
+				$review,
+				/* translators: %s: number of images. */
+				_n( '%s image to review', '%s images to review', $review, 'ai-media-inspector' ),
+				self::list_url( MediaList::FILTER, EffectiveStatus::Review->value ),
+			),
+			array(
+				$errors,
+				/* translators: %s: number of images. */
+				_n( '%s image whose analysis ended with an error', '%s images whose analysis ended with an error', $errors, 'ai-media-inspector' ),
+				self::list_url( MediaList::FILTER, EffectiveStatus::Error->value ),
+			),
+			array(
+				$never,
+				/* translators: %s: number of images. */
+				_n( '%s image never analysed', '%s images never analysed', $never, 'ai-media-inspector' ),
+				self::list_url( MediaList::FILTER, EffectiveStatus::NotScanned->value ),
+			),
+			array(
+				$earlier,
+				/* translators: %s: number of images. The link leads to the scan form, with these images selected; it does not start the scan. */
+				_n( '%s image analysed with earlier detection rules: go to the library scan', '%s images analysed with earlier detection rules: go to the library scan', $earlier, 'ai-media-inspector' ),
+				add_query_arg( self::SCOPE, ScanScope::EarlierRules->value, AdminPage::url( AdminPage::TAB_SCAN ) ) . '#' . self::SCAN_ID,
+			),
+		);
+
+		$items = '';
+		foreach ( $entries as [ $count, $text, $url ] ) {
+			if ( $count > 0 ) {
+				$items .= sprintf( '<li><a href="%s">%s</a></li>', esc_url( $url ), esc_html( sprintf( $text, number_format_i18n( $count ) ) ) );
+			}
+		}
+
+		return sprintf(
+			'<div class="aimi-scan__attention" data-aimi-attention><h2 tabindex="-1">%s</h2>%s</div>',
+			esc_html__( 'What needs attention', 'ai-media-inspector' ),
+			'' === $items ? '<p>' . esc_html__( 'No image waiting for review', 'ai-media-inspector' ) . '</p>' : '<ul>' . $items . '</ul>'
+		);
 	}
 
 	/**

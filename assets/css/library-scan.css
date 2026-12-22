@@ -1,5 +1,12 @@
 /* Media > AI analysis. Every state and count is written out; nothing relies on colour. */
 
+/* The admin removes list markers, and with them the list role in some browsers. */
+.aimi-scan__attention ul {
+	margin: 0 0 1em;
+	margin-inline-start: 1.5em;
+	list-style: disc;
+}
+
 .aimi-scan__summary {
 	max-width: 40em;
 }

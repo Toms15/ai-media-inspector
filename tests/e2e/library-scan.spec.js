@@ -10,10 +10,24 @@ const JPEG = Buffer.from( [
 	0xff, 0xd9,
 ] );
 
+/**
+ * The same image with a comment that names an AI tool: it needs a review.
+ */
+const NAMED = Buffer.concat( [ JPEG.subarray( 0, 2 ), Buffer.from( [ 0xff, 0xfe, 0x00, 0x0c ] ), Buffer.from( 'Midjourney' ), JPEG.subarray( 2 ) ] );
+
 const isBatch = ( url ) => decodeURIComponent( url.href ).includes( 'aimi/v1/scan/batch' );
 
 let ids = [];
 let nonce;
+
+async function upload( request, name, data ) {
+	const response = await request.post( '/?rest_route=/wp/v2/media', {
+		headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'image/jpeg', 'Content-Disposition': `attachment; filename="${ name }"` },
+		data,
+	} );
+	expect( response.ok() ).toBeTruthy();
+	return ( await response.json() ).id;
+}
 
 test.beforeEach( async ( { request } ) => {
 	nonce = await ( await request.get( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text();
@@ -22,12 +36,7 @@ test.beforeEach( async ( { request } ) => {
 
 	ids = [];
 	for ( const name of [ 'aimi-scan-1.jpg', 'aimi-scan-2.jpg' ] ) {
-		const response = await request.post( '/?rest_route=/wp/v2/media', {
-			headers: { 'X-WP-Nonce': nonce, 'Content-Type': 'image/jpeg', 'Content-Disposition': `attachment; filename="${ name }"` },
-			data: JPEG,
-		} );
-		expect( response.ok() ).toBeTruthy();
-		ids.push( ( await response.json() ).id );
+		ids.push( await upload( request, name, JPEG ) );
 	}
 } );
 
@@ -90,4 +99,35 @@ test( 'library scan: start, pause and resume by keyboard', async ( { page } ) =>
 	await expect( root.locator( '[data-aimi-job]' ) ).toContainText( 'Final report' );
 	await expect( root.locator( 'progress' ) ).toHaveAttribute( 'value', '100' );
 	await expect( start ).toBeFocused();
+} );
+
+// The page is open while an image that needs a review arrives: once a scan
+// ends, what needs attention lists it, and focus stays on the same link.
+test( 'library scan: what needs attention is correct again when the scan ends', async ( { page, request } ) => {
+	await page.goto( '/wp-admin/upload.php?page=aimi-scan' );
+
+	const root = page.locator( '[data-aimi-scan]' );
+	const attention = root.locator( '[data-aimi-attention]' );
+	const toReview = attention.getByRole( 'listitem' ).getByRole( 'link', { name: /to review$/ } );
+	const before = ( await toReview.count() ) ? parseInt( await toReview.innerText(), 10 ) : 0;
+	ids.push( await upload( request, 'aimi-scan-named.jpg', NAMED ) );
+
+	let release;
+	const held = new Promise( ( resolve ) => {
+		release = resolve;
+	} );
+	await page.route( isBatch, async ( route ) => {
+		await held;
+		await route.continue();
+	} );
+
+	await root.getByRole( 'button', { name: 'Start scan' } ).click();
+	await expect( root.getByRole( 'button', { name: 'Pause' } ) ).toBeFocused();
+	const row = root.getByRole( 'rowheader' ).getByRole( 'link', { name: 'Needs review' } );
+	await row.focus();
+	release();
+
+	await expect( root.getByRole( 'status' ) ).toContainText( 'Scan complete.' );
+	await expect( toReview ).toHaveText( `${ before + 1 } ${ before ? 'images' : 'image' } to review` );
+	await expect( row ).toBeFocused();
 } );
