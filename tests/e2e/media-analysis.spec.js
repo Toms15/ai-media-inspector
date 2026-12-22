@@ -89,6 +89,15 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 	await expect( save ).not.toHaveAttribute( 'aria-disabled' );
 	await choice.selectOption( 'generated' );
 	await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
+
+	// The plugin's own message for a lost connection, the server's for a refusal.
+	const isRescan = ( url ) => decodeURIComponent( url.href ).includes( `aimi/v1/attachments/${ id }/rescan` );
+	await page.route( isRescan, ( route ) => route.abort(), { times: 1 } );
+	await rescan.click();
+	await expect( message ).toHaveText( 'The request failed. Try again.' );
+	await page.route( isRescan, ( route ) => route.fulfill( { status: 403, json: { message: 'Refused by the server.' } } ), { times: 1 } );
+	await rescan.click();
+	await expect( message ).toHaveText( 'Refused by the server.' );
 } );
 
 // The grid badge: a declared image is marked and described for screen
