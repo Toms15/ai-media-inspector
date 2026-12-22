@@ -47,8 +47,8 @@ Before proposing or accepting a limit against hostile input, answer all four in 
 
 1. **Can it be bypassed** by splitting the content over several attributes, blocks or elements?
 2. **Does it refuse real files?** Cite the size the field has in real formats. Example: Google's `GImage:Data` holds a whole base64 image in one attribute, so 256 KiB is too low for it.
-3. **What does it cost?** Measure time and memory on libxml 2.9 and on a recent version.
-4. **Is it pinned?** A corpus case must fail if the limit moves by one, up or down.
+3. **What does it cost?** Measure time and memory of the worst input still accepted; for XML, on libxml 2.9 and on a recent version. By hand, never as a timing test.
+4. **Is it pinned?** A test must fail if the limit moves by one, up or down: a corpus case for a detection limit, otherwise the cheapest seam. If that needs a large file, say so in the PR.
 
 ## Status semantics
 
