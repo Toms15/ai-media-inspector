@@ -65,6 +65,11 @@
 	user-select: text;
 }
 
+/* On core's code background, the grey the media modal gives text is under 4.5:1. */
+.media-modal .aimi-analysis code {
+	color: #50575e;
+}
+
 /*
  * The middle of a hash stays in the text (copied with the rest) but takes no
  * room. The registered property computes 1em on the code to a length, so the
