@@ -1,0 +1,24 @@
+{
+    "file": "c2pa-watermark-past-cap.png",
+    "description": "c2pa.watermarked.bound beside an unlisted algorithm, 15 fingerprints and Adobe TrustMark as the 17th soft binding, which is not read: the unlisted algorithm is not named in its place.",
+    "status": "no_marker",
+    "signals": [
+        {
+            "kind": "declared_watermark",
+            "value": "",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null
+}

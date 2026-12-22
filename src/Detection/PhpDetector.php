@@ -138,6 +138,7 @@ final class PhpDetector implements Detector {
 		$ai       = array();
 		$systems  = array();
 		$labels   = array();
+		$marks    = array();
 		$search   = new MentionSearch( $this->mentions );
 		$readable = true;
 
@@ -160,7 +161,7 @@ final class PhpDetector implements Detector {
 		if ( $payloads->c2pa_found ) {
 			$readable = false;
 			$parse(
-				function () use ( $payloads, &$signals, &$software, &$readable ): void {
+				function () use ( $payloads, &$signals, &$software, &$marks, &$readable ): void {
 					if ( 1 !== count( $payloads->c2pa ) ) {
 						// None lifted out means the reader reported why; several means none counts (C2PA §14.5.2.1).
 						if ( $payloads->c2pa ) {
@@ -172,6 +173,7 @@ final class PhpDetector implements Detector {
 					$facts    = C2paParser::parse( $payloads->c2pa[0] );
 					$signals  = $facts->signals;
 					$readable = $facts->readable;
+					$marks    = $facts->watermarks;
 					if ( null !== $facts->generator ) {
 						$software[] = array( $facts->generator, Container::C2pa );
 					}
@@ -271,7 +273,11 @@ final class PhpDetector implements Detector {
 			$signals[] = new Signal( SignalKind::GenerationParameters, 'Comment', Container::PngText, Confidence::Medium );
 		}
 
-		$signals  = array_merge( $signals, self::aigc_signals( $labels ), $this->generator_signals( $software ), $search->signals() );
+		$signals = array_merge( $signals, self::aigc_signals( $labels ), $this->generator_signals( $software ), $search->signals() );
+		// Last, so that information only never takes the place of another Signal where the list is cut (AnalysisCodec::MAX_SIGNALS).
+		foreach ( $marks as $algorithm ) {
+			$signals[] = new Signal( SignalKind::DeclaredWatermark, $algorithm, Container::C2pa, Confidence::Low );
+		}
 		$skipped  = $search->skipped();
 		$ai_tools = $this->ai_tools( array_column( $software, 0 ), $systems, $search->signals() );
 		$verdict  = StatusDerivation::derive( $signals, SignatureState::Unsigned );

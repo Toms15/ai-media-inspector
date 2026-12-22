@@ -55,4 +55,10 @@ enum StoredValue: string {
 	 * states, or only that it is present.
 	 */
 	case DisclosureSummary = 'disclosure_summary';
+
+	/**
+	 * The name of a Declared watermark's algorithm, when the manifest gives
+	 * one, never the watermark's value.
+	 */
+	case WatermarkAlgorithm = 'watermark_algorithm';
 }

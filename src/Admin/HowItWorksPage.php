@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Admin;
 
+use AiMediaInspector\Detection\DeclaredWatermarks;
 use AiMediaInspector\Detection\ImageFormat;
 use AiMediaInspector\Detection\KnownGenerators;
 use AiMediaInspector\Detection\PhpDetector;
@@ -193,6 +194,7 @@ final class HowItWorksPage {
 			SignalKind::AiMention            => __( 'Free text that a person may have typed: descriptions, titles, headlines, credits, instructions and comments in XMP, IPTC, EXIF, PNG text and JPEG comments, up to 64 KiB each. The plugin looks for names of AI tools that are not ordinary words, such as Midjourney or Stable Diffusion, and for phrases in English and Italian such as “AI generated”. The lists can be changed with the aimi_ai_mention_names and aimi_ai_mention_phrases filters.', 'ai-media-inspector' ),
 			SignalKind::IptcAiInformation    => __( 'The IPTC fields AI Prompt Writer Name and AI System Version Used in the file’s XMP.', 'ai-media-inspector' ),
 			SignalKind::AiDisclosure         => __( 'An AI disclosure assertion in a C2PA manifest.', 'ai-media-inspector' ),
+			SignalKind::DeclaredWatermark    => __( 'The active C2PA manifest only, never its ingredients: an action that says an invisible watermark was inserted, or a soft binding whose algorithm, such as Adobe TrustMark, is a watermark in the C2PA list of algorithms.', 'ai-media-inspector' ),
 		};
 	}
 
@@ -211,6 +213,7 @@ final class HowItWorksPage {
 			SignalKind::AiMention            => __( 'Words in a text never confirm AI: a person should look at the image. A phrase right after a negation, such as “not AI generated”, is ignored, and it does not mean the image is not AI.', 'ai-media-inspector' ),
 			SignalKind::IptcAiInformation    => __( 'A prompt writer’s name or a system version carries no AI claim of its own.', 'ai-media-inspector' ),
 			SignalKind::AiDisclosure         => __( 'It describes how AI was used, as the manifest states it.', 'ai-media-inspector' ),
+			SignalKind::DeclaredWatermark    => __( 'The Content Credentials declare the watermark; the plugin does not look for it in the pixels. It does not mean the image is AI: photos can carry one too.', 'ai-media-inspector' ),
 		};
 	}
 
@@ -230,6 +233,8 @@ final class HowItWorksPage {
 			StoredValue::Software          => sprintf( __( 'The software field’s value that names the tool, up to %d bytes.', 'ai-media-inspector' ), Signal::MAX_VALUE_LENGTH ),
 			StoredValue::Mention           => __( 'Only the field’s name and the listed name or phrase that was found, never the text around it.', 'ai-media-inspector' ),
 			StoredValue::DisclosureSummary => __( 'Only the model type and the level of human oversight it states, or that it is present.', 'ai-media-inspector' ),
+			/* translators: %d: maximum length in bytes. */
+			StoredValue::WatermarkAlgorithm => sprintf( __( 'Only the name of the watermark’s algorithm, up to %d bytes, or that none is named.', 'ai-media-inspector' ), DeclaredWatermarks::MAX_NAME_LENGTH ),
 		};
 	}
 
@@ -357,7 +362,7 @@ final class HowItWorksPage {
 
 		$items = self::items(
 			array(
-				__( 'It reads metadata only. It never looks at the pixels, so it cannot see invisible watermarks such as SynthID, and it never uses the network.', 'ai-media-inspector' ),
+				__( 'It reads metadata only. It never looks at the pixels, so it cannot see invisible watermarks such as SynthID, only report one that the Content Credentials declare, and it never uses the network.', 'ai-media-inspector' ),
 				__( 'Metadata is easily lost: many apps, sites and image optimisation plugins remove it. An image made with AI can carry no Marker at all.', 'ai-media-inspector' ),
 				__( '“No marker found” never means the image is not AI.', 'ai-media-inspector' ),
 				__( 'Only a Manual choice, made by a person, can say an image is not AI.', 'ai-media-inspector' ),

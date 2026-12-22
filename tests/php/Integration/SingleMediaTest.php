@@ -291,6 +291,21 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<code class="aimi-analysis__signal-value">Does not state generated content with certainty, or cannot be read</code>', $html );
 	}
 
+	public function test_a_declared_watermark_is_said_to_be_declared_not_seen_and_not_a_sign_of_ai(): void {
+		$id    = $this->attachment();
+		$marks = array( new Signal( SignalKind::DeclaredWatermark, 'com.adobe.trustmark.P', Container::C2pa, Confidence::Low ), new Signal( SignalKind::DeclaredWatermark, '', Container::C2pa, Confidence::Low ) );
+		$this->store( $id, new DetectionResult( Status::NoMarker, $marks, null, null, C2paPresence::Embedded, SignatureState::NotVerified, '0.1.0' ) );
+
+		$html = ( new AnalysisPanel( $this->repository ) )->summary( $id );
+
+		$this->assertStringContainsString( '<strong class="aimi-analysis__status">No marker found</strong>', $html );
+		$this->assertStringNotContainsString( '<dt>Signal type</dt>', $html, 'It decides nothing.' );
+		$this->assertStringContainsString( '<strong class="aimi-analysis__signal-type">Watermark declared in the Content Credentials (information only)</strong>', $html );
+		$this->assertStringContainsString( '<code class="aimi-analysis__signal-value">com.adobe.trustmark.P</code>', $html );
+		$this->assertStringContainsString( '<code class="aimi-analysis__signal-value">Algorithm not named</code>', $html );
+		$this->assertStringContainsString( 'The plugin does not look for it in the pixels, and it does not mean the image is AI.', $html );
+	}
+
 	public function test_summary_shows_only_rows_with_something_to_say(): void {
 		$id = $this->attachment();
 		$this->store( $id, self::result( Status::Generated ) );

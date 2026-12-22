@@ -19,9 +19,9 @@ use AiMediaInspector\Domain\SignalKind;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Reads the Digital Source Types, AI disclosures, claim generator and software
- * agents of one C2PA manifest store, telling the active manifest from its
- * ingredients (decision 10 in #1, docs/adr/0009-c2pa-reading-rules.md).
+ * Reads the Digital Source Types, AI disclosures, claim generator, software
+ * agents and declared watermarks of one C2PA manifest store, telling the
+ * active manifest from its ingredients (decision 10 in #1, docs/adr/0009-c2pa-reading-rules.md).
  *
  * The active manifest is the last one in the store. Its actions give Signals
  * of Scope Active. Each of its ingredient assertions gives a Scope from its
@@ -48,6 +48,12 @@ final class C2paParser {
 	 * over it is a cut, not damage: a name gives `review` at most (ADR 0016).
 	 */
 	public const MAX_AGENT_ACTIONS = 64;
+
+	/**
+	 * Most soft bindings of the active manifest read. Going over it is a cut,
+	 * not damage: a Declared watermark is information only (ADR 0016).
+	 */
+	public const MAX_SOFT_BINDINGS = 16;
 
 	/**
 	 * Deepest JSON nesting decoded from a JSON assertion.
@@ -97,12 +103,27 @@ final class C2paParser {
 	private int $agent_actions = 0;
 
 	/**
+	 * What the active manifest says about watermarks.
+	 *
+	 * @var DeclaredWatermarks
+	 */
+	private DeclaredWatermarks $watermarks;
+
+	/**
+	 * Soft bindings already looked at.
+	 *
+	 * @var int
+	 */
+	private int $soft_bindings = 0;
+
+	/**
 	 * Builds a parser over a split store.
 	 *
 	 * @param JumbfStore $store Manifest store.
 	 */
 	private function __construct( JumbfStore $store ) {
-		$this->manifests = $store->manifests;
+		$this->manifests  = $store->manifests;
+		$this->watermarks = new DeclaredWatermarks();
 	}
 
 	/**
@@ -139,7 +160,7 @@ final class C2paParser {
 			}
 		}
 
-		return new C2paFacts( $this->signals, self::generator( $this->manifests[ $active ]['claim'] ), $readable, array_map( 'strval', array_keys( $this->agents ) ) );
+		return new C2paFacts( $this->signals, self::generator( $this->manifests[ $active ]['claim'] ), $readable, array_map( 'strval', array_keys( $this->agents ) ), $this->watermarks->algorithms() );
 	}
 
 	/**
@@ -176,7 +197,8 @@ final class C2paParser {
 
 	/**
 	 * Records the Digital Source Types in a manifest's actions and its AI
-	 * disclosures, with $scope, and the active manifest's software agents.
+	 * disclosures, with $scope, and the active manifest's software agents and
+	 * declared watermarks.
 	 *
 	 * @param int   $index Manifest index.
 	 * @param Scope $scope Scope of what this manifest says about the file.
@@ -194,7 +216,12 @@ final class C2paParser {
 				}
 				if ( Scope::Active === $scope ) {
 					$this->read_agents( $actions );
+					foreach ( self::maps( $actions['actions'] ?? null ) as $action ) {
+						$this->watermarks->action( $action['action'] ?? null );
+					}
 				}
+			} elseif ( 'c2pa.soft-binding' === $base && Scope::Active === $scope ) {
+				$this->read_soft_binding( $type, $bytes );
 			} elseif ( 'c2pa.ai-disclosure' === $base || 'c2pa.ai-disclosure.ingredient' === $base ) {
 				$disclosure = self::decode( $type, $bytes );
 				$about      = 'c2pa.ai-disclosure' === $base ? $scope : Scope::Ingredient;
@@ -221,6 +248,27 @@ final class C2paParser {
 			if ( null !== $agent && '' !== $agent ) {
 				$this->agents[ BoundedText::cut( $agent, KnownGenerators::MAX_FIELD_LENGTH ) ] = true;
 			}
+		}
+	}
+
+	/**
+	 * Notes the algorithm of a soft binding. One that cannot be read, or is
+	 * over the cap, is only noted as such: information only must not turn a
+	 * readable file into `error`.
+	 *
+	 * @param string $type  Content type.
+	 * @param string $bytes Content.
+	 */
+	private function read_soft_binding( string $type, string $bytes ): void {
+		if ( ++$this->soft_bindings > self::MAX_SOFT_BINDINGS ) {
+			$this->watermarks->unread_soft_binding();
+			return;
+		}
+
+		try {
+			$this->watermarks->soft_binding( self::decode( $type, $bytes )['alg'] ?? null );
+		} catch ( UnreadableFile ) {
+			$this->watermarks->unread_soft_binding();
 		}
 	}
 

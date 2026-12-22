@@ -25,11 +25,13 @@ final class C2paFacts {
 	 * @param string|null $generator Claim generator of the active manifest.
 	 * @param bool        $readable  False when a manifest could not be read (Brotli-compressed).
 	 * @param string[]    $agents    Software agents of the active manifest's actions, each once.
+	 * @param string[]    $watermarks Algorithm of each watermark the active manifest declares, each once; '' when it names none.
 	 */
 	public function __construct(
 		public readonly array $signals,
 		public readonly ?string $generator,
 		public readonly bool $readable,
 		public readonly array $agents = array(),
+		public readonly array $watermarks = array(),
 	) {}
 }

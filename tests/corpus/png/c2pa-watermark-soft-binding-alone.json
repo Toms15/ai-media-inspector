@@ -1,0 +1,24 @@
+{
+    "file": "c2pa-watermark-soft-binding-alone.png",
+    "description": "A soft binding whose algorithm the C2PA list calls a watermark declares it without an action, as before C2PA 2.0.",
+    "status": "no_marker",
+    "signals": [
+        {
+            "kind": "declared_watermark",
+            "value": "com.adobe.trustmark.Q",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null
+}

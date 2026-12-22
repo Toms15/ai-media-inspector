@@ -1,0 +1,31 @@
+{
+    "file": "c2pa-watermark-trustmark.png",
+    "description": "A camera photo whose active manifest declares an invisible watermark (c2pa.watermarked.bound and the soft binding of Adobe TrustMark) and no AI: the watermark is information only, the status stays no_marker, and the fingerprint beside it is not a watermark.",
+    "status": "no_marker",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+            "container": "c2pa",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "declared_watermark",
+            "value": "com.adobe.trustmark.P",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null
+}

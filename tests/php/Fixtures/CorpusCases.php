@@ -319,6 +319,20 @@ final class CorpusCases {
 				),
 			)
 		);
+		$binding  = static fn( mixed $alg, string $suffix = '' ): string => C::assertion(
+			'c2pa.soft-binding' . $suffix,
+			array(
+				'alg'    => $alg,
+				'blocks' => array(
+					array(
+						'scope' => array( 'region' => array( 'region' => array( array( 'type' => 'spatial' ) ) ) ),
+						'value' => 'payload',
+					),
+				),
+			)
+		);
+		$damaged  = C::superbox( 'cbor', 'c2pa.soft-binding__1', C::box( 'cbor', "\xBF\x61a\x01\xFF" ) );
+		$inserted = static fn( string $action ): string => C::actions( null, $action );
 		$source   = array( 'digitalSourceType' => self::GENERATED );
 		$gpt      = array(
 			'name'    => 'gpt-image',
@@ -342,6 +356,16 @@ final class CorpusCases {
 			'png/c2pa-software-agent-ignored.png'         => array( 'An editor as softwareAgent gives nothing, and the softwareAgent of an ingredient is not read.', $png( C::store( C::manifest( 'urn:c2pa:parent', array( $agents( array( 'Midjourney' ) ) ) ), C::manifest( 'urn:c2pa:active', array( $agents( array( self::PHOTOSHOP, array( 'name' => 'Adobe Lightroom' ) ) ), C::ingredient( 'parentOf', 'urn:c2pa:parent' ) ) ) ) ), $embedded( 'no_marker', array() ) ),
 			'png/c2pa-software-agent-past-cap.png'        => array( 'A softwareAgent of the wrong type is skipped, and only the first 64 actions of the active manifest are read for one: the known generator in the 64th gives review, the one in the 65th gives nothing.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $agents( $capped ) ) ) ) ), self::with_tools( $embedded( 'review', array( self::generator( 'DALL-E', 'c2pa' ) ) ), 'DALL-E' ) ),
 			'png/c2pa-ai-disclosure.png'                  => array( 'A c2pa.ai-disclosure assertion is kept for the details and decides nothing.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( self::CAPTURE ), $disclose ) ) ) ), $embedded( 'no_marker', array( self::dst( self::CAPTURE, 'c2pa' ), self::disclosure( 'modelType: diffusion; humanOversightLevel: reviewed' ) ) ) ),
+			'png/c2pa-watermark-trustmark.png'            => array( 'A camera photo whose active manifest declares an invisible watermark (c2pa.watermarked.bound and the soft binding of Adobe TrustMark) and no AI: the watermark is information only, the status stays no_marker, and the fingerprint beside it is not a watermark.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( self::CAPTURE ), C::assertion( 'c2pa.actions.v2__1', array( 'actions' => array( array( 'action' => 'c2pa.watermarked.bound' ) ) ) ), $binding( 'com.adobe.icn.dense' ), $binding( 'com.adobe.trustmark.P', '__1' ) ) ) ) ), $embedded( 'no_marker', array( self::dst( self::CAPTURE, 'c2pa' ), self::watermark( 'com.adobe.trustmark.P' ) ) ) ),
+			'png/c2pa-watermark-soft-binding-alone.png'   => array( 'A soft binding whose algorithm the C2PA list calls a watermark declares it without an action, as before C2PA 2.0.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( null ), $binding( 'com.adobe.trustmark.Q' ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( 'com.adobe.trustmark.Q' ) ) ) ),
+			'png/c2pa-watermark-unlisted-cut.png'         => array( 'c2pa.watermarked beside one soft binding whose algorithm is not in the C2PA list: its name is kept, cut to 100 bytes.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $inserted( 'c2pa.watermarked' ), $binding( 'com.example.' . str_repeat( 'x', 120 ) ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( 'com.example.' . str_repeat( 'x', 88 ) ) ) ) ),
+			'png/c2pa-watermark-ambiguous.png'            => array( 'c2pa.watermarked beside two soft bindings of unlisted algorithms, one of them free text: which one is the watermark cannot be told, so none is named.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $inserted( 'c2pa.watermarked' ), $binding( 'com.example.one' ), $binding( 'free text, not a name', '__1' ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( '' ) ) ) ),
+			'png/c2pa-watermark-damaged-beside.png'       => array( 'c2pa.watermarked.bound beside an unlisted algorithm and a damaged soft binding, which could be the one of the watermark: no name.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $inserted( 'c2pa.watermarked.bound' ), $binding( 'com.example.one' ), $damaged ) ) ) ), $embedded( 'no_marker', array( self::watermark( '' ) ) ) ),
+			'png/c2pa-watermark-no-text-alg-beside.png'   => array( 'c2pa.watermarked.bound beside an unlisted algorithm and a soft binding whose alg is a number: no name.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $inserted( 'c2pa.watermarked.bound' ), $binding( 'com.example.one' ), $binding( 7, '__1' ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( '' ) ) ) ),
+			'png/c2pa-watermark-past-cap.png'             => array( 'c2pa.watermarked.bound beside an unlisted algorithm, 15 fingerprints and Adobe TrustMark as the 17th soft binding, which is not read: the unlisted algorithm is not named in its place.', $png( C::store( C::manifest( 'urn:c2pa:a', array_merge( array( $inserted( 'c2pa.watermarked.bound' ), $binding( 'com.example.one' ) ), array_map( static fn( int $i ): string => $binding( 'com.adobe.icn.dense', '__' . $i ), range( 1, C2paParser::MAX_SOFT_BINDINGS - 1 ) ), array( $binding( 'com.adobe.trustmark.P', '__' . C2paParser::MAX_SOFT_BINDINGS ) ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( '' ) ) ) ),
+			'png/c2pa-watermark-listed-named.png'         => array( 'A listed watermark algorithm is still named beside a damaged soft binding.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $inserted( 'c2pa.watermarked.bound' ), $binding( 'com.adobe.trustmark.P' ), $damaged ) ) ) ), $embedded( 'no_marker', array( self::watermark( 'com.adobe.trustmark.P' ) ) ) ),
+			'png/c2pa-watermark-unbound.png'              => array( 'c2pa.watermarked.unbound names no algorithm; a damaged soft binding is skipped and is no error.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $inserted( 'c2pa.watermarked.unbound' ), C::superbox( 'cbor', 'c2pa.soft-binding', C::box( 'cbor', "\xBF\x61a\x01\xFF" ) ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( '' ) ) ) ),
+			'png/c2pa-watermark-ignored.png'              => array( 'Without an action, a fingerprint, an unlisted algorithm and one of the wrong type declare no watermark; one declared in an ingredient is not read, and neither is the 17th soft binding.', $png( C::store( C::manifest( 'urn:c2pa:parent', array( $inserted( 'c2pa.watermarked.bound' ), $binding( 'com.adobe.trustmark.P' ) ) ), C::manifest( 'urn:c2pa:active', array_merge( array( C::actions( null ), C::ingredient( 'parentOf', 'urn:c2pa:parent' ), $binding( 'com.example.one' ), $binding( 7, '__1' ) ), array_map( static fn( int $i ): string => $binding( 'com.adobe.icn.dense', '__' . $i ), range( 2, C2paParser::MAX_SOFT_BINDINGS - 1 ) ), array( $binding( 'com.adobe.trustmark.P', '__' . C2paParser::MAX_SOFT_BINDINGS ) ) ) ) ) ), $embedded( 'no_marker', array() ) ),
 			'png/c2pa-repeated-signals.png'               => array( 'A Signal repeated across the store is kept once per scope.', $png( C::store( C::manifest( 'urn:c2pa:a', $repeated ), C::manifest( 'urn:c2pa:b', $repeated ) ) ), $embedded( 'generated', array( self::dst( self::GENERATED, 'c2pa' ), self::dst( self::GENERATED, 'c2pa', 'ingredient' ), self::disclosure( 'modelType: diffusion' ), self::disclosure( 'modelType: diffusion', 'ingredient' ) ) ) ),
 			'png/c2pa-ingredient-parent-of.png'           => array( 'An AI parentOf ingredient gives `generated`; its Signal keeps scope `parent_of`.', $png( C::store( $parent, C::manifest( 'urn:c2pa:active', $opened( C::ingredient( 'parentOf', 'urn:c2pa:parent' ) ) ) ) ), $embedded( 'generated', array( $from ) ) ),
 			'png/c2pa-ingredient-parent-of-parent-of.png' => array( 'A parentOf of a parentOf is followed.', $png( C::store( $parent, $middle, C::manifest( 'urn:c2pa:active', $opened( C::ingredient( 'parentOf', 'urn:c2pa:middle' ) ) ) ) ), $embedded( 'generated', array( $from ) ) ),
@@ -719,6 +743,16 @@ final class CorpusCases {
 	 */
 	private static function disclosure( string $value, string $scope = 'active' ): array {
 		return self::signal( 'ai_disclosure', $value, 'c2pa', 'low', $scope );
+	}
+
+	/**
+	 * A Declared watermark Signal.
+	 *
+	 * @param string $algorithm Algorithm, or '' when none is named.
+	 * @return array<string, string>
+	 */
+	private static function watermark( string $algorithm ): array {
+		return self::signal( 'declared_watermark', $algorithm, 'c2pa', 'low', 'active' );
 	}
 
 	/**

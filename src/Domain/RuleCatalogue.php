@@ -66,6 +66,7 @@ final class RuleCatalogue {
 			),
 			SignalKind::IptcAiInformation    => new Rule( array( Container::Xmp ), array(), null, StoredValue::FieldName ),
 			SignalKind::AiDisclosure         => new Rule( array( Container::C2pa ), array(), null, StoredValue::DisclosureSummary ),
+			SignalKind::DeclaredWatermark    => new Rule( array( Container::C2pa ), array(), null, StoredValue::WatermarkAlgorithm ),
 		};
 	}
 }

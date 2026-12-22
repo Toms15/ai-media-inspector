@@ -9,7 +9,7 @@ Something in an image file's metadata that says the image was generated or edite
 _Avoid_: Watermark, tag, flag
 
 **Signal**:
-One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk, JPEG comment), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, a C2PA `c2pa.ai-disclosure` assertion, and an IPTC AI Prompt Writer Name or AI System Version Used may be kept as a Signal for the technical details; they never decide the status.
+One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk, JPEG comment), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, a C2PA `c2pa.ai-disclosure` assertion, a Declared watermark, and an IPTC AI Prompt Writer Name or AI System Version Used may be kept as a Signal for the technical details; they never decide the status.
 _Avoid_: Hit, match, finding
 
 **Known generator**:
@@ -47,6 +47,10 @@ _Avoid_: Source, origin
 **C2PA manifest**:
 A Content Credentials record embedded in the file (JUMBF). A file's **C2PA presence** is `embedded` when it carries a manifest store, `remote_reference` when it carries only a Remote manifest reference, `none` otherwise; an embedded store always wins over a reference, even when unreadable (ADR 0010). Either says the file carries provenance, **not** that it is AI: cameras sign photos too. The **active manifest** (the last one in the store) describes the file itself; **ingredients** describe the files it was made from. A store can be present but **unreadable**: some manifest in it is Brotli-compressed, or the store is damaged or one of several. Presence is still reported. A compressed manifest gives no Signal, while a readable active manifest beside it still gives its own; the store as a whole is still called unreadable (ADR 0009).
 _Avoid_: Signature (for the manifest as a whole), certificate
+
+**Declared watermark**:
+An invisible watermark that a file's active C2PA manifest says was inserted, by an action or by a soft binding whose algorithm the C2PA list calls a watermark, kept with that algorithm's name when it is known without doubt. Information only: it is a statement in the Content Credentials, not something seen in the pixels, it is not a Marker, and it never changes the Detected status (ADR 0016).
+_Avoid_: Watermark (alone), watermark found, detected watermark
 
 **Provenance combination**:
 Which of the two standards a file carries: IPTC and C2PA, IPTC only, C2PA only, or neither. IPTC counts with any Digital Source Type, and C2PA counts embedded or as a Remote manifest reference. It says the metadata is there, **not** that it declares AI (ADR 0017).

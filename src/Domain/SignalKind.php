@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What kind of Marker a Signal is, from the strongest to the weakest;
- * IptcAiInformation and AiDisclosure are information only.
+ * IptcAiInformation, AiDisclosure and DeclaredWatermark are information only.
  */
 enum SignalKind: string {
 
@@ -65,4 +65,12 @@ enum SignalKind: string {
 	 * only: it never decides the status (decision 13 in #1).
 	 */
 	case AiDisclosure = 'ai_disclosure';
+
+	/**
+	 * An invisible watermark the C2PA active manifest declares (ADR 0016).
+	 * Information only: the pixels are never read, and a watermark does not
+	 * say the image is AI. The value is the algorithm's name, or '' when the
+	 * manifest names none.
+	 */
+	case DeclaredWatermark = 'declared_watermark';
 }

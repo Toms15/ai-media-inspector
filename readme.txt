@@ -24,7 +24,7 @@ AI Media Inspector looks for AI-generation markers in image metadata, stores the
 * AIGC label, the machine-readable label Chinese providers write (GB 45438-2025), in XMP, EXIF or PNG text: it gives "Generated" only when it states generated content with certainty, otherwise "Needs review".
 * Generation parameters in PNG text chunks (Stable Diffusion, ComfyUI). The prompt itself is never stored.
 * Known AI generator names in software fields: these only ask for a review, never confirm AI.
-* C2PA (Content Credentials) presence, shown as provenance information: a C2PA manifest alone is not a sign of AI, since cameras sign photos too.
+* C2PA (Content Credentials) presence, shown as provenance information: a C2PA manifest alone is not a sign of AI, since cameras sign photos too. An invisible watermark that the manifest declares is listed in the technical details as information only.
 
 Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are read, the file is not changed by the analysis, and an error never blocks an upload.
 
@@ -61,7 +61,7 @@ The plugin sends nothing to any external service and never downloads files. Prom
 
 = Limits =
 
-* No visual detection: pixels are not examined, invisible watermarks (such as SynthID) are not detected, and no external API is called.
+* No visual detection: pixels are not examined, invisible watermarks (such as SynthID) are not detected (one that a C2PA manifest declares is only reported), and no external API is called.
 * Metadata removed before the upload, or before this plugin was installed, cannot be recovered unless the original file is still on the server. Another plugin may still run first on upload.
 * A different image written over an AI image outside WordPress (by FTP, say) keeps the old AI status until a person changes it.
 * Images used as CSS backgrounds or outside the core Image block must be labelled by the theme, with `aimi_render_label()`.
