@@ -167,6 +167,16 @@ final class Wording {
 	}
 
 	/**
+	 * A Signal without what it found, which may be text of the file: kind,
+	 * container and scope.
+	 *
+	 * @param Signal $signal Signal.
+	 */
+	public static function signal_source( Signal $signal ): string {
+		return implode( ' · ', array( self::kind( $signal->kind ), self::container( $signal->container ), self::scope( $signal->scope ) ) );
+	}
+
+	/**
 	 * What a Signal found, as the technical details show it: its value, after
 	 * the name of the free-text field when it has one.
 	 *

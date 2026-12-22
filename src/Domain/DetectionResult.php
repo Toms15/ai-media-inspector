@@ -269,6 +269,17 @@ final class DetectionResult {
 	}
 
 	/**
+	 * What decided the status: the deciding Signal, if one did, and how far
+	 * to rely on it; null when the Signals no longer give the status, as with
+	 * an `error` or a result sent to review because the file changed.
+	 */
+	public function verdict(): ?Verdict {
+		$verdict = StatusDerivation::derive( $this->signals, $this->signature_state, $this->ingredient_failure );
+
+		return $verdict->status === $this->status ? $verdict : null;
+	}
+
+	/**
 	 * Whether the status comes from an AI Marker in the file.
 	 */
 	public function has_marker(): bool {

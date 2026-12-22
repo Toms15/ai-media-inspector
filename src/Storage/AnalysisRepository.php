@@ -195,6 +195,16 @@ final class AnalysisRepository {
 	}
 
 	/**
+	 * Whether $analysis is an Earlier-rules analysis; a Rewritten file's kept
+	 * result is not one: it cannot be redone (ADR 0011).
+	 *
+	 * @param Analysis $analysis Stored Analysis.
+	 */
+	public static function is_earlier_rules( Analysis $analysis ): bool {
+		return ! $analysis->rewritten && ! self::is_current_rules( $analysis->result->rules_version ?? '' );
+	}
+
+	/**
 	 * Stores what a Signature verifier set on the stored Analysis: the
 	 * Detected status drawn again, the Signature state and its details. The
 	 * other keys, written by other steps (provisional marks), stay.

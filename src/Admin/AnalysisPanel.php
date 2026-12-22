@@ -17,7 +17,6 @@ use AiMediaInspector\Domain\ManualChoiceRecord;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Domain\StatusDerivation;
 use AiMediaInspector\Domain\WriteMode;
 use AiMediaInspector\Domain\WriteRecord;
 use AiMediaInspector\Rest\AnalysisController;
@@ -243,8 +242,7 @@ final class AnalysisPanel {
 		}
 
 		// The deciding Signal and its confidence, when the stored Signals still give the stored status.
-		$verdict = StatusDerivation::derive( $result->signals, $result->signature_state, $result->ingredient_failure );
-		$decided = $verdict->status === $result->status ? $verdict : null;
+		$decided = $result->verdict();
 		if ( null !== $decided?->signal ) {
 			$rows[ __( 'Signal type', 'ai-media-inspector' ) ] = esc_html( Wording::kind( $decided->signal->kind ) );
 		}
