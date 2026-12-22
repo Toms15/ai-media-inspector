@@ -72,7 +72,7 @@ final class XmpParser {
 
 	/**
 	 * Recoverable errors after which recent libxml versions stop reporting
-	 * more: past them a namespace error could go unseen.
+	 * more: from there on the names are checked in a second pass.
 	 */
 	private const MAX_RECOVERABLE_ERRORS = 100;
 
@@ -173,10 +173,10 @@ final class XmpParser {
 	/**
 	 * Streams the packet, collecting the values of PROPERTIES by key.
 	 * Damage is a fatal libxml error or one of DAMAGE_CODES: other warnings and
-	 * recoverable errors, such as an invalid namespace URI, are ignored, short
-	 * of MAX_RECOVERABLE_ERRORS (ADR 0008). Recent libxml versions do
-	 * not report text after the root once they met a recoverable error, so the
-	 * walk must also reach the instruction put after the packet (END_PREFIX).
+	 * recoverable errors, such as an invalid namespace URI, are ignored
+	 * (ADR 0008). Recent libxml versions do not report text after the root once
+	 * they met a recoverable error, so the walk must also reach the instruction
+	 * put after the packet (END_PREFIX).
 	 *
 	 * @param string $xml UTF-8 XMP packet with no DTD.
 	 * @return array<string, list<string>>
@@ -194,7 +194,7 @@ final class XmpParser {
 			if ( ! $failed && $reader->XML( $xml . '<?' . $end . '?>', 'UTF-8', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) {
 				$failed = ! self::walk( $reader, $values, $end );
 			}
-			$failed = $failed || self::has_damage();
+			$failed = $failed || self::has_damage( $xml );
 		} finally {
 			$reader->close();
 			libxml_clear_errors();
@@ -210,9 +210,11 @@ final class XmpParser {
 
 	/**
 	 * Whether libxml met XML that is not well-formed, not namespace-well-formed
-	 * or not version 1.0, or too many errors to tell.
+	 * or not version 1.0. Reads the errors of the walk just done.
+	 *
+	 * @param string $xml The packet walked, read again when libxml may have stopped reporting.
 	 */
-	private static function has_damage(): bool {
+	private static function has_damage( string $xml ): bool {
 		$recoverable = 0;
 		foreach ( libxml_get_errors() as $error ) {
 			if ( LIBXML_ERR_FATAL === $error->level || in_array( $error->code, self::DAMAGE_CODES, true ) ) {
@@ -223,7 +225,43 @@ final class XmpParser {
 			}
 		}
 
-		return $recoverable >= self::MAX_RECOVERABLE_ERRORS;
+		return $recoverable >= self::MAX_RECOVERABLE_ERRORS && self::has_bad_name( $xml );
+	}
+
+	/**
+	 * Whether a name in $xml breaks Namespaces in XML, seen on the nodes and not
+	 * in the errors: a prefix libxml could not resolve stays in the local name,
+	 * with its colon, and a repeated attribute shows twice.
+	 *
+	 * @param string $xml Well-formed UTF-8 XMP packet with no DTD.
+	 */
+	private static function has_bad_name( string $xml ): bool {
+		$reader = new XMLReader();
+		if ( ! $reader->XML( $xml, 'UTF-8', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) {
+			return true;
+		}
+
+		try {
+			while ( $reader->read() ) {
+				$type = $reader->nodeType; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
+				if ( XMLReader::ELEMENT !== $type && XMLReader::PI !== $type ) {
+					continue;
+				}
+
+				$seen = array();
+				do {
+					$name = $reader->nodeType . ' ' . self::name( $reader ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
+					if ( isset( $seen[ $name ] ) || str_contains( $reader->localName, ':' ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
+						return true;
+					}
+					$seen[ $name ] = true;
+				} while ( XMLReader::ELEMENT === $type && $reader->moveToNextAttribute() );
+			}
+		} finally {
+			$reader->close();
+		}
+
+		return false;
 	}
 
 	/**
