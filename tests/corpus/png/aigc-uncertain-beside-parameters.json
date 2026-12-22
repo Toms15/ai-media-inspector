@@ -1,0 +1,31 @@
+{
+    "file": "aigc-uncertain-beside-parameters.png",
+    "description": "An uncertain AIGC label cannot hide generation parameters.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "aigc_label",
+            "value": "uncertain",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "generation_parameters",
+            "value": "parameters",
+            "container": "png_text",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

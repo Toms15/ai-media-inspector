@@ -1,0 +1,24 @@
+{
+    "file": "aigc-xmp-attribute-number.jpg",
+    "description": "The AIGC property written as an attribute, with Label as a number.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "aigc_label",
+            "value": "generated",
+            "container": "xmp",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

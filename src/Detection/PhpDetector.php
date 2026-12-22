@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\AigcLabel;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\Confidence;
 use AiMediaInspector\Domain\Container;
@@ -136,6 +137,7 @@ final class PhpDetector implements Detector {
 		$remote   = array();
 		$ai       = array();
 		$systems  = array();
+		$labels   = array();
 		$search   = new MentionSearch( $this->mentions );
 		$readable = true;
 
@@ -182,7 +184,7 @@ final class PhpDetector implements Detector {
 
 		foreach ( $payloads->xmp as $xmp ) {
 			$parse(
-				function () use ( $xmp, $payloads, $parse, $search, &$signals, &$software, &$dates, &$remote, &$ai, &$systems ): void {
+				function () use ( $xmp, $payloads, $parse, $search, &$signals, &$software, &$dates, &$remote, &$ai, &$systems, &$labels ): void {
 					$facts = array( XmpParser::parse( $xmp ) );
 					$guid  = $facts[0]->extended_guid;
 					if ( null !== $guid && isset( $payloads->extended_xmp[ $guid ] ) ) {
@@ -204,6 +206,9 @@ final class PhpDetector implements Detector {
 						array_push( $remote, ...$fact->provenance );
 						array_push( $ai, ...$fact->iptc_ai_fields );
 						array_push( $systems, ...$fact->ai_systems );
+						foreach ( $fact->aigc_labels as $label ) {
+							$labels[] = array( $label, Container::Xmp );
+						}
 						foreach ( $fact->free_text as [ $field, $text ] ) {
 							$search->read( Container::Xmp, $field, $text );
 						}
@@ -217,13 +222,17 @@ final class PhpDetector implements Detector {
 			$signals[] = new Signal( $kind, $field, Container::Xmp, Confidence::Low );
 		}
 
+		foreach ( $payloads->aigc_labels as $label ) {
+			$labels[] = array( $label, Container::PngText );
+		}
+
 		foreach ( $payloads->generation_parameters as $keyword ) {
 			$signals[] = new Signal( SignalKind::GenerationParameters, $keyword, Container::PngText, Confidence::Medium );
 		}
 
 		foreach ( $payloads->exif as $tiff ) {
 			$parse(
-				function () use ( $tiff, $search, &$signals, &$software, &$dates ): void {
+				function () use ( $tiff, $search, &$signals, &$software, &$dates, &$labels ): void {
 					$exif = ExifParser::parse( $tiff, $search );
 					if ( null !== $exif['software'] ) {
 						$software[] = array( $exif['software'], Container::Exif );
@@ -231,6 +240,9 @@ final class PhpDetector implements Detector {
 					$dates[] = $exif['date_time_original'];
 					foreach ( $exif['generation_parameters'] as $field ) {
 						$signals[] = new Signal( SignalKind::GenerationParameters, $field, Container::Exif, Confidence::Medium );
+					}
+					if ( null !== $exif['aigc_label'] ) {
+						$labels[] = array( $exif['aigc_label'], Container::Exif );
 					}
 				}
 			);
@@ -259,7 +271,7 @@ final class PhpDetector implements Detector {
 			$signals[] = new Signal( SignalKind::GenerationParameters, 'Comment', Container::PngText, Confidence::Medium );
 		}
 
-		$signals  = array_merge( $signals, $this->generator_signals( $software ), $search->signals() );
+		$signals  = array_merge( $signals, self::aigc_signals( $labels ), $this->generator_signals( $software ), $search->signals() );
 		$skipped  = $search->skipped();
 		$ai_tools = $this->ai_tools( array_column( $software, 0 ), $systems, $search->signals() );
 		$verdict  = StatusDerivation::derive( $signals, SignatureState::Unsigned );
@@ -301,6 +313,21 @@ final class PhpDetector implements Detector {
 		}
 
 		return null;
+	}
+
+	/**
+	 * A Signal for each distinct thing the AIGC labels of a container say.
+	 *
+	 * @param list<array{AigcLabel, Container}> $labels Labels with their container.
+	 * @return list<Signal>
+	 */
+	private static function aigc_signals( array $labels ): array {
+		$signals = array();
+		foreach ( $labels as [ $label, $container ] ) {
+			$signals[ $container->value . ' ' . $label->value ] ??= new Signal( SignalKind::AigcLabel, $label->value, $container, $label->confidence() );
+		}
+
+		return array_values( $signals );
 	}
 
 	/**

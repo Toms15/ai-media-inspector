@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\AigcLabel;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\SkippedText;
 
@@ -89,6 +90,20 @@ final class MetadataPayloads {
 	public bool $novelai_comment = false;
 
 	/**
+	 * What the AIGC labels in PNG text chunks say. Their text is not kept.
+	 *
+	 * @var list<AigcLabel>
+	 */
+	public array $aigc_labels = array();
+
+	/**
+	 * PNG AIGC labels read, or tried, so far.
+	 *
+	 * @var int
+	 */
+	private int $aigc_read = 0;
+
+	/**
 	 * Free text found in PNG text chunks and JPEG comments, each at most
 	 * AiMentions::MAX_TEXT_LENGTH bytes: container, field name, text. Held
 	 * only while the file is analysed.
@@ -158,6 +173,14 @@ final class MetadataPayloads {
 		++$this->texts;
 
 		return true;
+	}
+
+	/**
+	 * Whether one more PNG AIGC label may be read; past
+	 * AigcParser::MAX_LABELS the rest are ignored.
+	 */
+	public function admit_aigc_label(): bool {
+		return ++$this->aigc_read <= AigcParser::MAX_LABELS;
 	}
 
 	/**

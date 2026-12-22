@@ -185,6 +185,7 @@ final class HowItWorksPage {
 	private static function where( SignalKind $kind ): string {
 		return match ( $kind ) {
 			SignalKind::DigitalSourceType    => __( 'The IPTC Digital Source Type in the file’s XMP, and the Digital Source Type of the actions in a C2PA manifest: the active manifest, which describes the file itself, and its ingredients, the files it was made from.', 'ai-media-inspector' ),
+			SignalKind::AigcLabel            => __( 'The machine-readable label that Chinese providers write under the standard GB 45438-2025: the AIGC property in the file’s XMP, the EXIF user comment when it holds the label, and the PNG text chunk named AIGC, up to 64 KiB each. It is separate from IPTC and C2PA, and it is not the label this plugin can show on the site.', 'ai-media-inspector' ),
 			SignalKind::GenerationParameters => __( 'Settings that image generators write: PNG text chunks with their own keywords (those of Stable Diffusion web UIs, ComfyUI and InvokeAI), NovelAI’s settings in a Comment chunk next to its Software name, and EXIF fields only when their content has a recognisable structure (the user comment of Stable Diffusion web UIs and NovelAI, and the fields where ComfyUI writes its workflow).', 'ai-media-inspector' ),
 			SignalKind::IptcAiField          => __( 'The IPTC fields AI System Used and AI Prompt Information in the file’s XMP, when one of them is filled in.', 'ai-media-inspector' ),
 			/* translators: %s: names of AI image generators, separated by commas. */
@@ -203,6 +204,7 @@ final class HowItWorksPage {
 	private static function note( SignalKind $kind ): string {
 		return match ( $kind ) {
 			SignalKind::DigitalSourceType    => __( 'trainedAlgorithmicMedia, and C2PA’s trainedAlgorithmicData, give Generated with AI; compositeWithTrainedAlgorithmicMedia and compositeSynthetic give Edited with AI; composite and virtualRecording give Needs review. Any other value, digitalCapture and algorithmicMedia included, is not a Marker.', 'ai-media-inspector' ),
+			SignalKind::AigcLabel            => __( 'Only a Label value of 1 states that the content is generated or synthesised, and gives Generated with AI. Any other value, a missing one or a label that cannot be read gives Needs review.', 'ai-media-inspector' ),
 			SignalKind::GenerationParameters => __( 'They are written by the generator itself, so they can confirm AI on their own.', 'ai-media-inspector' ),
 			SignalKind::IptcAiField          => __( 'They say AI was used, not whether the image was generated or edited.', 'ai-media-inspector' ),
 			SignalKind::KnownGenerator       => __( 'A name alone never confirms AI: a person should look at the image.', 'ai-media-inspector' ),
@@ -221,6 +223,7 @@ final class HowItWorksPage {
 		return match ( $stored ) {
 			/* translators: %d: maximum length in bytes. */
 			StoredValue::SourceType        => sprintf( __( 'The value as written in the file, up to %d bytes.', 'ai-media-inspector' ), Signal::MAX_VALUE_LENGTH ),
+			StoredValue::LabelStatement    => __( 'Only whether the label states generated content or is uncertain, never the provider’s code or the content numbers in it.', 'ai-media-inspector' ),
 			StoredValue::FieldName         => __( 'Only the field’s name, never its text: a prompt is never stored or shown.', 'ai-media-inspector' ),
 			StoredValue::FieldNameAndTool  => __( 'Only the field’s name and, for AI System Used, the names of known AI tools found in it, never the field’s text: a prompt is never stored or shown.', 'ai-media-inspector' ),
 			/* translators: %d: maximum length in bytes. */
@@ -268,7 +271,7 @@ final class HowItWorksPage {
 
 		$items = self::items(
 			array(
-				__( 'An IPTC AI field, a Known generator name or an AI mention in free text, without a Marker from a higher step.', 'ai-media-inspector' ),
+				__( 'An IPTC AI field, an uncertain or unreadable AIGC label, a Known generator name or an AI mention in free text, without a Marker from a higher step.', 'ai-media-inspector' ),
 				__( 'The Digital Source Type values composite and virtualRecording.', 'ai-media-inspector' ),
 				__( 'A Marker in a C2PA ingredient whose relationship to the file cannot be told.', 'ai-media-inspector' ),
 				__( 'A C2PA manifest whose signature a signature verifier found invalid, unless a source outside C2PA gives Generated with AI or Edited with AI. After a failure only in an ingredient’s manifest, every Marker from an ingredient gives Needs review at most.', 'ai-media-inspector' ),
@@ -291,9 +294,10 @@ final class HowItWorksPage {
 		return match ( $step ) {
 			Precedence::C2paActiveSourceType => __( 'A Digital Source Type in the C2PA active manifest.', 'ai-media-inspector' ),
 			Precedence::XmpSourceType        => __( 'A Digital Source Type in XMP.', 'ai-media-inspector' ),
+			Precedence::AigcLabel            => __( 'An AIGC label that states generated content.', 'ai-media-inspector' ),
 			Precedence::GenerationParameters => __( 'Generation parameters, in PNG text or EXIF.', 'ai-media-inspector' ),
 			Precedence::C2paIngredient       => __( 'A Marker in a C2PA ingredient: the ingredient’s status when the file is an edit of it, Edited with AI when a generated or edited ingredient was placed into the file, otherwise Needs review.', 'ai-media-inspector' ),
-			Precedence::IptcAiField          => __( 'An IPTC AI field.', 'ai-media-inspector' ),
+			Precedence::IptcAiField          => __( 'An IPTC AI field, or an AIGC label that is uncertain or cannot be read.', 'ai-media-inspector' ),
 			Precedence::KnownGenerator       => __( 'A Known generator name in a software field.', 'ai-media-inspector' ),
 			Precedence::AiMention            => __( 'An AI mention in free text.', 'ai-media-inspector' ),
 		};

@@ -1,0 +1,24 @@
+{
+    "file": "aigc-text-damaged.png",
+    "description": "An AIGC chunk with a bad CRC is an unreadable label: review, no error.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "aigc_label",
+            "value": "uncertain",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

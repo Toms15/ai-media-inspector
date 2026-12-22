@@ -23,6 +23,12 @@ enum StoredValue: string {
 	case SourceType = 'source_type';
 
 	/**
+	 * Whether an AIGC label states generated content or is uncertain, never
+	 * the codes and numbers in it.
+	 */
+	case LabelStatement = 'label_statement';
+
+	/**
 	 * Only the name of the field or PNG keyword, never its text.
 	 */
 	case FieldName = 'field_name';

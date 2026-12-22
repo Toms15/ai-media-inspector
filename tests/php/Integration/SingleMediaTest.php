@@ -279,6 +279,18 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( '<dt>Error</dt>', $html );
 	}
 
+	public function test_an_aigc_label_is_named_so_and_says_in_words_what_it_states(): void {
+		$id     = $this->attachment();
+		$labels = array( new Signal( SignalKind::AigcLabel, 'generated', Container::Xmp, Confidence::Medium ), new Signal( SignalKind::AigcLabel, 'uncertain', Container::PngText, Confidence::Low ) );
+		$this->store( $id, new DetectionResult( Status::Generated, $labels, null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' ) );
+
+		$html = ( new AnalysisPanel( $this->repository ) )->summary( $id );
+
+		$this->assertStringContainsString( '<dt>Signal type</dt><dd>AIGC label</dd>', $html );
+		$this->assertStringContainsString( '<code class="aimi-analysis__signal-value">States generated or synthesised content</code>', $html );
+		$this->assertStringContainsString( '<code class="aimi-analysis__signal-value">Does not state generated content with certainty, or cannot be read</code>', $html );
+	}
+
 	public function test_summary_shows_only_rows_with_something_to_say(): void {
 		$id = $this->attachment();
 		$this->store( $id, self::result( Status::Generated ) );

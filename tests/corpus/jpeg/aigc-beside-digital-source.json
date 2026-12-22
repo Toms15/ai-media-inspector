@@ -1,0 +1,31 @@
+{
+    "file": "aigc-beside-digital-source.jpg",
+    "description": "A Digital Source Type in XMP outranks a certain AIGC label; both Signals are kept.",
+    "status": "edited",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "aigc_label",
+            "value": "generated",
+            "container": "exif",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

@@ -9,13 +9,14 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\AigcLabel;
 use XMLReader;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Reads the few XMP properties the detector needs, whether the IPTC AI
- * fields are filled in, and the free text that may hold an AI mention,
+ * fields are filled in, what an AIGC label says, and the free text that may hold an AI mention,
  * streaming with XMLReader so no DOM is built. Properties are found by namespace URI and local name,
  * never by prefix (research §3), as an attribute, as element text, as
  * rdf:resource, or as the rdf:li items of an array. The packet is size-capped
@@ -73,6 +74,12 @@ final class XmpParser {
 	private const AI_SYSTEM = 'AISystemUsed';
 
 	/**
+	 * The AIGC label (GB 45438-2025), as "namespace URI local name"; only what
+	 * it says is kept, never its text (ADR 0016, research §1).
+	 */
+	private const AIGC = 'http://www.tc260.org.cn/ns/AIGC/1.0/ AIGC';
+
+	/**
 	 * The free-text properties read, as "namespace URI local name" => local
 	 * name: descriptions, titles, credit, instructions and comments (ADR 0016).
 	 */
@@ -124,7 +131,7 @@ final class XmpParser {
 			}
 		}
 
-		return new XmpFacts( $values['dst'] ?? array(), $software, $date, $guid, $values['provenance'] ?? array(), $ai, $texts, $values['ai_system'] ?? array() );
+		return new XmpFacts( $values['dst'] ?? array(), $software, $date, $guid, $values['provenance'] ?? array(), $ai, $texts, $values['ai_system'] ?? array(), array_map( AigcLabel::from( ... ), $values['aigc'] ?? array() ) );
 	}
 
 	/**
@@ -190,6 +197,9 @@ final class XmpParser {
 				}
 			} elseif ( isset( self::AI_FIELDS[ $name ] ) ) {
 				self::add_presence( $values, self::AI_FIELDS[ $name ], self::element_values( $reader ) );
+			} elseif ( self::AIGC === $name ) {
+				// One byte past the cap tells a cut value from a whole one.
+				self::add_aigc_labels( $values, self::element_values( $reader, AigcParser::MAX_TEXT_LENGTH + 1 ) );
 			} elseif ( isset( self::FREE_TEXT[ $name ] ) ) {
 				foreach ( self::element_values( $reader, AiMentions::MAX_TEXT_LENGTH ) as $value ) {
 					self::add( $values, 'text ' . self::FREE_TEXT[ $name ], $value, AiMentions::MAX_TEXT_LENGTH );
@@ -216,6 +226,8 @@ final class XmpParser {
 				self::add( $values, $key, $reader->value );
 			} elseif ( isset( self::AI_FIELDS[ $name ] ) ) {
 				self::add_presence( $values, self::AI_FIELDS[ $name ], array( $reader->value ) );
+			} elseif ( self::AIGC === $name ) {
+				self::add_aigc_labels( $values, array( $reader->value ) );
 			} elseif ( isset( self::FREE_TEXT[ $name ] ) ) {
 				self::add( $values, 'text ' . self::FREE_TEXT[ $name ], $reader->value, AiMentions::MAX_TEXT_LENGTH );
 			}
@@ -299,6 +311,26 @@ final class XmpParser {
 			if ( '' !== trim( $value ) && ! in_array( $field, $values['ai_fields'] ?? array(), true ) ) {
 				$values['ai_fields'][] = $field;
 				return;
+			}
+		}
+	}
+
+	/**
+	 * Records under `aigc` what each label says, at most
+	 * AigcParser::MAX_LABELS; blank ones are none.
+	 *
+	 * @param array<string, list<string>> $values Values found, by key.
+	 * @param string[]                    $found  Raw values of the property.
+	 */
+	private static function add_aigc_labels( array &$values, array $found ): void {
+		foreach ( $found as $text ) {
+			if ( count( $values['aigc'] ?? array() ) >= AigcParser::MAX_LABELS ) {
+				return;
+			}
+
+			$label = AigcParser::xmp( $text );
+			if ( null !== $label ) {
+				$values['aigc'][] = $label->value;
 			}
 		}
 	}

@@ -25,7 +25,7 @@ An unambiguous AI tool name, or a phrase such as "AI generated", found in free t
 _Avoid_: Known generator (that one is in a software field), hint
 
 **AIGC label**:
-The machine-readable declaration of AI-generated content that Chinese providers write under GB 45438-2025. Separate from both IPTC and C2PA.
+The machine-readable declaration of AI-generated content that Chinese providers write under GB 45438-2025. It is certain when its `Label` is exactly 1, and gives `generated`; any other value, or a label that cannot be read, is uncertain and gives `review` (ADR 0016). Separate from both IPTC and C2PA.
 _Avoid_: Label (alone: that is the frontend notice), Chinese watermark
 
 **IPTC AI field**:

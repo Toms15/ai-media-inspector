@@ -1,0 +1,24 @@
+{
+    "file": "aigc-xmp-generated.jpg",
+    "description": "An AIGC label in XMP whose Label is 1 states generated content: generated, medium confidence; its codes are not kept.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "aigc_label",
+            "value": "generated",
+            "container": "xmp",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

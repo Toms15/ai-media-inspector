@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\AigcLabel;
 use AiMediaInspector\Domain\Container;
 
 defined( 'ABSPATH' ) || exit;
@@ -16,10 +17,11 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Reads Software (IFD0) and DateTimeOriginal (Exif IFD) from a TIFF block,
  * and tells which fields hold generation parameters: `UserComment` (Exif
- * IFD) and the IFD0 tags ComfyUI writes its JSON into. Only those two IFDs
+ * IFD) and the IFD0 tags ComfyUI writes its JSON into. `UserComment` may hold
+ * an AIGC label instead. Only those two IFDs
  * are visited, so a looping IFD chain cannot trap it. Text is read up to
  * GenerationParameters::MAX_TEXT_LENGTH and never returned: the one that
- * does not hold generation parameters is searched for AI mentions (ADR 0016).
+ * holds neither generation parameters nor a label is searched for AI mentions (ADR 0016).
  */
 final class ExifParser {
 
@@ -71,12 +73,13 @@ final class ExifParser {
 
 	/**
 	 * Software and DateTimeOriginal, each null when absent, and the names of
-	 * the fields holding generation parameters. The other free text goes to
+	 * the fields holding generation parameters, and what an AIGC label in
+	 * `UserComment` says, or null. The other free text goes to
 	 * $search, last, so that a block given up as damaged leaves nothing there.
 	 *
 	 * @param string        $tiff   TIFF block, with or without the "Exif\0\0" prefix (untrusted).
 	 * @param MentionSearch $search The file's search for AI mentions.
-	 * @return array{software: ?string, date_time_original: ?string, generation_parameters: list<string>}
+	 * @return array{software: ?string, date_time_original: ?string, generation_parameters: list<string>, aigc_label: ?AigcLabel}
 	 *
 	 * @throws UnreadableFile When a length or offset is false.
 	 */
@@ -96,6 +99,7 @@ final class ExifParser {
 		$parameters = array();
 		$comment    = null;
 		$candidates = array();
+		$label      = null;
 
 		foreach ( self::COMFYUI_TAGS as $tag => $name ) {
 			if ( isset( $ifd0[ $tag ] ) && 2 === Bytes::u16( $ifd0[ $tag ], 2, $big_endian ) ) {
@@ -116,12 +120,15 @@ final class ExifParser {
 				if ( array_filter( $candidates, static fn( string $text ): bool => GenerationParameters::user_comment( $text, $cut ) ) ) {
 					$parameters[] = 'UserComment';
 				}
+				foreach ( $candidates as $text ) {
+					$label ??= AigcParser::user_comment( $text, $cut );
+				}
 			}
 		}
 
 		$software = isset( $ifd0[ self::TAG_SOFTWARE ] ) ? self::ascii( $tiff, $ifd0[ self::TAG_SOFTWARE ], $big_endian ) : null;
 
-		if ( null !== $comment && ! in_array( 'UserComment', $parameters, true ) ) {
+		if ( null !== $comment && null === $label && ! in_array( 'UserComment', $parameters, true ) ) {
 			if ( ! self::is_text( $comment, $big_endian ) ) {
 				$search->skip( Container::Exif, 'UserComment' );
 			} elseif ( $search->admit( Container::Exif, 'UserComment', min( Bytes::u32( $comment, 4, $big_endian ), GenerationParameters::MAX_TEXT_LENGTH ) ) ) {
@@ -154,6 +161,7 @@ final class ExifParser {
 			'software'              => $software,
 			'date_time_original'    => $date,
 			'generation_parameters' => $parameters,
+			'aigc_label'            => $label,
 		);
 	}
 

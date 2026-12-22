@@ -21,6 +21,7 @@ AI Media Inspector looks for AI-generation markers in image metadata, stores the
 = What it reads =
 
 * IPTC Digital Source Type, in XMP, IPTC or a C2PA manifest: "trainedAlgorithmicMedia" means generated, "compositeWithTrainedAlgorithmicMedia" and "compositeSynthetic" mean edited with AI, "composite" and "virtualRecording" need review. "algorithmicMedia" alone is not generative AI.
+* AIGC label, the machine-readable label Chinese providers write (GB 45438-2025), in XMP, EXIF or PNG text: it gives "Generated" only when it states generated content with certainty, otherwise "Needs review".
 * Generation parameters in PNG text chunks (Stable Diffusion, ComfyUI). The prompt itself is never stored.
 * Known AI generator names in software fields: these only ask for a review, never confirm AI.
 * C2PA (Content Credentials) presence, shown as provenance information: a C2PA manifest alone is not a sign of AI, since cameras sign photos too.

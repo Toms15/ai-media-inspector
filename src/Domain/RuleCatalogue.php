@@ -34,6 +34,12 @@ final class RuleCatalogue {
 				Confidence::High,
 				StoredValue::SourceType
 			),
+			SignalKind::AigcLabel            => new Rule(
+				array( Container::Xmp, Container::Exif, Container::PngText ),
+				array( Status::Generated, Status::Review ),
+				Confidence::Medium,
+				StoredValue::LabelStatement
+			),
 			SignalKind::GenerationParameters => new Rule(
 				array( Container::PngText, Container::Exif ),
 				array( Status::Generated ),

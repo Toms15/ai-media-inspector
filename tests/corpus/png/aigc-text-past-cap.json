@@ -1,0 +1,24 @@
+{
+    "file": "aigc-text-past-cap.png",
+    "description": "An AIGC chunk longer than 64 KiB whose Label comes after the cap is uncertain, and no error.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "aigc_label",
+            "value": "uncertain",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

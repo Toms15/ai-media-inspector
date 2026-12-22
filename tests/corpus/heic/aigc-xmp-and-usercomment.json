@@ -1,0 +1,31 @@
+{
+    "file": "aigc-xmp-and-usercomment.heic",
+    "description": "The label in the XMP and Exif items of a HEIC: one Signal per container.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "aigc_label",
+            "value": "generated",
+            "container": "xmp",
+            "confidence": "medium",
+            "scope": "active"
+        },
+        {
+            "kind": "aigc_label",
+            "value": "generated",
+            "container": "exif",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}
