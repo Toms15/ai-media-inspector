@@ -551,6 +551,9 @@ final class CorpusCases {
 			'png/aigc-text.png'                        => array( 'The label in a tEXt chunk with the keyword AIGC.', F::png( F::text( 'AIGC', $wrapped( '1' ) ) ), $says( 'generated', 'png_text' ) ),
 			'png/aigc-text-past-cap.png'               => array( 'An AIGC chunk longer than 64 KiB whose Label comes after the cap is uncertain, and no error.', F::png( F::ztxt( 'AIGC', '{"AIGC":{"ReservedCode1":"' . $long . '","Label":"1"}}' ) ), $says( 'uncertain', 'png_text' ) ),
 			'png/aigc-text-damaged.png'                => array( 'An AIGC chunk with a bad CRC is an unreadable label: review, no error.', F::png( substr( F::text( 'AIGC', $wrapped( '1' ) ), 0, -4 ) . 'XXXX' ), $says( 'uncertain', 'png_text' ) ),
+			'png/aigc-itxt.png'                        => array( 'The label in an iTXt chunk, as writers do for text outside Latin-1.', F::png( F::itxt( 'AIGC', '{"AIGC":{"Label":"1","ContentProducer":"示例"}}', false ) ), $says( 'generated', 'png_text' ) ),
+			'png/aigc-ztxt-truncated.png'              => array( 'An AIGC zTXt chunk whose zlib stream stops before its end is an unreadable label: review, no error.', F::png( F::chunk( 'zTXt', "AIGC\x00\x00" . substr( (string) gzcompress( $wrapped( '1' ) ), 0, -6 ) ) ), $says( 'uncertain', 'png_text' ) ),
+			'png/aigc-itxt-corrupt.png'                => array( 'An AIGC iTXt chunk flagged as compressed whose data is not zlib is an unreadable label: review, no error.', F::png( F::chunk( 'iTXt', "AIGC\x00\x01\x00\x00\x00" . $wrapped( '1' ) ) ), $says( 'uncertain', 'png_text' ) ),
 			'png/aigc-uncertain-beside-parameters.png' => array( 'An uncertain AIGC label cannot hide generation parameters.', F::png( F::text( 'AIGC', $wrapped( '' ) ), F::text( 'parameters', 'x' ) ), self::expect( 'generated', array( self::aigc( 'uncertain', 'png_text' ), self::parameters( 'parameters' ) ) ) ),
 		);
 	}

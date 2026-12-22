@@ -20,8 +20,9 @@ defined( 'ABSPATH' ) || exit;
  * the key `AIGC`. Only a `Label` of exactly 1, string or number, states
  * generated content with certainty; everything else is uncertain.
  *
- * A text cut at the cap cannot parse as JSON, so its tokens are walked to find
- * `Label` at its own place, never a look-alike inside another value.
+ * A text cut at the cap cannot parse as JSON, so it is cut back to its last
+ * whole member, closed there and parsed: `Label` counts only in valid JSON, at
+ * its own place, under a single wrapper.
  */
 final class AigcParser {
 
@@ -86,7 +87,7 @@ final class AigcParser {
 		}
 
 		$object = $cut ? null : self::decode( $text );
-		$found  = is_array( $object ) ? array_key_exists( self::WRAPPER, $object ) : self::scan( $text, array( self::WRAPPER ) )[0];
+		$found  = is_array( $object ) ? array_key_exists( self::WRAPPER, $object ) : self::members( $text )['wrappers'] > 0;
 
 		return $found ? self::png( $text, $cut ) : null;
 	}
@@ -104,13 +105,9 @@ final class AigcParser {
 			return null;
 		}
 
-		if ( $cut ) {
-			$value = self::scan( $text, $path )[1];
-		} else {
-			$value = self::decode( $text );
-			foreach ( $path as $key ) {
-				$value = is_array( $value ) ? $value[ $key ] ?? null : null;
-			}
+		$value = self::decode( $cut ? self::closed( $text, $path ) : $text );
+		foreach ( $path as $key ) {
+			$value = is_array( $value ) ? $value[ $key ] ?? null : null;
 		}
 
 		// Number 1 and 1.0 are the same JSON value; true is not a number.
@@ -130,54 +127,68 @@ final class AigcParser {
 	}
 
 	/**
-	 * Walks the tokens of a cut or damaged JSON object: whether the key at
-	 * $path is there, and its value when it is a string or number read whole.
-	 * As in a full parse, the last of several wins.
+	 * A cut object up to the last comma between members at the depth of
+	 * `Label` or above, closed there; '' when what is left could mislead: the
+	 * wrapper is not there exactly once, or a `Label` begins after that comma.
+	 * Only objects are closed, so an array in their place does not parse.
 	 *
-	 * @param string   $text Text (untrusted).
-	 * @param string[] $path Keys leading to the value.
-	 * @return array{bool, mixed}
+	 * @param string   $text Start of the JSON text (untrusted).
+	 * @param string[] $path Keys leading to `Label`.
 	 */
-	private static function scan( string $text, array $path ): array {
+	private static function closed( string $text, array $path ): string {
+		$members = self::members( $text, count( $path ) );
+		if ( $members['label'] > $members['end'] || ( count( $path ) > 1 && 1 !== $members['wrappers'] ) ) {
+			return '';
+		}
+
+		return substr( $text, 0, $members['end'] ) . str_repeat( '}', $members['depth'] );
+	}
+
+	/**
+	 * Walks the tokens of a cut or damaged JSON object, without judging its
+	 * syntax: how many times the wrapper is a key of it, where the last comma
+	 * at $level or above is and how deep, and where the last `Label` key at
+	 * $level is (0 for none).
+	 *
+	 * @param string $text  Text (untrusted).
+	 * @param int    $level Depth of the object holding `Label`.
+	 * @return array{wrappers: int, end: int, depth: int, label: int}
+	 */
+	private static function members( string $text, int $level = 1 ): array {
+		$found  = array(
+			'wrappers' => 0,
+			'end'      => 0,
+			'depth'    => 0,
+			'label'    => 0,
+		);
 		$length = strlen( $text );
 		$offset = 0;
 		$depth  = 0;
-		$keys   = array(); // The last key read at each depth, down to that of $path.
-		$last   = null; // The last string, a key if a colon follows it.
-		$found  = false;
-		$value  = null;
+		$last   = ''; // The last token, a key if it is a string and a colon follows it.
 
 		while ( $offset < $length && 1 === preg_match( self::TOKEN, $text, $match, 0, $offset ) ) {
 			$offset += strlen( $match[0] );
 			$token   = $match[1];
-			$at_path = count( $path ) === $depth && $path === $keys;
 
 			if ( '{' === $token || '[' === $token ) {
-				if ( $at_path ) {
-					$value = null; // An object or array, not a string or number.
-				}
 				++$depth;
 			} elseif ( '}' === $token || ']' === $token ) {
-				unset( $keys[ $depth - 1 ] );
 				--$depth;
-			} elseif ( ':' === $token ) {
-				if ( $depth > 0 && $depth <= count( $path ) ) {
-					$keys[ $depth - 1 ] = $last;
-					$found              = $found || $path === $keys;
+			} elseif ( ',' === $token && $depth > 0 && $depth <= $level ) {
+				$found['end']   = $offset - 1;
+				$found['depth'] = $depth;
+			} elseif ( ':' === $token && $depth > 0 && $depth <= $level && str_starts_with( $last, '"' ) ) {
+				$key = self::decode( $last );
+				if ( 1 === $depth && self::WRAPPER === $key ) {
+					++$found['wrappers'];
 				}
-			} elseif ( ',' === $token ) {
-				unset( $keys[ $depth - 1 ] );
-			} elseif ( '"' === $token[0] ) {
-				$last = self::decode( $token );
-				if ( $at_path ) {
-					$value = $last;
+				if ( $level === $depth && 'Label' === $key ) {
+					$found['label'] = $offset;
 				}
-			} elseif ( $at_path ) {
-				// A number touching the cut may go on: 1 could be 10.
-				$value = $offset < $length ? self::decode( $token ) : null;
 			}
+			$last = $token;
 		}
 
-		return array( $found, $value );
+		return $found;
 	}
 }

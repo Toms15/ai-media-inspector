@@ -1,0 +1,24 @@
+{
+    "file": "aigc-ztxt-truncated.png",
+    "description": "An AIGC zTXt chunk whose zlib stream stops before its end is an unreadable label: review, no error.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "aigc_label",
+            "value": "uncertain",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

@@ -71,6 +71,19 @@ final class AigcParserTest extends TestCase {
 			'only in an escaped value' => array( '{"AIGC":{"ReservedCode1":"{\"Label\":\"1\"}","a', false ),
 			'only deeper'              => array( '{"AIGC":{"x":{"Label":"1"},"a', false ),
 			'only in an array'         => array( '{"AIGC":[{"Label":"1"},"a', false ),
+			'comma not read'           => array( '{"AIGC":{"Label":"1"', false ),
+			'wrapper closed'           => array( '{"AIGC":{"Label":"1"},"x":"aaa', true ),
+			'arrays with keys'         => array( '["AIGC":["Label":"1","x":"aaa', false ),
+			'label in an array'        => array( '{"AIGC":["Label":"1","x":"aaa', false ),
+			'malformed before'         => array( '{"AIGC":{"x" "y","Label":"1","a', false ),
+			'mismatched brackets'      => array( '{"AIGC":{"x":[1},"Label":"1","a', false ),
+			'missing colon'            => array( '{"AIGC"{"Label":"1","a', false ),
+			'wrapper repeated'         => array( '{"AIGC":{"Label":"1"},"AIGC":{"x":2},"R":"aaa', false ),
+			'wrapper repeated at cut'  => array( '{"AIGC":{"Label":"1"},"AIGC":{"x":"aaa', false ),
+			'wrapper repeated, same'   => array( '{"AIGC":{"Label":"1"},"AIGC":{"Label":"1","x":"aaa', false ),
+			'wrapper repeated, escape' => array( '{"AIGC":{"Label":"1"},"\u0041IGC":{"x":"aaa', false ),
+			'label repeated at cut'    => array( '{"AIGC":{"Label":"1","Label":"2', false ),
+			'no wrapper'               => array( '{"Label":"1","x":"aaa', false ),
 			'last one wins'            => array( '{"AIGC":{"Label":"1","Label":{"x":"1"},"a', false ),
 		);
 	}
@@ -87,7 +100,19 @@ final class AigcParserTest extends TestCase {
 		$expected = $certain ? AigcLabel::Generated : AigcLabel::Uncertain;
 
 		$this->assertSame( $expected, AigcParser::png( $text, true ) );
-		$this->assertSame( $expected, AigcParser::user_comment( $text, true ) );
+		if ( $certain ) {
+			$this->assertSame( $expected, AigcParser::user_comment( $text, true ) );
+		} else {
+			$this->assertNotSame( AigcLabel::Generated, AigcParser::user_comment( $text, true ), 'Uncertain, or no label at all.' );
+		}
+	}
+
+	public function test_a_cut_xmp_label_has_no_wrapper(): void {
+		$long = str_repeat( 'a', AigcParser::MAX_TEXT_LENGTH );
+
+		$this->assertSame( AigcLabel::Generated, AigcParser::xmp( '{"Label":"1","ReservedCode1":"' . $long . '"}' ) );
+		$this->assertSame( AigcLabel::Uncertain, AigcParser::xmp( '{"AIGC":{"Label":"1","ReservedCode1":"' . $long . '"}}' ) );
+		$this->assertSame( AigcLabel::Uncertain, AigcParser::xmp( '["Label":"1","ReservedCode1":"' . $long . '"]' ) );
 	}
 
 	public function test_a_user_comment_is_a_label_only_with_the_key_aigc(): void {
