@@ -1,0 +1,16 @@
+{
+    "file": "xmp-value-gt-1025.jpg",
+    "description": "1025 \">\" characters in the quoted values of one element, 512 in one attribute and 513 in another, beside a valid Digital Source Type: damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}
