@@ -28,6 +28,9 @@ export async function post( root, url, body = {} ) {
 			'X-WP-Nonce': root.dataset.aimiNonce,
 		},
 		body: JSON.stringify( body ),
+	} ).catch( () => {
+		// Never reached the server: the browser's own text is not translated.
+		throw new Error( '' );
 	} );
 	const data = await response.json().catch( () => null );
 	if ( ! response.ok || ! data || 'string' !== typeof data.html ) {

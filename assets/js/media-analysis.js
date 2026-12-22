@@ -27,6 +27,9 @@ export async function send( section, url, body = {} ) {
 			'X-WP-Nonce': section.dataset.aimiNonce,
 		},
 		body: JSON.stringify( body ),
+	} ).catch( () => {
+		// Never reached the server: the browser's own text is not translated.
+		throw new Error( section.dataset.aimiFailed );
 	} );
 	const data = await response.json().catch( () => null );
 	if ( ! response.ok || ! data || 'string' !== typeof data.message ) {
