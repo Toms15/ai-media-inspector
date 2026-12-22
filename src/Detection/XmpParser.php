@@ -29,6 +29,12 @@ final class XmpParser {
 	public const MAX_XMP_LENGTH = 4 * 1024 * 1024;
 
 	/**
+	 * Longest namespace URI accepted, in bytes. XMLReader copies the URI for
+	 * every name in the namespace, so a long one makes a small packet slow.
+	 */
+	private const MAX_NAMESPACE_LENGTH = 1024;
+
+	/**
 	 * Most values kept per property.
 	 */
 	private const MAX_VALUES = 32;
@@ -57,7 +63,7 @@ final class XmpParser {
 	 *
 	 * @param string $xml XMP packet (untrusted).
 	 *
-	 * @throws UnreadableFile When the packet is over the cap, not UTF-8, holds a DTD, or is not well-formed.
+	 * @throws UnreadableFile When the packet or one of its namespace URIs is over its cap, or the packet is not UTF-8, holds a DTD, or is not well-formed.
 	 */
 	public static function parse( string $xml ): XmpFacts {
 		if ( strlen( $xml ) > self::MAX_XMP_LENGTH ) {
@@ -89,7 +95,7 @@ final class XmpParser {
 	 * @param string $xml UTF-8 XMP packet with no DTD.
 	 * @return array<string, list<string>>
 	 *
-	 * @throws UnreadableFile When the packet is not well-formed.
+	 * @throws UnreadableFile When the packet is not well-formed, or a namespace URI in it is over the cap.
 	 */
 	private static function read( string $xml ): array {
 		$reader   = new XMLReader();
@@ -120,6 +126,8 @@ final class XmpParser {
 	 *
 	 * @param XMLReader                   $reader Reader over the packet.
 	 * @param array<string, list<string>> $values Values found, by key.
+	 *
+	 * @throws UnreadableFile When a namespace URI is over the cap.
 	 */
 	private static function walk( XMLReader $reader, array &$values ): bool {
 		while ( true ) {
@@ -136,15 +144,36 @@ final class XmpParser {
 				continue;
 			}
 
+			self::check_namespaces( $reader );
 			self::attributes( $reader, $values );
 
-			$key = self::PROPERTIES[ self::name( $reader ) ] ?? null;
+			$key = self::property_key( $reader );
 			if ( null !== $key ) {
 				foreach ( self::element_values( $reader ) as $value ) {
 					self::add( $values, $key, $value );
 				}
 			}
 		}
+	}
+
+	/**
+	 * Refuses a namespace URI over MAX_NAMESPACE_LENGTH declared on the current
+	 * element, used or not. Called on every element before any namespaceURI is
+	 * read there, so no long URI is ever copied once per name.
+	 *
+	 * @param XMLReader $reader Reader on an element, where it is left.
+	 *
+	 * @throws UnreadableFile When a namespace URI is over the cap.
+	 */
+	private static function check_namespaces( XMLReader $reader ): void {
+		while ( $reader->moveToNextAttribute() ) {
+			$name = $reader->name;
+			if ( ( 'xmlns' === $name || str_starts_with( $name, 'xmlns:' ) ) && strlen( $reader->value ) > self::MAX_NAMESPACE_LENGTH ) {
+				throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
+			}
+		}
+
+		$reader->moveToElement();
 	}
 
 	/**
@@ -159,7 +188,7 @@ final class XmpParser {
 		}
 
 		do {
-			$key = self::PROPERTIES[ self::name( $reader ) ] ?? null;
+			$key = self::property_key( $reader );
 			if ( null !== $key ) {
 				self::add( $values, $key, $reader->value );
 			}
@@ -174,6 +203,8 @@ final class XmpParser {
 	 *
 	 * @param XMLReader $reader Reader on a property element.
 	 * @return list<string>
+	 *
+	 * @throws UnreadableFile When a namespace URI declared inside is over the cap.
 	 */
 	private static function element_values( XMLReader $reader ): array {
 		$resource = $reader->getAttributeNs( 'resource', self::RDF );
@@ -192,6 +223,10 @@ final class XmpParser {
 
 		while ( $reader->read() && $reader->depth > $depth ) {
 			$type = $reader->nodeType; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
+
+			if ( XMLReader::ELEMENT === $type ) {
+				self::check_namespaces( $reader );
+			}
 
 			if ( XMLReader::ELEMENT === $type && 'li' === $reader->localName && self::RDF === $reader->namespaceURI ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
 				if ( null !== $item ) {
@@ -216,12 +251,27 @@ final class XmpParser {
 	}
 
 	/**
-	 * "namespace URI local name" of the current node.
+	 * The PROPERTIES key of the current node, or null when it is not one of
+	 * them. The local name goes first because it is short, while XMLReader
+	 * copies the whole namespace URI each time it is asked for.
 	 *
 	 * @param XMLReader $reader Reader on an element or attribute.
 	 */
-	private static function name( XMLReader $reader ): string {
-		return $reader->namespaceURI . ' ' . $reader->localName; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
+	private static function property_key( XMLReader $reader ): ?string {
+		static $known = null;
+		if ( null === $known ) {
+			$known = array();
+			foreach ( array_keys( self::PROPERTIES ) as $name ) {
+				$known[ substr( $name, (int) strrpos( $name, ' ' ) + 1 ) ] = true;
+			}
+		}
+
+		$local = $reader->localName; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
+		if ( ! isset( $known[ $local ] ) ) {
+			return null;
+		}
+
+		return self::PROPERTIES[ $reader->namespaceURI . ' ' . $local ] ?? null; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
 	}
 
 	/**
