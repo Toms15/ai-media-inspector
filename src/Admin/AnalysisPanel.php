@@ -11,9 +11,13 @@ namespace AiMediaInspector\Admin;
 
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
+use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\IptcOrigin;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\ManualChoiceRecord;
+use AiMediaInspector\Domain\ProvenanceDeclaration;
+use AiMediaInspector\Domain\Signal;
+use AiMediaInspector\Domain\SignalGroups;
 use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\SkippedText;
@@ -256,14 +260,16 @@ final class AnalysisPanel {
 		if ( null !== $result->creation_date ) {
 			$rows[ __( 'Creation date', 'ai-media-inspector' ) ] = esc_html( self::date( $result->creation_date ) );
 		}
-		$rows[ __( 'C2PA', 'ai-media-inspector' ) ]        = esc_html( Wording::c2pa( $result ) );
-		$rows[ __( 'Signature', 'ai-media-inspector' ) ]   = esc_html( Wording::signature( $result->signature_state ) );
-		$rows[ __( 'Analysed on', 'ai-media-inspector' ) ] = esc_html( self::date( $analysis->analysed_at ) );
+		$c2pa = ProvenanceDeclaration::c2pa( $analysis );
+		$rows[ __( 'IPTC (Digital Source Type)', 'ai-media-inspector' ) ] = esc_html( self::iptc( $analysis ) );
+		$rows[ __( 'C2PA', 'ai-media-inspector' ) ]                       = esc_html( Wording::declaration( $c2pa ) );
+		$rows[ __( 'Signature', 'ai-media-inspector' ) ]                  = esc_html( ProvenanceDeclaration::Unknown === $c2pa ? __( 'Not known', 'ai-media-inspector' ) : Wording::signature( $result->signature_state ) );
+		$rows[ __( 'Analysed on', 'ai-media-inspector' ) ]                = esc_html( self::date( $analysis->analysed_at ) );
 		if ( null !== $result->error ) {
 			$rows[ __( 'Error', 'ai-media-inspector' ) ] = esc_html( $result->error );
 		}
 
-		return self::fields( $rows ) . $this->notice( $analysis, $record ) . self::technical( $analysis, $this->repository->write_record( $attachment_id ) );
+		return self::fields( $rows ) . $this->notice( $analysis, $record ) . self::technical( $attachment_id, $analysis, $this->repository->write_record( $attachment_id ) );
 	}
 
 	/**
@@ -291,30 +297,88 @@ final class AnalysisPanel {
 	}
 
 	/**
-	 * The technical details: every Signal, C2PA, detector version and the
-	 * analysed file, the only place its name appears.
+	 * What IPTC contributes. An Earlier-rules analysis is to be redone, as in
+	 * the list filter and the CSV report (ADR 0017): what it found is still
+	 * said, but nothing is called absent.
 	 *
-	 * @param Analysis         $analysis Stored Analysis.
-	 * @param WriteRecord|null $written Write record, if any.
+	 * @param Analysis $analysis Stored Analysis.
 	 */
-	private static function technical( Analysis $analysis, ?WriteRecord $written ): string {
+	private static function iptc( Analysis $analysis ): string {
+		$iptc = ProvenanceDeclaration::iptc( $analysis );
+		if ( ! AnalysisRepository::is_earlier_rules( $analysis ) ) {
+			return Wording::declaration( $iptc );
+		}
+
+		return $analysis->result->iptc_present
+			/* translators: %s: what the metadata says, such as "Declares AI". */
+			? sprintf( __( '%s (to analyse again: read with earlier detection rules)', 'ai-media-inspector' ), Wording::declaration( $iptc ) )
+			: __( 'To analyse again: read with earlier detection rules', 'ai-media-inspector' );
+	}
+
+	/**
+	 * Every Signal in its group: the deciding one, the other AI Signals, and
+	 * other information. A group with nothing in it is left out.
+	 *
+	 * @param DetectionResult $result        Detection result.
+	 * @param int             $attachment_id Attachment ID, for the ids of the headings.
+	 */
+	private static function signals( DetectionResult $result, int $attachment_id ): string {
+		if ( array() === $result->signals ) {
+			return '<p>' . esc_html__( 'No signals found.', 'ai-media-inspector' ) . '</p>';
+		}
+
+		$groups = SignalGroups::of( $result );
+
+		return self::group( "aimi-deciding-{$attachment_id}", __( 'Deciding signal', 'ai-media-inspector' ), null === $groups->deciding ? array() : array( $groups->deciding ) )
+			. self::group( "aimi-traces-{$attachment_id}", $groups->confirmed ? __( 'Confirmations', 'ai-media-inspector' ) : __( 'Other AI traces', 'ai-media-inspector' ), $groups->traces )
+			. self::group( "aimi-information-{$attachment_id}", __( 'Other information', 'ai-media-inspector' ), $groups->information, __( 'These signals do not indicate AI, conflict with the status or do not count towards it.', 'ai-media-inspector' ) );
+	}
+
+	/**
+	 * One group: its title, a note if any, and one item per Signal, whose
+	 * value gets a line of its own, so it wraps inside a narrow column.
+	 *
+	 * @param string   $id      Id of the title, which names the list.
+	 * @param string   $title   Title.
+	 * @param Signal[] $signals Signals.
+	 * @param string   $note    Note under the title.
+	 */
+	private static function group( string $id, string $title, array $signals, string $note = '' ): string {
+		if ( array() === $signals ) {
+			return '';
+		}
+
+		$items = '';
+		foreach ( $signals as $signal ) {
+			$items .= sprintf(
+				'<li><strong class="aimi-analysis__signal-type">%s</strong><span class="aimi-analysis__signal-meta">%s</span><code class="aimi-analysis__signal-value">%s</code></li>',
+				esc_html( Wording::kind( $signal->kind ) ),
+				esc_html( Wording::signal_meta( $signal ) ),
+				esc_html( Wording::signal_value( $signal ) )
+			);
+		}
+
+		return sprintf(
+			'<p class="aimi-analysis__group" id="%1$s">%2$s</p>%3$s<ul class="aimi-analysis__signals" aria-labelledby="%1$s">%4$s</ul>',
+			esc_attr( $id ),
+			esc_html( $title ),
+			'' === $note ? '' : '<p class="description">' . esc_html( $note ) . '</p>',
+			$items
+		);
+	}
+
+	/**
+	 * The technical details: every Signal by group, C2PA, detector version
+	 * and the analysed file, the only place its name appears.
+	 *
+	 * @param int              $attachment_id Attachment ID.
+	 * @param Analysis         $analysis      Stored Analysis.
+	 * @param WriteRecord|null $written       Write record, if any.
+	 */
+	private static function technical( int $attachment_id, Analysis $analysis, ?WriteRecord $written ): string {
 		$result = $analysis->result;
 
-		if ( array() === $result->signals ) {
-			$signals = '<p>' . esc_html__( 'No signals found.', 'ai-media-inspector' ) . '</p>';
-		} else {
-			// One item per Signal: the value gets a line of its own, so it wraps inside a narrow column.
-			$signals = '<ul class="aimi-analysis__signals">';
-			foreach ( $result->signals as $signal ) {
-				$signals .= sprintf(
-					'<li><strong class="aimi-analysis__signal-type">%s</strong><span class="aimi-analysis__signal-meta">%s</span><code class="aimi-analysis__signal-value">%s</code></li>',
-					esc_html( Wording::kind( $signal->kind ) ),
-					esc_html( Wording::signal_meta( $signal ) ),
-					esc_html( Wording::signal_value( $signal ) )
-				);
-			}
-			$signals .= '</ul>';
-		}
+		$signals = self::signals( $result, $attachment_id );
 
 		$lines = array();
 		if ( C2paPresence::RemoteReference === $result->c2pa_presence ) {

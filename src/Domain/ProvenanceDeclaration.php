@@ -1,0 +1,108 @@
+<?php
+/**
+ * What a provenance standard contributes to an image.
+ *
+ * @package AiMediaInspector
+ */
+
+declare(strict_types=1);
+
+namespace AiMediaInspector\Domain;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Whether IPTC, or C2PA, declares AI in an image, is present without
+ * declaring it, or is absent (ADR 0017). Presence is the one the Provenance
+ * combinations use; only `generated` or `edited`, by the rules of
+ * StatusDerivation, is a declaration of AI.
+ */
+enum ProvenanceDeclaration: string {
+
+	case DeclaresAi = 'declares_ai';
+
+	/**
+	 * Present, and gives `review` at most: an ambiguous value, an ingredient
+	 * whose relationship cannot be told, an invalid signature.
+	 */
+	case AsksForReview = 'asks_for_review';
+
+	case Present = 'present';
+
+	/**
+	 * An embedded C2PA manifest store that could not be read in full and
+	 * gave no declaration of AI.
+	 */
+	case Unreadable = 'unreadable';
+
+	/**
+	 * Only a Remote manifest reference, which is never retrieved (ADR 0010).
+	 */
+	case Remote = 'remote';
+
+	case Absent = 'absent';
+
+	/**
+	 * Not found, in a file that was not read in full.
+	 */
+	case Unknown = 'unknown';
+
+	/**
+	 * What the Digital Source Type in the file's XMP says.
+	 *
+	 * @param Analysis $analysis Stored Analysis.
+	 */
+	public static function iptc( Analysis $analysis ): self {
+		if ( ! $analysis->result->iptc_present ) {
+			return $analysis->read_in_full() ? self::Absent : self::Unknown;
+		}
+
+		return self::declared( StatusDerivation::derive( self::source_types( $analysis->result, Container::Xmp ), SignatureState::Unsigned ) );
+	}
+
+	/**
+	 * What the file's C2PA says, ingredients included.
+	 *
+	 * @param Analysis $analysis Stored Analysis.
+	 */
+	public static function c2pa( Analysis $analysis ): self {
+		$result = $analysis->result;
+		if ( C2paPresence::None === $result->c2pa_presence ) {
+			return $analysis->read_in_full() ? self::Absent : self::Unknown;
+		}
+		if ( C2paPresence::RemoteReference === $result->c2pa_presence ) {
+			return self::Remote;
+		}
+
+		$declared = self::declared( StatusDerivation::derive( self::source_types( $result, Container::C2pa ), $result->signature_state, $result->ingredient_failure ) );
+
+		return self::DeclaresAi === $declared || $result->c2pa_readable ? $declared : self::Unreadable;
+	}
+
+	/**
+	 * What a standard that is present says, from the Verdict of its Digital
+	 * Source Types alone.
+	 *
+	 * @param Verdict $verdict Verdict.
+	 */
+	private static function declared( Verdict $verdict ): self {
+		return match ( $verdict->status ) {
+			Status::Generated, Status::Edited => self::DeclaresAi,
+			Status::Review                    => self::AsksForReview,
+			default                           => self::Present,
+		};
+	}
+
+	/**
+	 * The Digital Source Types read from one container.
+	 *
+	 * @param DetectionResult $result    Detection result.
+	 * @param Container       $container XMP for IPTC, or the C2PA manifest.
+	 * @return list<Signal>
+	 */
+	private static function source_types( DetectionResult $result, Container $container ): array {
+		return array_values(
+			array_filter( $result->signals, static fn( Signal $s ): bool => SignalKind::DigitalSourceType === $s->kind && $container === $s->container )
+		);
+	}
+}

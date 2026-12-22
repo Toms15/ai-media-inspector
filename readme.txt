@@ -32,7 +32,7 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 
 * Analysis of every new upload, on the original file before WordPress scales it. AI markers are also read before other plugins convert, resize or compress it.
 * When an optimizer later rewrites a file without its metadata, the AI status found before stays; if the image now points to another file with no marker, it is set to "Needs review". A real replacement is analysed as a new image.
-* An "AI analysis" section in the media modal and on the attachment screen: status, signals, C2PA and signature state, technical details, "Analyse again".
+* An "AI analysis" section in the media modal and on the attachment screen: status, what IPTC and C2PA each say (declares AI, present without declaring it, or not found), signature state, technical details with the deciding signal apart, "Analyse again".
 * A manual choice (automatic, generated, edited, not AI) that always wins over the analysis and records who made it and when.
 * Marker writing, on request: when a person knows an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. By default it creates a marked copy and never changes the image; writing into the image's own files is an opt-in setting with no backup and no undo. It only adds, never removes or replaces a value, and never writes to a file with C2PA. It records a declaration; it does not certify provenance.
 * A status icon over Media Library grid thumbnails for images generated (a star) or edited (a magic wand) with AI, also read by screen readers.

@@ -66,6 +66,22 @@ final class StatusDerivation {
 	}
 
 	/**
+	 * The status one Signal gives on its own, or null when it does not
+	 * indicate AI or, from a manifest with an invalid signature, does not count.
+	 *
+	 * @param Signal         $signal             Signal to read.
+	 * @param SignatureState $signature          Signature state of the file's C2PA manifest.
+	 * @param bool           $ingredient_failure Whether an ingredient's manifest failed verification.
+	 */
+	public static function indicated( Signal $signal, SignatureState $signature, bool $ingredient_failure = false ): ?Status {
+		if ( SignatureState::Invalid === $signature && Container::C2pa === $signal->container ) {
+			return null;
+		}
+
+		return self::indication( $signal, $ingredient_failure )['verdict']->status ?? null;
+	}
+
+	/**
 	 * What one Signal indicates on its own, with the rank of its source, or
 	 * null if it does not indicate AI.
 	 *

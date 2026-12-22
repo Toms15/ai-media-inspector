@@ -130,7 +130,7 @@ final class HowItWorksPage {
 	 * @param string $title Section title.
 	 */
 	private static function markers( string $title ): void {
-		self::open_section( 'markers', $title, __( 'Each Marker found becomes a Signal, listed in the technical details of the image; information-only Signals are not Markers and never change the status.', 'ai-media-inspector' ) );
+		self::open_section( 'markers', $title, __( 'Each Marker found becomes a Signal, listed in the technical details of the image: the one that decided the status first, then the others that point to AI, then other information. Information-only Signals are not Markers and never change the status.', 'ai-media-inspector' ) );
 
 		foreach ( SignalKind::cases() as $kind ) {
 			$rule       = RuleCatalogue::rule( $kind );
@@ -332,6 +332,7 @@ final class HowItWorksPage {
 			array(
 				__( 'IPTC counts when the file’s XMP carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC.', 'ai-media-inspector' ),
 				__( 'C2PA counts when a manifest store is embedded in the file, readable or not, or when the file carries only a Remote manifest reference, an address of a manifest stored elsewhere, which is never retrieved.', 'ai-media-inspector' ),
+				__( 'The AI analysis section of an image says, for each standard, whether it declares AI, is present without declaring it, or was not found. A value that only asks for a review is not a declaration of AI. When one of the two already gives Generated with AI or Edited with AI, the other Markers that agree are listed as Confirmations, otherwise as Other AI traces.', 'ai-media-inspector' ),
 			)
 		);
 

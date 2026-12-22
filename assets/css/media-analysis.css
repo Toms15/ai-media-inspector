@@ -35,6 +35,13 @@
 	margin: 0.5em 0;
 }
 
+.aimi-analysis__technical .aimi-analysis__group {
+	margin: 1em 0 0;
+	padding-bottom: 0.25em;
+	border-bottom: 1px solid #c3c4c7;
+	font-weight: 600;
+}
+
 .aimi-analysis__signals li {
 	margin: 0 0 0.75em;
 }

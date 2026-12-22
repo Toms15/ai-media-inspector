@@ -17,6 +17,7 @@ use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\EffectiveStatus;
 use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\ProvenanceDeclaration;
 use AiMediaInspector\Domain\ProvenanceFilter;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\ScanState;
@@ -213,6 +214,24 @@ final class Wording {
 				: __( 'Present, not readable', 'ai-media-inspector' ),
 			C2paPresence::RemoteReference => __( 'Reference to a remote manifest, not retrieved or verified', 'ai-media-inspector' ),
 			C2paPresence::None            => __( 'None found', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * What IPTC or C2PA contributes: declares AI, present without declaring
+	 * it, or absent, always in words (ADR 0017).
+	 *
+	 * @param ProvenanceDeclaration $declaration What the standard says.
+	 */
+	public static function declaration( ProvenanceDeclaration $declaration ): string {
+		return match ( $declaration ) {
+			ProvenanceDeclaration::DeclaresAi    => __( 'Declares AI', 'ai-media-inspector' ),
+			ProvenanceDeclaration::AsksForReview => __( 'Present, does not clearly declare AI: needs review', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Present       => __( 'Present, does not declare AI', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Unreadable    => __( 'Present, not readable: whether it declares AI is not known', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Remote        => __( 'Present as a reference to a remote manifest, not retrieved: whether it declares AI is not known', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Absent        => __( 'None found', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Unknown       => __( 'Not known: the original file was not read in full', 'ai-media-inspector' ),
 		};
 	}
 

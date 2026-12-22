@@ -54,12 +54,21 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 	await expect( message ).toHaveText( 'Not saved yet: press Save choice.' );
 	await expect( save ).not.toHaveAttribute( 'aria-disabled' );
 
-	// Analysing again keeps the unsaved choice and records nothing.
+	// Analysing again replaces every row and signal in place, here marked as
+	// old, leaves the technical details open, keeps the unsaved choice and
+	// records nothing.
+	await summary.locator( 'details' ).evaluate( ( details ) => {
+		details.open = true;
+		details.closest( '[data-aimi-summary]' ).querySelectorAll( 'dd, details > p' ).forEach( ( node ) => ( node.textContent = 'Old' ) );
+	} );
 	await page.keyboard.press( 'Tab' );
 	await page.keyboard.press( 'Tab' );
 	await expect( rescan ).toBeFocused();
 	await page.keyboard.press( 'Enter' );
 	await expect( message ).toHaveText( 'Analysis updated. Status: No marker found. Not saved yet: press Save choice.' );
+	await expect( summary ).not.toContainText( 'Old' );
+	await expect( summary ).toContainText( 'IPTC (Digital Source Type)' );
+	await expect( summary.getByText( 'No signals found.' ) ).toBeVisible();
 	await expect( rescan ).toBeFocused();
 	await expect( choice ).toHaveValue( 'generated' );
 	await expect( save ).not.toHaveAttribute( 'aria-disabled' );
