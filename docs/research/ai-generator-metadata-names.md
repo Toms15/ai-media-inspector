@@ -158,6 +158,7 @@ No new `AiTools` aliases are needed. Existing entries confirmed by this research
 10. **Apple Image Playground**: Apple said the metadata would be marked; no primary source gives the field or value.
 11. Whether the existing entries `Midjourney`, `Leonardo.Ai`, `Ideogram`, `Recraft`, `Kling`, `Seedream`, `Grok`, `FLUX`, `Gemini`, `Imagen`, `Runway` ever appear in a software field: not checked here. They do no harm (whole word, `review` at most) but are not backed by a source in this note.
 12. Whether the [S1] fixtures were taken from unaltered files: the conformance tool's repository does not say. They match the owner's real file for OpenAI [S19].
+13. **SDXL** (Stable Diffusion XL), a candidate of #98: not researched here, so no confirmed string in a software field.
 
 ## Sources
 
