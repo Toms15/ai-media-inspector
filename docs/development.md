@@ -73,7 +73,7 @@ The icon, banners and screenshots in `.wordpress-org/` are made by two scripts i
 | Command | Needs | What it does |
 | --- | --- | --- |
 | `npm run wporg-assets` | Playwright's Chromium, ImageMagick (`magick`) | Renders `icon.svg` and `banner.svg` of `bin/wporg-assets/` to `icon.svg`, `icon-256x256.png`, `icon-128x128.png`, `banner-1544x500.png` and `banner-772x250.png` |
-| `npm run screenshots` | wp-env | Takes `screenshot-1.png` … `screenshot-6.png`, in the order of the readme's `== Screenshots ==` |
+| `npm run screenshots` | wp-env | Takes `screenshot-1.png` … `screenshot-7.png`, in the order of the readme's `== Screenshots ==` |
 
 - The banner's `<text>` elements are drawn with the stroke lettering of `lettering.mjs`, not with a font, so a re-render gives the same PNGs anywhere; a character it lacks stops the render. The banners are reduced to 256 colours; the icons keep full alpha.
 - WordPress.org writes the plugin name over the banner's bottom-left corner: keep it empty. Every image shows an inspection, never a verdict: no check marks, shields, "verified", robots or C2PA/Content Credentials logo, and nothing that reads as "no marker means not AI" or as AI Act compliance.
