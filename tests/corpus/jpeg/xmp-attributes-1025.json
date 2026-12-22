@@ -1,0 +1,16 @@
+{
+    "file": "xmp-attributes-1025.jpg",
+    "description": "An element with 1025 attributes, beside a valid Digital Source Type: damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

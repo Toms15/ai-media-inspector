@@ -37,6 +37,13 @@ final class XmpParser {
 	private const MAX_NAMESPACE_LENGTH = 1024;
 
 	/**
+	 * Most attributes accepted on one element, namespace declarations included.
+	 * libxml 2.9 compares each attribute with all the others, inside one read(),
+	 * so they are counted before it starts.
+	 */
+	private const MAX_ATTRIBUTES = 1024;
+
+	/**
 	 * Most values kept per property.
 	 */
 	private const MAX_VALUES = 32;
@@ -53,6 +60,11 @@ final class XmpParser {
 	 * nothing about fatal errors, which are checked apart.
 	 */
 	private const END_PREFIX = 'aimi-';
+
+	/**
+	 * The entities XML predefines.
+	 */
+	private const ENTITIES = array( 'amp', 'lt', 'gt', 'quot', 'apos' );
 
 	/**
 	 * Codes of the libxml warning and errors that are damage though not fatal:
@@ -140,7 +152,7 @@ final class XmpParser {
 	 *
 	 * @param string $xml XMP packet (untrusted).
 	 *
-	 * @throws UnreadableFile When the packet or one of its namespace URIs is over its cap, or the packet is not UTF-8, holds a DTD, is not XML 1.0, or is not well-formed, namespaces included.
+	 * @throws UnreadableFile When the packet, one of its namespace URIs or the attributes of an element are over their cap, or the packet is not UTF-8, holds a DTD, is not XML 1.0, or is not well-formed, namespaces included.
 	 */
 	public static function parse( string $xml ): XmpFacts {
 		if ( strlen( $xml ) > self::MAX_XMP_LENGTH ) {
@@ -157,6 +169,8 @@ final class XmpParser {
 		if ( false !== stripos( $xml, '<!DOCTYPE' ) || false !== stripos( $xml, '<!ENTITY' ) ) {
 			throw new UnreadableFile( 'The XMP metadata declares a DTD, which is not allowed.' );
 		}
+
+		self::check_markup( $xml );
 
 		$values   = self::read( $xml );
 		$date     = $values['date'][0] ?? null;
@@ -177,6 +191,149 @@ final class XmpParser {
 	}
 
 	/**
+	 * Refuses, in one pass over the bytes and before libxml starts, the markup
+	 * that libxml 2.9 handles badly inside a single read(), where nothing can
+	 * stop it: more than MAX_ATTRIBUTES attributes on an element, and damage it
+	 * can report without limit, which is `--` in comments, bad references in
+	 * quoted values, colons in processing instruction names, and whatever does
+	 * not end. Never refuses well-formed XML within the limit; other damage is
+	 * left to libxml, which stops there, so what is seen from then on does not
+	 * matter.
+	 *
+	 * @param string $xml UTF-8 XMP packet with no DTD.
+	 *
+	 * @throws UnreadableFile When an element has too many attributes, or the XML is not well-formed.
+	 */
+	private static function check_markup( string $xml ): void {
+		$at = strpos( $xml, '<' );
+
+		while ( false !== $at ) {
+			$next = $xml[ $at + 1 ] ?? '';
+			$end  = '?' === $next || '!' === $next ? self::skip_non_tag( $xml, $at ) : self::skip_tag( $xml, $at + 1 );
+			if ( null === $end ) {
+				throw new UnreadableFile( 'The XMP metadata is not well-formed.' );
+			}
+
+			$at = strpos( $xml, '<', $end );
+		}
+	}
+
+	/**
+	 * The offset after the processing instruction, comment or CDATA section at
+	 * $at; null when it is damaged. The end is looked for after the opening,
+	 * which it may not overlap (`<!-->`).
+	 *
+	 * @param string $xml The packet.
+	 * @param int    $at  Offset of its `<`.
+	 */
+	private static function skip_non_tag( string $xml, int $at ): ?int {
+		if ( '?' === $xml[ $at + 1 ] ) {
+			$at += 2;
+			if ( ':' === ( $xml[ $at + strcspn( $xml, ":? \t\r\n", $at ) ] ?? '' ) ) {
+				return null;
+			}
+			$close = '?>';
+		} elseif ( 0 === substr_compare( $xml, '<!--', $at, 4 ) ) {
+			// A comment ends at its first `--`, or is damaged.
+			$end = strpos( $xml, '--', $at + 4 );
+
+			return false !== $end && '>' === ( $xml[ $end + 2 ] ?? '' ) ? $end + 3 : null;
+		} elseif ( 0 === substr_compare( $xml, '<![CDATA[', $at, 9 ) ) {
+			$at   += 9;
+			$close = ']]>';
+		} else {
+			return null;
+		}
+
+		$end = strpos( $xml, $close, $at );
+
+		return false === $end ? null : $end + strlen( $close );
+	}
+
+	/**
+	 * The offset after the start or end tag whose name is at $at; null when it
+	 * does not end or a quoted value holds a bad reference. Each quoted value is
+	 * an attribute, and only their count is kept.
+	 *
+	 * @param string $xml The packet.
+	 * @param int    $at  Offset after its `<`.
+	 *
+	 * @throws UnreadableFile When the tag has more than MAX_ATTRIBUTES attributes.
+	 */
+	private static function skip_tag( string $xml, int $at ): ?int {
+		$count = 0;
+
+		while ( true ) {
+			$at   += strcspn( $xml, '"\'>', $at );
+			$quote = $xml[ $at ] ?? null;
+			if ( null === $quote ) {
+				return null;
+			}
+			++$at;
+			if ( '>' === $quote ) {
+				return $at;
+			}
+
+			$end = strpos( $xml, $quote, $at );
+			if ( false === $end || self::has_bad_reference( $xml, $at, $end ) ) {
+				return null;
+			}
+			if ( ++$count > self::MAX_ATTRIBUTES ) {
+				throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
+			}
+			$at = $end + 1;
+		}
+	}
+
+	/**
+	 * Whether an `&` between two offsets of $xml opens neither a predefined
+	 * entity nor a reference to a character XML allows. With no DTD there are
+	 * no other entities.
+	 *
+	 * @param string $xml  The packet.
+	 * @param int    $from Offset of the first byte.
+	 * @param int    $end  Offset after the last byte.
+	 */
+	private static function has_bad_reference( string $xml, int $from, int $end ): bool {
+		while ( true ) {
+			$from += strcspn( $xml, '&', $from, $end - $from );
+			if ( $from >= $end ) {
+				return false;
+			}
+
+			++$from;
+			$length = strcspn( $xml, ';', $from, $end - $from );
+			if ( $from + $length >= $end ) {
+				return true;
+			}
+
+			$name = substr( $xml, $from, $length );
+			if ( ! in_array( $name, self::ENTITIES, true ) && ! self::is_character_reference( $name ) ) {
+				return true;
+			}
+			$from += $length + 1;
+		}
+	}
+
+	/**
+	 * Whether $name, the text between `&` and `;`, is the number of a character
+	 * XML 1.0 allows.
+	 *
+	 * @param string $name Such as `#65` or `#x1F600`.
+	 */
+	private static function is_character_reference( string $name ): bool {
+		if ( 1 !== preg_match( '/^#(?:x0*+([0-9a-fA-F]{1,6})|0*+([0-9]{1,7}))$/D', $name, $digits ) ) {
+			return false;
+		}
+		$code = isset( $digits[2] ) ? (int) $digits[2] : (int) hexdec( $digits[1] );
+
+		return in_array( $code, array( 0x9, 0xA, 0xD ), true )
+			|| ( $code >= 0x20 && $code <= 0xD7FF )
+			|| ( $code >= 0xE000 && $code <= 0xFFFD )
+			|| ( $code >= 0x10000 && $code <= 0x10FFFF );
+	}
+
+	/**
 	 * Streams the packet, collecting the values of PROPERTIES by key.
 	 * Damage is a fatal libxml error or one of DAMAGE_CODES: other warnings and
 	 * recoverable errors, such as an invalid namespace URI, are ignored
@@ -184,54 +341,77 @@ final class XmpParser {
 	 * they met a recoverable error, so the walk must also reach the instruction
 	 * put after the packet (END_PREFIX).
 	 *
-	 * @param string $xml UTF-8 XMP packet with no DTD.
+	 * @param string $xml UTF-8 XMP packet with no DTD, passed by check_markup().
 	 * @return array<string, list<string>>
 	 *
 	 * @throws UnreadableFile When the packet is damaged, or a namespace URI in it is over the cap.
 	 */
 	private static function read( string $xml ): array {
-		$reader   = new XMLReader();
-		$previous = libxml_use_internal_errors( true );
-		$values   = array();
-		$failed   = '' === $xml;
-		$end      = self::END_PREFIX . hash( 'sha256', $xml );
+		$reader      = new XMLReader();
+		$previous    = libxml_use_internal_errors( true );
+		$values      = array();
+		$recoverable = 0;
+		$end         = self::END_PREFIX . hash( 'sha256', $xml );
 
 		try {
-			if ( ! $failed && $reader->XML( $xml . '<?' . $end . '?>', 'UTF-8', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) {
-				$failed = ! self::walk( $reader, $values, $end );
+			$whole = '' !== $xml
+				&& $reader->XML( $xml . '<?' . $end . '?>', 'UTF-8', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING )
+				&& self::walk( $reader, $values, $end, $recoverable );
+			if ( ! $whole || ( $recoverable >= self::MAX_RECOVERABLE_ERRORS && self::has_bad_name( $xml ) ) ) {
+				throw new UnreadableFile( 'The XMP metadata is not well-formed.' );
 			}
-			$failed = $failed || self::has_damage( $xml );
 		} finally {
 			$reader->close();
 			libxml_clear_errors();
 			libxml_use_internal_errors( $previous );
 		}
 
-		if ( $failed ) {
-			throw new UnreadableFile( 'The XMP metadata is not well-formed.' );
-		}
-
 		return array_map( static fn( array $found ): array => array_slice( $found, 0, self::MAX_VALUES ), $values );
 	}
 
 	/**
-	 * Whether libxml met XML that is not well-formed, not namespace-well-formed
-	 * or not version 1.0. Reads the errors of the walk just done.
+	 * Moves the reader to the next node; false at the end or on a fatal error.
+	 * The errors libxml met on the way are read and dropped, because libxml 2.9
+	 * keeps them all. That alone does not bound them, since one read() can add
+	 * any number: check_markup() has already refused the markup that does so.
+	 * After a failed read() they are left unread, as turning them into PHP
+	 * objects takes memory and the packet is damaged anyway; see walk().
 	 *
-	 * @param string $xml The packet walked, read again when libxml may have stopped reporting.
+	 * @param XMLReader $reader      Reader over the packet.
+	 * @param int       $recoverable Recoverable errors met so far.
+	 *
+	 * @throws UnreadableFile When the XML is not namespace-well-formed or not version 1.0.
 	 */
-	private static function has_damage( string $xml ): bool {
-		$recoverable = 0;
-		foreach ( libxml_get_errors() as $error ) {
+	private static function step( XMLReader $reader, int &$recoverable ): bool {
+		if ( ! $reader->read() ) {
+			return false;
+		}
+		self::judge_errors( $recoverable );
+
+		return true;
+	}
+
+	/**
+	 * Counts the recoverable errors libxml holds, and drops them all.
+	 *
+	 * @param int $recoverable Recoverable errors met so far.
+	 *
+	 * @throws UnreadableFile When one of them is damage.
+	 */
+	private static function judge_errors( int &$recoverable ): void {
+		$errors = libxml_get_errors();
+
+		foreach ( $errors as $error ) {
 			if ( LIBXML_ERR_FATAL === $error->level || in_array( $error->code, self::DAMAGE_CODES, true ) ) {
-				return true;
+				throw new UnreadableFile( 'The XMP metadata is not well-formed.' );
 			}
 			if ( LIBXML_ERR_ERROR === $error->level ) {
 				++$recoverable;
 			}
 		}
-
-		return $recoverable >= self::MAX_RECOVERABLE_ERRORS && self::has_bad_name( $xml );
+		if ( $errors ) {
+			libxml_clear_errors();
+		}
 	}
 
 	/**
@@ -250,6 +430,8 @@ final class XmpParser {
 
 		try {
 			while ( $reader->read() ) {
+				libxml_clear_errors(); // Already judged in the walk; kept, they would pile up (see step()).
+
 				$type = $reader->nodeType; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
 				if ( XMLReader::ELEMENT !== $type && XMLReader::PI !== $type ) {
 					continue;
@@ -287,14 +469,17 @@ final class XmpParser {
 	/**
 	 * Walks every node; false when the walk does not end on $end or meets a DTD.
 	 *
-	 * @param XMLReader                   $reader Reader over the packet.
-	 * @param array<string, list<string>> $values Values found, by key.
-	 * @param string                      $end    Name of the instruction put after the packet.
+	 * @param XMLReader                   $reader      Reader over the packet.
+	 * @param array<string, list<string>> $values      Values found, by key.
+	 * @param string                      $end         Name of the instruction put after the packet.
+	 * @param int                         $recoverable Recoverable errors met so far.
+	 *
+	 * @throws UnreadableFile When the packet is damaged, or a namespace URI in it is over the cap.
 	 */
-	private static function walk( XMLReader $reader, array &$values, string $end ): bool {
+	private static function walk( XMLReader $reader, array &$values, string $end, int &$recoverable ): bool {
 		$ended = false;
 
-		while ( $reader->read() ) {
+		while ( self::step( $reader, $recoverable ) ) {
 			$ended = XMLReader::PI === $reader->nodeType && $end === $reader->name; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
 
 			if ( XMLReader::DOC_TYPE === $reader->nodeType ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
@@ -315,19 +500,24 @@ final class XmpParser {
 
 			$key = self::PROPERTIES[ $name ] ?? null;
 			if ( null !== $key ) {
-				foreach ( self::element_values( $reader ) as $value ) {
+				foreach ( self::element_values( $reader, $recoverable ) as $value ) {
 					self::add( $values, $key, $value );
 				}
 			} elseif ( isset( self::AI_FIELDS[ $name ] ) ) {
-				self::add_presence( $values, self::AI_FIELDS[ $name ], self::element_values( $reader ) );
+				self::add_presence( $values, self::AI_FIELDS[ $name ], self::element_values( $reader, $recoverable ) );
 			} elseif ( self::AIGC === $name ) {
 				// One byte past the cap tells a cut value from a whole one.
-				self::add_aigc_labels( $values, self::element_values( $reader, AigcParser::MAX_TEXT_LENGTH + 1 ) );
+				self::add_aigc_labels( $values, self::element_values( $reader, $recoverable, AigcParser::MAX_TEXT_LENGTH + 1 ) );
 			} elseif ( isset( self::FREE_TEXT[ $name ] ) ) {
-				foreach ( self::element_values( $reader, AiMentions::MAX_TEXT_LENGTH ) as $value ) {
+				foreach ( self::element_values( $reader, $recoverable, AiMentions::MAX_TEXT_LENGTH ) as $value ) {
 					self::add( $values, 'text ' . self::FREE_TEXT[ $name ], $value, AiMentions::MAX_TEXT_LENGTH );
 				}
 			}
+		}
+
+		if ( $ended ) {
+			// An element left open can show only here, past the last node.
+			self::judge_errors( $recoverable );
 		}
 
 		return $ended;
@@ -389,13 +579,14 @@ final class XmpParser {
 	 * The values of the property element under the reader: its rdf:resource,
 	 * its rdf:li items, or its text. Leaves the reader on the element's end.
 	 *
-	 * @param XMLReader $reader     Reader on a property element.
-	 * @param int       $max_length Longest text node kept, in bytes.
+	 * @param XMLReader $reader      Reader on a property element.
+	 * @param int       $recoverable Recoverable errors met so far.
+	 * @param int       $max_length  Longest text node kept, in bytes.
 	 * @return list<string>
 	 *
-	 * @throws UnreadableFile When a namespace URI declared inside is over the cap.
+	 * @throws UnreadableFile When the packet is damaged, or a namespace URI declared inside is over the cap.
 	 */
-	private static function element_values( XMLReader $reader, int $max_length = self::MAX_VALUE_LENGTH ): array {
+	private static function element_values( XMLReader $reader, int &$recoverable, int $max_length = self::MAX_VALUE_LENGTH ): array {
 		$resource = $reader->getAttributeNs( 'resource', self::RDF );
 		if ( null !== $resource ) {
 			return array( $resource );
@@ -410,7 +601,7 @@ final class XmpParser {
 		$items = array();
 		$item  = null;
 
-		while ( $reader->read() && $reader->depth > $depth ) {
+		while ( self::step( $reader, $recoverable ) && $reader->depth > $depth ) {
 			$type = $reader->nodeType; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
 
 			if ( XMLReader::ELEMENT === $type ) {
