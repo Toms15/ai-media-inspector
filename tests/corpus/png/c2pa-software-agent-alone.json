@@ -1,0 +1,27 @@
+{
+    "file": "c2pa-software-agent-alone.png",
+    "description": "A softwareAgent without a Digital Source Type gives review, never generated; it names the vendor and the product, and only the product is the AI tool.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Azure OpenAI DALL-E",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "DALL-E"
+    ]
+}

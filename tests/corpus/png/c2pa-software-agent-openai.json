@@ -1,0 +1,41 @@
+{
+    "file": "c2pa-software-agent-openai.png",
+    "description": "A ChatGPT image: the softwareAgent object (v2) of c2pa.created is a software field beside the claim generator; both name OpenAI, one AI tool, and the Digital Source Type decides.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "c2pa",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "known_generator",
+            "value": "OpenAI Media Service API",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "known_generator",
+            "value": "gpt-image 2.0",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "OpenAI Media Service API",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "OpenAI"
+    ]
+}

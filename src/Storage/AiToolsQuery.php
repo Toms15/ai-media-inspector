@@ -142,7 +142,7 @@ final class AiToolsQuery {
 	}
 
 	/**
-	 * The tools the known generator Signals name.
+	 * The tools the known generator Signals name, one per Signal (ADR 0016).
 	 *
 	 * @param Signal[] $signals Signals.
 	 * @return list<string>
@@ -151,7 +151,10 @@ final class AiToolsQuery {
 		$names = array();
 		foreach ( $signals as $signal ) {
 			if ( SignalKind::KnownGenerator === $signal->kind ) {
-				array_push( $names, ...$this->generators->find( $signal->value ) );
+				$name = $this->generators->most_specific( $signal->value );
+				if ( null !== $name ) {
+					$names[] = $name;
+				}
 			}
 		}
 

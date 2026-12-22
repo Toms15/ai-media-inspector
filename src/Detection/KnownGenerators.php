@@ -37,6 +37,8 @@ final class KnownGenerators {
 		'FLUX',
 		'Fooocus',
 		'Gemini',
+		'GPT-4o',
+		'gpt-image',
 		'Grok',
 		'Ideogram',
 		'Imagen',
@@ -67,7 +69,7 @@ final class KnownGenerators {
 	/**
 	 * Longest field value matched, in bytes.
 	 */
-	private const MAX_FIELD_LENGTH = 1024;
+	public const MAX_FIELD_LENGTH = 1024;
 
 	/**
 	 * The names, longer ones first.
@@ -165,5 +167,23 @@ final class KnownGenerators {
 		}
 
 		return array_map( fn( int $i ): string => $this->names[ $i ], array_keys( $found ) );
+	}
+
+	/**
+	 * The one entry that says which AI tool a software field's value names, or
+	 * null: the first that names a product, else the first that names only a
+	 * vendor (ADR 0016). "Azure OpenAI DALL-E" gives "DALL-E", not "OpenAI".
+	 *
+	 * @param string $field Software or creator-tool value (untrusted).
+	 */
+	public function most_specific( string $field ): ?string {
+		$found = $this->find( $field );
+		foreach ( $found as $entry ) {
+			if ( ! AiTools::is_vendor( $entry ) ) {
+				return $entry;
+			}
+		}
+
+		return $found[0] ?? null;
 	}
 }

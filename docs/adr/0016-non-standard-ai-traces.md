@@ -50,6 +50,12 @@ Many tools declare AI use outside Digital Source Type and C2PA, so files that pl
 
 **Amendment: more Known generators (#98, Rules version 1.1).** `OpenAI` and `SD.Next` join the list for software fields, each confirmed by a source that shows it there (`docs/research/ai-generator-metadata-names.md`). `OpenAI` is an AI tool of its own, not ChatGPT: the claim generator "OpenAI Media Service API" does not say which product made the image. The list for free text does not change. Names without such a source, generic libraries ("Google C2PA Core Generator Library", which also signs steps without AI) and editors stay out.
 
+**Amendment: software agents and one tool per value (#99, Rules version 1.1).**
+
+- **New software field.** The `softwareAgent` of the actions (`c2pa.actions`, `c2pa.actions.v2`) in the C2PA active manifest is read like the claim generator: the v1 string, or the v2 object's `name` with its `version`. The software fields are now XMP `xmp:CreatorTool` and `tiff:Software`, EXIF and PNG `Software`, IPTC Originating Program, and the claim generator and `softwareAgent` of the active manifest. A Known generator there gives `review` at most. Ingredients' manifests are not read for it, and an editor gives nothing. Only the first 64 actions of the active manifest are read for it (`C2paParser::MAX_AGENT_ACTIONS`); the rest are ignored, not damage, since a name is a weak source and long edit histories are legitimate. A value of another type is skipped. `softwareAgentIndex` and templates are not followed.
+- **One software value, one AI tool, the most specific** (owner, 2026-12-22), in every software field. The first product named in the value counts; a vendor's name (`OpenAI`) counts only when the value names no product: `Azure OpenAI DALL-E` is DALL-E, `Azure OpenAI ImageGen` is OpenAI. The code decides on the name shown (`AiTools::VENDORS`, `KnownGenerators::most_specific()`), and a name added by the filter is a product. IPTC AI System Used is not a software field: it may list several systems, and all of them count. Two fields can still name two tools.
+- **`gpt-image` and `GPT-4o` join the list**, shown as "OpenAI": published OpenAI manifests carry them as `softwareAgent` (`docs/research/ai-generator-metadata-names.md`, §2.1). They name a model, not the product that used it.
+
 **Open until the primary sources are read**: the exact field names of the AIGC label. If the sources do not settle which AIGC values state generated content with certainty, the AIGC label gives `review` at most.
 
 ## Considered options

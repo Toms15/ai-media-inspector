@@ -1,0 +1,41 @@
+{
+    "file": "c2pa-software-agent-firefly-v1.png",
+    "description": "A Firefly image with v1 actions: the softwareAgent is a string.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "c2pa",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "known_generator",
+            "value": "Adobe_Firefly",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "known_generator",
+            "value": "Adobe Firefly",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Adobe_Firefly",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "Adobe Firefly"
+    ]
+}

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\BoundedText;
 use AiMediaInspector\Domain\Confidence;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\Scope;
@@ -18,9 +19,9 @@ use AiMediaInspector\Domain\SignalKind;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Reads the Digital Source Types, AI disclosures and claim generator of one
- * C2PA manifest store, telling the active manifest from its ingredients
- * (decision 10 in #1, docs/adr/0009-c2pa-reading-rules.md).
+ * Reads the Digital Source Types, AI disclosures, claim generator and software
+ * agents of one C2PA manifest store, telling the active manifest from its
+ * ingredients (decision 10 in #1, docs/adr/0009-c2pa-reading-rules.md).
  *
  * The active manifest is the last one in the store. Its actions give Signals
  * of Scope Active. Each of its ingredient assertions gives a Scope from its
@@ -41,6 +42,12 @@ final class C2paParser {
 	 * a cut: dropping a Signal could change the status.
 	 */
 	public const MAX_SIGNALS = 64;
+
+	/**
+	 * Most actions of the active manifest whose software agent is read. Going
+	 * over it is a cut, not damage: a name gives `review` at most (ADR 0016).
+	 */
+	public const MAX_AGENT_ACTIONS = 64;
 
 	/**
 	 * Deepest JSON nesting decoded from a JSON assertion.
@@ -74,6 +81,20 @@ final class C2paParser {
 	 * @var array<string, true>
 	 */
 	private array $seen = array();
+
+	/**
+	 * Software agents of the active manifest's actions, as keys.
+	 *
+	 * @var array<array-key, true>
+	 */
+	private array $agents = array();
+
+	/**
+	 * Actions already looked at for a software agent.
+	 *
+	 * @var int
+	 */
+	private int $agent_actions = 0;
 
 	/**
 	 * Builds a parser over a split store.
@@ -118,7 +139,7 @@ final class C2paParser {
 			}
 		}
 
-		return new C2paFacts( $this->signals, self::generator( $this->manifests[ $active ]['claim'] ), $readable );
+		return new C2paFacts( $this->signals, self::generator( $this->manifests[ $active ]['claim'] ), $readable, array_map( 'strval', array_keys( $this->agents ) ) );
 	}
 
 	/**
@@ -155,7 +176,7 @@ final class C2paParser {
 
 	/**
 	 * Records the Digital Source Types in a manifest's actions and its AI
-	 * disclosures, with $scope.
+	 * disclosures, with $scope, and the active manifest's software agents.
 	 *
 	 * @param int   $index Manifest index.
 	 * @param Scope $scope Scope of what this manifest says about the file.
@@ -167,13 +188,38 @@ final class C2paParser {
 			$base = self::base_label( $label );
 
 			if ( 'c2pa.actions' === $base || 'c2pa.actions.v2' === $base ) {
-				foreach ( self::action_source_types( self::decode( $type, $bytes ) ) as $value ) {
+				$actions = self::decode( $type, $bytes );
+				foreach ( self::action_source_types( $actions ) as $value ) {
 					$this->add( self::source_type( $value, $scope ) );
+				}
+				if ( Scope::Active === $scope ) {
+					$this->read_agents( $actions );
 				}
 			} elseif ( 'c2pa.ai-disclosure' === $base || 'c2pa.ai-disclosure.ingredient' === $base ) {
 				$disclosure = self::decode( $type, $bytes );
 				$about      = 'c2pa.ai-disclosure' === $base ? $scope : Scope::Ingredient;
 				$this->add( new Signal( SignalKind::AiDisclosure, self::disclosure( $disclosure ), Container::C2pa, Confidence::Low, $about ) );
+			}
+		}
+	}
+
+	/**
+	 * Keeps the `softwareAgent` of the actions: a string (v1) or a map with a
+	 * name and maybe a version (v2). Any other type is skipped. Each value is
+	 * cut to what KnownGenerators matches.
+	 *
+	 * @param array<mixed> $actions Decoded actions assertion of the active manifest.
+	 */
+	private function read_agents( array $actions ): void {
+		foreach ( self::maps( $actions['actions'] ?? null ) as $action ) {
+			if ( ++$this->agent_actions > self::MAX_AGENT_ACTIONS ) {
+				return;
+			}
+
+			$agent = $action['softwareAgent'] ?? null;
+			$agent = is_string( $agent ) ? trim( $agent ) : self::name_and_version( $agent );
+			if ( null !== $agent && '' !== $agent ) {
+				$this->agents[ BoundedText::cut( $agent, KnownGenerators::MAX_FIELD_LENGTH ) ] = true;
 			}
 		}
 	}
@@ -270,7 +316,17 @@ final class C2paParser {
 		}
 
 		$info = $map['claim_generator_info'] ?? null;
-		$info = is_array( $info ) && array_is_list( $info ) ? ( $info[0] ?? null ) : $info;
+
+		return self::name_and_version( is_array( $info ) && array_is_list( $info ) ? ( $info[0] ?? null ) : $info );
+	}
+
+	/**
+	 * The name in a generator-info map, with its version when it has one; null
+	 * without a name.
+	 *
+	 * @param mixed $info Decoded generator-info map.
+	 */
+	private static function name_and_version( mixed $info ): ?string {
 		if ( ! is_array( $info ) || ! is_string( $info['name'] ?? null ) || '' === trim( $info['name'] ) ) {
 			return null;
 		}
