@@ -41,11 +41,12 @@ final class XmpParser {
 	private const MAX_VALUE_LENGTH = 4096;
 
 	/**
-	 * Name of the processing instruction put after the packet: libxml reaches
-	 * it only when nothing before it, stray text after the root included, is
-	 * not well-formed.
+	 * Start of the name of the processing instruction put after the packet to
+	 * tell that libxml read it all. The packet's SHA-256 completes the name, so
+	 * the packet cannot hold the instruction itself; the name alone proves
+	 * nothing about fatal errors, which are checked apart.
 	 */
-	private const END = 'aimi-end';
+	private const END_PREFIX = 'aimi-';
 
 	private const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 
@@ -146,7 +147,7 @@ final class XmpParser {
 	 * fatal libxml error is damage: warnings and recoverable errors, such as an
 	 * invalid namespace URI, are ignored (ADR 0008). Recent libxml versions do
 	 * not report text after the root once they met a recoverable error, so the
-	 * walk must also reach END.
+	 * walk must also reach the instruction put after the packet (END_PREFIX).
 	 *
 	 * @param string $xml UTF-8 XMP packet with no DTD.
 	 * @return array<string, list<string>>
@@ -158,10 +159,11 @@ final class XmpParser {
 		$previous = libxml_use_internal_errors( true );
 		$values   = array();
 		$failed   = '' === $xml;
+		$end      = self::END_PREFIX . hash( 'sha256', $xml );
 
 		try {
-			if ( ! $failed && $reader->XML( $xml . '<?' . self::END . '?>', 'UTF-8', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) {
-				$failed = ! self::walk( $reader, $values );
+			if ( ! $failed && $reader->XML( $xml . '<?' . $end . '?>', 'UTF-8', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) {
+				$failed = ! self::walk( $reader, $values, $end );
 			}
 			$failed = $failed || self::has_fatal_error();
 		} finally {
@@ -191,16 +193,17 @@ final class XmpParser {
 	}
 
 	/**
-	 * Walks every node; false when the walk stops before END or meets a DTD.
+	 * Walks every node; false when the walk does not end on $end or meets a DTD.
 	 *
 	 * @param XMLReader                   $reader Reader over the packet.
 	 * @param array<string, list<string>> $values Values found, by key.
+	 * @param string                      $end    Name of the instruction put after the packet.
 	 */
-	private static function walk( XMLReader $reader, array &$values ): bool {
+	private static function walk( XMLReader $reader, array &$values, string $end ): bool {
 		$ended = false;
 
 		while ( $reader->read() ) {
-			$ended = XMLReader::PI === $reader->nodeType && self::END === $reader->name; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
+			$ended = XMLReader::PI === $reader->nodeType && $end === $reader->name; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
 
 			if ( XMLReader::DOC_TYPE === $reader->nodeType ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
 				return false;
