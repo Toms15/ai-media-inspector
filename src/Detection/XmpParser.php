@@ -62,6 +62,11 @@ final class XmpParser {
 	private const END_PREFIX = 'aimi-';
 
 	/**
+	 * The entities XML predefines.
+	 */
+	private const ENTITIES = array( 'amp', 'lt', 'gt', 'quot', 'apos' );
+
+	/**
 	 * Codes of the libxml warning and errors that are damage though not fatal:
 	 * an XML version other than 1.0, and the violations of Namespaces in XML.
 	 */
@@ -165,9 +170,7 @@ final class XmpParser {
 			throw new UnreadableFile( 'The XMP metadata declares a DTD, which is not allowed.' );
 		}
 
-		if ( self::has_too_many_attributes( $xml ) ) {
-			throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
-		}
+		self::check_markup( $xml );
 
 		$values   = self::read( $xml );
 		$date     = $values['date'][0] ?? null;
@@ -188,66 +191,146 @@ final class XmpParser {
 	}
 
 	/**
-	 * Whether a start tag in $xml has more than MAX_ATTRIBUTES attributes, seen
-	 * in one pass over the bytes that keeps only a count. Each quoted value is
-	 * an attribute; markup inside comments, CDATA sections, processing
-	 * instructions and quoted values is not a tag. Exact on well-formed XML.
-	 * On anything else libxml stops with a fatal error where the XML breaks,
-	 * so what is counted from there on does not matter.
+	 * Refuses, in one pass over the bytes and before libxml starts, the markup
+	 * that libxml 2.9 handles badly inside a single read(), where nothing can
+	 * stop it: more than MAX_ATTRIBUTES attributes on an element, and damage it
+	 * can report without limit, which is `--` in comments, bad references in
+	 * quoted values, colons in processing instruction names, and whatever does
+	 * not end. Never refuses well-formed XML within the limit; other damage is
+	 * left to libxml, which stops there, so what is seen from then on does not
+	 * matter.
 	 *
 	 * @param string $xml UTF-8 XMP packet with no DTD.
+	 *
+	 * @throws UnreadableFile When an element has too many attributes, or the XML is not well-formed.
 	 */
-	private static function has_too_many_attributes( string $xml ): bool {
-		$at = 0;
+	private static function check_markup( string $xml ): void {
+		$at = strpos( $xml, '<' );
+
+		while ( false !== $at ) {
+			$next = $xml[ $at + 1 ] ?? '';
+			$end  = '?' === $next || '!' === $next ? self::skip_non_tag( $xml, $at ) : self::skip_tag( $xml, $at + 1 );
+			if ( null === $end ) {
+				throw new UnreadableFile( 'The XMP metadata is not well-formed.' );
+			}
+
+			$at = strpos( $xml, '<', $end );
+		}
+	}
+
+	/**
+	 * The offset after the processing instruction, comment or CDATA section at
+	 * $at; null when it is damaged. The end is looked for after the opening,
+	 * which it may not overlap (`<!-->`).
+	 *
+	 * @param string $xml The packet.
+	 * @param int    $at  Offset of its `<`.
+	 */
+	private static function skip_non_tag( string $xml, int $at ): ?int {
+		if ( '?' === $xml[ $at + 1 ] ) {
+			$at += 2;
+			if ( ':' === ( $xml[ $at + strcspn( $xml, ":? \t\r\n", $at ) ] ?? '' ) ) {
+				return null;
+			}
+			$close = '?>';
+		} elseif ( 0 === substr_compare( $xml, '<!--', $at, 4 ) ) {
+			// A comment ends at its first `--`, or is damaged.
+			$end = strpos( $xml, '--', $at + 4 );
+
+			return false !== $end && '>' === ( $xml[ $end + 2 ] ?? '' ) ? $end + 3 : null;
+		} elseif ( 0 === substr_compare( $xml, '<![CDATA[', $at, 9 ) ) {
+			$at   += 9;
+			$close = ']]>';
+		} else {
+			return null;
+		}
+
+		$end = strpos( $xml, $close, $at );
+
+		return false === $end ? null : $end + strlen( $close );
+	}
+
+	/**
+	 * The offset after the start or end tag whose name is at $at; null when it
+	 * does not end or a quoted value holds a bad reference. Each quoted value is
+	 * an attribute, and only their count is kept.
+	 *
+	 * @param string $xml The packet.
+	 * @param int    $at  Offset after its `<`.
+	 *
+	 * @throws UnreadableFile When the tag has more than MAX_ATTRIBUTES attributes.
+	 */
+	private static function skip_tag( string $xml, int $at ): ?int {
+		$count = 0;
 
 		while ( true ) {
-			$at = strpos( $xml, '<', $at );
-			if ( false === $at ) {
+			$at   += strcspn( $xml, '"\'>', $at );
+			$quote = $xml[ $at ] ?? null;
+			if ( null === $quote ) {
+				return null;
+			}
+			++$at;
+			if ( '>' === $quote ) {
+				return $at;
+			}
+
+			$end = strpos( $xml, $quote, $at );
+			if ( false === $end || self::has_bad_reference( $xml, $at, $end ) ) {
+				return null;
+			}
+			if ( ++$count > self::MAX_ATTRIBUTES ) {
+				throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
+			}
+			$at = $end + 1;
+		}
+	}
+
+	/**
+	 * Whether an `&` between two offsets of $xml opens neither a predefined
+	 * entity nor a reference to a character XML allows. With no DTD there are
+	 * no other entities.
+	 *
+	 * @param string $xml  The packet.
+	 * @param int    $from Offset of the first byte.
+	 * @param int    $end  Offset after the last byte.
+	 */
+	private static function has_bad_reference( string $xml, int $from, int $end ): bool {
+		while ( true ) {
+			$from += strcspn( $xml, '&', $from, $end - $from );
+			if ( $from >= $end ) {
 				return false;
 			}
 
-			$next = $xml[ $at + 1 ] ?? '';
-			if ( '?' === $next || '!' === $next ) {
-				// With no DTD, `<!` opens a comment or a CDATA section. The search for
-				// the end starts after the opening, which it may not overlap (`<!-->`).
-				[ $open, $close ] = match ( true ) {
-					'?' === $next                             => array( '<?', '?>' ),
-					'-' === ( $xml[ $at + 2 ] ?? '' )         => array( '<!--', '-->' ),
-					default                                   => array( '<![CDATA[', ']]>' ),
-				};
-
-				$from = $at + strlen( $open );
-				$at   = $from < strlen( $xml ) ? strpos( $xml, $close, $from ) : false;
-				if ( false === $at ) {
-					return false;
-				}
-				$at += strlen( $close );
-				continue;
+			++$from;
+			$length = strcspn( $xml, ';', $from, $end - $from );
+			if ( $from + $length >= $end ) {
+				return true;
 			}
 
-			$count = 0;
-			++$at;
-			while ( true ) {
-				$at   += strcspn( $xml, '"\'>', $at );
-				$quote = $xml[ $at ] ?? null;
-				if ( null === $quote ) {
-					return false;
-				}
-				++$at;
-				if ( '>' === $quote ) {
-					break;
-				}
-
-				$at = strpos( $xml, $quote, $at );
-				if ( false === $at ) {
-					return false;
-				}
-				++$at;
-				if ( ++$count > self::MAX_ATTRIBUTES ) {
-					return true;
-				}
+			$name = substr( $xml, $from, $length );
+			if ( ! in_array( $name, self::ENTITIES, true ) && ! self::is_character_reference( $name ) ) {
+				return true;
 			}
+			$from += $length + 1;
 		}
+	}
+
+	/**
+	 * Whether $name, the text between `&` and `;`, is the number of a character
+	 * XML 1.0 allows.
+	 *
+	 * @param string $name Such as `#65` or `#x1F600`.
+	 */
+	private static function is_character_reference( string $name ): bool {
+		if ( 1 !== preg_match( '/^#(?:x0*+([0-9a-fA-F]{1,6})|0*+([0-9]{1,7}))$/D', $name, $digits ) ) {
+			return false;
+		}
+		$code = isset( $digits[2] ) ? (int) $digits[2] : (int) hexdec( $digits[1] );
+
+		return in_array( $code, array( 0x9, 0xA, 0xD ), true )
+			|| ( $code >= 0x20 && $code <= 0xD7FF )
+			|| ( $code >= 0xE000 && $code <= 0xFFFD )
+			|| ( $code >= 0x10000 && $code <= 0x10FFFF );
 	}
 
 	/**
@@ -258,7 +341,7 @@ final class XmpParser {
 	 * they met a recoverable error, so the walk must also reach the instruction
 	 * put after the packet (END_PREFIX).
 	 *
-	 * @param string $xml UTF-8 XMP packet with no DTD, whose elements are within MAX_ATTRIBUTES.
+	 * @param string $xml UTF-8 XMP packet with no DTD, passed by check_markup().
 	 * @return array<string, list<string>>
 	 *
 	 * @throws UnreadableFile When the packet is damaged, or a namespace URI in it is over the cap.
@@ -287,17 +370,35 @@ final class XmpParser {
 	}
 
 	/**
-	 * Moves the reader to the next node; false at the end. The errors libxml met
-	 * on the way are read and dropped at each step: libxml 2.9 keeps them all,
-	 * and a small compressed packet can hold enough to exhaust PHP's memory.
+	 * Moves the reader to the next node; false at the end or on a fatal error.
+	 * The errors libxml met on the way are read and dropped, because libxml 2.9
+	 * keeps them all. That alone does not bound them, since one read() can add
+	 * any number: check_markup() has already refused the markup that does so.
+	 * After a failed read() they are left unread, as turning them into PHP
+	 * objects takes memory and the packet is damaged anyway; see walk().
 	 *
 	 * @param XMLReader $reader      Reader over the packet.
 	 * @param int       $recoverable Recoverable errors met so far.
 	 *
-	 * @throws UnreadableFile When the XML is not well-formed, not namespace-well-formed or not version 1.0.
+	 * @throws UnreadableFile When the XML is not namespace-well-formed or not version 1.0.
 	 */
 	private static function step( XMLReader $reader, int &$recoverable ): bool {
-		$more   = $reader->read();
+		if ( ! $reader->read() ) {
+			return false;
+		}
+		self::judge_errors( $recoverable );
+
+		return true;
+	}
+
+	/**
+	 * Counts the recoverable errors libxml holds, and drops them all.
+	 *
+	 * @param int $recoverable Recoverable errors met so far.
+	 *
+	 * @throws UnreadableFile When one of them is damage.
+	 */
+	private static function judge_errors( int &$recoverable ): void {
 		$errors = libxml_get_errors();
 
 		foreach ( $errors as $error ) {
@@ -311,8 +412,6 @@ final class XmpParser {
 		if ( $errors ) {
 			libxml_clear_errors();
 		}
-
-		return $more;
 	}
 
 	/**
@@ -414,6 +513,11 @@ final class XmpParser {
 					self::add( $values, 'text ' . self::FREE_TEXT[ $name ], $value, AiMentions::MAX_TEXT_LENGTH );
 				}
 			}
+		}
+
+		if ( $ended ) {
+			// A packet with no root element fails only here, past the last node.
+			self::judge_errors( $recoverable );
 		}
 
 		return $ended;
