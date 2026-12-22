@@ -134,6 +134,7 @@ final class ScanPage {
 		}
 		$strings = array(
 			'failed'     => __( 'The request failed. The scan has stopped in this window; press Resume to go on.', 'ai-media-inspector' ),
+			'notStarted' => __( 'The request failed: the server could not be reached or did not answer as expected. Press Start scan to try again.', 'ai-media-inspector' ),
 			'pausing'    => __( 'Pausing after the current batch…', 'ai-media-inspector' ),
 			'cancelling' => __( 'Cancelling after the current batch…', 'ai-media-inspector' ),
 			'starting'   => __( 'Starting the scan…', 'ai-media-inspector' ),

@@ -28,6 +28,9 @@ export async function post( root, url, body = {} ) {
 			'X-WP-Nonce': root.dataset.aimiNonce,
 		},
 		body: JSON.stringify( body ),
+	} ).catch( () => {
+		// Never reached the server: the browser's own text is not translated.
+		throw new Error( '' );
 	} );
 	const data = await response.json().catch( () => null );
 	if ( ! response.ok || ! data || 'string' !== typeof data.html ) {
@@ -77,8 +80,10 @@ export function scanPage( root ) {
 
 	const token = () => window.sessionStorage.getItem( TOKEN_KEY ) ?? undefined;
 
+	// Without a message, a failure names the button that is shown: Resume
+	// while a scan is active, otherwise Start scan.
 	const announce = ( text ) => {
-		el.message.textContent = text || strings.failed;
+		el.message.textContent = text || ( state.active ? strings.failed : strings.notStarted );
 	};
 
 	// Shows the controls that fit the state. When the focused control was

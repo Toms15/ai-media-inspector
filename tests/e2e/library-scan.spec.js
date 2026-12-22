@@ -49,7 +49,8 @@ test.afterEach( async ( { request } ) => {
 
 // One flow, by keyboard: start, pause during a batch, resume, and the final
 // report. The first batch is held until Pause is pressed and limited to one
-// image, so the scan cannot finish before the pause; no sleeps.
+// image, so the scan cannot finish before the pause; no sleeps. After the
+// first Resume one batch never reaches the server, the next one is refused.
 test( 'library scan: start, pause and resume by keyboard', async ( { page } ) => {
 	await page.goto( '/wp-admin/upload.php?page=aimi-scan' );
 
@@ -65,12 +66,18 @@ test( 'library scan: start, pause and resume by keyboard', async ( { page } ) =>
 	const held = new Promise( ( resolve ) => {
 		release = resolve;
 	} );
-	let first = true;
+	let batch = 0;
 	await page.route( isBatch, async ( route ) => {
-		if ( ! first ) {
+		batch++;
+		if ( 2 === batch ) {
+			return route.abort();
+		}
+		if ( 3 === batch ) {
+			return route.fulfill( { status: 409, json: { message: 'Refused by the server.' } } );
+		}
+		if ( 3 < batch ) {
 			return route.continue();
 		}
-		first = false;
 		await held;
 		const body = JSON.parse( route.request().postData() );
 		await route.continue( { postData: JSON.stringify( { ...body, limit: 1 } ) } );
@@ -79,6 +86,14 @@ test( 'library scan: start, pause and resume by keyboard', async ( { page } ) =>
 	await root.getByLabel( 'All images, including those already analysed' ).focus();
 	await page.keyboard.press( 'Space' );
 	await page.keyboard.press( 'Tab' );
+	await expect( start ).toBeFocused();
+
+	// Start never reaches the server: no scan to resume, so the message names Start scan.
+	const isStart = ( url ) => decodeURIComponent( url.href ).includes( 'aimi/v1/scan' );
+	await page.route( isStart, ( route ) => route.abort(), { times: 1 } );
+	await page.keyboard.press( 'Enter' );
+	await expect( message ).toHaveText( 'The request failed: the server could not be reached or did not answer as expected. Press Start scan to try again.' );
+	await expect( resume ).toBeHidden();
 	await expect( start ).toBeFocused();
 	await page.keyboard.press( 'Enter' );
 
@@ -93,6 +108,14 @@ test( 'library scan: start, pause and resume by keyboard', async ( { page } ) =>
 	await expect( resume ).toBeFocused();
 	await expect( pause ).toBeHidden();
 	await expect( root.locator( '[data-aimi-job]' ) ).toContainText( 'Paused' );
+
+	// The plugin's own message for a lost connection, the server's for a refusal.
+	await page.keyboard.press( 'Enter' );
+	await expect( message ).toHaveText( 'The request failed. The scan has stopped in this window; press Resume to go on.' );
+	await expect( resume ).toBeFocused();
+	await page.keyboard.press( 'Enter' );
+	await expect( message ).toHaveText( 'Refused by the server.' );
+	await expect( resume ).toBeFocused();
 
 	await page.keyboard.press( 'Enter' );
 	await expect( message ).toContainText( 'Scan complete.' );
