@@ -22,7 +22,7 @@ AI Media Inspector looks for AI-generation markers in image metadata, stores the
 
 * IPTC Digital Source Type, in XMP or a C2PA manifest: "trainedAlgorithmicMedia" means generated, "compositeWithTrainedAlgorithmicMedia" and "compositeSynthetic" mean edited with AI, "composite" and "virtualRecording" need review. "algorithmicMedia" alone is not generative AI.
 * AIGC label, the machine-readable label Chinese providers write (GB 45438-2025), in XMP, EXIF or PNG text: it gives "Generated" only when it states generated content with certainty, otherwise "Needs review".
-* Generation parameters in PNG text and in EXIF (Stable Diffusion web UIs, ComfyUI, InvokeAI, NovelAI), recognised by their structure: "Generated". The prompt itself is never stored.
+* Generation parameters in PNG text (Stable Diffusion web UIs, ComfyUI, InvokeAI, NovelAI) and in EXIF (the same tools except InvokeAI), recognised by their structure: "Generated". The prompt itself is never stored.
 * The IPTC fields AI System Used and AI Prompt Information, when filled in: they say AI was used, not how, so they ask for a review.
 * Known AI generator names in software fields, such as Midjourney, Firefly, Gemini, OpenAI or FLUX, also in the software a C2PA manifest names: these only ask for a review, never confirm AI.
 * AI tool names and phrases such as "AI generated", in English and Italian, in titles, descriptions, credits, instructions and comments: these only ask for a review too. The text around them is never stored.
@@ -141,6 +141,8 @@ It stays, unless "Delete this site's data when the plugin is deleted" is on in M
 * More known generator names in software fields: FLUX, Gemini, GPT-4o, gpt-image, Grok, Kling, OpenAI, Recraft, Runway, RunwayML, SD.Next and Seedream. The software named by the actions of a C2PA manifest is read too. They give "Needs review", never more.
 * An invisible watermark declared in a C2PA manifest, such as Adobe TrustMark, is shown in the technical details as information only: it is not looked for in the pixels and never changes the status.
 * The "AI analysis" section of an image says what IPTC and C2PA each declare, and the technical details keep the deciding signal apart from confirmations, other AI traces and other information.
+* In the media modal, the grey values in the technical details, such as the signal value and the SHA-256, are darker and easier to read (WCAG AA contrast).
+* The reason of an analysis error is shown in the language of the admin, no longer only in English.
 * Media > AI analysis opens with what needs attention: images to review, errors, never analysed, and analysed with earlier detection rules.
 * Images are counted by provenance metadata (IPTC and C2PA, IPTC only, C2PA only, neither), with a matching filter in the Media Library list view.
 * The ten AI tools mentioned in most images are listed. A software field that names both a company and its product counts as one tool, the product; `gpt-image` and `GPT-4o` are shown as OpenAI. A name does not prove the tool was used.
