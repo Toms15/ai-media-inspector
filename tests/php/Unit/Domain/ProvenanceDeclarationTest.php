@@ -64,6 +64,7 @@ final class ProvenanceDeclarationTest extends TestCase {
 		$ai        = self::source( 'trainedAlgorithmicMedia', Container::C2pa );
 		$camera    = self::source( 'digitalCapture', Container::C2pa );
 		$generator = new Signal( SignalKind::KnownGenerator, 'OpenAI', Container::C2pa, Confidence::Low );
+		$disclosed = new Signal( SignalKind::AiDisclosure, 'modelType: c2pa.types.model', Container::C2pa, Confidence::Low );
 		$valid     = SignatureState::Valid;
 
 		return array(
@@ -72,6 +73,9 @@ final class ProvenanceDeclarationTest extends TestCase {
 			'unknown relationship'         => array( self::analysis( array( self::source( 'trainedAlgorithmicMedia', Container::C2pa, Scope::Ingredient ) ), $valid ), Declaration::AsksForReview ),
 			'invalid signature'            => array( self::analysis( array( $ai ), SignatureState::Invalid ), Declaration::AsksForReview ),
 			'camera'                       => array( self::analysis( array( $camera ), $valid ), Declaration::Present ),
+			'camera with an ai disclosure' => array( self::analysis( array( $camera, $disclosed ), $valid ), Declaration::Disclosure ),
+			'an ai disclosure alone'       => array( self::analysis( array( $disclosed ), $valid ), Declaration::Disclosure ),
+			'generated and disclosed'      => array( self::analysis( array( $ai, $disclosed ), $valid ), Declaration::DeclaresAi ),
 			'a generator name only'        => array( self::analysis( array( $generator ), $valid ), Declaration::Present ),
 			'iptc is not c2pa'             => array( self::analysis( array( self::source( 'trainedAlgorithmicMedia', Container::Xmp ) ), $valid ), Declaration::Present ),
 			'unreadable'                   => array( self::analysis( array(), SignatureState::NotVerified, false ), Declaration::Unreadable ),

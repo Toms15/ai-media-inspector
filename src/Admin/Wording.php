@@ -228,6 +228,7 @@ final class Wording {
 			ProvenanceDeclaration::DeclaresAi    => __( 'Declares AI', 'ai-media-inspector' ),
 			ProvenanceDeclaration::AsksForReview => __( 'Present, does not clearly declare AI: needs review', 'ai-media-inspector' ),
 			ProvenanceDeclaration::Present       => __( 'Present, does not declare AI', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Disclosure    => __( 'Present, with an AI disclosure (information only: the plugin does not use it to set the detected status)', 'ai-media-inspector' ),
 			ProvenanceDeclaration::Unreadable    => __( 'Present, not readable: whether it declares AI is not known', 'ai-media-inspector' ),
 			ProvenanceDeclaration::Remote        => __( 'Present as a reference to a remote manifest, not retrieved: whether it declares AI is not known', 'ai-media-inspector' ),
 			ProvenanceDeclaration::Absent        => __( 'None found', 'ai-media-inspector' ),

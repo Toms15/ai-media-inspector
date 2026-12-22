@@ -292,6 +292,12 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$store( Status::Review, array( $source( 'composite', Container::Xmp ) ), PhpDetector::RULES_VERSION );
 		$this->assertStringContainsString( '<dt>IPTC (Digital Source Type)</dt><dd>Present, does not clearly declare AI: needs review</dd>', $panel->summary( $id ) );
 
+		// An AI disclosure is information only, but the manifest is not said to declare nothing.
+		$store( Status::NoMarker, array( new Signal( SignalKind::AiDisclosure, 'present', Container::C2pa, Confidence::Low ) ), PhpDetector::RULES_VERSION );
+		$html = $panel->summary( $id );
+		$this->assertStringContainsString( '<dt>C2PA</dt><dd>Present, with an AI disclosure (information only: the plugin does not use it to set the detected status)</dd>', $html );
+		$this->assertStringContainsString( '<strong class="aimi-analysis__status">No marker found</strong>', $html );
+
 		// Earlier rules: what was found is still said, and nothing is called absent.
 		$store( Status::Generated, array( $source( 'trainedAlgorithmicMedia', Container::Xmp ) ), '1.0' );
 		$this->assertStringContainsString( '<dt>IPTC (Digital Source Type)</dt><dd>Declares AI (to analyse again: read with earlier detection rules)</dd>', $panel->summary( $id ) );

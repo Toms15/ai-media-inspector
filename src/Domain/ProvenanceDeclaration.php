@@ -30,6 +30,13 @@ enum ProvenanceDeclaration: string {
 	case Present = 'present';
 
 	/**
+	 * Present, with a C2PA AI disclosure and nothing stronger. Information
+	 * only: it never decides the status, but it says how AI was used, so the
+	 * manifest cannot be said not to declare AI.
+	 */
+	case Disclosure = 'disclosure';
+
+	/**
 	 * An embedded C2PA manifest store that could not be read in full and
 	 * gave no declaration of AI.
 	 */
@@ -76,7 +83,11 @@ enum ProvenanceDeclaration: string {
 
 		$declared = self::declared( StatusDerivation::derive( self::source_types( $result, Container::C2pa ), $result->signature_state, $result->ingredient_failure ) );
 
-		return self::DeclaresAi === $declared || $result->c2pa_readable ? $declared : self::Unreadable;
+		if ( self::DeclaresAi !== $declared && ! $result->c2pa_readable ) {
+			return self::Unreadable;
+		}
+
+		return self::Present === $declared && self::has_disclosure( $result ) ? self::Disclosure : $declared;
 	}
 
 	/**
@@ -91,6 +102,16 @@ enum ProvenanceDeclaration: string {
 			Status::Review                    => self::AsksForReview,
 			default                           => self::Present,
 		};
+	}
+
+	/**
+	 * Whether the C2PA manifest store holds an AI disclosure, of the file or
+	 * of an ingredient.
+	 *
+	 * @param DetectionResult $result Detection result.
+	 */
+	private static function has_disclosure( DetectionResult $result ): bool {
+		return in_array( SignalKind::AiDisclosure, array_column( $result->signals, 'kind' ), true );
 	}
 
 	/**
