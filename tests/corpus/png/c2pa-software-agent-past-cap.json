@@ -1,0 +1,16 @@
+{
+    "file": "c2pa-software-agent-past-cap.png",
+    "description": "A softwareAgent of the wrong type is skipped, and only the first 64 actions of the active manifest are read for one: the known generator in the 65th gives nothing.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null
+}

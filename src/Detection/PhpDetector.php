@@ -173,6 +173,9 @@ final class PhpDetector implements Detector {
 					if ( null !== $facts->generator ) {
 						$software[] = array( $facts->generator, Container::C2pa );
 					}
+					foreach ( $facts->agents as $agent ) {
+						$software[] = array( $agent, Container::C2pa );
+					}
 				}
 			);
 		}
@@ -258,7 +261,7 @@ final class PhpDetector implements Detector {
 
 		$signals  = array_merge( $signals, $this->generator_signals( $software ), $search->signals() );
 		$skipped  = $search->skipped();
-		$ai_tools = $this->ai_tools( array( ...array_column( $software, 0 ), ...$systems ), $search->signals() );
+		$ai_tools = $this->ai_tools( array_column( $software, 0 ), $systems, $search->signals() );
 		$verdict  = StatusDerivation::derive( $signals, SignatureState::Unsigned );
 		$tool     = $software[0][0] ?? null;
 		$tool     = '' === $tool ? null : $tool;
@@ -326,16 +329,23 @@ final class PhpDetector implements Detector {
 	/**
 	 * The AI tools the file names, each once: the known generators in fields
 	 * that state the software or the AI system used, and the tool names among
-	 * the AI mentions. Only names of the lists, never the fields' text.
+	 * the AI mentions. A software value names one tool, the most specific; AI
+	 * System Used may list several. Only names of the lists, never the fields'
+	 * text.
 	 *
-	 * @param string[] $fields   Software and AI system values.
+	 * @param string[] $software Software values.
+	 * @param string[] $systems  AI System Used values.
 	 * @param Signal[] $mentions AI mentions.
 	 * @return list<string>
 	 */
-	private function ai_tools( array $fields, array $mentions ): array {
+	private function ai_tools( array $software, array $systems, array $mentions ): array {
 		$names = array();
-		foreach ( array_unique( $fields ) as $field ) {
-			array_push( $names, ...$this->generators->find( $field ) );
+		foreach ( array_unique( $software ) as $value ) {
+			$names[] = $this->generators->most_specific( $value );
+		}
+		$names = array_values( array_filter( $names, 'is_string' ) );
+		foreach ( array_unique( $systems ) as $system ) {
+			array_push( $names, ...$this->generators->find( $system ) );
 		}
 		foreach ( $mentions as $mention ) {
 			if ( $this->mentions->is_name( $mention->value ) ) {

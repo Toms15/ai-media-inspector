@@ -26,6 +26,7 @@ final class AiToolsTest extends TestCase {
 			'short and full name'          => array( array( 'Firefly', 'Adobe Firefly', 'Google Gemini', 'Gemini' ), array( 'Adobe Firefly', 'Google Gemini' ) ),
 			'company and domain name'      => array( array( 'RunwayML', 'Runway' ), array( 'Runway' ) ),
 			'a company is not its product' => array( array( 'OpenAI', 'ChatGPT' ), array( 'OpenAI', 'ChatGPT' ) ),
+			'OpenAI models'                => array( array( 'gpt-image', 'GPT-4o', 'OpenAI' ), array( 'OpenAI' ) ),
 			'a filtered list, other case'  => array( array( 'midjourney' ), array( 'Midjourney' ) ),
 			'a name added by a filter'     => array( array( 'My Model', 'Midjourney', 'My Model' ), array( 'My Model', 'Midjourney' ) ),
 		);

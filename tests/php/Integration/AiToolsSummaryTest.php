@@ -50,7 +50,7 @@ final class AiToolsSummaryTest extends WP_UnitTestCase {
 
 		// As 1.0 stored them: with the Signals and without the tools. A Rewritten file's result cannot be redone (ADR 0011).
 		$earlier   = $this->image( 'Midjourney' );
-		$rewritten = $this->image( 'DALL·E 3' );
+		$rewritten = $this->image( 'Azure OpenAI DALL·E 3' );
 		foreach ( array( $earlier, $rewritten ) as $id ) {
 			update_post_meta( $id, AnalysisCodec::RULES_VERSION, '1.0' );
 			delete_post_meta( $id, AnalysisCodec::AI_TOOLS );

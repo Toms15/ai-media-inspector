@@ -2,6 +2,8 @@
 
 Research for #98 (input to the Known generator list, `KnownGenerators::DEFAULTS`, and to the variants in `AiTools`). All sources were accessed on 2026-12-22; see [Sources](#sources). Code and manifests were read for facts only; nothing here is copied from them. No sample image was downloaded: the manifests below are the JSON reports that the C2PA/CAI projects publish beside their sample files.
 
+> **Update (#99):** the plugin now reads `softwareAgent` in the active manifest, and `gpt-image` and `GPT-4o` are on the list, shown as "OpenAI" (ADR 0016). The notes below that say the field is not read describe the state before #99.
+
 > **Impact on decisions for #98**
 >
 > - **Add `OpenAI`.** OpenAI's current claim generator is `OpenAI Media Service API` (`claim_generator_info.name`, C2PA 2.2) [S1][S19]; earlier ChatGPT images had `ChatGPT` [S1][S2], already on the list. `OpenAI` matches the new string as a whole word and is shown as "OpenAI", not merged into ChatGPT (the claim generator does not name the product).

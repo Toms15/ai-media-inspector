@@ -38,6 +38,9 @@ final class KnownGeneratorsTest extends TestCase {
 			'Grok'                 => array( 'Grok Imagine', true ),
 			'SD.Next'              => array( 'SD.Next', true ),
 			'SD.Next, other text'  => array( 'SD Next 2', false ),
+			'gpt-image'            => array( 'gpt-image-1', true ),
+			'GPT-4o'               => array( 'GPT-4o', true ),
+			'another GPT'          => array( 'GPT-4 Turbo', false ),
 			'OpenAI inside a word' => array( 'OpenAImage Editor', false ),
 		);
 	}
@@ -60,6 +63,35 @@ final class KnownGeneratorsTest extends TestCase {
 		$this->assertSame( array( 'ChatGPT', 'DALL·E' ), $generators->find( 'chatgpt dall·e, ChatGPT' ) );
 		$this->assertSame( array( 'My Model Pro' ), $generators->find( 'my model pro 2' ), 'The longer name wins.' );
 		$this->assertSame( array(), $generators->find( 'Adobe Photoshop 26.0, GIMP 2.10' ) );
+	}
+
+	/**
+	 * Each case: software value, the entry that says which AI tool it names.
+	 *
+	 * @return array<string, array{string, string|null}>
+	 */
+	public static function software_values(): array {
+		return array(
+			'product after its vendor'     => array( 'Azure OpenAI DALL-E', 'DALL-E' ),
+			'product before its vendor'    => array( 'ChatGPT (OpenAI)', 'ChatGPT' ),
+			'model shown under its vendor' => array( 'GPT-4o in ChatGPT', 'ChatGPT' ),
+			'vendor without a product'     => array( 'Azure OpenAI ImageGen', 'OpenAI' ),
+			'two products: the first'      => array( 'ChatGPT DALL-E', 'ChatGPT' ),
+			'a filtered name'              => array( 'OpenAI My Model', 'My Model' ),
+			'no name'                      => array( 'Adobe Photoshop 26.0', null ),
+		);
+	}
+
+	/**
+	 * One software value names one AI tool.
+	 *
+	 * @dataProvider software_values
+	 *
+	 * @param string      $field    Software value.
+	 * @param string|null $expected Entry.
+	 */
+	public function test_a_product_wins_over_its_vendor_in_one_value( string $field, ?string $expected ): void {
+		$this->assertSame( $expected, ( new KnownGenerators( array( ...KnownGenerators::DEFAULTS, 'My Model' ) ) )->most_specific( $field ) );
 	}
 
 	public function test_a_filtered_list_replaces_the_built_in_one_and_drops_junk(): void {

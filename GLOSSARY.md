@@ -17,7 +17,7 @@ An AI image tool whose name is found in a field that states the software used. I
 _Avoid_: AI software, detected tool
 
 **AI tool**:
-A tool of the plugin's lists that a file's metadata names: in a field that states the software or the AI system used, or as an AI mention. Every spelling of a tool counts as one, and a file can name several. The name does not prove the tool was used. It is not the Detection result's tool, the first software found, which may be an editor (ADR 0017).
+A tool of the plugin's lists that a file's metadata names: in a field that states the software or the AI system used, or as an AI mention. Every spelling of a tool counts as one, and a file can name several, but one software field value names only the most specific (ADR 0016). The name does not prove the tool was used. It is not the Detection result's tool, the first software found, which may be an editor (ADR 0017).
 _Avoid_: Tool used, detected tool
 
 **AI mention**:

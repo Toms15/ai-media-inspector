@@ -307,6 +307,24 @@ final class CorpusCases {
 		$firefly  = array( 'claim_generator_info' => array( 'name' => 'Adobe Firefly' ) );
 		$openai   = array( 'claim_generator_info' => array( 'name' => 'OpenAI Media Service API' ) );
 		$other    = C::superbox( 'json', 'not c2pa', C::box( 'json', '{}' ) );
+		$agents   = static fn( array $values, string $label = 'c2pa.actions.v2', array $more = array() ): string => C::assertion(
+			$label,
+			array(
+				'actions' => array_map(
+					static fn( mixed $agent ): array => array(
+						'action'        => 'c2pa.created',
+						'softwareAgent' => $agent,
+					) + $more,
+					$values
+				),
+			)
+		);
+		$source   = array( 'digitalSourceType' => self::GENERATED );
+		$gpt      = array(
+			'name'    => 'gpt-image',
+			'version' => '2.0',
+		);
+		$ignored  = array( 7, array( 'version' => '1.0' ), array( 'name' => 7 ), ...array_fill( 0, C2paParser::MAX_AGENT_ACTIONS - 3, 'x' ), 'Midjourney' );
 
 		return array(
 			'jpeg/c2pa-app11-segments.jpg'                => array( 'A store split over several APP11 segments; the signature is never verified.', F::jpeg( F::jpeg_xmp( F::xmp( null ) ), ...C::jpeg_segments( $store ) ), $active ),
@@ -317,6 +335,12 @@ final class CorpusCases {
 			'png/c2pa-template-edited.png'                => array( 'Edited via an action template; the claim generator is the tool.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $template ), $editor ) ) ), $embedded( 'edited', array( self::dst( self::EDITED, 'c2pa' ) ), 'Photo Editor 2.0' ) ),
 			'png/c2pa-known-claim-generator.png'          => array( 'A known claim generator alone gives review.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( null ) ), $firefly ) ) ), self::with_tools( $embedded( 'review', array( self::generator( 'Adobe Firefly', 'c2pa' ) ), 'Adobe Firefly' ), 'Adobe Firefly' ) ),
 			'png/c2pa-openai-claim-generator.png'         => array( 'The claim generator of ChatGPT images names OpenAI, not the product: review, and the AI tool OpenAI.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( null ) ), $openai ) ) ), self::with_tools( $embedded( 'review', array( self::generator( 'OpenAI Media Service API', 'c2pa' ) ), 'OpenAI Media Service API' ), 'OpenAI' ) ),
+			'png/c2pa-software-agent-openai.png'          => array( 'A ChatGPT image: the softwareAgent object (v2) of c2pa.created is a software field beside the claim generator; both name OpenAI, one AI tool, and the Digital Source Type decides.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $agents( array( $gpt ), 'c2pa.actions.v2', $source ) ), $openai ) ) ), self::with_tools( $embedded( 'generated', array( self::dst( self::GENERATED, 'c2pa' ), self::generator( 'OpenAI Media Service API', 'c2pa' ), self::generator( 'gpt-image 2.0', 'c2pa' ) ), 'OpenAI Media Service API' ), 'OpenAI' ) ),
+			'png/c2pa-software-agent-firefly-v1.png'      => array( 'A Firefly image with v1 actions: the softwareAgent is a string.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $agents( array( 'Adobe Firefly' ), 'c2pa.actions', $source ) ), array( 'claim_generator' => 'Adobe_Firefly' ) ) ) ), self::with_tools( $embedded( 'generated', array( self::dst( self::GENERATED, 'c2pa' ), self::generator( 'Adobe_Firefly', 'c2pa' ), self::generator( 'Adobe Firefly', 'c2pa' ) ), 'Adobe_Firefly' ), 'Adobe Firefly' ) ),
+			'png/c2pa-software-agent-alone.png'           => array( 'A softwareAgent without a Digital Source Type gives review, never generated; it names the vendor and the product, and only the product is the AI tool.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $agents( array( 'Azure OpenAI DALL-E' ) ) ) ) ) ), self::with_tools( $embedded( 'review', array( self::generator( 'Azure OpenAI DALL-E', 'c2pa' ) ) ), 'DALL-E' ) ),
+			'png/c2pa-software-agent-cut.png'             => array( 'A softwareAgent of 311 bytes: the Signal value is cut to 255.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $agents( array( 'Midjourney ' . str_repeat( 'x', 300 ) ) ) ) ) ) ), self::with_tools( $embedded( 'review', array( self::generator( 'Midjourney ' . str_repeat( 'x', 244 ), 'c2pa' ) ) ), 'Midjourney' ) ),
+			'png/c2pa-software-agent-ignored.png'         => array( 'An editor as softwareAgent gives nothing, and the softwareAgent of an ingredient is not read.', $png( C::store( C::manifest( 'urn:c2pa:parent', array( $agents( array( 'Midjourney' ) ) ) ), C::manifest( 'urn:c2pa:active', array( $agents( array( self::PHOTOSHOP, array( 'name' => 'Adobe Lightroom' ) ) ), C::ingredient( 'parentOf', 'urn:c2pa:parent' ) ) ) ) ), $embedded( 'no_marker', array() ) ),
+			'png/c2pa-software-agent-past-cap.png'        => array( 'A softwareAgent of the wrong type is skipped, and only the first 64 actions of the active manifest are read for one: the known generator in the 65th gives nothing.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $agents( $ignored ) ) ) ) ), $embedded( 'no_marker', array() ) ),
 			'png/c2pa-ai-disclosure.png'                  => array( 'A c2pa.ai-disclosure assertion is kept for the details and decides nothing.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( self::CAPTURE ), $disclose ) ) ) ), $embedded( 'no_marker', array( self::dst( self::CAPTURE, 'c2pa' ), self::disclosure( 'modelType: diffusion; humanOversightLevel: reviewed' ) ) ) ),
 			'png/c2pa-repeated-signals.png'               => array( 'A Signal repeated across the store is kept once per scope.', $png( C::store( C::manifest( 'urn:c2pa:a', $repeated ), C::manifest( 'urn:c2pa:b', $repeated ) ) ), $embedded( 'generated', array( self::dst( self::GENERATED, 'c2pa' ), self::dst( self::GENERATED, 'c2pa', 'ingredient' ), self::disclosure( 'modelType: diffusion' ), self::disclosure( 'modelType: diffusion', 'ingredient' ) ) ) ),
 			'png/c2pa-ingredient-parent-of.png'           => array( 'An AI parentOf ingredient gives `generated`; its Signal keeps scope `parent_of`.', $png( C::store( $parent, C::manifest( 'urn:c2pa:active', $opened( C::ingredient( 'parentOf', 'urn:c2pa:parent' ) ) ) ) ), $embedded( 'generated', array( $from ) ) ),
