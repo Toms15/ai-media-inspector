@@ -67,6 +67,21 @@ final class XmpParserTest extends TestCase {
 		$this->assertSame( '0123456789ABCDEF0123456789ABCDEF', $facts->extended_guid );
 	}
 
+	public function test_an_error_left_by_other_code_is_not_the_packets(): void {
+		$xml      = FixtureFactory::xmp_packet( 'xmlns:ext="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"', '<ext:DigitalSourceType>' . self::AI . '</ext:DigitalSourceType>' );
+		$previous = libxml_use_internal_errors( true );
+
+		try {
+			simplexml_load_string( '<a>' );
+			$this->assertNotFalse( libxml_get_last_error() );
+
+			$this->assertSame( array( self::AI ), XmpParser::parse( $xml )->digital_source_types );
+		} finally {
+			libxml_clear_errors();
+			libxml_use_internal_errors( $previous );
+		}
+	}
+
 	/**
 	 * Each case: hostile XMP.
 	 *
