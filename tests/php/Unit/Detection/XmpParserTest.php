@@ -83,6 +83,30 @@ final class XmpParserTest extends TestCase {
 	}
 
 	/**
+	 * Instructions named `xml…` are damage with or without the limit on them, so
+	 * the corpus cannot see it; it stops them before libxml 2.9 keeps a warning
+	 * for each.
+	 */
+	public function test_reserved_instructions_over_the_limit_never_reach_libxml(): void {
+		$refusals = array();
+		foreach ( array( 1024, 1025 ) as $count ) {
+			try {
+				XmpParser::parse( str_repeat( '<?xmla?>', $count ) . '<r/>' );
+			} catch ( UnreadableFile $e ) {
+				$refusals[ $count ] = $e->getMessage();
+			}
+		}
+
+		$this->assertSame(
+			array(
+				1024 => 'The XMP metadata is not well-formed.',
+				1025 => 'The XMP metadata is larger than the analysis limit.',
+			),
+			$refusals
+		);
+	}
+
+	/**
 	 * Each case: hostile XMP.
 	 *
 	 * @return array<string, array{string}>
