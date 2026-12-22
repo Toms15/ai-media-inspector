@@ -40,9 +40,14 @@ final class IptcParser {
 	);
 
 	/**
-	 * Most resources or datasets walked.
+	 * Most image resources walked.
 	 */
-	private const MAX_RECORDS = 4096;
+	private const MAX_RESOURCES = 4096;
+
+	/**
+	 * Most datasets read in one file, whatever blocks they are in.
+	 */
+	private const MAX_DATASETS = 4096;
 
 	/**
 	 * The IIM blocks in Photoshop image resources.
@@ -57,7 +62,7 @@ final class IptcParser {
 		$offset = 0;
 		$length = strlen( $resources );
 
-		for ( $i = 0; $offset + 12 <= $length && $i < self::MAX_RECORDS; $i++ ) {
+		for ( $i = 0; $offset + 12 <= $length && $i < self::MAX_RESOURCES; $i++ ) {
 			if ( '8BIM' !== Bytes::slice( $resources, $offset, 4 ) ) {
 				break;
 			}
@@ -78,44 +83,86 @@ final class IptcParser {
 	}
 
 	/**
-	 * Originating Program values, and the free text with its field names.
+	 * Originating Program values, each once, and the free text with its field
+	 * names, from all the IIM blocks of a file. A false length spoils only its
+	 * own block and is returned as the damage; past MAX_DATASETS the whole
+	 * container is damage and nothing is kept (ADR 0008).
 	 *
-	 * @param string $iim IIM datasets (untrusted).
-	 * @return array{programs: list<string>, free_text: list<array{string, string}>}
+	 * @param string[] $blocks IIM blocks (untrusted).
+	 * @return array{programs: list<string>, free_text: list<array{string, string}>, damage: UnreadableFile|null}
+	 *
+	 * @throws UnreadableFile When the file has more than MAX_DATASETS datasets.
+	 */
+	public static function parse( array $blocks ): array {
+		$programs = array();
+		$texts    = array();
+		$damage   = null;
+		$count    = 0;
+
+		foreach ( $blocks as $iim ) {
+			try {
+				$values = self::values( $iim, $count );
+			} catch ( UnreadableFile $e ) {
+				$damage ??= $e;
+				continue;
+			}
+
+			if ( $count > self::MAX_DATASETS ) {
+				throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
+			}
+
+			foreach ( $values as [ $dataset, $value ] ) {
+				if ( self::PROGRAM === $dataset ) {
+					$programs[ $value ] ??= $value;
+				} else {
+					$texts[] = array( self::FREE_TEXT[ $dataset ], $value );
+				}
+			}
+		}
+
+		return array(
+			'programs'  => array_values( $programs ),
+			'free_text' => $texts,
+			'damage'    => $damage,
+		);
+	}
+
+	/**
+	 * The Originating Programs and free texts of one block that are not blank,
+	 * with their dataset number. The walk stops as soon as $count is past
+	 * MAX_DATASETS.
+	 *
+	 * @param string $iim   IIM datasets (untrusted).
+	 * @param int    $count Datasets of the file met so far, of any kind; updated.
+	 * @return list<array{int, string}>
 	 *
 	 * @throws UnreadableFile When a length is false.
 	 */
-	public static function parse( string $iim ): array {
-		$programs = array();
-		$texts    = array();
-		$offset   = 0;
-		$length   = strlen( $iim );
+	private static function values( string $iim, int &$count ): array {
+		$values = array();
+		$offset = 0;
+		$length = strlen( $iim );
 
-		for ( $i = 0; $offset + 5 <= $length && $i < self::MAX_RECORDS; $i++ ) {
-			if ( 0x1C !== Bytes::u8( $iim, $offset ) ) {
-				break;
-			}
-
+		while ( $offset + 5 <= $length && 0x1C === Bytes::u8( $iim, $offset ) ) {
 			$size = Bytes::u16( $iim, $offset + 3 );
 			if ( $size & 0x8000 ) {
 				// Extended datasets hold large binary data, never a name or a caption.
 				break;
 			}
 
+			if ( ++$count > self::MAX_DATASETS ) {
+				break;
+			}
+
 			$value   = trim( Bytes::slice( $iim, $offset + 5, $size ) );
 			$dataset = 2 === Bytes::u8( $iim, $offset + 1 ) ? Bytes::u8( $iim, $offset + 2 ) : 0;
-			if ( '' !== $value && self::PROGRAM === $dataset ) {
-				$programs[] = $value;
-			} elseif ( '' !== $value && isset( self::FREE_TEXT[ $dataset ] ) ) {
-				$texts[] = array( self::FREE_TEXT[ $dataset ], $value );
+			if ( '' !== $value && ( self::PROGRAM === $dataset || isset( self::FREE_TEXT[ $dataset ] ) ) ) {
+				$values[] = array( $dataset, $value );
 			}
 
 			$offset += 5 + $size;
 		}
 
-		return array(
-			'programs'  => $programs,
-			'free_text' => $texts,
-		);
+		return $values;
 	}
 }
