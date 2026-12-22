@@ -64,24 +64,38 @@ final class CorpusCases {
 		// A tag past the limit on attributes, wherever it is not a tag.
 		$over = '<a' . str_repeat( ' a=""', 1025 ) . '>';
 
+		$long = str_repeat( 'a', 256 * 1024 );
+
+		$image = F::xmp_packet( 'xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" xmlns:GImage="http://ns.google.com/photos/1.0/image/" GImage:Data="' . base64_encode( str_repeat( "\xFF\xD8\xFF", 66 * 1024 ) ) . '"', '<Iptc4xmpExt:DigitalSourceType>' . self::GENERATED . '</Iptc4xmpExt:DigitalSourceType>' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- How the format stores the image.
+		$parts = str_split( $image, 60000 );
+
+		// Every way to write a namespace declaration, 1021 in all beside the packet's own three, and what only looks like one.
+		$declared = '<a xmlns = "u:x" b="xmlns:q=\'\'" xmlnsq="" xml:xmlns=""/><!-- <a xmlns:q=""> -->' . self::declarations( 1020 );
+
 		return array(
-			'jpeg/xmp-generated.jpg'                 => array( 'XMP Digital Source Type trainedAlgorithmicMedia in APP1.', F::jpeg( F::jpeg_xmp( $generated ) ), $gen ),
-			'jpeg/xmp-edited.jpg'                    => array( 'XMP Digital Source Type compositeWithTrainedAlgorithmicMedia in APP1.', F::jpeg( F::jpeg_xmp( $edited ) ), $edit ),
-			'jpeg/xmp-namespace-uri-1024.jpg'        => array( 'A namespace URI of exactly 1024 bytes once its character reference is resolved, the longest accepted, is read.', $beside( 'xmlns:q="http://ns.example.com/&#97;' . str_repeat( 'a', 1001 ) . '"' ), $gen ),
-			'jpeg/xmp-attributes-1024.jpg'           => array( 'An element with exactly 1024 attributes, namespace declarations included, the most accepted, is read.', $beside( self::attributes( 1022 ) ), $gen ),
-			'jpeg/xmp-attributes-not-in-a-tag.jpg'   => array( 'What looks like 1025 attributes in a comment, a CDATA section, a processing instruction, text and a quoted value is not counted, and the packet is read.', $beside( "q='>" . str_repeat( ' a=""', 1025 ) . "'", '<!-- ' . $over . ' --><![CDATA[' . $over . ']]><?q ' . $over . '?>' . substr( $over, 2 ) ), $gen ),
-			'jpeg/xmp-valid-references.jpg'          => array( 'The five predefined entities and references to allowed characters in an attribute, a comment with single hyphens, a CDATA section with a bare ampersand and an instruction with a colon in its content are all valid, and the packet is read.', $beside( 'q="&amp;&lt;&gt;&quot;&apos;&#65;&#0009;&#x1F600;&#x10ffff;"', '<!-- a - b --><![CDATA[&foo; -- ]]><?q a:b?>' ), $gen ),
-			'jpeg/xmp-digital-capture.jpg'           => array( 'A Digital Source Type that is not a Marker is kept as a Signal and gives no_marker.', F::jpeg( F::jpeg_xmp( F::xmp( 'digitalCapture' ) ) ), self::expect( 'no_marker', array( self::dst( self::CAPTURE ) ) ) ),
-			'jpeg/extended-xmp.jpg'                  => array( 'The Digital Source Type sits in Extended XMP, split in two chunks written out of order.', F::jpeg( F::jpeg_xmp( $main ), F::jpeg_extended_xmp( self::GUID, strlen( $edited ), $half, substr( $edited, $half ) ), F::jpeg_extended_xmp( self::GUID, strlen( $edited ), 0, substr( $edited, 0, $half ) ) ), $edit ),
-			'jpeg/extended-xmp-before-main.jpg'      => array( 'Extended XMP written before the main packet that declares it.', F::jpeg( F::jpeg_extended_xmp( self::GUID, strlen( $generated ), 0, $generated ), F::jpeg_xmp( self::main_xmp( false ) ) ), $gen ),
-			'jpeg/extended-xmp-guid-as-resource.jpg' => array( 'The Extended XMP GUID declared as an rdf:resource attribute.', F::jpeg( F::jpeg_xmp( $by_ref ), F::jpeg_extended_xmp( self::GUID, strlen( $generated ), 0, $generated ) ), $gen ),
-			'jpeg/iptc-split-over-two-app13.jpg'     => array( 'Image resources split over two APP13 segments, beside an XMP Digital Source Type.', F::jpeg( F::jpeg_xmp( $generated ), ...F::jpeg_iptc_split( F::iim( 2, 65, 'Midjourney' ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ), self::generator( 'Midjourney', 'iptc' ) ), 'Midjourney' ) ),
-			'png/itxt-xmp-generated.png'             => array( 'XMP in an uncompressed iTXt chunk.', F::png( F::itxt( 'XML:com.adobe.xmp', $generated, false ) ), $gen ),
-			'png/itxt-xmp-compressed-edited.png'     => array( 'XMP in a zlib-compressed iTXt chunk.', F::png( F::itxt( 'XML:com.adobe.xmp', $edited, true ) ), $edit ),
-			'webp/xmp-generated.webp'                => array( 'XMP in the WebP "XMP " chunk.', F::webp( F::riff_chunk( 'XMP ', $generated ) ), $gen ),
-			'heic/xmp-item-in-idat.heic'             => array( 'XMP item stored in the meta box idat (iloc version 1).', F::heif( 'heic', array( self::item( 'mime', $generated ) ), 1 ), $gen ),
-			'heic/xmp-item-after-exif.heic'          => array( 'XMP item after an Exif item naming a camera.', F::heif( 'heic', array( self::item( 'Exif', F::heif_exif( F::tiff( 'iPhone' ) ) ), self::item( 'mime', $edited ) ) ), self::expect( 'edited', array( self::dst( self::EDITED ) ), 'iPhone' ) ),
-			'avif/xmp-item.avif'                     => array( 'XMP item stored in mdat.', F::heif( 'avif', array( self::item( 'mime', $generated ) ) ), $gen ),
+			'jpeg/xmp-generated.jpg'                   => array( 'XMP Digital Source Type trainedAlgorithmicMedia in APP1.', F::jpeg( F::jpeg_xmp( $generated ) ), $gen ),
+			'jpeg/xmp-edited.jpg'                      => array( 'XMP Digital Source Type compositeWithTrainedAlgorithmicMedia in APP1.', F::jpeg( F::jpeg_xmp( $edited ) ), $edit ),
+			'jpeg/xmp-namespace-uri-1024.jpg'          => array( 'A namespace URI of exactly 1024 bytes once its character reference is resolved, the longest accepted, is read.', $beside( 'xmlns:q="http://ns.example.com/&#97;' . str_repeat( 'a', 1001 ) . '"' ), $gen ),
+			'jpeg/xmp-attributes-1024.jpg'             => array( 'An element with exactly 1024 attributes, namespace declarations included, the most accepted, is read.', $beside( self::attributes( 1022 ) ), $gen ),
+			'jpeg/xmp-attributes-not-in-a-tag.jpg'     => array( 'What looks like 1025 attributes in a comment, a CDATA section, a processing instruction, text and a quoted value is not counted, and the packet is read.', $beside( "q='>" . str_repeat( ' a=""', 1025 ) . "'", '<!-- ' . $over . ' --><![CDATA[' . $over . ']]><?q ' . $over . '?>' . substr( $over, 2 ) ), $gen ),
+			'jpeg/xmp-valid-references.jpg'            => array( 'The five predefined entities and references to allowed characters in an attribute, a comment with single hyphens, a CDATA section with a bare ampersand and an instruction with a colon in its content are all valid, and the packet is read.', $beside( 'q="&amp;&lt;&gt;&quot;&apos;&#65;&#0009;&#x1F600;&#x10ffff;"', '<!-- a - b --><![CDATA[&foo; -- ]]><?q a:b?>' ), $gen ),
+			'jpeg/xmp-valid-references-in-text.jpg'    => array( 'The five predefined entities and references to allowed characters in text are valid, and the packet is read.', $beside( '', '<a>&amp;&lt;&gt;&quot;&apos;&#65;&#0009;<b/>&#x1F600;&#x10ffff;</a>' ), $gen ),
+			'jpeg/xmp-declarations-1024.jpg'           => array( 'Exactly 1024 namespace declarations in the whole packet, the most accepted, over several elements and beside attributes and a comment that only look like declarations: read.', $beside( '', $declared ), $gen ),
+			'jpeg/xmp-value-gt-1024.jpg'               => array( 'Exactly 1024 ">" characters as written in the quoted values of one element, the most accepted, over two attributes and beside "&gt;" references, which do not count, and as many again on the next element: read.', $beside( '', str_repeat( '<a b="' . str_repeat( '>', 512 ) . '" c=\'' . str_repeat( '>', 512 ) . '\' d="&gt;&#62;"/>', 2 ) ), $gen ),
+			'jpeg/xmp-digital-capture.jpg'             => array( 'A Digital Source Type that is not a Marker is kept as a Signal and gives no_marker.', F::jpeg( F::jpeg_xmp( F::xmp( 'digitalCapture' ) ) ), self::expect( 'no_marker', array( self::dst( self::CAPTURE ) ) ) ),
+			'jpeg/extended-xmp.jpg'                    => array( 'The Digital Source Type sits in Extended XMP, split in two chunks written out of order.', F::jpeg( F::jpeg_xmp( $main ), F::jpeg_extended_xmp( self::GUID, strlen( $edited ), $half, substr( $edited, $half ) ), F::jpeg_extended_xmp( self::GUID, strlen( $edited ), 0, substr( $edited, 0, $half ) ) ), $edit ),
+			'jpeg/extended-xmp-before-main.jpg'        => array( 'Extended XMP written before the main packet that declares it.', F::jpeg( F::jpeg_extended_xmp( self::GUID, strlen( $generated ), 0, $generated ), F::jpeg_xmp( self::main_xmp( false ) ) ), $gen ),
+			'jpeg/extended-xmp-guid-as-resource.jpg'   => array( 'The Extended XMP GUID declared as an rdf:resource attribute.', F::jpeg( F::jpeg_xmp( $by_ref ), F::jpeg_extended_xmp( self::GUID, strlen( $generated ), 0, $generated ) ), $gen ),
+			'jpeg/extended-xmp-long-value.jpg'         => array( 'Extended XMP holding a base64 image longer than 256 KiB in one attribute, as Google\'s Cardboard Camera writes it, and a Digital Source Type: a quoted value has no length limit, and the packet is read.', F::jpeg( F::jpeg_xmp( $main ), ...array_map( static fn( int $i, string $chunk ): string => F::jpeg_extended_xmp( self::GUID, strlen( $image ), 60000 * $i, $chunk ), array_keys( $parts ), $parts ) ), $gen ),
+			'jpeg/iptc-split-over-two-app13.jpg'       => array( 'Image resources split over two APP13 segments, beside an XMP Digital Source Type.', F::jpeg( F::jpeg_xmp( $generated ), ...F::jpeg_iptc_split( F::iim( 2, 65, 'Midjourney' ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ), self::generator( 'Midjourney', 'iptc' ) ), 'Midjourney' ) ),
+			'png/itxt-xmp-generated.png'               => array( 'XMP in an uncompressed iTXt chunk.', F::png( F::itxt( 'XML:com.adobe.xmp', $generated, false ) ), $gen ),
+			'png/itxt-xmp-compressed-edited.png'       => array( 'XMP in a zlib-compressed iTXt chunk.', F::png( F::itxt( 'XML:com.adobe.xmp', $edited, true ) ), $edit ),
+			'png/xmp-lengths-at-cap.png'               => array( 'A comment, a CDATA section and a processing instruction (name included) of exactly 256 KiB each between their delimiters, the longest accepted, are read.', F::png( F::itxt( 'XML:com.adobe.xmp', F::xmp_packet( 'xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"', '<!--' . $long . '--><![CDATA[' . $long . ']]><?q ' . substr( $long, 2 ) . '?><Iptc4xmpExt:DigitalSourceType>' . self::GENERATED . '</Iptc4xmpExt:DigitalSourceType>' ), true ) ), $gen ),
+			'png/xmp-stylesheet-instructions-1024.png' => array( 'Exactly 1024 "xml-stylesheet" and "xml-model" processing instructions, whose names start with "xml" but give no libxml warning, the most accepted, beside others whose name only holds it: read.', F::png( F::itxt( 'XML:com.adobe.xmp', F::xmp_packet( 'xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"', str_repeat( '<?xml-stylesheet a?><?xml-model a?>', 512 ) . '<?axml?><?x xml?><Iptc4xmpExt:DigitalSourceType>' . self::GENERATED . '</Iptc4xmpExt:DigitalSourceType>' ), true ) ), $gen ),
+			'webp/xmp-generated.webp'                  => array( 'XMP in the WebP "XMP " chunk.', F::webp( F::riff_chunk( 'XMP ', $generated ) ), $gen ),
+			'heic/xmp-item-in-idat.heic'               => array( 'XMP item stored in the meta box idat (iloc version 1).', F::heif( 'heic', array( self::item( 'mime', $generated ) ), 1 ), $gen ),
+			'heic/xmp-item-after-exif.heic'            => array( 'XMP item after an Exif item naming a camera.', F::heif( 'heic', array( self::item( 'Exif', F::heif_exif( F::tiff( 'iPhone' ) ) ), self::item( 'mime', $edited ) ) ), self::expect( 'edited', array( self::dst( self::EDITED ) ), 'iPhone' ) ),
+			'avif/xmp-item.avif'                       => array( 'XMP item stored in mdat.', F::heif( 'avif', array( self::item( 'mime', $generated ) ) ), $gen ),
 		);
 	}
 
@@ -92,6 +106,18 @@ final class CorpusCases {
 	 */
 	private static function attributes( int $count ): string {
 		return implode( ' ', array_map( static fn( int $i ): string => 'a' . $i . ( 0 === $i % 2 ? '=""' : "=''" ), range( 1, $count ) ) );
+	}
+
+	/**
+	 * $count namespace declarations, ten per element at most, in both kinds of
+	 * quotes.
+	 *
+	 * @param int $count How many.
+	 */
+	private static function declarations( int $count ): string {
+		$all = array_map( static fn( int $i ): string => ' xmlns:n' . $i . ( 0 === $i % 2 ? '="u:x"' : "='u:x'" ), range( 1, $count ) );
+
+		return implode( '', array_map( static fn( array $some ): string => '<a' . implode( '', $some ) . '/>', array_chunk( $all, 10 ) ) );
 	}
 
 	/**
@@ -166,42 +192,52 @@ final class CorpusCases {
 		$tiff   = F::tiff( 'Midjourney' );
 		$xmp    = F::xmp( 'trainedAlgorithmicMedia' );
 		$bomb   = str_repeat( ' ', 6 * 1024 * 1024 );
+		$long   = str_repeat( 'a', 256 * 1024 + 1 );
 		$failed = self::expect( 'error', error: 'failed' );
 		$dated  = F::tiff( null, '2026:11:30 09:15:00' );
 		$gimp   = F::tiff( 'GIMP' );
 		$break  = static fn( string $t ): string => substr( $t, 0, 18 ) . pack( 'N', 0x7FFFFFF0 ) . substr( $t, 22 );
 
 		return array(
-			'other/empty.bin'                     => array( 'An empty file.', '', $failed ),
-			'jpeg/segment-longer-than-file.jpg'   => array( 'A segment length past the end of the file.', "\xFF\xD8\xFF\xE1\xFF\xF0Exif\x00\x00", $failed ),
-			'jpeg/segment-length-below-2.jpg'     => array( 'A segment length below 2.', "\xFF\xD8\xFF\xE1\x00\x01" . str_repeat( "\x00", 16 ), $failed ),
-			'jpeg/truncated-before-scan.jpg'      => array( 'Truncated inside the XMP segment.', substr( F::jpeg( F::jpeg_xmp( $xmp ) ), 0, 40 ), $failed ),
-			'jpeg/exif-ifd-offset-past-end.jpg'   => array( 'An EXIF IFD offset past the end.', F::jpeg( F::jpeg_exif( substr( $tiff, 0, 4 ) . pack( 'N', 0x7FFFFFFF ) ) ), $failed ),
-			'jpeg/exif-value-offset-past-end.jpg' => array( 'An EXIF value offset past the end.', F::jpeg( F::jpeg_exif( substr( $tiff, 0, 18 ) . pack( 'N', 9999 ) . substr( $tiff, 22 ) ) ), $failed ),
-			'jpeg/iptc-size-past-segment.jpg'     => array( 'An IPTC resource size past its segment.', F::jpeg( F::segment( 0xED, "Photoshop 3.0\x00" . '8BIM' . pack( 'n', 0x0404 ) . "\x00\x00" . pack( 'N', 5000 ) . 'abc' ) ), $failed ),
-			'jpeg/extended-xmp-out-of-range.jpg'  => array( 'An Extended XMP chunk outside its declared length.', F::jpeg( F::jpeg_xmp( self::main_xmp( false ) ), F::jpeg_extended_xmp( self::GUID, 10, 8, 'abcdef' ) ), $failed ),
-			'jpeg/extended-xmp-missing.jpg'       => array( 'Declared Extended XMP that is not in the file.', F::jpeg( F::jpeg_xmp( self::main_xmp( false ) ) ), $failed ),
-			'jpeg/xmp-external-entity.jpg'        => array( 'XMP with a DTD and an external entity is never resolved.', F::jpeg( F::jpeg_xmp( '<!DOCTYPE x [<!ENTITY e SYSTEM "http://example.com/">]><x>&e;</x>' ) ), $failed ),
-			'jpeg/xmp-namespace-uri-1025.jpg'     => array( 'A namespace URI of 1025 bytes that no name uses, beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( ' xmlns:xmp=', ' xmlns:q="http://ns.example.com/' . str_repeat( 'a', 1003 ) . '" xmlns:xmp=', $xmp ) ) ), $failed ),
-			'jpeg/xmp-namespace-uri-in-value.jpg' => array( 'A default namespace URI of 1026 bytes but 524 characters, declared inside a property: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<dc:title xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Alt><rdf:li><a xmlns="http://ns.example.com/' . str_repeat( 'é', 502 ) . '"/></rdf:li></rdf:Alt></dc:title></rdf:Description>', $xmp ) ) ), $failed ),
-			'jpeg/xmp-namespace-uri-in-tool.jpg'  => array( 'A default namespace URI of 1025 bytes declared inside the value of xmp:CreatorTool, a property that is read: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<xmp:CreatorTool>GIMP<a xmlns="http://ns.example.com/' . str_repeat( 'a', 1003 ) . '"/></xmp:CreatorTool></rdf:Description>', $xmp ) ) ), $failed ),
-			'jpeg/xmp-attributes-1025.jpg'        => array( 'An element with 1025 attributes, beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<a ' . self::attributes( 1025 ) . '/></rdf:Description>', $xmp ) ) ), $failed ),
-			'jpeg/xmp-attributes-1025-xmlns.jpg'  => array( 'An element with 1024 attributes and one namespace declaration: damage, since declarations count.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<a xmlns:q="u:x" ' . self::attributes( 1024 ) . '/></rdf:Description>', $xmp ) ) ), $failed ),
-			'jpeg/xmp-cut-in-root.jpg'            => array( 'XMP cut after a complete tag, before the end of its root element, which stays open: damage.', F::jpeg( F::jpeg_xmp( (string) strstr( $xmp, '</x:xmpmeta>', true ) ) ), $failed ),
-			'jpeg/partial-read-xmp-kept.jpg'      => array( 'Damaged EXIF beside intact XMP: the AI Signal stands, with a partial read.', F::jpeg( F::jpeg_xmp( $xmp ), F::jpeg_exif( $break( $dated ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' ) ),
-			'jpeg/iptc-datasets-over-cap.jpg'     => array( '4097 IPTC datasets in two blocks, one more than is read in one file though neither block is past the cap alone: the whole IPTC container is damage, its Originating Program included, and the XMP Digital Source Type stands with a partial read.', F::jpeg( F::jpeg_xmp( $xmp ), F::jpeg_iptc( F::iim( 2, 65, 'Midjourney' ) . str_repeat( F::iim( 2, 25, '' ), 2047 ) ), F::jpeg_iptc( str_repeat( F::iim( 2, 25, '' ), 2049 ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' ) ),
-			'jpeg/damage-without-ai-signal.jpg'   => array( 'Damaged EXIF and no AI Signal: error, never no_marker.', F::jpeg( F::jpeg_xmp( F::xmp( 'digitalCapture' ) ), F::jpeg_exif( $break( $gimp ) ) ), self::expect( 'error', array( self::dst( self::CAPTURE ) ), error: 'failed' ) ),
-			'png/chunk-longer-than-file.png'      => array( 'A chunk length past the end of the file.', substr( $png, 0, 33 ) . pack( 'N', 0x7FFFFFF0 ) . substr( $png, 37 ), $failed ),
-			'png/truncated-in-chunk.png'          => array( 'Truncated inside a chunk; the Software chunk read before it gives the tool.', substr( $png, 0, -20 ), self::expect( 'error', array(), 'x', error: 'failed' ) ),
-			'png/ztxt-truncated-stream.png'       => array( 'A zTXt chunk with a truncated zlib stream.', F::png( F::chunk( 'zTXt', "Software\x00\x00" . substr( (string) gzcompress( 'Midjourney' ), 0, -6 ) ) ), $failed ),
-			'png/compressed-xmp-bomb.png'         => array( 'Compressed XMP inflating past the cap.', F::png( F::itxt( 'XML:com.adobe.xmp', $bomb, true ) ), $failed ),
-			'png/ztxt-bomb.png'                   => array( 'A zTXt chunk inflating past the cap.', F::png( F::ztxt( 'Software', $bomb ) ), $failed ),
-			'webp/walk-cap.webp'                  => array( 'More chunks than the walk reads.', F::webp( str_repeat( F::riff_chunk( 'ANMF', '' ), 16385 ), F::riff_chunk( 'XMP ', $xmp ) ), $failed ),
-			'webp/chunk-longer-than-riff.webp'    => array( 'A chunk length past the RIFF.', F::webp( 'EXIF' . pack( 'V', 0x00FFFFFF ) . 'MM' ), $failed ),
-			'heic/walk-cap.heic'                  => array( 'More boxes than the walk reads.', F::heif( 'heic', array() ) . str_repeat( F::box( 'free', '' ), 1025 ), $failed ),
-			'heic/box-longer-than-file.heic'      => array( 'A box length past the end of the file.', F::ftyp( 'heic', array( 'mif1' ) ) . pack( 'N', 0x00FFFFFF ) . 'meta', $failed ),
-			'heic/extent-past-end.heic'           => array( 'An item extent past the end of the file.', substr( F::heif( 'heic', array( self::item( 'Exif', F::heif_exif( $tiff ) ) ) ), 0, -10 ), $failed ),
-			'avif/iloc-unknown-version.avif'      => array( 'An iloc box of an unknown version.', str_replace( 'iloc' . chr( 0 ), 'iloc' . chr( 3 ), F::heif( 'avif', array( self::item( 'mime', $xmp ) ) ) ), $failed ),
+			'other/empty.bin'                          => array( 'An empty file.', '', $failed ),
+			'jpeg/segment-longer-than-file.jpg'        => array( 'A segment length past the end of the file.', "\xFF\xD8\xFF\xE1\xFF\xF0Exif\x00\x00", $failed ),
+			'jpeg/segment-length-below-2.jpg'          => array( 'A segment length below 2.', "\xFF\xD8\xFF\xE1\x00\x01" . str_repeat( "\x00", 16 ), $failed ),
+			'jpeg/truncated-before-scan.jpg'           => array( 'Truncated inside the XMP segment.', substr( F::jpeg( F::jpeg_xmp( $xmp ) ), 0, 40 ), $failed ),
+			'jpeg/exif-ifd-offset-past-end.jpg'        => array( 'An EXIF IFD offset past the end.', F::jpeg( F::jpeg_exif( substr( $tiff, 0, 4 ) . pack( 'N', 0x7FFFFFFF ) ) ), $failed ),
+			'jpeg/exif-value-offset-past-end.jpg'      => array( 'An EXIF value offset past the end.', F::jpeg( F::jpeg_exif( substr( $tiff, 0, 18 ) . pack( 'N', 9999 ) . substr( $tiff, 22 ) ) ), $failed ),
+			'jpeg/iptc-size-past-segment.jpg'          => array( 'An IPTC resource size past its segment.', F::jpeg( F::segment( 0xED, "Photoshop 3.0\x00" . '8BIM' . pack( 'n', 0x0404 ) . "\x00\x00" . pack( 'N', 5000 ) . 'abc' ) ), $failed ),
+			'jpeg/extended-xmp-out-of-range.jpg'       => array( 'An Extended XMP chunk outside its declared length.', F::jpeg( F::jpeg_xmp( self::main_xmp( false ) ), F::jpeg_extended_xmp( self::GUID, 10, 8, 'abcdef' ) ), $failed ),
+			'jpeg/extended-xmp-missing.jpg'            => array( 'Declared Extended XMP that is not in the file.', F::jpeg( F::jpeg_xmp( self::main_xmp( false ) ) ), $failed ),
+			'jpeg/xmp-external-entity.jpg'             => array( 'XMP with a DTD and an external entity is never resolved.', F::jpeg( F::jpeg_xmp( '<!DOCTYPE x [<!ENTITY e SYSTEM "http://example.com/">]><x>&e;</x>' ) ), $failed ),
+			'jpeg/xmp-namespace-uri-1025.jpg'          => array( 'A namespace URI of 1025 bytes that no name uses, beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( ' xmlns:xmp=', ' xmlns:q="http://ns.example.com/' . str_repeat( 'a', 1003 ) . '" xmlns:xmp=', $xmp ) ) ), $failed ),
+			'jpeg/xmp-namespace-uri-in-value.jpg'      => array( 'A default namespace URI of 1026 bytes but 524 characters, declared inside a property: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<dc:title xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Alt><rdf:li><a xmlns="http://ns.example.com/' . str_repeat( 'é', 502 ) . '"/></rdf:li></rdf:Alt></dc:title></rdf:Description>', $xmp ) ) ), $failed ),
+			'jpeg/xmp-namespace-uri-in-tool.jpg'       => array( 'A default namespace URI of 1025 bytes declared inside the value of xmp:CreatorTool, a property that is read: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<xmp:CreatorTool>GIMP<a xmlns="http://ns.example.com/' . str_repeat( 'a', 1003 ) . '"/></xmp:CreatorTool></rdf:Description>', $xmp ) ) ), $failed ),
+			'jpeg/xmp-attributes-1025.jpg'             => array( 'An element with 1025 attributes, beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<a ' . self::attributes( 1025 ) . '/></rdf:Description>', $xmp ) ) ), $failed ),
+			'jpeg/xmp-attributes-1025-xmlns.jpg'       => array( 'An element with 1024 attributes and one namespace declaration: damage, since declarations count.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<a xmlns:q="u:x" ' . self::attributes( 1024 ) . '/></rdf:Description>', $xmp ) ) ), $failed ),
+			'jpeg/xmp-cut-in-root.jpg'                 => array( 'XMP cut after a complete tag, before the end of its root element, which stays open: damage.', F::jpeg( F::jpeg_xmp( (string) strstr( $xmp, '</x:xmpmeta>', true ) ) ), $failed ),
+			'jpeg/xmp-declarations-1025.jpg'           => array( '1025 namespace declarations in the whole packet, ten per element at most, beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', self::declarations( 1025 - substr_count( $xmp, ' xmlns:' ) ) . '</rdf:Description>', $xmp ) ) ), $failed ),
+			'jpeg/xmp-reserved-instructions-1024.jpg'  => array( '1024 processing instructions whose name starts with "xml" in any case, the most the limit accepts, beside a valid Digital Source Type: damage all the same, since these rules take every libxml warning as damage and libxml warns of each.', F::jpeg( F::jpeg_xmp( F::xmp_packet( 'xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/" ', str_repeat( '<?xmla?><?XML-b c?>', 512 ) . '<?axml?><?x xml?><Iptc4xmpExt:DigitalSourceType>' . self::GENERATED . '</Iptc4xmpExt:DigitalSourceType>' ) ) ), $failed ),
+			'jpeg/xmp-reserved-instructions-1025.jpg'  => array( '1025 processing instructions whose name starts with "xml", in any case, beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', str_repeat( '<?xmla?>', 1024 ) . '<?XmL-b?></rdf:Description>', $xmp ) ) ), $failed ),
+			'jpeg/xmp-bad-reference-in-text.jpg'       => array( 'A bare ampersand in text, beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<a>b & c</a></rdf:Description>', $xmp ) ) ), $failed ),
+			'jpeg/xmp-value-gt-1025.jpg'               => array( '1025 ">" characters in the quoted values of one element, 512 in one attribute and 513 in another, beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<a b="' . str_repeat( '>', 512 ) . '" c=\'' . str_repeat( '>', 513 ) . '\'/></rdf:Description>', $xmp ) ) ), $failed ),
+			'jpeg/partial-read-xmp-kept.jpg'           => array( 'Damaged EXIF beside intact XMP: the AI Signal stands, with a partial read.', F::jpeg( F::jpeg_xmp( $xmp ), F::jpeg_exif( $break( $dated ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' ) ),
+			'jpeg/iptc-datasets-over-cap.jpg'          => array( '4097 IPTC datasets in two blocks, one more than is read in one file though neither block is past the cap alone: the whole IPTC container is damage, its Originating Program included, and the XMP Digital Source Type stands with a partial read.', F::jpeg( F::jpeg_xmp( $xmp ), F::jpeg_iptc( F::iim( 2, 65, 'Midjourney' ) . str_repeat( F::iim( 2, 25, '' ), 2047 ) ), F::jpeg_iptc( str_repeat( F::iim( 2, 25, '' ), 2049 ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' ) ),
+			'jpeg/damage-without-ai-signal.jpg'        => array( 'Damaged EXIF and no AI Signal: error, never no_marker.', F::jpeg( F::jpeg_xmp( F::xmp( 'digitalCapture' ) ), F::jpeg_exif( $break( $gimp ) ) ), self::expect( 'error', array( self::dst( self::CAPTURE ) ), error: 'failed' ) ),
+			'png/chunk-longer-than-file.png'           => array( 'A chunk length past the end of the file.', substr( $png, 0, 33 ) . pack( 'N', 0x7FFFFFF0 ) . substr( $png, 37 ), $failed ),
+			'png/truncated-in-chunk.png'               => array( 'Truncated inside a chunk; the Software chunk read before it gives the tool.', substr( $png, 0, -20 ), self::expect( 'error', array(), 'x', error: 'failed' ) ),
+			'png/ztxt-truncated-stream.png'            => array( 'A zTXt chunk with a truncated zlib stream.', F::png( F::chunk( 'zTXt', "Software\x00\x00" . substr( (string) gzcompress( 'Midjourney' ), 0, -6 ) ) ), $failed ),
+			'png/compressed-xmp-bomb.png'              => array( 'Compressed XMP inflating past the cap.', F::png( F::itxt( 'XML:com.adobe.xmp', $bomb, true ) ), $failed ),
+			'png/xmp-comment-over-cap.png'             => array( 'A comment one byte over 256 KiB, beside a valid Digital Source Type: damage.', F::png( F::itxt( 'XML:com.adobe.xmp', str_replace( '</rdf:Description>', '<!--' . $long . '--></rdf:Description>', $xmp ), true ) ), $failed ),
+			'png/xmp-cdata-over-cap.png'               => array( 'A CDATA section one byte over 256 KiB, beside a valid Digital Source Type: damage.', F::png( F::itxt( 'XML:com.adobe.xmp', str_replace( '</rdf:Description>', '<![CDATA[' . $long . ']]></rdf:Description>', $xmp ), true ) ), $failed ),
+			'png/xmp-instruction-over-cap.png'         => array( 'A processing instruction one byte over 256 KiB, name included, beside a valid Digital Source Type: damage.', F::png( F::itxt( 'XML:com.adobe.xmp', str_replace( '</rdf:Description>', '<?q ' . substr( $long, 2 ) . '?></rdf:Description>', $xmp ), true ) ), $failed ),
+			'png/xmp-stylesheet-instructions-1025.png' => array( '1025 "xml-stylesheet" and "xml-model" processing instructions, one more than accepted, beside a valid Digital Source Type: damage.', F::png( F::itxt( 'XML:com.adobe.xmp', str_replace( '</rdf:Description>', str_repeat( '<?xml-stylesheet a?><?xml-model a?>', 512 ) . '<?xml-stylesheet a?></rdf:Description>', $xmp ), true ) ), $failed ),
+			'png/ztxt-bomb.png'                        => array( 'A zTXt chunk inflating past the cap.', F::png( F::ztxt( 'Software', $bomb ) ), $failed ),
+			'webp/walk-cap.webp'                       => array( 'More chunks than the walk reads.', F::webp( str_repeat( F::riff_chunk( 'ANMF', '' ), 16385 ), F::riff_chunk( 'XMP ', $xmp ) ), $failed ),
+			'webp/chunk-longer-than-riff.webp'         => array( 'A chunk length past the RIFF.', F::webp( 'EXIF' . pack( 'V', 0x00FFFFFF ) . 'MM' ), $failed ),
+			'heic/walk-cap.heic'                       => array( 'More boxes than the walk reads.', F::heif( 'heic', array() ) . str_repeat( F::box( 'free', '' ), 1025 ), $failed ),
+			'heic/box-longer-than-file.heic'           => array( 'A box length past the end of the file.', F::ftyp( 'heic', array( 'mif1' ) ) . pack( 'N', 0x00FFFFFF ) . 'meta', $failed ),
+			'heic/extent-past-end.heic'                => array( 'An item extent past the end of the file.', substr( F::heif( 'heic', array( self::item( 'Exif', F::heif_exif( $tiff ) ) ) ), 0, -10 ), $failed ),
+			'avif/iloc-unknown-version.avif'           => array( 'An iloc box of an unknown version.', str_replace( 'iloc' . chr( 0 ), 'iloc' . chr( 3 ), F::heif( 'avif', array( self::item( 'mime', $xmp ) ) ) ), $failed ),
 		);
 	}
 

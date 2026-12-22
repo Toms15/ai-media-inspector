@@ -1,0 +1,16 @@
+{
+    "file": "xmp-reserved-instructions-1024.jpg",
+    "description": "1024 processing instructions whose name starts with \"xml\" in any case, the most the limit accepts, beside a valid Digital Source Type: damage all the same, since these rules take every libxml warning as damage and libxml warns of each.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

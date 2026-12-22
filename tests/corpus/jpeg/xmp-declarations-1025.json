@@ -1,0 +1,16 @@
+{
+    "file": "xmp-declarations-1025.jpg",
+    "description": "1025 namespace declarations in the whole packet, ten per element at most, beside a valid Digital Source Type: damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}
