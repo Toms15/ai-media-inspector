@@ -132,7 +132,20 @@ final class ProvenanceTest extends WP_UnitTestCase {
 			'aimi_status'     => 'generated',
 			'aimi_provenance' => 'iptc',
 		);
-		$this->assertSame( $this->ids_of( 'capture' ), $this->in_grid( $both, array( 'post__in' => $this->ids_of( 'capture', 'plain' ) ) ), 'With the other arguments of the request.' );
+		$this->assertSame(
+			$this->ids_of( 'capture' ),
+			$this->in_grid(
+				$both,
+				array(
+					'post__in'       => $this->ids_of( 'capture', 'ai', 'plain' ),
+					'post_mime_type' => 'image',
+					'year'           => (int) get_the_date( 'Y', $this->ids['capture'] ),
+					'monthnum'       => (int) get_the_date( 'n', $this->ids['capture'] ),
+					's'              => get_the_title( $this->ids['capture'] ),
+				)
+			),
+			"With core's type, date and search: the filters leave out plain, the search leaves out ai."
+		);
 		$this->assertSame(
 			$this->ids_of( 'capture' ),
 			$this->in_grid(
