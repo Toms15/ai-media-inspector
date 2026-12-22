@@ -29,8 +29,9 @@ final class Signal {
 	/**
 	 * What was found, cut to MAX_VALUE_LENGTH: the Digital Source Type value,
 	 * the generator name, the name of the chunk or field holding generation
-	 * parameters, the name of an IPTC AI field, what an AIGC label says, or the listed name or phrase
-	 * an AI mention matched. Never a prompt or other free text from the file.
+	 * parameters, the name of an IPTC AI field, what an AIGC label says, the
+	 * algorithm of a Declared watermark, or the listed name or phrase an AI
+	 * mention matched. Never a prompt or other free text from the file.
 	 *
 	 * @var string
 	 */

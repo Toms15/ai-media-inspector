@@ -91,6 +91,7 @@ final class Wording {
 			SignalKind::IptcAiField          => __( 'IPTC AI field', 'ai-media-inspector' ),
 			SignalKind::IptcAiInformation    => __( 'IPTC AI field (information only)', 'ai-media-inspector' ),
 			SignalKind::AiDisclosure         => __( 'C2PA AI disclosure (information only)', 'ai-media-inspector' ),
+			SignalKind::DeclaredWatermark    => __( 'Watermark declared in the Content Credentials (information only)', 'ai-media-inspector' ),
 		};
 	}
 
@@ -181,7 +182,7 @@ final class Wording {
 	/**
 	 * What a Signal found, as the technical details show it: its value, after
 	 * the name of the free-text field when it has one; for an AIGC label, what
-	 * it says in words.
+	 * it says in words, and for a Declared watermark without an algorithm, that.
 	 *
 	 * @param Signal $signal Signal.
 	 */
@@ -190,6 +191,10 @@ final class Wording {
 			return AigcLabel::Generated->value === $signal->value
 				? __( 'States generated or synthesised content', 'ai-media-inspector' )
 				: __( 'Does not state generated content with certainty, or cannot be read', 'ai-media-inspector' );
+		}
+
+		if ( SignalKind::DeclaredWatermark === $signal->kind && '' === $signal->value ) {
+			return __( 'Algorithm not named', 'ai-media-inspector' );
 		}
 
 		return null === $signal->field ? $signal->value : $signal->field . ': ' . $signal->value;

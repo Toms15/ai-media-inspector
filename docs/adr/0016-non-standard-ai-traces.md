@@ -65,6 +65,14 @@ Many tools declare AI use outside Digital Source Type and C2PA, so files that pl
 - **Past the cap** the bytes read are cut back to the last comma between members at the depth of `Label` or above, the open objects are closed, and the result must parse as JSON. `Label` counts only there, at its own place, in the shape its container requires, with a single `AIGC` wrapper; a second wrapper in the bytes read, or a `Label` begun after that comma, makes the label uncertain. Anything else is uncertain too.
 - **Signal.** `aigc_label`, whose value is only `generated` or `uncertain`: the provider's code, the content numbers and the reserved fields are never stored. One per container and value. At most 8 labels are read per XMP packet, and 8 per file in PNG text.
 
+**Amendment: Declared watermark (#52, Rules version 1.1).** The research (`docs/research/c2pa-declared-watermark.md`) settles how C2PA declares an invisible watermark; a soft binding alone does not say whether it is a watermark or a fingerprint.
+
+- **What declares one**, in the active manifest only: an action `c2pa.watermarked`, `c2pa.watermarked.bound` or `c2pa.watermarked.unbound`, or a `c2pa.soft-binding` whose `alg` has type `watermark` in the C2PA soft binding algorithm list. The entries of the list for images, and every fingerprint in it, are copied into the code: the list is never fetched.
+- **The name.** Every listed watermark algorithm is named. An algorithm outside the copied list is named only beside `c2pa.watermarked` or `c2pa.watermarked.bound`, without a listed watermark, and when it is the only one: otherwise which soft binding describes the watermark cannot be told, and the watermark is shown without a name. A listed fingerprint is never a watermark. `relatedAssertions` is not followed.
+- **Bounds.** A name is cut to 100 bytes, and one that is not printable ASCII without spaces is not kept, since it could be any text. At most 16 soft bindings are read. More of them, or one that cannot be read, is no damage: information only must never turn a readable file into `error`.
+- **Signal.** `declared_watermark`, information only, with no step on the ladder. It does not count towards `C2paParser::MAX_SIGNALS` and comes last in the Detection result, so it cannot push out a Signal that decides.
+- **Wording.** It is always called declared in the Content Credentials, never present in the pixels, never a sign of AI.
+
 ## Considered options
 
 - **Every non-standard trace gives `review` at most**: simpler, but it contradicts the PNG rule already in force and sends files with full generation parameters to a person for nothing.

@@ -82,6 +82,7 @@ final class StatusDerivation {
 			SignalKind::AiMention,
 			SignalKind::IptcAiField          => Status::Review,
 			SignalKind::AiDisclosure,
+			SignalKind::DeclaredWatermark,
 			SignalKind::IptcAiInformation    => null,
 		};
 

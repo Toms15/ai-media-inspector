@@ -14,6 +14,7 @@ use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\IptcOrigin;
 use AiMediaInspector\Domain\ManualChoice;
 use AiMediaInspector\Domain\ManualChoiceRecord;
+use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
@@ -328,6 +329,10 @@ final class AnalysisPanel {
 					? __( 'Content Credentials: manifest store embedded in the file.', 'ai-media-inspector' )
 					: __( 'Content Credentials: manifest store embedded in the file but not readable (compressed or damaged); its signals may be missing.', 'ai-media-inspector' )
 			);
+		}
+
+		if ( in_array( SignalKind::DeclaredWatermark, array_column( $result->signals, 'kind' ), true ) ) {
+			$lines[] = esc_html__( 'Watermark: only declared in the Content Credentials. The plugin does not look for it in the pixels, and it does not mean the image is AI.', 'ai-media-inspector' );
 		}
 
 		if ( array() !== $result->skipped_text ) {

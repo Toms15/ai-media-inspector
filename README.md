@@ -101,6 +101,8 @@ Signals, from the strongest:
 
 A C2PA manifest alone is **not** a sign of AI: cameras sign photos too. It is shown as separate provenance information, and its signature is "Not verified" unless the [optional verifier](#optional-signature-verifier-c2patool) checked it. Every signal found is kept and listed in the technical details.
 
+When the active C2PA manifest declares an invisible watermark, such as Adobe TrustMark, the technical details say so, with the name of its algorithm. It is information only: the plugin does not look for the watermark in the pixels, and a declared watermark does not mean the image is AI and never changes the status.
+
 The plugin analyses the original file (`wp_get_original_image_path()`), before WordPress scales it. When only a processed copy was available (a browser-made JPEG of a HEIC, a `-scaled` copy), the result is **provisional** and is never shown or counted as a final "No marker found". When the file is replaced, the analysis becomes stale and is redone.
 
 #### Plugins that convert, resize or compress images
@@ -427,7 +429,7 @@ Deactivating the plugin deletes nothing.
 
 ## Limits
 
-- **No visual detection.** The plugin reads metadata only: it does not look at the pixels, does not detect invisible watermarks (such as Google's SynthID) and calls no external API. An image whose metadata was removed or never written shows "No marker found", which never means "not AI".
+- **No visual detection.** The plugin reads metadata only: it does not look at the pixels, does not detect invisible watermarks (such as Google's SynthID), only reports one that a C2PA manifest declares, and calls no external API. An image whose metadata was removed or never written shows "No marker found", which never means "not AI".
 - **Metadata already removed cannot be recovered.** A file stripped before the upload, or before this plugin was installed, shows "No marker found", unless the original is still on the server. Another plugin can also register its upload callback at the same priority and run first, and a few upload paths (XML-RPC, some importers) offer no earlier moment to read the file.
 - **Files overwritten outside WordPress.** If a different image is written over an AI image by FTP, say, the old AI status stays until a person changes it.
 - **Signatures of changed files** are not checked: once another plugin has changed the file, its C2PA signature is "Not verified", even if the manifest is still there. A signature checked before the change stays with the result it belongs to.
