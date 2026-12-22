@@ -36,6 +36,9 @@ final class KnownGeneratorsTest extends TestCase {
 			'Recraft'              => array( 'Recraft V3', true ),
 			'Seedream'             => array( 'SEEDREAM 4.0', true ),
 			'Grok'                 => array( 'Grok Imagine', true ),
+			'SD.Next'              => array( 'SD.Next', true ),
+			'SD.Next, other text'  => array( 'SD Next 2', false ),
+			'OpenAI inside a word' => array( 'OpenAImage Editor', false ),
 		);
 	}
 
