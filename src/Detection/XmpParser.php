@@ -49,8 +49,9 @@ final class XmpParser {
 
 	/**
 	 * Most processing instructions accepted whose name starts with `xml`, in any
-	 * case, the XML declaration included: libxml 2.9 keeps a warning for each.
-	 * Within the limit that warning is damage too, see step().
+	 * case, the XML declaration included: libxml 2.9 keeps a warning for each
+	 * but the declaration, `xml-stylesheet` and `xml-model`. Within the limit
+	 * that warning is damage too, see step().
 	 */
 	private const MAX_RESERVED_INSTRUCTIONS = 1024;
 
