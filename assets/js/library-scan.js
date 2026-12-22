@@ -80,8 +80,10 @@ export function scanPage( root ) {
 
 	const token = () => window.sessionStorage.getItem( TOKEN_KEY ) ?? undefined;
 
+	// Without a message, a failure names the button that is shown: Resume
+	// while a scan is active, otherwise Start scan.
 	const announce = ( text ) => {
-		el.message.textContent = text || strings.failed;
+		el.message.textContent = text || ( state.active ? strings.failed : strings.notStarted );
 	};
 
 	// Shows the controls that fit the state. When the focused control was

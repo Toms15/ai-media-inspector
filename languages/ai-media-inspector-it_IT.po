@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: AI Media Inspector 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
-"POT-Creation-Date: 2026-12-22T12:33:35+00:00\n"
+"POT-Creation-Date: 2026-12-22T13:01:40+00:00\n"
 "PO-Revision-Date: 2026-12-22 00:00+0000\n"
 "Last-Translator: Tommaso Costantini\n"
 "Language-Team: Italiano\n"
@@ -67,7 +67,7 @@ msgid "The request failed. Try again."
 msgstr "La richiesta non è riuscita. Riprova."
 
 #: src/Admin/AnalysisPanel.php:108 src/Admin/MediaList.php:88
-#: src/Admin/ScanPage.php:535
+#: src/Admin/ScanPage.php:536
 msgid "Manual choice"
 msgstr "Scelta manuale"
 
@@ -148,7 +148,7 @@ msgid "Choose the origin first."
 msgstr "Scegli prima l’origine."
 
 #: src/Admin/AnalysisPanel.php:227 src/Admin/AnalysisPanel.php:237
-#: src/Admin/ScanPage.php:274 src/Admin/ScanPage.php:533
+#: src/Admin/ScanPage.php:275 src/Admin/ScanPage.php:534
 msgid "Status"
 msgstr "Stato"
 
@@ -160,7 +160,7 @@ msgstr "Questo file non è ancora stato analizzato."
 msgid "(provisional: only a processed version of the upload was analysed)"
 msgstr "(provvisorio: è stata analizzata solo una versione elaborata del file caricato)"
 
-#: src/Admin/AnalysisPanel.php:246 src/Admin/ScanPage.php:536
+#: src/Admin/AnalysisPanel.php:246 src/Admin/ScanPage.php:537
 msgid "Detected status"
 msgstr "Stato rilevato"
 
@@ -168,7 +168,7 @@ msgstr "Stato rilevato"
 msgid "Signal type"
 msgstr "Tipo di segnale"
 
-#: src/Admin/AnalysisPanel.php:255 src/Admin/ScanPage.php:544
+#: src/Admin/AnalysisPanel.php:255 src/Admin/ScanPage.php:545
 msgid "Confidence"
 msgstr "Affidabilità"
 
@@ -184,15 +184,15 @@ msgstr "Data di creazione"
 msgid "IPTC (Digital Source Type)"
 msgstr "IPTC (Digital Source Type)"
 
-#: src/Admin/AnalysisPanel.php:265 src/Admin/ScanPage.php:540
+#: src/Admin/AnalysisPanel.php:265 src/Admin/ScanPage.php:541
 msgid "C2PA"
 msgstr "C2PA"
 
-#: src/Admin/AnalysisPanel.php:266 src/Admin/ScanPage.php:541
+#: src/Admin/AnalysisPanel.php:266 src/Admin/ScanPage.php:542
 msgid "Signature"
 msgstr "Firma"
 
-#: src/Admin/AnalysisPanel.php:266 src/Admin/ScanPage.php:601
+#: src/Admin/AnalysisPanel.php:266 src/Admin/ScanPage.php:602
 msgid "Not known"
 msgstr "Non noto"
 
@@ -200,7 +200,7 @@ msgstr "Non noto"
 msgid "Analysed on"
 msgstr "Analizzata il"
 
-#: src/Admin/AnalysisPanel.php:269 src/Admin/ScanPage.php:538
+#: src/Admin/AnalysisPanel.php:269 src/Admin/ScanPage.php:539
 msgid "Error"
 msgstr "Errore"
 
@@ -229,7 +229,7 @@ msgstr "Da analizzare di nuovo: letta con regole di rilevamento precedenti"
 msgid "No signals found."
 msgstr "Nessun segnale trovato."
 
-#: src/Admin/AnalysisPanel.php:333 src/Admin/ScanPage.php:543
+#: src/Admin/AnalysisPanel.php:333 src/Admin/ScanPage.php:544
 msgid "Deciding signal"
 msgstr "Segnale decisivo"
 
@@ -941,7 +941,7 @@ msgstr "C2PA conta quando nel file è incorporato un archivio di manifest, leggi
 msgid "The AI analysis section of an image says, for each standard, whether it declares AI, is present without declaring it, or was not found. A value that only asks for a review is not a declaration of AI. When one of the two already gives Generated with AI or Edited with AI, the other Markers that agree are listed as Confirmations, otherwise as Other AI traces."
 msgstr "La sezione Analisi IA di un’immagine dice, per ciascuno standard, se dichiara IA, se è presente senza dichiararla o se non è stato trovato. Un valore che chiede solo una verifica non è una dichiarazione di IA. Quando uno dei due porta già a “Generata con IA” o “Modificata con IA”, gli altri marcatori concordi sono elencati come Conferme, altrimenti come Altre tracce di IA."
 
-#: src/Admin/HowItWorksPage.php:344 src/Admin/ScanPage.php:400
+#: src/Admin/HowItWorksPage.php:344 src/Admin/ScanPage.php:401
 msgid "It says the metadata is there, not that it declares AI: cameras and editing software write it too."
 msgstr "Dice che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco."
 
@@ -1014,68 +1014,72 @@ msgid "The request failed. The scan has stopped in this window; press Resume to 
 msgstr "La richiesta non è riuscita. La scansione si è fermata in questa finestra; premi Riprendi per continuare."
 
 #: src/Admin/ScanPage.php:137
+msgid "The request failed: the server could not be reached or did not answer as expected. Press Start scan to try again."
+msgstr "La richiesta non è riuscita: il server non era raggiungibile o non ha risposto come previsto. Premi Avvia scansione per riprovare."
+
+#: src/Admin/ScanPage.php:138
 msgid "Pausing after the current batch…"
 msgstr "Pausa dopo il lotto in corso…"
 
-#: src/Admin/ScanPage.php:138
+#: src/Admin/ScanPage.php:139
 msgid "Cancelling after the current batch…"
 msgstr "Annullamento dopo il lotto in corso…"
 
-#: src/Admin/ScanPage.php:139
+#: src/Admin/ScanPage.php:140
 msgid "Starting the scan…"
 msgstr "Avvio della scansione…"
 
-#: src/Admin/ScanPage.php:168
+#: src/Admin/ScanPage.php:169
 msgid "Library scan"
 msgstr "Scansione della libreria"
 
-#: src/Admin/ScanPage.php:169
+#: src/Admin/ScanPage.php:170
 msgid "The scan analyses images in small batches while this page is open. You can pause it, close the page and resume it later. A manual choice is never changed by a scan."
 msgstr "La scansione analizza le immagini a piccoli lotti mentre questa pagina è aperta. Puoi metterla in pausa, chiudere la pagina e riprenderla più tardi. Una scansione non cambia mai una scelta manuale."
 
-#: src/Admin/ScanPage.php:171 src/Admin/ScanPage.php:461
+#: src/Admin/ScanPage.php:172 src/Admin/ScanPage.php:462
 msgid "Images to analyse"
 msgstr "Immagini da analizzare"
 
-#: src/Admin/ScanPage.php:173
+#: src/Admin/ScanPage.php:174
 msgid "Start scan"
 msgstr "Avvia scansione"
 
-#: src/Admin/ScanPage.php:175
+#: src/Admin/ScanPage.php:176
 msgid "Pause"
 msgstr "Pausa"
 
-#: src/Admin/ScanPage.php:177
+#: src/Admin/ScanPage.php:178
 msgid "Resume"
 msgstr "Riprendi"
 
-#: src/Admin/ScanPage.php:178
+#: src/Admin/ScanPage.php:179
 msgid "Cancel scan"
 msgstr "Annulla scansione"
 
-#: src/Admin/ScanPage.php:179
+#: src/Admin/ScanPage.php:180
 msgid "Report"
 msgstr "Report"
 
-#: src/Admin/ScanPage.php:180
+#: src/Admin/ScanPage.php:181
 msgid "One row per image with its current status, manual choice, analysis date, provenance metadata and AI tools named. It never contains prompts, other text from the file or addresses of remote manifests."
 msgstr "Una riga per immagine con lo stato attuale, la scelta manuale, la data dell’analisi, i metadati di provenienza e gli strumenti IA nominati. Non contiene mai prompt, altro testo del file o indirizzi di manifest remoti."
 
-#: src/Admin/ScanPage.php:182
+#: src/Admin/ScanPage.php:183
 msgid "Download the report (CSV)"
 msgstr "Scarica il report (CSV)"
 
-#: src/Admin/ScanPage.php:273
+#: src/Admin/ScanPage.php:274
 msgid "Images by status"
 msgstr "Immagini per stato"
 
-#: src/Admin/ScanPage.php:275 src/Admin/ScanPage.php:368
-#: src/Admin/ScanPage.php:402
+#: src/Admin/ScanPage.php:276 src/Admin/ScanPage.php:369
+#: src/Admin/ScanPage.php:403
 msgid "Images"
 msgstr "Immagini"
 
 #. translators: %s: number of images.
-#: src/Admin/ScanPage.php:280
+#: src/Admin/ScanPage.php:281
 #, php-format
 msgid "Analysed with earlier detection rules: %s image. Its status stays as it is until a scan analyses it again; nothing is scanned automatically."
 msgid_plural "Analysed with earlier detection rules: %s images. Their status stays as it is until a scan analyses them again; nothing is scanned automatically."
@@ -1083,7 +1087,7 @@ msgstr[0] "Analizzata con regole di rilevamento precedenti: %s immagine. Il suo 
 msgstr[1] "Analizzate con regole di rilevamento precedenti: %s immagini. Il loro stato resta com’è finché una scansione non le analizza di nuovo; nulla viene analizzato automaticamente."
 
 #. translators: %s: number of images.
-#: src/Admin/ScanPage.php:309
+#: src/Admin/ScanPage.php:310
 #, php-format
 msgid "%s image to review"
 msgid_plural "%s images to review"
@@ -1091,7 +1095,7 @@ msgstr[0] "%s immagine da verificare"
 msgstr[1] "%s immagini da verificare"
 
 #. translators: %s: number of images.
-#: src/Admin/ScanPage.php:315
+#: src/Admin/ScanPage.php:316
 #, php-format
 msgid "%s image whose analysis ended with an error"
 msgid_plural "%s images whose analysis ended with an error"
@@ -1099,7 +1103,7 @@ msgstr[0] "%s immagine la cui analisi è terminata con un errore"
 msgstr[1] "%s immagini la cui analisi è terminata con un errore"
 
 #. translators: %s: number of images.
-#: src/Admin/ScanPage.php:321
+#: src/Admin/ScanPage.php:322
 #, php-format
 msgid "%s image never analysed"
 msgid_plural "%s images never analysed"
@@ -1107,154 +1111,154 @@ msgstr[0] "%s immagine mai analizzata"
 msgstr[1] "%s immagini mai analizzate"
 
 #. translators: %s: number of images. The link leads to the scan form, with these images selected; it does not start the scan.
-#: src/Admin/ScanPage.php:327
+#: src/Admin/ScanPage.php:328
 #, php-format
 msgid "%s image analysed with earlier detection rules: go to the library scan"
 msgid_plural "%s images analysed with earlier detection rules: go to the library scan"
 msgstr[0] "%s immagine analizzata con regole di rilevamento precedenti: vai alla scansione della libreria"
 msgstr[1] "%s immagini analizzate con regole di rilevamento precedenti: vai alla scansione della libreria"
 
-#: src/Admin/ScanPage.php:341
+#: src/Admin/ScanPage.php:342
 msgid "What needs attention"
 msgstr "Che cosa richiede attenzione"
 
-#: src/Admin/ScanPage.php:342
+#: src/Admin/ScanPage.php:343
 msgid "No image waiting for review"
 msgstr "Nessuna immagine in attesa di verifica"
 
-#: src/Admin/ScanPage.php:361
+#: src/Admin/ScanPage.php:362
 msgid "AI tools mentioned in the metadata"
 msgstr "Strumenti IA menzionati nei metadati"
 
-#: src/Admin/ScanPage.php:362
+#: src/Admin/ScanPage.php:363
 msgid "The ten names found in most images, among the AI tools the plugin knows. A name does not prove that the tool was used. An image counts once for each tool it names; for an image changed by another plugin after it was read, the names are those found before the change."
 msgstr "I dieci nomi trovati nel maggior numero di immagini, tra gli strumenti IA che il plugin conosce. Un nome non prova che lo strumento sia stato usato. Un’immagine conta una volta per ogni strumento che nomina; per un’immagine cambiata da un altro plugin dopo la lettura, i nomi sono quelli trovati prima della modifica."
 
-#: src/Admin/ScanPage.php:364
+#: src/Admin/ScanPage.php:365
 msgid "No AI tool name was found in the images analysed with the current detection rules. This does not mean that no AI was used."
 msgstr "Nelle immagini analizzate con le regole di rilevamento attuali non è stato trovato alcun nome di strumento IA. Questo non significa che non sia stata usata l’IA."
 
-#: src/Admin/ScanPage.php:367 src/Admin/ScanPage.php:542
+#: src/Admin/ScanPage.php:368 src/Admin/ScanPage.php:543
 msgid "AI tool"
 msgstr "Strumento IA"
 
-#: src/Admin/ScanPage.php:376
+#: src/Admin/ScanPage.php:377
 msgid "Analysed with earlier detection rules, which did not record the AI tools as these do: they are not counted here."
 msgstr "Analizzate con regole di rilevamento precedenti, che non registravano gli strumenti IA come quelle attuali: qui non sono contate."
 
-#: src/Admin/ScanPage.php:399
+#: src/Admin/ScanPage.php:400
 msgid "Images by provenance metadata"
 msgstr "Immagini per metadati di provenienza"
 
-#: src/Admin/ScanPage.php:401
+#: src/Admin/ScanPage.php:402
 msgid "Provenance metadata"
 msgstr "Metadati di provenienza"
 
-#: src/Admin/ScanPage.php:407
+#: src/Admin/ScanPage.php:408
 msgid "The file only points to a manifest stored elsewhere. These images are already counted above."
 msgstr "Il file rimanda soltanto a un manifest conservato altrove. Queste immagini sono già contate sopra."
 
-#: src/Admin/ScanPage.php:408
+#: src/Admin/ScanPage.php:409
 msgid "“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read or read only in a processed version are not counted there."
 msgstr "“Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non ancora analizzate, non supportate, non lette per intero o lette solo in una versione elaborata non sono contate in quella riga."
 
-#: src/Admin/ScanPage.php:409
+#: src/Admin/ScanPage.php:410
 msgid "For an image changed by another plugin after it was read, the counts show what was found before the change."
 msgstr "Per un’immagine cambiata da un altro plugin dopo la lettura, i conteggi mostrano ciò che era stato trovato prima della modifica."
 
-#: src/Admin/ScanPage.php:455
+#: src/Admin/ScanPage.php:456
 msgid "No scan has run yet."
 msgstr "Non è ancora stata eseguita alcuna scansione."
 
-#: src/Admin/ScanPage.php:460
+#: src/Admin/ScanPage.php:461
 msgid "State"
 msgstr "Stato"
 
-#: src/Admin/ScanPage.php:462
+#: src/Admin/ScanPage.php:463
 msgid "Analysed"
 msgstr "Analizzate"
 
-#: src/Admin/ScanPage.php:463
+#: src/Admin/ScanPage.php:464
 msgid "Skipped, already up to date"
 msgstr "Saltate, già aggiornate"
 
-#: src/Admin/ScanPage.php:464
+#: src/Admin/ScanPage.php:465
 msgid "Could not be processed"
 msgstr "Non elaborabili"
 
-#: src/Admin/ScanPage.php:485
+#: src/Admin/ScanPage.php:486
 msgid "Final report"
 msgstr "Report finale"
 
-#: src/Admin/ScanPage.php:485
+#: src/Admin/ScanPage.php:486
 msgid "Progress"
 msgstr "Avanzamento"
 
-#: src/Admin/ScanPage.php:489
+#: src/Admin/ScanPage.php:490
 msgid "Analysed images by status:"
 msgstr "Immagini analizzate per stato:"
 
-#: src/Admin/ScanPage.php:499
+#: src/Admin/ScanPage.php:500
 msgid "Sorry, you are not allowed to export the AI analysis report."
 msgstr "Non hai i permessi per esportare il report dell’analisi IA."
 
-#: src/Admin/ScanPage.php:531
+#: src/Admin/ScanPage.php:532
 msgid "ID"
 msgstr "ID"
 
-#: src/Admin/ScanPage.php:532
+#: src/Admin/ScanPage.php:533
 msgid "File"
 msgstr "File"
 
-#: src/Admin/ScanPage.php:534
+#: src/Admin/ScanPage.php:535
 msgid "Status code"
 msgstr "Codice stato"
 
-#: src/Admin/ScanPage.php:537
+#: src/Admin/ScanPage.php:538
 msgid "Analysed at (UTC)"
 msgstr "Analizzata il (UTC)"
 
-#: src/Admin/ScanPage.php:539
+#: src/Admin/ScanPage.php:540
 msgid "IPTC"
 msgstr "IPTC"
 
-#: src/Admin/ScanPage.php:545
+#: src/Admin/ScanPage.php:546
 msgid "Rules version"
 msgstr "Versione delle regole"
 
-#: src/Admin/ScanPage.php:602 src/Admin/Wording.php:217
+#: src/Admin/ScanPage.php:603 src/Admin/Wording.php:217
 #: src/Admin/Wording.php:235
 msgid "None found"
 msgstr "Nessuno trovato"
 
-#: src/Admin/ScanPage.php:608
+#: src/Admin/ScanPage.php:609
 msgid "Present"
 msgstr "Presente"
 
-#: src/Admin/ScanPage.php:614
+#: src/Admin/ScanPage.php:615
 msgid "Unknown"
 msgstr "Sconosciuta"
 
 #. translators: 1: images examined, 2: images in scope, 3: percentage.
-#: src/Admin/ScanPage.php:626
+#: src/Admin/ScanPage.php:627
 #, php-format
 msgid "Examined %1$s of %2$s images (%3$d%%)."
 msgstr "Esaminate %1$s immagini su %2$s (%3$d%%)."
 
-#: src/Admin/ScanPage.php:642
+#: src/Admin/ScanPage.php:643
 msgid "Scan paused."
 msgstr "Scansione in pausa."
 
-#: src/Admin/ScanPage.php:643
+#: src/Admin/ScanPage.php:644
 msgid "Scan cancelled."
 msgstr "Scansione annullata."
 
-#: src/Admin/ScanPage.php:644
+#: src/Admin/ScanPage.php:645
 msgid "Scan complete."
 msgstr "Scansione completata."
 
 #. translators: 1: images analysed, 2: images skipped as up to date, 3: images that could not be processed.
-#: src/Admin/ScanPage.php:649
+#: src/Admin/ScanPage.php:650
 #, php-format
 msgid "Analysed %1$s, up to date %2$s, could not be processed %3$s."
 msgstr "Analizzate %1$s, già aggiornate %2$s, non elaborabili %3$s."

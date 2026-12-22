@@ -87,6 +87,14 @@ test( 'library scan: start, pause and resume by keyboard', async ( { page } ) =>
 	await page.keyboard.press( 'Space' );
 	await page.keyboard.press( 'Tab' );
 	await expect( start ).toBeFocused();
+
+	// Start never reaches the server: no scan to resume, so the message names Start scan.
+	const isStart = ( url ) => decodeURIComponent( url.href ).includes( 'aimi/v1/scan' );
+	await page.route( isStart, ( route ) => route.abort(), { times: 1 } );
+	await page.keyboard.press( 'Enter' );
+	await expect( message ).toHaveText( 'The request failed: the server could not be reached or did not answer as expected. Press Start scan to try again.' );
+	await expect( resume ).toBeHidden();
+	await expect( start ).toBeFocused();
 	await page.keyboard.press( 'Enter' );
 
 	// Start is gone: focus moves to Pause, which waits for the batch under way.
