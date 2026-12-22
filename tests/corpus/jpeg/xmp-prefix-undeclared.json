@@ -1,0 +1,16 @@
+{
+    "file": "xmp-prefix-undeclared.jpg",
+    "description": "An element with an undeclared prefix beside a valid Digital Source Type: XMP that is not namespace-well-formed is damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

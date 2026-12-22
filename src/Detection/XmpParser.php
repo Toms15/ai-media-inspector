@@ -48,6 +48,34 @@ final class XmpParser {
 	 */
 	private const END_PREFIX = 'aimi-';
 
+	/**
+	 * Codes of the libxml warning and errors that are damage though not fatal:
+	 * an XML version other than 1.0, and the violations of Namespaces in XML.
+	 */
+	private const XML_VERSION_UNKNOWN    = 97;
+	private const NS_XML_NAMESPACE       = 200; // Misuse of `xml` or `xmlns`, or an empty URI for a prefix.
+	private const NS_UNDEFINED_NAMESPACE = 201; // Undeclared prefix.
+	private const NS_QNAME               = 202; // Name such as `a:b:c`.
+	private const NS_ATTRIBUTE_REDEFINED = 203; // Two attributes with one expanded name.
+	private const NS_EMPTY               = 204;
+	private const NS_COLON               = 205; // Colon in a processing instruction name.
+
+	private const DAMAGE_CODES = array(
+		self::XML_VERSION_UNKNOWN,
+		self::NS_XML_NAMESPACE,
+		self::NS_UNDEFINED_NAMESPACE,
+		self::NS_QNAME,
+		self::NS_ATTRIBUTE_REDEFINED,
+		self::NS_EMPTY,
+		self::NS_COLON,
+	);
+
+	/**
+	 * Recoverable errors after which recent libxml versions stop reporting
+	 * more: past them a namespace error could go unseen.
+	 */
+	private const MAX_RECOVERABLE_ERRORS = 100;
+
 	private const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 
 	/**
@@ -106,7 +134,7 @@ final class XmpParser {
 	 *
 	 * @param string $xml XMP packet (untrusted).
 	 *
-	 * @throws UnreadableFile When the packet is over the cap, not UTF-8, holds a DTD, or is not well-formed.
+	 * @throws UnreadableFile When the packet is over the cap, not UTF-8, holds a DTD, is not XML 1.0, or is not well-formed, namespaces included.
 	 */
 	public static function parse( string $xml ): XmpFacts {
 		if ( strlen( $xml ) > self::MAX_XMP_LENGTH ) {
@@ -143,16 +171,17 @@ final class XmpParser {
 	}
 
 	/**
-	 * Streams the packet, collecting the values of PROPERTIES by key. Only a
-	 * fatal libxml error is damage: warnings and recoverable errors, such as an
-	 * invalid namespace URI, are ignored (ADR 0008). Recent libxml versions do
+	 * Streams the packet, collecting the values of PROPERTIES by key.
+	 * Damage is a fatal libxml error or one of DAMAGE_CODES: other warnings and
+	 * recoverable errors, such as an invalid namespace URI, are ignored, short
+	 * of MAX_RECOVERABLE_ERRORS (ADR 0008). Recent libxml versions do
 	 * not report text after the root once they met a recoverable error, so the
 	 * walk must also reach the instruction put after the packet (END_PREFIX).
 	 *
 	 * @param string $xml UTF-8 XMP packet with no DTD.
 	 * @return array<string, list<string>>
 	 *
-	 * @throws UnreadableFile When the packet is not well-formed.
+	 * @throws UnreadableFile When the packet is damaged.
 	 */
 	private static function read( string $xml ): array {
 		$reader   = new XMLReader();
@@ -165,7 +194,7 @@ final class XmpParser {
 			if ( ! $failed && $reader->XML( $xml . '<?' . $end . '?>', 'UTF-8', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) {
 				$failed = ! self::walk( $reader, $values, $end );
 			}
-			$failed = $failed || self::has_fatal_error();
+			$failed = $failed || self::has_damage();
 		} finally {
 			$reader->close();
 			libxml_clear_errors();
@@ -180,16 +209,21 @@ final class XmpParser {
 	}
 
 	/**
-	 * Whether libxml met XML that is not well-formed.
+	 * Whether libxml met XML that is not well-formed, not namespace-well-formed
+	 * or not version 1.0, or too many errors to tell.
 	 */
-	private static function has_fatal_error(): bool {
+	private static function has_damage(): bool {
+		$recoverable = 0;
 		foreach ( libxml_get_errors() as $error ) {
-			if ( LIBXML_ERR_FATAL === $error->level ) {
+			if ( LIBXML_ERR_FATAL === $error->level || in_array( $error->code, self::DAMAGE_CODES, true ) ) {
 				return true;
+			}
+			if ( LIBXML_ERR_ERROR === $error->level ) {
+				++$recoverable;
 			}
 		}
 
-		return false;
+		return $recoverable >= self::MAX_RECOVERABLE_ERRORS;
 	}
 
 	/**
