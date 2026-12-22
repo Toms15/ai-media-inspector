@@ -274,7 +274,7 @@ add_filter(
 
 ### `aimi_known_generators` (filter)
 
-Filters the generator names looked for in the fields that state the software used: EXIF Software, XMP CreatorTool and `tiff:Software`, IPTC Originating Program, PNG Software, and the claim generator and the actions' `softwareAgent` in the active C2PA manifest. A value that names several counts as one AI tool: the first product named, or the vendor (`OpenAI`) when it names no product. A name matches as a whole word, ignoring case; a match alone gives "Needs review", never "Generated". The names are also looked for in the IPTC AI System Used field, only to count the image under that AI tool. At most 200 names of up to 100 bytes are kept; returning anything but an array keeps the built-in list.
+Filters the generator names looked for in the fields that state the software used: EXIF Software, XMP CreatorTool and `tiff:Software`, IPTC Originating Program, PNG Software, and the claim generator and the actions' `softwareAgent` in the active C2PA manifest. A value that names several counts as one AI tool: the first product named, or the vendor (`OpenAI`) when it names no product. A name added with this filter always counts as a product, never as a vendor: with "Adobe" added, the value "Adobe Firefly" gives "Adobe" instead of "Adobe Firefly". A name matches as a whole word, ignoring case; a match alone gives "Needs review", never "Generated". The names are also looked for in the IPTC AI System Used field, only to count the image under that AI tool. At most 200 names of up to 100 bytes are kept; returning anything but an array keeps the built-in list.
 
 ```php
 add_filter(
