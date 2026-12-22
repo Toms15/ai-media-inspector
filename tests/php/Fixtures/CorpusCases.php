@@ -305,6 +305,7 @@ final class CorpusCases {
 		$bad_crc  = F::chunk( 'caBX', $store );
 		$bad_crc  = substr( $bad_crc, 0, -1 ) . ( "\x00" === substr( $bad_crc, -1 ) ? "\x01" : "\x00" );
 		$firefly  = array( 'claim_generator_info' => array( 'name' => 'Adobe Firefly' ) );
+		$openai   = array( 'claim_generator_info' => array( 'name' => 'OpenAI Media Service API' ) );
 		$other    = C::superbox( 'json', 'not c2pa', C::box( 'json', '{}' ) );
 
 		return array(
@@ -315,6 +316,7 @@ final class CorpusCases {
 			'png/c2pa-cabx-bad-crc.png'                   => array( 'A caBX chunk with a bad CRC: present, unreadable, no error.', F::png( $bad_crc ), $embedded( 'no_marker', array(), null, false ) ),
 			'png/c2pa-template-edited.png'                => array( 'Edited via an action template; the claim generator is the tool.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $template ), $editor ) ) ), $embedded( 'edited', array( self::dst( self::EDITED, 'c2pa' ) ), 'Photo Editor 2.0' ) ),
 			'png/c2pa-known-claim-generator.png'          => array( 'A known claim generator alone gives review.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( null ) ), $firefly ) ) ), self::with_tools( $embedded( 'review', array( self::generator( 'Adobe Firefly', 'c2pa' ) ), 'Adobe Firefly' ), 'Adobe Firefly' ) ),
+			'png/c2pa-openai-claim-generator.png'         => array( 'The claim generator of ChatGPT images names OpenAI, not the product: review, and the AI tool OpenAI.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( null ) ), $openai ) ) ), self::with_tools( $embedded( 'review', array( self::generator( 'OpenAI Media Service API', 'c2pa' ) ), 'OpenAI Media Service API' ), 'OpenAI' ) ),
 			'png/c2pa-ai-disclosure.png'                  => array( 'A c2pa.ai-disclosure assertion is kept for the details and decides nothing.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( self::CAPTURE ), $disclose ) ) ) ), $embedded( 'no_marker', array( self::dst( self::CAPTURE, 'c2pa' ), self::disclosure( 'modelType: diffusion; humanOversightLevel: reviewed' ) ) ) ),
 			'png/c2pa-repeated-signals.png'               => array( 'A Signal repeated across the store is kept once per scope.', $png( C::store( C::manifest( 'urn:c2pa:a', $repeated ), C::manifest( 'urn:c2pa:b', $repeated ) ) ), $embedded( 'generated', array( self::dst( self::GENERATED, 'c2pa' ), self::dst( self::GENERATED, 'c2pa', 'ingredient' ), self::disclosure( 'modelType: diffusion' ), self::disclosure( 'modelType: diffusion', 'ingredient' ) ) ) ),
 			'png/c2pa-ingredient-parent-of.png'           => array( 'An AI parentOf ingredient gives `generated`; its Signal keeps scope `parent_of`.', $png( C::store( $parent, C::manifest( 'urn:c2pa:active', $opened( C::ingredient( 'parentOf', 'urn:c2pa:parent' ) ) ) ) ), $embedded( 'generated', array( $from ) ) ),

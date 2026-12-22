@@ -48,6 +48,8 @@ Many tools declare AI use outside Digital Source Type and C2PA, so files that pl
 - **False EXIF offsets.** The generation-parameters amendment calls a value outside the TIFF block structural damage, because there it could hide a `generated`. That stays true of `UserComment`, of the ASCII tags ComfyUI writes into, of the header and of the directories. It does not apply to a tag read only for AI mentions (`XPTitle`, `XPComment`, `XPSubject`, and `ImageDescription` or `DocumentName` of another text type): it is skipped and listed, since the weakest source must not hide the stronger ones or turn a file readable before into `error`.
 - **Memory.** Each text is searched as its container is parsed, and only the matches are kept. One cap of 2 MiB per file, counted in bytes as stored and at most 64 KiB per text, covers all of them, in this order: PNG text and JPEG comments, XMP, EXIF, IPTC. A text that does not fit what is left is listed as skipped.
 
+**Amendment: more Known generators (#98, Rules version 1.1).** `OpenAI` and `SD.Next` join the list for software fields, each confirmed by a source that shows it there (`docs/research/ai-generator-metadata-names.md`). `OpenAI` is an AI tool of its own, not ChatGPT: the claim generator "OpenAI Media Service API" does not say which product made the image. The list for free text does not change. Names without such a source, generic libraries ("Google C2PA Core Generator Library", which also signs steps without AI) and editors stay out.
+
 **Open until the primary sources are read**: the exact field names of the AIGC label. If the sources do not settle which AIGC values state generated content with certainty, the AIGC label gives `review` at most.
 
 ## Considered options

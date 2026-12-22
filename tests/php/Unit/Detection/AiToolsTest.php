@@ -22,11 +22,12 @@ final class AiToolsTest extends TestCase {
 	 */
 	public static function entries(): array {
 		return array(
-			'spellings of DALL-E'         => array( array( 'DALL·E', 'DALL-E', 'dall-e' ), array( 'DALL-E' ) ),
-			'short and full name'         => array( array( 'Firefly', 'Adobe Firefly', 'Google Gemini', 'Gemini' ), array( 'Adobe Firefly', 'Google Gemini' ) ),
-			'company and domain name'     => array( array( 'RunwayML', 'Runway' ), array( 'Runway' ) ),
-			'a filtered list, other case' => array( array( 'midjourney' ), array( 'Midjourney' ) ),
-			'a name added by a filter'    => array( array( 'My Model', 'Midjourney', 'My Model' ), array( 'My Model', 'Midjourney' ) ),
+			'spellings of DALL-E'          => array( array( 'DALL·E', 'DALL-E', 'dall-e' ), array( 'DALL-E' ) ),
+			'short and full name'          => array( array( 'Firefly', 'Adobe Firefly', 'Google Gemini', 'Gemini' ), array( 'Adobe Firefly', 'Google Gemini' ) ),
+			'company and domain name'      => array( array( 'RunwayML', 'Runway' ), array( 'Runway' ) ),
+			'a company is not its product' => array( array( 'OpenAI', 'ChatGPT' ), array( 'OpenAI', 'ChatGPT' ) ),
+			'a filtered list, other case'  => array( array( 'midjourney' ), array( 'Midjourney' ) ),
+			'a name added by a filter'     => array( array( 'My Model', 'Midjourney', 'My Model' ), array( 'My Model', 'Midjourney' ) ),
 		);
 	}
 

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace AiMediaInspector\Admin;
 
 use AiMediaInspector\Detection\ImageFormat;
+use AiMediaInspector\Detection\KnownGenerators;
 use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\EffectiveStatus;
@@ -186,7 +187,8 @@ final class HowItWorksPage {
 			SignalKind::DigitalSourceType    => __( 'The IPTC Digital Source Type in the file’s XMP, and the Digital Source Type of the actions in a C2PA manifest: the active manifest, which describes the file itself, and its ingredients, the files it was made from.', 'ai-media-inspector' ),
 			SignalKind::GenerationParameters => __( 'Settings that image generators write: PNG text chunks with their own keywords (those of Stable Diffusion web UIs, ComfyUI and InvokeAI), NovelAI’s settings in a Comment chunk next to its Software name, and EXIF fields only when their content has a recognisable structure (the user comment of Stable Diffusion web UIs and NovelAI, and the fields where ComfyUI writes its workflow).', 'ai-media-inspector' ),
 			SignalKind::IptcAiField          => __( 'The IPTC fields AI System Used and AI Prompt Information in the file’s XMP, when one of them is filled in.', 'ai-media-inspector' ),
-			SignalKind::KnownGenerator       => __( 'Fields that state the software used: Creator Tool and Software in XMP, Software in EXIF and in PNG text, Originating Program in IPTC, and the claim generator of a C2PA manifest. The list of names can be changed with the aimi_known_generators filter.', 'ai-media-inspector' ),
+			/* translators: %s: names of AI image generators, separated by commas. */
+			SignalKind::KnownGenerator       => sprintf( __( 'Fields that state the software used: Creator Tool and Software in XMP, Software in EXIF and in PNG text, Originating Program in IPTC, and the claim generator of a C2PA manifest. The built-in list of names is: %s. It can be changed with the aimi_known_generators filter.', 'ai-media-inspector' ), implode( ', ', KnownGenerators::DEFAULTS ) ),
 			SignalKind::AiMention            => __( 'Free text that a person may have typed: descriptions, titles, headlines, credits, instructions and comments in XMP, IPTC, EXIF, PNG text and JPEG comments, up to 64 KiB each. The plugin looks for names of AI tools that are not ordinary words, such as Midjourney or Stable Diffusion, and for phrases in English and Italian such as “AI generated”. The lists can be changed with the aimi_ai_mention_names and aimi_ai_mention_phrases filters.', 'ai-media-inspector' ),
 			SignalKind::IptcAiInformation    => __( 'The IPTC fields AI Prompt Writer Name and AI System Version Used in the file’s XMP.', 'ai-media-inspector' ),
 			SignalKind::AiDisclosure         => __( 'An AI disclosure assertion in a C2PA manifest.', 'ai-media-inspector' ),

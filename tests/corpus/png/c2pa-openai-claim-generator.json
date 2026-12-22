@@ -1,0 +1,27 @@
+{
+    "file": "c2pa-openai-claim-generator.png",
+    "description": "The claim generator of ChatGPT images names OpenAI, not the product: review, and the AI tool OpenAI.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "OpenAI Media Service API",
+            "container": "c2pa",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "OpenAI Media Service API",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "OpenAI"
+    ]
+}

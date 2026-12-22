@@ -45,9 +45,11 @@ final class KnownGenerators {
 		'Leonardo.Ai',
 		'Midjourney',
 		'NovelAI',
+		'OpenAI',
 		'Recraft',
 		'Runway',
 		'RunwayML',
+		'SD.Next',
 		'Seedream',
 		'Stable Diffusion',
 	);
