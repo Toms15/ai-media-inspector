@@ -6,6 +6,7 @@ namespace AiMediaInspector\Tests\Integration;
 
 use AiMediaInspector\Admin\AnalysisPanel;
 use AiMediaInspector\Admin\MediaList;
+use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\Confidence;
@@ -163,7 +164,9 @@ final class SingleMediaTest extends WP_UnitTestCase {
 	public function test_rescan_analyses_the_file_again_and_keeps_the_manual_choice(): void {
 		$id = $this->upload( 'rescan.jpg', self::jpeg( null ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$this->assertSame( 'no_marker', $this->call( 'GET', $id, 'analysis' )->get_data()['status'] );
+		$data = $this->call( 'GET', $id, 'analysis' )->get_data();
+		$this->assertSame( 'no_marker', $data['status'] );
+		$this->assertStringContainsString( '<dt>IPTC (Digital Source Type)</dt><dd>None found</dd>', $data['html'] );
 
 		file_put_contents( (string) get_attached_file( $id ), self::jpeg( 'trainedAlgorithmicMedia' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The file changes behind WordPress.
 		$data = $this->call( 'POST', $id, 'rescan' )->get_data();
@@ -171,6 +174,8 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertSame( 'generated', $data['status'] );
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ) );
 		$this->assertStringContainsString( 'Analysis updated', $data['message'] );
+		$this->assertStringContainsString( '<dt>IPTC (Digital Source Type)</dt><dd>Declares AI</dd>', $data['html'], 'The rows and the groups come back with the new status.' );
+		$this->assertStringContainsString( '>Deciding signal</p>', $data['html'] );
 
 		$this->repository->save_manual_choice( $id, ManualChoice::NotAi, 1 );
 		$data = $this->call( 'POST', $id, 'rescan' )->get_data();
@@ -255,8 +260,12 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 		// Signals are a list: type, then "container · confidence · scope", then the value on its own line.
 		$this->assertStringNotContainsString( '<table', $html );
-		$this->assertStringContainsString( '<ul class="aimi-analysis__signals"><li><strong class="aimi-analysis__signal-type">Digital Source Type</strong><span class="aimi-analysis__signal-meta">XMP · High · This file</span><code class="aimi-analysis__signal-value">http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</code></li>', $html );
+		$this->assertStringContainsString( '<p class="aimi-analysis__group" id="aimi-deciding-' . $id . '">Deciding signal</p><ul class="aimi-analysis__signals" role="list" aria-labelledby="aimi-deciding-' . $id . '"><li><strong class="aimi-analysis__signal-type">Digital Source Type</strong><span class="aimi-analysis__signal-meta">XMP · High · This file</span><code class="aimi-analysis__signal-value">http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</code></li>', $html );
 		$this->assertStringContainsString( '<span class="aimi-analysis__signal-meta">EXIF · Low · This file</span><code class="aimi-analysis__signal-value">&lt;img src=x onerror=alert(1)&gt;</code>', $html );
+
+		$this->assertStringContainsString( '>Confirmations</p>', $html );
+		$this->assertStringNotContainsString( 'Other AI traces', $html );
+		$this->assertStringNotContainsString( 'Other information', $html, 'An empty group is left out.' );
 
 		// The file name once, as the path in the technical details; the hash shortened on screen but whole in the text.
 		$this->assertSame( 1, substr_count( $html, 'photo.jpg' ) );
@@ -264,6 +273,42 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Rules version: 1.0', $html );
 		$this->assertStringContainsString( 'SHA-256: <code class="aimi-analysis__hash" title="' . $hash . '">aaaaaaaa<span class="aimi-analysis__hash-middle">' . str_repeat( 'b', 48 ) . '</span>cccccccc</code>', $html );
 		$this->assertStringNotContainsString( '<a ', $html, 'The hash is never a link.' );
+	}
+
+	public function test_iptc_and_c2pa_each_say_in_words_what_they_contribute(): void {
+		$id        = $this->attachment();
+		$source    = static fn( string $code, Container $container ): Signal => new Signal( SignalKind::DigitalSourceType, 'http://cv.iptc.org/newscodes/digitalsourcetype/' . $code, $container, Confidence::High );
+		$parameter = new Signal( SignalKind::GenerationParameters, 'parameters', Container::PngText, Confidence::Medium );
+		$mention   = new Signal( SignalKind::AiMention, 'AI generated', Container::Xmp, Confidence::Low, field: 'title' );
+		$panel     = new AnalysisPanel( $this->repository );
+		$store     = fn( Status $status, array $signals, string $rules ) => $this->store( $id, new DetectionResult( $status, $signals, null, null, C2paPresence::Embedded, SignatureState::NotVerified, '0.1.0', rules_version: $rules ) );
+
+		$store( Status::Generated, array( $parameter, $mention, $source( 'digitalCapture', Container::C2pa ) ), PhpDetector::RULES_VERSION );
+		$html = $panel->summary( $id );
+		$this->assertStringContainsString( '<dt>IPTC (Digital Source Type)</dt><dd>None found</dd><dt>C2PA</dt><dd>Present, does not declare AI</dd><dt>Signature</dt><dd>Not verified</dd>', $html );
+		$this->assertMatchesRegularExpression( '#>Deciding signal</p>.*Generation parameters.*>Other AI traces</p>.*AI mention.*>Other information</p>.*digitalCapture</code><span class="aimi-analysis__signal-reason">This value is not an AI marker</span>.*>About this analysis</p><ul class="aimi-analysis__about" role="list" aria-labelledby="aimi-about-' . $id . '">.*Rules version#s', $html );
+		$this->assertStringNotContainsString( 'Confirmations', $html );
+
+		$store( Status::Review, array( $source( 'composite', Container::Xmp ) ), PhpDetector::RULES_VERSION );
+		$this->assertStringContainsString( '<dt>IPTC (Digital Source Type)</dt><dd>Present, does not clearly declare AI</dd>', $panel->summary( $id ) );
+
+		// The reason names the Detected status, so it stays true after a Manual choice.
+		$store( Status::Edited, array( $source( 'compositeWithTrainedAlgorithmicMedia', Container::Xmp ), $parameter ), PhpDetector::RULES_VERSION );
+		$this->repository->save_manual_choice( $id, ManualChoice::Generated, 1 );
+		$this->assertStringContainsString( '>Conflicts with the detected status: Edited with AI</span>', $panel->summary( $id ) );
+		$this->repository->save_manual_choice( $id, ManualChoice::Auto, 1 );
+
+		// An AI disclosure is information only, but the manifest is not said to declare nothing.
+		$store( Status::NoMarker, array( new Signal( SignalKind::AiDisclosure, 'present', Container::C2pa, Confidence::Low ) ), PhpDetector::RULES_VERSION );
+		$html = $panel->summary( $id );
+		$this->assertStringContainsString( '<dt>C2PA</dt><dd>Present, with an AI disclosure (information only: the plugin does not use it to set the detected status)</dd>', $html );
+		$this->assertStringContainsString( '<strong class="aimi-analysis__status">No marker found</strong>', $html );
+
+		// Earlier rules: what was found is still said, and nothing is called absent.
+		$store( Status::Generated, array( $source( 'trainedAlgorithmicMedia', Container::Xmp ) ), '1.0' );
+		$this->assertStringContainsString( '<dt>IPTC (Digital Source Type)</dt><dd>Declares AI (to analyse again: read with earlier detection rules)</dd>', $panel->summary( $id ) );
+		$store( Status::NoMarker, array(), '1.0' );
+		$this->assertStringContainsString( '<dt>IPTC (Digital Source Type)</dt><dd>To analyse again: read with earlier detection rules</dd>', $panel->summary( $id ) );
 	}
 
 	public function test_technical_details_show_the_field_of_a_mention_and_the_skipped_text(): void {

@@ -16,7 +16,9 @@ use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\EffectiveStatus;
+use AiMediaInspector\Domain\InformationReason;
 use AiMediaInspector\Domain\ManualChoice;
+use AiMediaInspector\Domain\ProvenanceDeclaration;
 use AiMediaInspector\Domain\ProvenanceFilter;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\ScanState;
@@ -213,6 +215,42 @@ final class Wording {
 				: __( 'Present, not readable', 'ai-media-inspector' ),
 			C2paPresence::RemoteReference => __( 'Reference to a remote manifest, not retrieved or verified', 'ai-media-inspector' ),
 			C2paPresence::None            => __( 'None found', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * What IPTC or C2PA contributes: declares AI, present without declaring
+	 * it, or absent, always in words (ADR 0017).
+	 *
+	 * @param ProvenanceDeclaration $declaration What the standard says.
+	 */
+	public static function declaration( ProvenanceDeclaration $declaration ): string {
+		return match ( $declaration ) {
+			ProvenanceDeclaration::DeclaresAi    => __( 'Declares AI', 'ai-media-inspector' ),
+			ProvenanceDeclaration::AsksForReview => __( 'Present, does not clearly declare AI', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Present       => __( 'Present, does not declare AI', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Disclosure    => __( 'Present, with an AI disclosure (information only: the plugin does not use it to set the detected status)', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Unreadable    => __( 'Present, not readable: whether it declares AI is not known', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Remote        => __( 'Present as a reference to a remote manifest, not retrieved: whether it declares AI is not known', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Absent        => __( 'None found', 'ai-media-inspector' ),
+			ProvenanceDeclaration::Unknown       => __( 'Not known: the original file was not read in full', 'ai-media-inspector' ),
+		};
+	}
+
+	/**
+	 * Why a Signal is under "Other information". It names the Detected
+	 * status, which a Manual choice does not change.
+	 *
+	 * @param InformationReason $reason   Reason.
+	 * @param Status            $detected Detected status.
+	 */
+	public static function information_reason( InformationReason $reason, Status $detected ): string {
+		return match ( $reason ) {
+			InformationReason::InformationOnly  => __( 'Never used to set the detected status', 'ai-media-inspector' ),
+			InformationReason::NotAMarker       => __( 'This value is not an AI marker', 'ai-media-inspector' ),
+			InformationReason::InvalidSignature => __( 'Not counted: the signature of the C2PA manifest is invalid', 'ai-media-inspector' ),
+			/* translators: %s: detected status, such as "Generated with AI". */
+			InformationReason::Conflict         => sprintf( __( 'Conflicts with the detected status: %s', 'ai-media-inspector' ), self::detected( $detected ) ),
 		};
 	}
 
