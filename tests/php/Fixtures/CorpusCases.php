@@ -43,7 +43,7 @@ final class CorpusCases {
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	public static function all(): array {
-		return array_merge( self::xmp(), self::generators(), self::png_text(), self::exif_parameters(), self::iptc_ai_fields(), self::ai_mentions(), self::without_marker(), self::damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
+		return array_merge( self::xmp(), self::generators(), self::png_text(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
 	}
 
 	/**
@@ -519,6 +519,43 @@ final class CorpusCases {
 	}
 
 	/**
+	 * AIGC labels (GB 45438-2025, research §1) in each container, with the
+	 * certain, uncertain and unreadable outcomes: only what the label says is
+	 * kept. The shapes of its JSON are left to AigcParserTest.
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function aigc_labels(): array {
+		$ns      = 'xmlns:TC260="http://www.tc260.org.cn/ns/AIGC/1.0/"';
+		$label   = static fn( string $value, string $reserved = '' ): string => '{"Label":"' . $value . '","ContentProducer":"001191350100M000100Y4300000","ProduceID":"secret-id-1","ReservedCode1":"' . $reserved . '","ContentPropagator":"","PropagateID":"","ReservedCode2":""}';
+		$wrapped = static fn( string $value ): string => '{"AIGC":' . $label( $value ) . '}';
+		$xmp     = static fn( string $json ): string => F::xmp_packet( $ns, '<TC260:AIGC>' . htmlspecialchars( $json, ENT_NOQUOTES | ENT_XML1 ) . '</TC260:AIGC>' );
+		$comment = static fn( string $json ): string => F::tiff_entries( array(), array( 0x9286 => array( 7, "ASCII\x00\x00\x00" . $json ) ) );
+		$says    = static fn( string $says, string $container ): array => self::expect( 'generated' === $says ? 'generated' : 'review', array( self::aigc( $says, $container ) ) );
+		$long    = str_repeat( 'a', 70 * 1024 );
+
+		return array(
+			'jpeg/aigc-xmp-generated.jpg'              => array( 'An AIGC label in XMP whose Label is 1 states generated content: generated, medium confidence; its codes are not kept.', F::jpeg( F::jpeg_xmp( $xmp( $label( '1' ) ) ) ), $says( 'generated', 'xmp' ) ),
+			'jpeg/aigc-xmp-attribute-number.jpg'       => array( 'The AIGC property written as an attribute, with Label as a number.', F::jpeg( F::jpeg_xmp( F::xmp_packet( $ns . " TC260:AIGC='{\"Label\":1}'", '' ) ) ), $says( 'generated', 'xmp' ) ),
+			'jpeg/aigc-xmp-other-value.jpg'            => array( 'A Label other than 1 is uncertain: review.', F::jpeg( F::jpeg_xmp( $xmp( $label( '2' ) ) ) ), $says( 'uncertain', 'xmp' ) ),
+			'jpeg/aigc-xmp-unreadable.jpg'             => array( 'An AIGC property that is not JSON is an unreadable label: review, no error.', F::jpeg( F::jpeg_xmp( $xmp( '{"Label":"1"' ) ) ), $says( 'uncertain', 'xmp' ) ),
+			'jpeg/aigc-xmp-blank.jpg'                  => array( 'A blank AIGC property is no label.', F::jpeg( F::jpeg_xmp( $xmp( ' ' ) ) ), self::expect( 'no_marker' ) ),
+			'jpeg/aigc-beside-digital-source.jpg'      => array( 'A Digital Source Type in XMP outranks a certain AIGC label; both Signals are kept.', F::jpeg( F::jpeg_xmp( F::xmp( 'compositeWithTrainedAlgorithmicMedia' ) ), F::jpeg_exif( $comment( $wrapped( '1' ) ) ) ), self::expect( 'edited', array( self::dst( self::EDITED ), self::aigc( 'generated', 'exif' ) ) ) ),
+			'jpeg/aigc-usercomment.jpg'                => array( 'The label in EXIF UserComment, wrapped under the key AIGC.', F::jpeg( F::jpeg_exif( $comment( $wrapped( '1' ) ) ) ), $says( 'generated', 'exif' ) ),
+			'jpeg/aigc-usercomment-unwrapped.jpg'      => array( 'A UserComment holding JSON without the key AIGC is a general field, not a label.', F::jpeg( F::jpeg_exif( $comment( '{"Label":"1"}' ) ) ), self::expect( 'no_marker' ) ),
+			'webp/aigc-usercomment-utf16.webp'         => array( 'The label in a UNICODE UserComment of a WebP, with another Label value.', F::webp( F::riff_chunk( 'EXIF', F::tiff_entries( array(), array( 0x9286 => array( 7, "UNICODE\x00" . (string) mb_convert_encoding( $wrapped( '3' ), 'UTF-16BE', 'UTF-8' ) ) ) ) ) ), $says( 'uncertain', 'exif' ) ),
+			'webp/aigc-xmp.webp'                       => array( 'The label in the WebP "XMP " chunk.', F::webp( F::riff_chunk( 'XMP ', $xmp( $label( '1' ) ) ) ), $says( 'generated', 'xmp' ) ),
+			'heic/aigc-xmp-and-usercomment.heic'       => array( 'The label in the XMP and Exif items of a HEIC: one Signal per container.', F::heif( 'heic', array( self::item( 'mime', $xmp( $label( '1' ) ) ), self::item( 'Exif', F::heif_exif( $comment( $wrapped( '1' ) ) ) ) ) ), self::expect( 'generated', array( self::aigc( 'generated', 'xmp' ), self::aigc( 'generated', 'exif' ) ) ) ),
+			'png/aigc-xmp.png'                         => array( 'The label in the XMP of a PNG.', F::png( F::itxt( 'XML:com.adobe.xmp', $xmp( $label( '1' ) ), false ) ), $says( 'generated', 'xmp' ) ),
+			'png/aigc-xmp-past-cap.png'                => array( 'A label longer than 64 KiB, in compressed XMP, is read up to the cap, where its Label is found.', F::png( F::itxt( 'XML:com.adobe.xmp', $xmp( $label( '1', $long ) ), true ) ), $says( 'generated', 'xmp' ) ),
+			'png/aigc-text.png'                        => array( 'The label in a tEXt chunk with the keyword AIGC.', F::png( F::text( 'AIGC', $wrapped( '1' ) ) ), $says( 'generated', 'png_text' ) ),
+			'png/aigc-text-past-cap.png'               => array( 'An AIGC chunk longer than 64 KiB whose Label comes after the cap is uncertain, and no error.', F::png( F::ztxt( 'AIGC', '{"AIGC":{"ReservedCode1":"' . $long . '","Label":"1"}}' ) ), $says( 'uncertain', 'png_text' ) ),
+			'png/aigc-text-damaged.png'                => array( 'An AIGC chunk with a bad CRC is an unreadable label: review, no error.', F::png( substr( F::text( 'AIGC', $wrapped( '1' ) ), 0, -4 ) . 'XXXX' ), $says( 'uncertain', 'png_text' ) ),
+			'png/aigc-uncertain-beside-parameters.png' => array( 'An uncertain AIGC label cannot hide generation parameters.', F::png( F::text( 'AIGC', $wrapped( '' ) ), F::text( 'parameters', 'x' ) ), self::expect( 'generated', array( self::aigc( 'uncertain', 'png_text' ), self::parameters( 'parameters' ) ) ) ),
+		);
+	}
+
+	/**
 	 * AI mentions in free text (ADR 0016): the field and the name or phrase
 	 * matched are kept, never the text around it. Which words match is left
 	 * to the unit tests; here, one case per container and per way of failing.
@@ -645,6 +682,17 @@ final class CorpusCases {
 	 */
 	private static function iptc_ai( string $field, bool $claims = true ): array {
 		return self::signal( $claims ? 'iptc_ai_field' : 'iptc_ai_information', $field, 'xmp', 'low', 'active' );
+	}
+
+	/**
+	 * An AIGC label Signal.
+	 *
+	 * @param string $says      What it says: generated or uncertain.
+	 * @param string $container Container.
+	 * @return array<string, string>
+	 */
+	private static function aigc( string $says, string $container ): array {
+		return self::signal( 'aigc_label', $says, $container, 'generated' === $says ? 'medium' : 'low', 'active' );
 	}
 
 	/**

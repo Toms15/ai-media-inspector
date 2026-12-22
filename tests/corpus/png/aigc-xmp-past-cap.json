@@ -1,0 +1,24 @@
+{
+    "file": "aigc-xmp-past-cap.png",
+    "description": "A label longer than 64 KiB, in compressed XMP, is read up to the cap, where its Label is found.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "aigc_label",
+            "value": "generated",
+            "container": "xmp",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

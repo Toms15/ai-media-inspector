@@ -23,6 +23,12 @@ enum SignalKind: string {
 	case DigitalSourceType = 'digital_source_type';
 
 	/**
+	 * An AIGC label (GB 45438-2025). The value is what it says (see
+	 * AigcLabel), never its text.
+	 */
+	case AigcLabel = 'aigc_label';
+
+	/**
 	 * Generation parameters in PNG text or EXIF (Stable Diffusion web UIs,
 	 * ComfyUI, InvokeAI, NovelAI).
 	 */

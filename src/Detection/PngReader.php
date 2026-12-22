@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
+use AiMediaInspector\Domain\AigcLabel;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\SkippedText;
 
@@ -18,9 +19,9 @@ defined( 'ABSPATH' ) || exit;
  * Walks PNG chunks to IEND. For `tEXt`, `zTXt` and `iTXt` it reads the keyword
  * first, and the body only for the keywords the detector uses: XMP and
  * `Software` in full (CRC checked), a tool's generation parameters only their
- * head, and the free text of `Title`, `Description` and `Comment` up to 64
- * KiB, to look for an AI mention and to tell NovelAI's settings in `Comment`
- * by their shape (ADR 0016). `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every
+ * head, the `AIGC` label up to 64 KiB, and the free text of `Title`,
+ * `Description` and `Comment` up to 64 KiB, to look for an AI mention and to
+ * tell NovelAI's settings in `Comment` by their shape (ADR 0016). `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every
  * other chunk, image data included, is skipped by its length without being
  * read.
  */
@@ -71,6 +72,11 @@ final class PngReader implements ContainerReader {
 	private const COMMENT_KEYWORD = 'Comment';
 
 	/**
+	 * The AIGC label's own keyword (GB 45438-2025, research §1).
+	 */
+	private const AIGC_KEYWORD = 'AIGC';
+
+	/**
 	 * Keywords of free text, in lower case since some tools write them so,
 	 * and the field name kept for each.
 	 */
@@ -81,7 +87,7 @@ final class PngReader implements ContainerReader {
 	);
 
 	/**
-	 * Raw bytes read from a free-text chunk: enough to inflate the text cap
+	 * Raw bytes read from a free-text or `AIGC` chunk: enough to inflate the text cap
 	 * from data that barely compresses.
 	 */
 	private const FREE_TEXT_PROBE = 2 * GenerationParameters::MAX_TEXT_LENGTH + self::KEYWORD_PROBE;
@@ -161,6 +167,13 @@ final class PngReader implements ContainerReader {
 			return;
 		}
 
+		if ( self::AIGC_KEYWORD === $keyword ) {
+			if ( $payloads->admit_aigc_label() ) {
+				$this->aigc_label( $file, $offset, $type, $length, $payloads );
+			}
+			return;
+		}
+
 		$field = self::FREE_TEXT[ strtolower( $keyword ) ] ?? null;
 		if ( null !== $field ) {
 			if ( $payloads->admit_text( Container::PngText, $field ) ) {
@@ -194,6 +207,27 @@ final class PngReader implements ContainerReader {
 	}
 
 	/**
+	 * Files what an `AIGC` chunk says. The keyword is the label's own, so a
+	 * damaged chunk is an unreadable label, never an error; a blank one is none.
+	 *
+	 * @param BoundedReader    $file     File.
+	 * @param int              $offset   Chunk start.
+	 * @param string           $type     Chunk type.
+	 * @param int              $length   Chunk data length.
+	 * @param MetadataPayloads $payloads Where to put it.
+	 *
+	 * @throws UnreadableFile When the file cannot be read.
+	 */
+	private function aigc_label( BoundedReader $file, int $offset, string $type, int $length, MetadataPayloads $payloads ): void {
+		[ $text, $cut, $truncated ] = $this->capped_text( $file, $offset, $type, $length );
+
+		$label = null === $text || $truncated ? AigcLabel::Uncertain : AigcParser::png( $text, $cut );
+		if ( null !== $label ) {
+			$payloads->aigc_labels[] = $label;
+		}
+	}
+
+	/**
 	 * Files one free-text chunk, read up to GenerationParameters::MAX_TEXT_LENGTH:
 	 * over the cap it is read up to it, and when it is damaged (bad CRC,
 	 * corrupt or truncated zlib, a missing header field) it is skipped and
@@ -211,6 +245,31 @@ final class PngReader implements ContainerReader {
 	 * @throws UnreadableFile When the file cannot be read.
 	 */
 	private function free_text( BoundedReader $file, int $offset, string $type, int $length, MetadataPayloads $payloads, string $field, bool $is_comment ): void {
+		[ $text, $cut, $truncated ] = $this->capped_text( $file, $offset, $type, $length );
+
+		if ( null !== $text && $is_comment && GenerationParameters::novelai( $text, $cut ) ) {
+			$payloads->novelai_comment = true;
+		} elseif ( null === $text || $truncated ) {
+			$payloads->skipped_text[] = new SkippedText( Container::PngText, $field );
+		} else {
+			$payloads->free_text[] = array( Container::PngText, $field, $text );
+		}
+	}
+
+	/**
+	 * A chunk's text up to GenerationParameters::MAX_TEXT_LENGTH, null when it
+	 * is damaged; whether it is only the start of the value; and whether that
+	 * is because its zlib stream stops before its end.
+	 *
+	 * @param BoundedReader $file   File.
+	 * @param int           $offset Chunk start.
+	 * @param string        $type   Chunk type.
+	 * @param int           $length Chunk data length.
+	 * @return array{string|null, bool, bool}
+	 *
+	 * @throws UnreadableFile When the file cannot be read.
+	 */
+	private function capped_text( BoundedReader $file, int $offset, string $type, int $length ): array {
 		$whole = $length <= self::FREE_TEXT_PROBE;
 		$data  = $whole ? $this->checked_body( $file, $offset, $type, $length, self::FREE_TEXT_PROBE ) : $file->read( $offset + 8, self::FREE_TEXT_PROBE );
 		$max   = GenerationParameters::MAX_TEXT_LENGTH;
@@ -232,13 +291,7 @@ final class PngReader implements ContainerReader {
 			$text = null;
 		}
 
-		if ( null !== $text && $is_comment && GenerationParameters::novelai( $text, $cut || ! $ended ) ) {
-			$payloads->novelai_comment = true;
-		} elseif ( null === $text || ( $whole && ! $cut && ! $ended ) ) {
-			$payloads->skipped_text[] = new SkippedText( Container::PngText, $field );
-		} else {
-			$payloads->free_text[] = array( Container::PngText, $field, $text );
-		}
+		return array( $text, $cut || ! $ended, $whole && ! $cut && ! $ended );
 	}
 
 	/**

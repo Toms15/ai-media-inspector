@@ -30,6 +30,11 @@ enum Precedence: string {
 	case XmpSourceType = 'xmp_source_type';
 
 	/**
+	 * An AIGC label that states generated content with certainty.
+	 */
+	case AigcLabel = 'aigc_label';
+
+	/**
 	 * Generation parameters, in PNG text or EXIF.
 	 */
 	case GenerationParameters = 'generation_parameters';
@@ -40,7 +45,7 @@ enum Precedence: string {
 	case C2paIngredient = 'c2pa_ingredient';
 
 	/**
-	 * An IPTC AI field that says AI was used.
+	 * An IPTC AI field that says AI was used, or an uncertain AIGC label.
 	 */
 	case IptcAiField = 'iptc_ai_field';
 
@@ -55,7 +60,8 @@ enum Precedence: string {
 	case AiMention = 'ai_mention';
 
 	/**
-	 * The Signal kind this step is about.
+	 * The Signal kind this step is mainly about: an uncertain AIGC label
+	 * shares the step of the IPTC AI fields.
 	 */
 	public function kind(): SignalKind {
 		// phpcs:ignore PHPCompatibility.Variables.ForbiddenThisUseContexts.OutsideObjectContext -- Enum cases are objects in PHP 8.2.
@@ -63,6 +69,7 @@ enum Precedence: string {
 			self::C2paActiveSourceType,
 			self::XmpSourceType,
 			self::C2paIngredient       => SignalKind::DigitalSourceType,
+			self::AigcLabel            => SignalKind::AigcLabel,
 			self::GenerationParameters => SignalKind::GenerationParameters,
 			self::IptcAiField          => SignalKind::IptcAiField,
 			self::KnownGenerator       => SignalKind::KnownGenerator,

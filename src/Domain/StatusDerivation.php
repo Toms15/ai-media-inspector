@@ -16,16 +16,17 @@ defined( 'ABSPATH' ) || exit;
  * in #1). Pure: it never drops or changes a Signal.
  *
  * Sources, from the highest: Digital Source Type in the C2PA active manifest,
- * Digital Source Type in XMP/IPTC, generation parameters (PNG or EXIF), C2PA ingredients,
- * IPTC AI fields, known generator, AI mention in free text (ADR 0016). Only Signals that indicate AI take part; the highest source
+ * Digital Source Type in XMP/IPTC, a certain AIGC label, generation parameters
+ * (PNG or EXIF), C2PA ingredients, IPTC AI fields and an uncertain AIGC label, known generator, AI mention in free text (ADR 0016). Only Signals that indicate AI take part; the highest source
  * among them decides, and within one source the strongest status wins
  * (generated > edited > review). A C2PA manifest with no AI Signal changes
  * nothing. The rules, and why, are in docs/adr/0007-status-derivation-rules.md.
  */
 final class StatusDerivation {
 
-	private const SOURCE_C2PA_ACTIVE = 7;
-	private const SOURCE_METADATA    = 6;
+	private const SOURCE_C2PA_ACTIVE = 8;
+	private const SOURCE_METADATA    = 7;
+	private const SOURCE_AIGC        = 6;
 	private const SOURCE_PARAMETERS  = 5;
 	private const SOURCE_INGREDIENT  = 4;
 	private const SOURCE_IPTC_AI     = 3;
@@ -75,6 +76,7 @@ final class StatusDerivation {
 	private static function indication( Signal $signal, bool $ingredient_failure ): ?array {
 		$status = match ( $signal->kind ) {
 			SignalKind::DigitalSourceType    => DigitalSourceType::classify( $signal->value ),
+			SignalKind::AigcLabel            => self::aigc( $signal )->status(),
 			SignalKind::GenerationParameters => Status::Generated,
 			SignalKind::KnownGenerator,
 			SignalKind::AiMention,
@@ -96,6 +98,11 @@ final class StatusDerivation {
 				Container::C2pa === $signal->container ? self::SOURCE_C2PA_ACTIVE : self::SOURCE_METADATA,
 				Confidence::High,
 			),
+			// Uncertain, it ranks low so that its review cannot hide generation parameters.
+			SignalKind::AigcLabel            => array(
+				AigcLabel::Generated === self::aigc( $signal ) ? self::SOURCE_AIGC : self::SOURCE_IPTC_AI,
+				self::aigc( $signal )->confidence(),
+			),
 			SignalKind::GenerationParameters => array( self::SOURCE_PARAMETERS, Confidence::Medium ),
 			SignalKind::IptcAiField          => array( self::SOURCE_IPTC_AI, Confidence::Low ),
 			SignalKind::KnownGenerator       => array( self::SOURCE_GENERATOR, Confidence::Low ),
@@ -106,6 +113,15 @@ final class StatusDerivation {
 			'source'  => $source,
 			'verdict' => new Verdict( $status, self::at_most( $signal->confidence, $cap ), $signal ),
 		);
+	}
+
+	/**
+	 * What an AIGC label's Signal says; a value of no known meaning is uncertain.
+	 *
+	 * @param Signal $signal AIGC label Signal.
+	 */
+	private static function aigc( Signal $signal ): AigcLabel {
+		return AigcLabel::tryFrom( $signal->value ) ?? AigcLabel::Uncertain;
 	}
 
 	/**

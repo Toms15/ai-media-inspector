@@ -1,0 +1,24 @@
+{
+    "file": "aigc-usercomment-utf16.webp",
+    "description": "The label in a UNICODE UserComment of a WebP, with another Label value.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "aigc_label",
+            "value": "uncertain",
+            "container": "exif",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

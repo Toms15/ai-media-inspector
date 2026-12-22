@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace AiMediaInspector\Admin;
 
 use AiMediaInspector\Detection\ImageFormat;
+use AiMediaInspector\Domain\AigcLabel;
 use AiMediaInspector\Domain\Confidence;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\DetectionResult;
@@ -83,6 +84,7 @@ final class Wording {
 	public static function kind( SignalKind $kind ): string {
 		return match ( $kind ) {
 			SignalKind::DigitalSourceType    => __( 'Digital Source Type', 'ai-media-inspector' ),
+			SignalKind::AigcLabel            => __( 'AIGC label', 'ai-media-inspector' ),
 			SignalKind::GenerationParameters => __( 'Generation parameters', 'ai-media-inspector' ),
 			SignalKind::KnownGenerator       => __( 'Known generator name', 'ai-media-inspector' ),
 			SignalKind::AiMention            => __( 'AI mention in free text', 'ai-media-inspector' ),
@@ -178,11 +180,18 @@ final class Wording {
 
 	/**
 	 * What a Signal found, as the technical details show it: its value, after
-	 * the name of the free-text field when it has one.
+	 * the name of the free-text field when it has one; for an AIGC label, what
+	 * it says in words.
 	 *
 	 * @param Signal $signal Signal.
 	 */
 	public static function signal_value( Signal $signal ): string {
+		if ( SignalKind::AigcLabel === $signal->kind ) {
+			return AigcLabel::Generated->value === $signal->value
+				? __( 'States generated or synthesised content', 'ai-media-inspector' )
+				: __( 'Does not state generated content with certainty, or cannot be read', 'ai-media-inspector' );
+		}
+
 		return null === $signal->field ? $signal->value : $signal->field . ': ' . $signal->value;
 	}
 

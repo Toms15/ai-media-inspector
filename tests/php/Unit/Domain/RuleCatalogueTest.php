@@ -153,6 +153,7 @@ final class RuleCatalogueTest extends TestCase {
 		return match ( $step ) {
 			Precedence::C2paActiveSourceType => new Signal( SignalKind::DigitalSourceType, $iptc . 'composite', Container::C2pa, Confidence::High ),
 			Precedence::XmpSourceType        => new Signal( SignalKind::DigitalSourceType, $iptc . 'composite', Container::Xmp, Confidence::High ),
+			Precedence::AigcLabel            => new Signal( SignalKind::AigcLabel, 'generated', Container::Xmp, Confidence::Medium ),
 			Precedence::GenerationParameters => new Signal( SignalKind::GenerationParameters, 'parameters', Container::PngText, Confidence::Medium ),
 			Precedence::C2paIngredient       => new Signal( SignalKind::DigitalSourceType, $iptc . 'trainedAlgorithmicMedia', Container::C2pa, Confidence::High, Scope::Ingredient ),
 			Precedence::IptcAiField          => new Signal( SignalKind::IptcAiField, 'AISystemUsed', Container::Xmp, Confidence::Low ),

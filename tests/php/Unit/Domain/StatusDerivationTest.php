@@ -75,6 +75,13 @@ final class StatusDerivationTest extends TestCase {
 			'iptc ai information alone'         => array( array( self::iptc_ai( SignalKind::IptcAiInformation ) ), $unsigned, Status::NoMarker, null ),
 			'ingredient beats iptc ai field'    => array( array( self::iptc_ai( SignalKind::IptcAiField ), self::c2pa( self::GENERATED, Scope::ParentOf ) ), $valid, Status::Generated, Confidence::Medium ),
 
+			// AIGC label (ADR 0016): the certain one is in RuleCatalogueTest's ladder; an uncertain one ranks with the IPTC AI fields.
+			'aigc label generated, medium'      => array( array( self::aigc( 'generated' ) ), $unsigned, Status::Generated, Confidence::Medium ),
+			'aigc label uncertain is review'    => array( array( self::aigc( 'uncertain' ) ), $unsigned, Status::Review, Confidence::Low ),
+			'aigc label of no known value'      => array( array( self::aigc( '1' ) ), $unsigned, Status::Review, Confidence::Low ),
+			'parameters beat uncertain aigc'    => array( array( self::aigc( 'uncertain' ), self::png_parameters() ), $unsigned, Status::Generated, Confidence::Medium ),
+			'ingredient beats uncertain aigc'   => array( array( self::aigc( 'uncertain' ), self::c2pa( self::GENERATED, Scope::ParentOf ) ), $valid, Status::Generated, Confidence::Medium ),
+
 			// An AI mention in free text (ADR 0016): review at most, whatever it reports; the ladder is in RuleCatalogueTest.
 			'ai mention is review, low'         => array( array( new Signal( SignalKind::AiMention, 'Midjourney', Container::Xmp, Confidence::High, field: 'title' ) ), $unsigned, Status::Review, Confidence::Low ),
 
@@ -114,6 +121,8 @@ final class StatusDerivationTest extends TestCase {
 		// Both give review: the IPTC AI field ranks above the known generator.
 		$iptc = self::iptc_ai( SignalKind::IptcAiField );
 		$this->assertSame( $iptc, StatusDerivation::derive( array( self::known_generator(), $iptc ), SignatureState::Unsigned )->signal );
+		$aigc = self::aigc( 'uncertain' );
+		$this->assertSame( $aigc, StatusDerivation::derive( array( self::known_generator(), $aigc ), SignatureState::Unsigned )->signal );
 		$this->assertNull( StatusDerivation::derive( array(), SignatureState::Unsigned )->signal );
 	}
 
@@ -178,6 +187,15 @@ final class StatusDerivationTest extends TestCase {
 	 */
 	private static function iptc_ai( SignalKind $kind ): Signal {
 		return new Signal( $kind, 'AISystemUsed', Container::Xmp, Confidence::Low );
+	}
+
+	/**
+	 * An AIGC label, over-confidently reported.
+	 *
+	 * @param string $says What it says.
+	 */
+	private static function aigc( string $says ): Signal {
+		return new Signal( SignalKind::AigcLabel, $says, Container::Xmp, Confidence::High );
 	}
 
 	/**
