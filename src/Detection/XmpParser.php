@@ -40,6 +40,13 @@ final class XmpParser {
 	 */
 	private const MAX_VALUE_LENGTH = 4096;
 
+	/**
+	 * Name of the processing instruction put after the packet: libxml reaches
+	 * it only when nothing before it, stray text after the root included, is
+	 * not well-formed.
+	 */
+	private const END = 'aimi-end';
+
 	private const RDF = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
 
 	/**
@@ -135,7 +142,11 @@ final class XmpParser {
 	}
 
 	/**
-	 * Streams the packet, collecting the values of PROPERTIES by key.
+	 * Streams the packet, collecting the values of PROPERTIES by key. Only a
+	 * fatal libxml error is damage: warnings and recoverable errors, such as an
+	 * invalid namespace URI, are ignored (ADR 0008). Recent libxml versions do
+	 * not report text after the root once they met a recoverable error, so the
+	 * walk must also reach END.
 	 *
 	 * @param string $xml UTF-8 XMP packet with no DTD.
 	 * @return array<string, list<string>>
@@ -149,10 +160,10 @@ final class XmpParser {
 		$failed   = '' === $xml;
 
 		try {
-			if ( ! $failed && $reader->XML( $xml, 'UTF-8', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) {
+			if ( ! $failed && $reader->XML( $xml . '<?' . self::END . '?>', 'UTF-8', LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING ) ) {
 				$failed = ! self::walk( $reader, $values );
 			}
-			$failed = $failed || array() !== libxml_get_errors();
+			$failed = $failed || self::has_fatal_error();
 		} finally {
 			$reader->close();
 			libxml_clear_errors();
@@ -167,17 +178,29 @@ final class XmpParser {
 	}
 
 	/**
-	 * Walks every node; false when the document is not well-formed or holds a DTD.
+	 * Whether libxml met XML that is not well-formed.
+	 */
+	private static function has_fatal_error(): bool {
+		foreach ( libxml_get_errors() as $error ) {
+			if ( LIBXML_ERR_FATAL === $error->level ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Walks every node; false when the walk stops before END or meets a DTD.
 	 *
 	 * @param XMLReader                   $reader Reader over the packet.
 	 * @param array<string, list<string>> $values Values found, by key.
 	 */
 	private static function walk( XMLReader $reader, array &$values ): bool {
-		while ( true ) {
-			$more = $reader->read();
-			if ( ! $more ) {
-				return array() === libxml_get_errors();
-			}
+		$ended = false;
+
+		while ( $reader->read() ) {
+			$ended = XMLReader::PI === $reader->nodeType && self::END === $reader->name; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
 
 			if ( XMLReader::DOC_TYPE === $reader->nodeType ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
 				return false;
@@ -206,6 +229,8 @@ final class XmpParser {
 				}
 			}
 		}
+
+		return $ended;
 	}
 
 	/**
