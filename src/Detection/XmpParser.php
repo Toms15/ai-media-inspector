@@ -248,14 +248,27 @@ final class XmpParser {
 					continue;
 				}
 
-				$seen = array();
+				// The file chooses the names: as array keys they could all collide and
+				// take quadratic time, so they are sorted and neighbours compared. Kept
+				// as digests, since each would otherwise hold a copy of its namespace URI;
+				// a collision made on purpose only gets its own file refused.
+				$names = array();
 				do {
-					$name = $reader->nodeType . ' ' . self::name( $reader ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
-					if ( isset( $seen[ $name ] ) || str_contains( $reader->localName, ':' ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
+					if ( str_contains( $reader->localName, ':' ) ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
 						return true;
 					}
-					$seen[ $name ] = true;
+					if ( XMLReader::ATTRIBUTE === $reader->nodeType ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- XMLReader API.
+						$names[] = hash( 'xxh128', self::name( $reader ), true );
+					}
 				} while ( XMLReader::ELEMENT === $type && $reader->moveToNextAttribute() );
+
+				sort( $names, SORT_STRING );
+				$last = count( $names ) - 1;
+				for ( $i = 0; $i < $last; $i++ ) {
+					if ( $names[ $i ] === $names[ $i + 1 ] ) {
+						return true;
+					}
+				}
 			}
 		} finally {
 			$reader->close();
