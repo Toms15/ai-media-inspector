@@ -96,6 +96,11 @@ final class PngReader implements ContainerReader {
 	);
 
 	/**
+	 * Bytes of a chunk read at a time.
+	 */
+	private const PIECE = 1024 * 1024;
+
+	/**
 	 * Raw bytes read from a free-text or `AIGC` chunk: enough to inflate the text cap
 	 * from data that barely compresses.
 	 */
@@ -433,7 +438,9 @@ final class PngReader implements ContainerReader {
 
 	/**
 	 * The chunk data, or null when its CRC is wrong (a damaged ancillary
-	 * chunk is ignored, as decoders do). Over $max it is refused.
+	 * chunk is ignored, as decoders do). Over $max it is refused. It is read in
+	 * pieces: $max may be over the longest single read, as the hex of a raw
+	 * profile takes twice its data.
 	 *
 	 * @param BoundedReader $file   File.
 	 * @param int           $offset Chunk start.
@@ -448,15 +455,17 @@ final class PngReader implements ContainerReader {
 			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
 		}
 
-		$data = $file->read( $offset + 8, $length );
-		$crc  = $file->read( $offset + 8 + $length, 4 );
-
-		// Hashed in two pieces so the data is never copied.
 		$context = hash_init( 'crc32b' );
 		hash_update( $context, $type );
-		hash_update( $context, $data );
 
-		return hash_final( $context, true ) === $crc ? $data : null;
+		$data = '';
+		for ( $done = 0; $done < $length; $done += self::PIECE ) {
+			$piece = $file->read( $offset + 8 + $done, min( self::PIECE, $length - $done ) );
+			hash_update( $context, $piece );
+			$data .= $piece;
+		}
+
+		return hash_final( $context, true ) === $file->read( $offset + 8 + $length, 4 ) ? $data : null;
 	}
 
 	/**
