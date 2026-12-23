@@ -1,0 +1,16 @@
+{
+    "file": "c2pa-cbor-break-missing.png",
+    "description": "A CBOR map of indefinite length with no break code.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": "failed"
+}

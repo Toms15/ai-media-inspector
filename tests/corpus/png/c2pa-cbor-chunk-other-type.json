@@ -1,0 +1,16 @@
+{
+    "file": "c2pa-cbor-chunk-other-type.png",
+    "description": "A byte string chunk in a CBOR text string of indefinite length.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": "failed"
+}

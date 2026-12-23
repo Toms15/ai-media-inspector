@@ -24,7 +24,8 @@ final class C2paFixtures {
 
 	/**
 	 * Deterministic CBOR for a PHP value: int, string (as text), bool, null,
-	 * list (array) or other array (map).
+	 * list (array) or other array (map). An ArrayObject is the list or map it
+	 * holds, written with an indefinite length.
 	 *
 	 * @param mixed $value Value.
 	 */
@@ -35,10 +36,24 @@ final class C2paFixtures {
 			is_string( $value )             => self::head( 3, strlen( $value ) ) . $value,
 			false === $value                => "\xF4",
 			true === $value                 => "\xF5",
+			$value instanceof \ArrayObject  => self::indefinite( $value->getArrayCopy() ),
 			is_array( $value ) && array_is_list( $value ) => self::head( 4, count( $value ) ) . implode( '', array_map( array( self::class, 'cbor' ), $value ) ),
 			is_array( $value )              => self::head( 5, count( $value ) ) . implode( '', array_map( static fn( $k, $v ) => self::cbor( (string) $k ) . self::cbor( $v ), array_keys( $value ), $value ) ),
 			default                         => "\xF6",
 		};
+	}
+
+	/**
+	 * CBOR of indefinite length for a list or a map: the same items after an
+	 * initial byte without a count, closed by a break code.
+	 *
+	 * @param array<mixed> $value List or map.
+	 */
+	private static function indefinite( array $value ): string {
+		$list = array_is_list( $value );
+		$body = substr( self::cbor( $value ), strlen( self::head( $list ? 4 : 5, count( $value ) ) ) );
+
+		return ( $list ? "\x9F" : "\xBF" ) . $body . "\xFF";
 	}
 
 	/**
