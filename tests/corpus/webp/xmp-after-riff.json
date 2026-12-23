@@ -1,0 +1,16 @@
+{
+    "file": "xmp-after-riff.webp",
+    "description": "An \"XMP \" chunk after the end of the RIFF is no part of the image and is not read. 0.5 KB.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

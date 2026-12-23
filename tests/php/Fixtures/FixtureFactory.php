@@ -416,9 +416,80 @@ final class FixtureFactory {
 	 * @param string ...$chunks RIFF chunks.
 	 */
 	public static function webp( string ...$chunks ): string {
-		$body = self::riff_chunk( 'VP8X', str_repeat( "\x00", 10 ) ) . self::riff_chunk( 'VP8L', "\x2F\x00\x00\x00\x00" ) . implode( '', $chunks );
+		return self::webp_of( self::vp8x( 0, 1, 1 ), self::vp8l( 1, 1 ), ...$chunks );
+	}
+
+	/**
+	 * A WebP file of exactly the given chunks.
+	 *
+	 * @param string ...$chunks RIFF chunks.
+	 */
+	public static function webp_of( string ...$chunks ): string {
+		$body = implode( '', $chunks );
 
 		return 'RIFF' . pack( 'V', 4 + strlen( $body ) ) . 'WEBP' . $body;
+	}
+
+	/**
+	 * A WebP `VP8X` chunk.
+	 *
+	 * @param int $flags  0x20 ICC, 0x10 alpha, 0x08 EXIF, 0x04 XMP, 0x02 animation.
+	 * @param int $width  Canvas width.
+	 * @param int $height Canvas height.
+	 */
+	public static function vp8x( int $flags, int $width, int $height ): string {
+		return self::riff_chunk( 'VP8X', pack( 'V', $flags ) . self::u24( $width - 1 ) . self::u24( $height - 1 ) );
+	}
+
+	/**
+	 * A lossy WebP `VP8 ` chunk: the header of a key frame with the image
+	 * size, then a few bytes in place of the image data.
+	 *
+	 * @param int $width  Width.
+	 * @param int $height Height.
+	 */
+	public static function vp8( int $width, int $height ): string {
+		return self::riff_chunk( 'VP8 ', "\x10\x00\x00\x9D\x01\x2A" . pack( 'vv', $width, $height ) . 'pixel' );
+	}
+
+	/**
+	 * A lossless WebP `VP8L` chunk: its header with the image size only.
+	 *
+	 * @param int  $width  Width.
+	 * @param int  $height Height.
+	 * @param bool $alpha  Whether it says the image has transparency.
+	 */
+	public static function vp8l( int $width, int $height, bool $alpha = false ): string {
+		return self::riff_chunk( 'VP8L', "\x2F" . pack( 'V', ( $width - 1 ) | ( ( $height - 1 ) << 14 ) | ( $alpha ? 1 << 28 : 0 ) ) );
+	}
+
+	/**
+	 * The `ANIM` chunk of an animated WebP, looping forever.
+	 */
+	public static function anim(): string {
+		return self::riff_chunk( 'ANIM', str_repeat( "\x00", 6 ) );
+	}
+
+	/**
+	 * An `ANMF` frame of an animated WebP, 100 ms long.
+	 *
+	 * @param int    $x      Left edge, even.
+	 * @param int    $y      Top edge, even.
+	 * @param int    $width  Frame width.
+	 * @param int    $height Frame height.
+	 * @param string $image  Image chunk of the frame.
+	 */
+	public static function anmf( int $x, int $y, int $width, int $height, string $image ): string {
+		return self::riff_chunk( 'ANMF', self::u24( intdiv( $x, 2 ) ) . self::u24( intdiv( $y, 2 ) ) . self::u24( $width - 1 ) . self::u24( $height - 1 ) . self::u24( 100 ) . "\x00" . $image );
+	}
+
+	/**
+	 * A little-endian 24-bit integer.
+	 *
+	 * @param int $value Value.
+	 */
+	private static function u24( int $value ): string {
+		return substr( pack( 'V', $value ), 0, 3 );
 	}
 
 	/**

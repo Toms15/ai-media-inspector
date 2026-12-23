@@ -58,7 +58,7 @@ final class CorpusCases {
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	public static function all(): array {
-		return array_merge( self::xmp(), self::generators(), self::png_text(), self::raw_profiles(), self::raw_profile_damage(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::damage(), self::png_damage_then_xmp(), self::damage_walks_on(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
+		return array_merge( self::xmp(), self::generators(), self::png_text(), self::raw_profiles(), self::raw_profile_damage(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::webp_layouts(), self::damage(), self::png_damage_then_xmp(), self::damage_walks_on(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
 	}
 
 	/**
@@ -366,6 +366,29 @@ final class CorpusCases {
 			'webp/no-metadata.webp' => array( 'No metadata.', F::webp(), self::expect( 'no_marker' ) ),
 			'heic/no-items.heic'    => array( 'A meta box with no items.', F::heif( 'heic', array() ), self::expect( 'no_marker' ) ),
 			'other/gif.gif'         => array( 'A format the detector does not read.', "GIF89a\x01\x00\x01\x00\x00\x00\x00;", self::expect( 'unsupported' ) ),
+		);
+	}
+
+	/**
+	 * The WebP layouts that Marker writing starts from and those it writes
+	 * (ADR 0018): simple and extended, lossy and lossless, still and animated.
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function webp_layouts(): array {
+		$none      = self::expect( 'no_marker' );
+		$generated = self::expect( 'generated', array( self::dst( self::GENERATED ) ) );
+		$xmp       = F::riff_chunk( 'XMP ', F::xmp( 'trainedAlgorithmicMedia' ) );
+		$frames    = F::anmf( 0, 0, 4, 4, F::vp8l( 4, 4 ) ) . F::anmf( 2, 2, 2, 2, F::vp8( 2, 2 ) );
+
+		return array(
+			'webp/simple-vp8.webp'          => array( 'Simple format, lossy: one "VP8 " chunk of odd length and its padding, no metadata. 36 bytes.', F::webp_of( F::vp8( 4, 3 ) ), $none ),
+			'webp/simple-vp8l.webp'         => array( 'Simple format, lossless: one VP8L chunk, no metadata. 26 bytes.', F::webp_of( F::vp8l( 4, 3 ) ), $none ),
+			'webp/extended-vp8-xmp.webp'    => array( 'Extended format, lossy, with the XMP flag and the XMP after the image data: what writing into a simple file gives. 0.5 KB.', F::webp_of( F::vp8x( 0x04, 4, 3 ), F::vp8( 4, 3 ), $xmp ), $generated ),
+			'webp/extended-all-chunks.webp' => array( 'Extended format with every chunk of a still image in the order of the specification: ICCP, ALPH, "VP8 ", EXIF, "XMP ", then an unknown chunk. 0.6 KB.', F::webp_of( F::vp8x( 0x3C, 4, 3 ), F::riff_chunk( 'ICCP', 'icc' ), F::riff_chunk( 'ALPH', "\x00abc" ), F::vp8( 4, 3 ), F::riff_chunk( 'EXIF', F::tiff( null ) ), $xmp, F::riff_chunk( 'ABCD', 'unknown' ) ), $generated ),
+			'webp/animated.webp'            => array( 'Animated: ANIM and two ANMF frames, no metadata. 0.1 KB.', F::webp_of( F::vp8x( 0x02, 4, 4 ), F::anim(), $frames ), $none ),
+			'webp/animated-xmp.webp'        => array( 'Animated, with the XMP after the last frame. 0.6 KB.', F::webp_of( F::vp8x( 0x06, 4, 4 ), F::anim(), $frames, $xmp ), $generated ),
+			'webp/xmp-after-riff.webp'      => array( 'An "XMP " chunk after the end of the RIFF is no part of the image and is not read. 0.5 KB.', F::webp_of( F::vp8( 4, 3 ) ) . $xmp, $none ),
 		);
 	}
 
