@@ -20,10 +20,12 @@ defined( 'ABSPATH' ) || exit;
 final class ScriptModule {
 
 	/**
-	 * Enqueues a script module with a root-relative URL. `plugins_url()` can
-	 * name another domain than the page's, such as the main site's on a
-	 * multisite with dedicated domains; browsers fetch modules in CORS mode,
-	 * so a module from there can be blocked.
+	 * Enqueues a script module with a root-relative URL. The host of
+	 * `plugins_url()` is dropped on purpose, even when it is a separate host
+	 * for static files: on a multisite with dedicated domains it can be the
+	 * main site's, and browsers fetch modules in CORS mode, so a module must
+	 * load from the page's origin (#162). A site that needs another host can
+	 * set it with core's `script_module_loader_src` filter.
 	 *
 	 * @param string $id   Script module ID.
 	 * @param string $path Path of the file inside the plugin.
