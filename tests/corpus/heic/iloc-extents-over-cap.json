@@ -1,0 +1,16 @@
+{
+    "file": "iloc-extents-over-cap.heic",
+    "description": "One meta box whose iloc fields all have size 0, with 16385 extents, one more than are walked, and no AI Signal elsewhere: an error, never no marker. 1.6 KB.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

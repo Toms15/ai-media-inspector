@@ -1,0 +1,34 @@
+{
+    "file": "iloc-extents-at-cap.heic",
+    "description": "An XMP item, two meta boxes whose iloc fields all have size 0, then an Exif item naming Midjourney: 16384 extents over the whole file, the most walked, so both items are read and nothing is damage. 2.5 KB.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "known_generator",
+            "value": "Midjourney",
+            "container": "exif",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Midjourney",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "Midjourney"
+    ]
+}

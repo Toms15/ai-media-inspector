@@ -1,0 +1,34 @@
+{
+    "file": "damage-item-extents-then-cap.heic",
+    "description": "A meta box with one item of 65 extents, one more than an item may have, then the 16384 extents of iloc-extents-at-cap: the item is damage, but its extents are not walked and do not count towards the 16384, so both items after it are read, with a partial read. 2.6 KB.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "known_generator",
+            "value": "Midjourney",
+            "container": "exif",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Midjourney",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read",
+    "ai_tools": [
+        "Midjourney"
+    ]
+}
