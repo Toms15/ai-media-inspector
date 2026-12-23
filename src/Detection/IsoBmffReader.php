@@ -18,7 +18,9 @@ defined( 'ABSPATH' ) || exit;
  * box's `idat` (method 1). Items in other files or built by other methods
  * are skipped. A top-level C2PA `uuid` box gives the manifest store; when an
  * `update` box is present it holds the active manifest and is preferred to
- * the `manifest`/`original` one (C2PA §A.5).
+ * the `manifest`/`original` one (C2PA §A.5). A damaged `meta` box, item or
+ * C2PA box spoils only itself and the walk goes on; only a false box length
+ * or too many boxes stop it (ADR 0008).
  */
 final class IsoBmffReader implements ContainerReader {
 
@@ -56,6 +58,13 @@ final class IsoBmffReader implements ContainerReader {
 	private const UUID_PROBE = 84;
 
 	/**
+	 * Message of the first damage met, whether or not it stopped the walk.
+	 *
+	 * @var string|null
+	 */
+	private ?string $damage = null;
+
+	/**
 	 * {@inheritDoc}
 	 *
 	 * @param BoundedReader    $file     File to walk.
@@ -64,37 +73,93 @@ final class IsoBmffReader implements ContainerReader {
 	 * @throws UnreadableFile When the structure is corrupt or over a cap.
 	 */
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
-		$offset = 0;
-		$size   = $file->size();
-		$c2pa   = array(
+		$this->damage = null;
+		$c2pa         = array(
 			'manifest' => array(),
 			'update'   => array(),
 		);
+
+		try {
+			$this->walk( $file, $payloads, $c2pa );
+			// Not after a stopped walk: an update box may lie past where it stopped.
+			self::stores( $file, $payloads, $c2pa );
+		} catch ( UnreadableFile $e ) {
+			$this->damage ??= $e->getMessage();
+		}
+
+		if ( null !== $this->damage ) {
+			throw new UnreadableFile( $this->damage ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- One of this plugin's own messages; escaped where it is shown.
+		}
+	}
+
+	/**
+	 * Walks the top-level boxes, reading the `meta` boxes and locating the
+	 * C2PA stores. A damaged `meta` or C2PA box does not stop it.
+	 *
+	 * @param BoundedReader                                                                   $file     File to walk.
+	 * @param MetadataPayloads                                                                $payloads Where to put what is found.
+	 * @param array{manifest: list<array{int, int}|null>, update: list<array{int, int}|null>} $c2pa     Stores located so far, by purpose.
+	 *
+	 * @throws UnreadableFile When a box has a false length or there are too many boxes.
+	 */
+	private function walk( BoundedReader $file, MetadataPayloads $payloads, array &$c2pa ): void {
+		$offset = 0;
+		$size   = $file->size();
 
 		for ( $i = 0; $i < self::MAX_BOXES && $offset + 8 <= $size; $i++ ) {
 			$header = $file->read( $offset, min( 16, $size - $offset ) );
 			$box    = self::box_header( $header, 0, $size - $offset );
 
-			if ( 'meta' === $box['type'] ) {
-				if ( $box['size'] > self::MAX_META_LENGTH ) {
-					throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
+			try {
+				if ( 'meta' === $box['type'] ) {
+					// Checked against the cap before it is read.
+					if ( $box['size'] > self::MAX_META_LENGTH ) {
+						throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
+					}
+					$meta = $file->read( $offset + $box['header'], $box['size'] - $box['header'] );
+					$this->meta( $file, $meta, $payloads );
+				} elseif ( 'uuid' === $box['type'] ) {
+					self::uuid( $file, $offset + $box['header'], $box['size'] - $box['header'], $payloads, $c2pa );
 				}
-				$meta = $file->read( $offset + $box['header'], $box['size'] - $box['header'] );
-				$this->meta( $file, $meta, $payloads );
-			} elseif ( 'uuid' === $box['type'] ) {
-				$this->uuid( $file, $offset + $box['header'], $box['size'] - $box['header'], $payloads, $c2pa );
+			} catch ( UnreadableFile $e ) {
+				$this->damage ??= $e->getMessage(); // Only this box is lost: the walk goes on.
 			}
 
 			$offset += $box['size'];
 		}
 
 		self::walked_all( $offset, $size );
+	}
 
-		foreach ( $c2pa['update'] ? $c2pa['update'] : $c2pa['manifest'] as [ $start, $length ] ) {
-			if ( $length > JumbfStore::MAX_STORE_LENGTH ) {
-				throw new UnreadableFile( 'The C2PA manifest store is larger than the analysis limit.' );
+	/**
+	 * Reads the C2PA stores of the `update` boxes, else of the `manifest` and
+	 * `original` ones. A refused box still counts as a store, so beside it
+	 * none counts (C2PA §14.5.2.1), as with several stores.
+	 *
+	 * @param BoundedReader                                                                   $file     File.
+	 * @param MetadataPayloads                                                                $payloads Where to put the stores.
+	 * @param array{manifest: list<array{int, int}|null>, update: list<array{int, int}|null>} $c2pa     Stores located, by purpose; null for a refused box.
+	 *
+	 * @throws UnreadableFile When a store is over a cap.
+	 */
+	private static function stores( BoundedReader $file, MetadataPayloads $payloads, array $c2pa ): void {
+		$stores = $c2pa['update'] ? $c2pa['update'] : $c2pa['manifest'];
+		if ( in_array( null, $stores, true ) ) {
+			return; // The walk reported the refused box.
+		}
+
+		try {
+			foreach ( $stores as [ $start, $length ] ) {
+				// Checked against the caps before it is read.
+				if ( $length > JumbfStore::MAX_STORE_LENGTH ) {
+					throw new UnreadableFile( 'The C2PA manifest store is larger than the analysis limit.' );
+				}
+				$payloads->check_room( $length );
+				$payloads->c2pa[] = $payloads->admit( $file->read( $start, $length ) );
 			}
-			$payloads->c2pa[] = $payloads->admit( $file->read( $start, $length ) );
+		} catch ( UnreadableFile $e ) {
+			$payloads->c2pa = array();
+			throw $e;
 		}
 	}
 
@@ -102,15 +167,15 @@ final class IsoBmffReader implements ContainerReader {
 	 * Locates the manifest store of a C2PA `uuid` box, by purpose; it is read
 	 * once the walk ends. Other `uuid` boxes and Merkle boxes are skipped.
 	 *
-	 * @param BoundedReader                                                         $file     File.
-	 * @param int                                                                   $start    Box content start.
-	 * @param int                                                                   $length   Box content length.
-	 * @param MetadataPayloads                                                      $payloads Where presence is recorded.
-	 * @param array{manifest: list<array{int, int}>, update: list<array{int, int}>} $c2pa     Stores located so far, by purpose.
+	 * @param BoundedReader                                                                   $file     File.
+	 * @param int                                                                             $start    Box content start.
+	 * @param int                                                                             $length   Box content length.
+	 * @param MetadataPayloads                                                                $payloads Where presence is recorded.
+	 * @param array{manifest: list<array{int, int}|null>, update: list<array{int, int}|null>} $c2pa     Stores located so far, by purpose; null for a refused box.
 	 *
 	 * @throws UnreadableFile When the box is truncated.
 	 */
-	private function uuid( BoundedReader $file, int $start, int $length, MetadataPayloads $payloads, array &$c2pa ): void {
+	private static function uuid( BoundedReader $file, int $start, int $length, MetadataPayloads $payloads, array &$c2pa ): void {
 		$probe = $file->read( $start, min( self::UUID_PROBE, $length ) );
 		if ( ! str_starts_with( $probe, self::C2PA_UUID ) ) {
 			return;
@@ -129,6 +194,7 @@ final class IsoBmffReader implements ContainerReader {
 		}
 
 		if ( $position > $length ) {
+			$c2pa[ $key ][] = null;
 			throw new UnreadableFile( 'The C2PA box is truncated.' );
 		}
 
@@ -211,13 +277,14 @@ final class IsoBmffReader implements ContainerReader {
 	}
 
 	/**
-	 * Reads the Exif and XMP items listed in a `meta` box.
+	 * Reads the Exif and XMP items listed in a `meta` box. A damaged item
+	 * spoils only itself: the others are still read.
 	 *
 	 * @param BoundedReader    $file     File.
 	 * @param string           $meta     `meta` content, version and flags first.
 	 * @param MetadataPayloads $payloads Where to put the items.
 	 *
-	 * @throws UnreadableFile When a box or extent is false.
+	 * @throws UnreadableFile When a child box, `iinf` or `iloc` is false.
 	 */
 	private function meta( BoundedReader $file, string $meta, MetadataPayloads $payloads ): void {
 		$boxes = self::children( Bytes::slice( $meta, 4, strlen( $meta ) - 4 ) );
@@ -230,23 +297,90 @@ final class IsoBmffReader implements ContainerReader {
 			return;
 		}
 
-		foreach ( self::locations( $boxes['iloc'], $wanted ) as $id => $location ) {
-			$data = '';
-			foreach ( $location['extents'] as [ $offset, $length ] ) {
-				if ( $length > XmpParser::MAX_XMP_LENGTH - strlen( $data ) ) {
-					throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
-				}
-				$data .= 1 === $location['method'] ? Bytes::slice( $boxes['idat'] ?? '', $offset, $length ) : $file->read( $offset, $length );
-			}
-
-			if ( 'Exif' === $wanted[ $id ] ) {
-				// The item starts with the offset of the TIFF header after it.
-				$start            = Bytes::u32be( $data, 0 );
-				$payloads->exif[] = $payloads->admit( Bytes::slice( $data, 4 + $start, strlen( $data ) - 4 - $start ) );
-			} else {
-				$payloads->xmp[] = $payloads->admit( $data );
+		foreach ( $this->locations( $boxes['iloc'], $wanted ) as $id => $location ) {
+			try {
+				self::item( $file, $boxes['idat'] ?? '', $location, $wanted[ $id ], $payloads );
+			} catch ( UnreadableFile $e ) {
+				$this->damage ??= $e->getMessage(); // Only this item is lost.
 			}
 		}
+	}
+
+	/**
+	 * Reads one Exif or XMP item, checked against the caps before it is read.
+	 * Of an Exif item only the TIFF block is read.
+	 *
+	 * @param BoundedReader                                      $file     File.
+	 * @param string                                             $idat     Content of the `meta` box's `idat`, if any.
+	 * @param array{method: int, extents: list<array{int, int}>} $location Construction method and extents.
+	 * @param string                                             $type     "Exif" or "mime".
+	 * @param MetadataPayloads                                   $payloads Where to put it.
+	 *
+	 * @throws UnreadableFile When an extent is false or the item is over a cap.
+	 */
+	private static function item( BoundedReader $file, string $idat, array $location, string $type, MetadataPayloads $payloads ): void {
+		$total = 0;
+		foreach ( $location['extents'] as [ , $length ] ) {
+			if ( $length > XmpParser::MAX_XMP_LENGTH - $total ) {
+				throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
+			}
+			$total += $length;
+		}
+
+		$skip = 0;
+		if ( 'Exif' === $type ) {
+			// The item starts with the offset of the TIFF header after it.
+			$skip = 4 + Bytes::u32be( self::range( $file, $idat, $location, 0, min( 4, $total ) ), 0 );
+			if ( $skip > $total ) {
+				throw new UnreadableFile( 'A length or offset points outside the metadata.' );
+			}
+		}
+
+		$payloads->check_room( $total - $skip );
+		$data = $payloads->admit( self::range( $file, $idat, $location, $skip, $total - $skip ) );
+
+		if ( 'Exif' === $type ) {
+			$payloads->exif[] = $data;
+		} else {
+			$payloads->xmp[] = $data;
+		}
+	}
+
+	/**
+	 * $length bytes of an item, from $from, read across its extents.
+	 *
+	 * @param BoundedReader                                      $file     File.
+	 * @param string                                             $idat     Content of the `meta` box's `idat`, if any.
+	 * @param array{method: int, extents: list<array{int, int}>} $location Construction method and extents.
+	 * @param int                                                $from     Start in the item, at most its length.
+	 * @param int                                                $length   Bytes wanted, at most what the item holds from $from.
+	 *
+	 * @throws UnreadableFile When an extent lies outside the file or the `idat`.
+	 */
+	private static function range( BoundedReader $file, string $idat, array $location, int $from, int $length ): string {
+		$data = '';
+		foreach ( $location['extents'] as [ $offset, $size ] ) {
+			if ( strlen( $data ) === $length ) {
+				break;
+			}
+			if ( $from >= $size ) {
+				$from -= $size;
+				continue;
+			}
+			if ( $offset > PHP_INT_MAX - $from ) {
+				throw new UnreadableFile( 'An ISOBMFF extent has a false offset.' );
+			}
+
+			$take  = min( $size - $from, $length - strlen( $data ) );
+			$data .= 1 === $location['method'] ? Bytes::slice( $idat, $offset + $from, $take ) : $file->read( $offset + $from, $take );
+			$from  = 0;
+		}
+
+		if ( strlen( $data ) !== $length ) {
+			throw new UnreadableFile( 'A length or offset points outside the metadata.' );
+		}
+
+		return $data;
 	}
 
 	/**
@@ -295,7 +429,9 @@ final class IsoBmffReader implements ContainerReader {
 	}
 
 	/**
-	 * File extents of the wanted items, from `iloc`.
+	 * File extents of the wanted items, from `iloc`. An item with too many
+	 * extents or a false offset is damage of that item only: it is skipped,
+	 * and the list goes on.
 	 *
 	 * @param string             $iloc   `iloc` content.
 	 * @param array<int, string> $wanted Item IDs to locate.
@@ -303,7 +439,7 @@ final class IsoBmffReader implements ContainerReader {
 	 *
 	 * @throws UnreadableFile When the box is false.
 	 */
-	private static function locations( string $iloc, array $wanted ): array {
+	private function locations( string $iloc, array $wanted ): array {
 		$version = Bytes::u8( $iloc, 0 );
 		if ( $version > 2 ) {
 			throw new UnreadableFile( 'The ISOBMFF item locations use an unknown version.' );
@@ -338,18 +474,28 @@ final class IsoBmffReader implements ContainerReader {
 			$position += 4 + $base_size;
 
 			if ( $extents > self::MAX_EXTENTS ) {
-				throw new UnreadableFile( 'An ISOBMFF item has too many extents.' );
+				$this->damage ??= 'An ISOBMFF item has too many extents.';
+				$position      += $extents * ( $index_size + $offset_size + $length_size );
+				continue;
 			}
 
 			$pairs = array();
+			$false = false;
 			for ( $e = 0; $e < $extents; $e++ ) {
 				$position     += $index_size;
 				$extent_offset = self::sized( $iloc, $position, $offset_size );
+				$extent_length = self::sized( $iloc, $position + $offset_size, $length_size );
+				$position     += $offset_size + $length_size;
 				if ( $extent_offset > PHP_INT_MAX - $base ) {
-					throw new UnreadableFile( 'An ISOBMFF extent has a false offset.' );
+					$false = true;
+					continue;
 				}
-				$pairs[]   = array( $base + $extent_offset, self::sized( $iloc, $position + $offset_size, $length_size ) );
-				$position += $offset_size + $length_size;
+				$pairs[] = array( $base + $extent_offset, $extent_length );
+			}
+
+			if ( $false ) {
+				$this->damage ??= 'An ISOBMFF extent has a false offset.';
+				continue;
 			}
 
 			// Only items in this file, by offset or in idat, with a known length.

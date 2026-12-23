@@ -24,9 +24,10 @@ defined( 'ABSPATH' ) || exit;
  * those of the GUID the main XMP names (as XmpParser reads it) are read once
  * it ends; the image
  * resources of all APP13 segments are joined before they are parsed, since
- * Photoshop splits large ones across segments. A walk stopped by damage still
- * joins what it located before it, and each join is damaged on its own
- * (ADR 0008).
+ * Photoshop splits large ones across segments. Damage inside a segment's
+ * payload spoils only its container and the walk goes on; only a damaged
+ * segment structure stops it. A walk stopped by damage still joins what it
+ * located before it, and each join is damaged on its own (ADR 0008).
  */
 final class JpegReader implements ContainerReader {
 
@@ -96,6 +97,22 @@ final class JpegReader implements ContainerReader {
 	private string $resources = '';
 
 	/**
+	 * Whether a Photoshop APP13 segment was refused: the image resources can
+	 * then not be joined, so the IPTC container is lost.
+	 *
+	 * @var bool
+	 */
+	private bool $iptc_refused = false;
+
+	/**
+	 * Message of the first damage met, whether or not it stopped the walk. Not
+	 * the exception: its trace can hold the payload being read.
+	 *
+	 * @var string|null
+	 */
+	private ?string $damage = null;
+
+	/**
 	 * {@inheritDoc}
 	 *
 	 * @param BoundedReader    $file     File to walk.
@@ -104,34 +121,36 @@ final class JpegReader implements ContainerReader {
 	 * @throws UnreadableFile When the structure is corrupt or over a cap.
 	 */
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
-		$this->guid      = null;
-		$this->chunks    = array();
-		$this->resources = '';
-		$this->jumbf     = array();
-		$damage          = null;
+		$this->guid         = null;
+		$this->chunks       = array();
+		$this->resources    = '';
+		$this->jumbf        = array();
+		$this->iptc_refused = false;
+		$this->damage       = null;
 
 		// Each step spoils only itself; the first damage met is the one reported.
 		foreach ( array( $this->walk( ... ), $this->join_c2pa( ... ), $this->join_iptc( ... ), $this->join_extended_xmp( ... ) ) as $step ) {
 			try {
 				$step( $file, $payloads );
 			} catch ( UnreadableFile $e ) {
-				$damage ??= $e;
+				$this->damage ??= $e->getMessage();
 			}
 		}
 
-		if ( null !== $damage ) {
-			throw $damage;
+		if ( null !== $this->damage ) {
+			throw new UnreadableFile( $this->damage ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- One of this plugin's own messages; escaped where it is shown.
 		}
 	}
 
 	/**
 	 * Walks the segments up to the first scan, reading the payloads that
-	 * stand alone and locating the ones to join.
+	 * stand alone and locating the ones to join. Damage inside a payload
+	 * does not stop it.
 	 *
 	 * @param BoundedReader    $file     File to walk.
 	 * @param MetadataPayloads $payloads Where to put what is found.
 	 *
-	 * @throws UnreadableFile When the structure is corrupt or over a cap.
+	 * @throws UnreadableFile When the segment structure is corrupt or there are too many segments.
 	 */
 	private function walk( BoundedReader $file, MetadataPayloads $payloads ): void {
 		$offset = 2;
@@ -158,11 +177,16 @@ final class JpegReader implements ContainerReader {
 				throw new UnreadableFile( 'A JPEG segment has a false length.' );
 			}
 
-			if ( self::APP1 === $marker['type'] || self::APP11 === $marker['type'] || self::APP13 === $marker['type'] ) {
-				$this->segment( $file, $marker['type'], $offset + 2, $length - 2, $payloads );
-			} elseif ( self::COM === $marker['type'] && $payloads->admit_text( Container::JpegComment, 'Comment' ) ) {
-				// A segment is always under AiMentions::MAX_TEXT_LENGTH.
-				$payloads->free_text[] = array( Container::JpegComment, 'Comment', $file->read( $offset + 2, $length - 2 ) );
+			try {
+				if ( self::APP1 === $marker['type'] || self::APP11 === $marker['type'] || self::APP13 === $marker['type'] ) {
+					$this->segment( $file, $marker['type'], $offset + 2, $length - 2, $payloads );
+				} elseif ( self::COM === $marker['type'] && $payloads->admit_text( Container::JpegComment, 'Comment' ) ) {
+					// A segment is always under AiMentions::MAX_TEXT_LENGTH.
+					$payloads->free_text[] = array( Container::JpegComment, 'Comment', $file->read( $offset + 2, $length - 2 ) );
+				}
+			} catch ( UnreadableFile $e ) {
+				$this->damage ??= $e->getMessage(); // Only this payload is lost: the walk goes on.
+				unset( $e ); // Its trace can hold the payload: free it before the next segment is read.
 			}
 
 			$offset += $length;
@@ -208,22 +232,34 @@ final class JpegReader implements ContainerReader {
 	 * @param int              $length   Payload length.
 	 * @param MetadataPayloads $payloads Where to put it.
 	 *
-	 * @throws UnreadableFile When the payload is corrupt or over a cap.
+	 * @throws UnreadableFile When the payload is over a cap.
 	 */
 	private function segment( BoundedReader $file, int $type, int $start, int $length, MetadataPayloads $payloads ): void {
 		$probe = $file->read( $start, min( self::HEADER_PROBE, $length ) );
-		$body  = static fn( string $header ): string => $file->read( $start + strlen( $header ), $length - strlen( $header ) );
+
+		// Checked against the caps before it is read.
+		$body = static function ( string $header ) use ( $file, $start, $length, $payloads ): string {
+			$payloads->check_room( $length - strlen( $header ) );
+			return $payloads->admit( $file->read( $start + strlen( $header ), $length - strlen( $header ) ) );
+		};
 
 		if ( self::APP11 === $type ) {
 			$this->locate_jumbf( $probe, $start, $length );
 		} elseif ( self::APP13 === $type ) {
-			if ( str_starts_with( $probe, self::IPTC_HEADER ) ) {
-				$this->resources .= $payloads->admit( $body( self::IPTC_HEADER ) );
+			if ( str_starts_with( $probe, self::IPTC_HEADER ) && ! $this->iptc_refused ) {
+				try {
+					$this->resources .= $body( self::IPTC_HEADER );
+				} catch ( UnreadableFile $e ) {
+					// The rest cannot be joined without it: none is read.
+					$this->iptc_refused = true;
+					$this->resources    = '';
+					throw $e;
+				}
 			}
 		} elseif ( str_starts_with( $probe, self::EXIF_HEADER ) ) {
-			$payloads->exif[] = $payloads->admit( $body( self::EXIF_HEADER ) );
+			$payloads->exif[] = $body( self::EXIF_HEADER );
 		} elseif ( str_starts_with( $probe, self::XMP_HEADER ) ) {
-			$payloads->xmp[] = $payloads->admit( $body( self::XMP_HEADER ) );
+			$payloads->xmp[] = $body( self::XMP_HEADER );
 		} elseif ( str_starts_with( $probe, self::EXTENDED_HEADER ) ) {
 			// Located now, read later: the main packet may come after its chunks.
 			$fields = strlen( self::EXTENDED_HEADER ) + 32;
@@ -351,7 +387,8 @@ final class JpegReader implements ContainerReader {
 	}
 
 	/**
-	 * Splits the joined image resources into IIM blocks.
+	 * Splits the joined image resources into IIM blocks. When an APP13
+	 * segment was refused there are none: the walk reported it.
 	 *
 	 * @param BoundedReader    $file     File; the resources are already read.
 	 * @param MetadataPayloads $payloads Where to put the blocks.
