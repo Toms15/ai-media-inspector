@@ -119,6 +119,39 @@ final class PngReader implements ContainerReader {
 	);
 
 	/**
+	 * Most compressed raw profiles inflated in one file, sound or not: a
+	 * chunk of a few hundred bytes can inflate to about 260 KB before its
+	 * header is checked.
+	 */
+	private const MAX_COMPRESSED_PROFILES = 256;
+
+	/**
+	 * Most text inflated from the raw profiles of one file, in bytes: about
+	 * twice what the sound ones can take, since damaged ones do not count
+	 * towards the caps of MetadataPayloads.
+	 */
+	private const MAX_PROFILE_TEXT = 32 * 1024 * 1024;
+
+	/**
+	 * Most bytes one byte of deflate data can inflate to.
+	 */
+	private const MAX_DEFLATE_RATIO = 1032;
+
+	/**
+	 * Compressed raw profiles met so far.
+	 *
+	 * @var int
+	 */
+	private int $compressed_profiles = 0;
+
+	/**
+	 * Bytes of raw profile text that may still be inflated.
+	 *
+	 * @var int
+	 */
+	private int $profile_text_left = self::MAX_PROFILE_TEXT;
+
+	/**
 	 * Compressed generation-parameters chunks met so far.
 	 *
 	 * @var int
@@ -149,6 +182,8 @@ final class PngReader implements ContainerReader {
 	 */
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
 		$this->compressed_parameters = 0;
+		$this->compressed_profiles   = 0;
+		$this->profile_text_left     = self::MAX_PROFILE_TEXT;
 		$this->iptc                  = array();
 		$this->damage                = null;
 
@@ -301,10 +336,10 @@ final class PngReader implements ContainerReader {
 	}
 
 	/**
-	 * Files one ImageMagick raw profile as the container it holds. It is
-	 * counted before its header is inflated, and the length it declares before
-	 * the rest is, so the text inflated in one file is bounded by the caps on
-	 * payloads even when every profile is damaged.
+	 * Files one ImageMagick raw profile as the container it holds. Only the
+	 * bytes decoded from a sound one count towards the payload caps, so a
+	 * damaged one never takes the place of other metadata; what the compressed
+	 * ones inflate to has caps of its own.
 	 *
 	 * @param BoundedReader    $file     File.
 	 * @param int              $offset   Chunk start.
@@ -322,30 +357,55 @@ final class PngReader implements ContainerReader {
 			return;
 		}
 
-		$payloads->count_payload();
 		[ $text, $compressed ] = self::text_body( $type, $data );
 		unset( $data );
+		if ( $compressed && ++$this->compressed_profiles > self::MAX_COMPRESSED_PROFILES ) {
+			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
+		}
 
 		$profile = RawProfile::from_head( $compressed ? Inflater::inflate( $text, RawProfile::MAX_HEADER )[0] : $text );
 		if ( $profile->length > $max ) {
 			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
 		}
-		$payloads->count_length( $profile->length );
-
 		if ( $compressed ) {
-			// One byte past the limit is enough for decode() to refuse the text.
-			[ $text, $cut, $ended ] = Inflater::inflate( $text, $profile->text_limit() + 1 );
-			if ( ! $cut && ! $ended ) {
-				throw new UnreadableFile( 'Compressed metadata is truncated.' );
-			}
+			$text = $this->profile_text( $text, $profile->text_limit() );
 		}
 
-		$data = $profile->decode( $text );
+		$data = $payloads->admit( $profile->decode( $text ) );
 		match ( $keyword ) {
 			'Raw profile type xmp'  => $payloads->xmp[]  = $data,
 			'Raw profile type exif' => $payloads->exif[] = $data,
 			default                 => $this->iptc[]     = $data,
 		};
+	}
+
+	/**
+	 * The text of a compressed raw profile, counted against MAX_PROFILE_TEXT.
+	 * Past $limit it is cut one byte over, enough for RawProfile to refuse it.
+	 * How far a corrupt stream got is not known, so it counts as the most its
+	 * bytes could have inflated to.
+	 *
+	 * @param string $data  zlib stream (untrusted).
+	 * @param int    $limit Longest text the profile can have.
+	 *
+	 * @throws UnreadableFile When the stream is corrupt or truncated, or the text is past the cap.
+	 */
+	private function profile_text( string $data, int $limit ): string {
+		$max                      = min( $limit + 1, $this->profile_text_left );
+		$left                     = $this->profile_text_left;
+		$this->profile_text_left -= min( $max, self::MAX_DEFLATE_RATIO * strlen( $data ) );
+
+		[ $text, $cut, $ended ]  = Inflater::inflate( $data, $max );
+		$this->profile_text_left = $left - strlen( $text );
+
+		if ( $cut && $max <= $limit ) {
+			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
+		}
+		if ( ! $cut && ! $ended ) {
+			throw new UnreadableFile( 'Compressed metadata is truncated.' );
+		}
+
+		return $text;
 	}
 
 	/**

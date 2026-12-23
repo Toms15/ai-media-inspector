@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * Decodes the text ImageMagick keeps a metadata profile in when it writes a
  * PNG: a blank line, the profile's name, its length in decimal, then its bytes
  * in hex, with line breaks among the digits. The length declared bounds the
- * text, so the caller can refuse or count it before inflating the rest.
+ * text, so the caller can refuse it before inflating the rest.
  */
 final class RawProfile {
 
@@ -38,6 +38,7 @@ final class RawProfile {
 	private const STEP = 64 * 1024;
 
 	private const DIGITS = '0123456789abcdefABCDEF';
+	private const SPACES = array( "\n", "\r", "\t", ' ' );
 
 	/**
 	 * Builds a profile from its header.
@@ -94,20 +95,25 @@ final class RawProfile {
 			throw self::malformed();
 		}
 
+		// The digits present against the length declared, before any is decoded.
+		$spaces = 0;
+		foreach ( self::SPACES as $space ) {
+			$spaces += substr_count( $text, $space, $this->start );
+		}
+		if ( 2 * $this->length !== $size - $this->start - $spaces ) {
+			throw self::malformed();
+		}
+
 		$data  = '';
 		$carry = '';
 		for ( $offset = $this->start; $offset < $size; $offset += self::STEP ) {
-			$digits = $carry . str_replace( array( "\n", "\r", "\t", ' ' ), '', substr( $text, $offset, self::STEP ) );
+			$digits = $carry . str_replace( self::SPACES, '', substr( $text, $offset, self::STEP ) );
 			if ( strspn( $digits, self::DIGITS ) !== strlen( $digits ) ) {
 				throw self::malformed();
 			}
 
 			$carry = strlen( $digits ) % 2 ? substr( $digits, -1 ) : '';
 			$data .= (string) hex2bin( substr( $digits, 0, strlen( $digits ) - strlen( $carry ) ) );
-		}
-
-		if ( '' !== $carry || strlen( $data ) !== $this->length ) {
-			throw self::malformed();
 		}
 
 		return $data;
