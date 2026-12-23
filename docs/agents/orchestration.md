@@ -16,6 +16,7 @@ Sub-agents do not read this file, so every implementer and reviewer prompt state
 
 - **Deleting:** never `rm` on a variable; delete only by full literal path.
 - **Disk space is limited:** keep measurements light and delete temporary files when done.
+- **Measurements by hand:** a script that calls `FixtureFactory::file()` ends with `FixtureFactory::remove_files()`, or writes its files in its own temporary directory and deletes it; otherwise the `aimi*` files stay in the system temp directory.
 - **Docker:** never touch another project's containers. If Docker is down, tell the orchestrator instead of restarting it; after any restart, report other projects' containers that started again.
 - **wp-env:** only while holding the Solo lock `wp-env-8890`; as soon as the tests that need it finish, stop wp-env and release the lock.
 - **Worktree:** the full path of the agent's own worktree; it works only there.
