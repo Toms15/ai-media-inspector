@@ -1,0 +1,24 @@
+{
+    "file": "damage-payload-count-then-c2pa.webp",
+    "description": "XMP, 255 EXIF chunks, then one more refused by the 256 payloads kept from one file: the walk goes on to the C2PA chunk after it, so the store is embedded, though refused too and not readable, and the XMP Digital Source Type stands with a partial read. 6.7 KB.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

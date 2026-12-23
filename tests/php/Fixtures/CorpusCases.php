@@ -58,7 +58,7 @@ final class CorpusCases {
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	public static function all(): array {
-		return array_merge( self::xmp(), self::generators(), self::png_text(), self::raw_profiles(), self::raw_profile_damage(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::damage(), self::png_damage_then_xmp(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
+		return array_merge( self::xmp(), self::generators(), self::png_text(), self::raw_profiles(), self::raw_profile_damage(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::damage(), self::png_damage_then_xmp(), self::damage_walks_on(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
 	}
 
 	/**
@@ -491,6 +491,45 @@ final class CorpusCases {
 			'png/damage-inflated-256-others.png'        => array( 'Past the 256 compressed Software and XMP texts inflated, a compressed raw profile and uncompressed parameters are still read, with a partial read.', F::png( str_repeat( $tiny, 257 ), F::raw_profile( 'xmp', $xmp ), F::text( 'parameters', 'a secret prompt' ) ), self::expect( 'generated', array( ...$dst, self::parameters( 'parameters' ) ), error: 'partial_read' ) ),
 			'png/damage-inflated-at-cap.png'            => array( 'Seven compressed XMP packets over their cap, each counted as the 4 MiB inflated, and two sound ones that make exactly 32 MiB, the most inflated from the Software and XMP of one file: the last is read, with a partial read.', F::png( $over, $padded( 4 * $mib - strlen( $xmp ) ), $last ), $partial ),
 			'png/damage-inflated-over-cap.png'          => array( 'The same one byte over 32 MiB: the last packet is not read, and is damage.', F::png( $over, $padded( 4 * $mib - strlen( $xmp ) + 1 ), $last ), $failed ),
+		);
+	}
+
+	/**
+	 * Damage inside a JPEG segment, a WebP chunk or an ISOBMFF box or item:
+	 * it spoils only that container, and the walk goes on to what follows
+	 * (ADR 0008). The JPEG and WebP payloads are refused by the 256 payloads
+	 * kept from one file, the one cap a small file can reach.
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function damage_walks_on(): array {
+		$xmp     = F::xmp( 'trainedAlgorithmicMedia' );
+		$dst     = array( self::dst( self::GENERATED ) );
+		$partial = self::expect( 'generated', $dst, error: 'partial_read' );
+		$exif    = F::tiff( null );
+		$store   = C::store_with( self::GENERATED );
+		$iptc    = F::jpeg_resources( F::image_resource( 0x0404, F::iim( 2, 65, 'Midjourney' ) ) );
+
+		// A truncated C2PA uuid box: its purpose, but not the 8 bytes that follow it.
+		$truncated = F::box( 'uuid', "\xD8\xFE\xC3\xD6\x1B\x0E\x48\x3C\x92\x97\x58\x28\x87\x7E\xC4\x81\x00\x00\x00\x00manifest\x00" );
+		$ftyp      = F::ftyp( 'heic', array( 'mif1', 'miaf' ) );
+
+		// The first extent offset of the first iloc entry (version 0, no base offset), moved past the end of the file.
+		$far = static fn( string $heif ): string => substr_replace( $heif, pack( 'N', 0x7FFFFFF0 ), (int) strpos( $heif, 'iloc' ) + 18, 4 );
+
+		// An Exif item in 65 extents of one byte, one more than an item may have, then an XMP item, both in idat.
+		$infes  = F::full_box( 'infe', 2, pack( 'nn', 1, 0 ) . "Exif\x00" ) . F::full_box( 'infe', 2, pack( 'nn', 2, 0 ) . "mime\x00application/rdf+xml\x00" );
+		$spread = pack( 'nnnn', 1, 1, 0, 65 ) . str_repeat( pack( 'NN', 0, 1 ), 65 ) . pack( 'nnnnNN', 2, 1, 0, 1, 0, strlen( $xmp ) );
+		$meta   = F::full_box( 'hdlr', 0, "\x00\x00\x00\x00pict" . str_repeat( "\x00", 13 ) ) . F::full_box( 'iinf', 0, pack( 'n', 2 ) . $infes ) . F::full_box( 'iloc', 1, "\x44\x00" . pack( 'n', 2 ) . $spread ) . F::box( 'idat', $xmp );
+
+		return array(
+			'jpeg/damage-payload-count-then-comment.jpg' => array( '256 EXIF segments, then one more, refused by the 256 payloads kept from one file: the walk goes on, and the comment after it gives an AI mention, with a partial read. 6.2 KB.', F::jpeg( str_repeat( F::jpeg_exif( $exif ), 257 ), F::segment( 0xFE, 'Made with Midjourney' ) ), self::with_tools( self::expect( 'review', array( self::mention( 'Midjourney', 'Comment', 'jpeg_comment' ) ), error: 'partial_read' ), 'Midjourney' ) ),
+			'jpeg/damage-app13-refused.jpg'              => array( 'XMP, an APP13 segment naming Midjourney, 254 EXIF segments, then a second APP13 segment refused by the 256 payloads: the image resources are joined from every APP13 segment, so the whole IPTC container is lost, and the XMP Digital Source Type stands with a partial read. 6.7 KB.', F::jpeg( F::jpeg_xmp( $xmp ), $iptc, str_repeat( F::jpeg_exif( $exif ), 254 ), $iptc ), $partial ),
+			'webp/damage-payload-count-then-c2pa.webp'   => array( 'XMP, 255 EXIF chunks, then one more refused by the 256 payloads kept from one file: the walk goes on to the C2PA chunk after it, so the store is embedded, though refused too and not readable, and the XMP Digital Source Type stands with a partial read. 6.7 KB.', F::webp( F::riff_chunk( 'XMP ', $xmp ), str_repeat( F::riff_chunk( 'EXIF', $exif ), 256 ), F::riff_chunk( 'C2PA', $store ) ), self::expect( 'generated', $dst, c2pa: 'embedded', readable: false, error: 'partial_read' ) ),
+			'heic/damage-item-then-xmp.heic'             => array( 'An Exif item whose extent lies past the end of the file, then an XMP item in the same meta box: the damaged item spoils only itself, and the XMP is read, with a partial read. 0.7 KB.', $far( F::heif( 'heic', array( self::item( 'Exif', F::heif_exif( F::tiff( 'Midjourney' ) ) ), self::item( 'mime', $xmp ) ) ) ), $partial ),
+			'heic/damage-extents-then-xmp.heic'          => array( 'An Exif item in 65 extents, one more than an item may have, then an XMP item in the same meta box: the damaged item spoils only itself, and the XMP is read, with a partial read. 1.2 KB.', $ftyp . F::full_box( 'meta', 0, $meta ), $partial ),
+			'avif/damage-meta-then-c2pa.avif'            => array( 'A meta box whose iloc has an unknown version, then a C2PA uuid box: the meta box spoils only itself, and the store after it is read, with a partial read. 1.1 KB.', str_replace( 'iloc' . chr( 0 ), 'iloc' . chr( 3 ), F::heif( 'avif', array( self::item( 'mime', F::xmp( null ) ) ) ) ) . C::bmff_box( $store ), self::expect( 'generated', array( self::dst( self::GENERATED, 'c2pa' ) ), self::TEST_TOOL, c2pa: 'embedded', error: 'partial_read' ) ),
+			'heic/damage-c2pa-truncated-then-xmp.heic'   => array( 'A truncated C2PA uuid box, then a meta box with an XMP item: the box spoils only itself, so the store is embedded but not readable, and the XMP after it is read, with a partial read. 0.7 KB.', $ftyp . $truncated . substr( F::heif( 'heic', array( self::item( 'mime', $xmp ) ), 1 ), strlen( $ftyp ) ), self::expect( 'generated', $dst, c2pa: 'embedded', readable: false, error: 'partial_read' ) ),
 		);
 	}
 

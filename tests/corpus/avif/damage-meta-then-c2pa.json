@@ -1,0 +1,24 @@
+{
+    "file": "damage-meta-then-c2pa.avif",
+    "description": "A meta box whose iloc has an unknown version, then a C2PA uuid box: the meta box spoils only itself, and the store after it is read, with a partial read. 1.1 KB.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "c2pa",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

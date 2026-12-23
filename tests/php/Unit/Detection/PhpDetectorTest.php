@@ -93,6 +93,50 @@ final class PhpDetectorTest extends TestCase {
 	}
 
 	/**
+	 * Each case: file holding a payload over its cap and, after it, an XMP
+	 * Digital Source Type; message of the damage.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function payloads_over_their_cap(): array {
+		$mib  = 1024 * 1024;
+		$xmp  = F::xmp( 'trainedAlgorithmicMedia' );
+		$ftyp = F::ftyp( 'heic', array( 'mif1', 'miaf' ) );
+		$heif = F::heif(
+			'heic',
+			array(
+				array(
+					'type' => 'mime',
+					'data' => $xmp,
+				),
+			),
+			1
+		);
+		$exif = F::jpeg_exif( str_pad( F::tiff( 'GIMP' ), 65000, "\x00" ) );
+
+		return array(
+			'JPEG EXIF past the 8 MiB' => array( F::jpeg( str_repeat( $exif, 130 ), F::jpeg_xmp( $xmp ) ), 'The metadata is larger than the analysis limit.' ),
+			'WebP C2PA over 4 MiB'     => array( F::webp( F::riff_chunk( 'C2PA', str_repeat( "\x00", 4 * $mib + 1 ) ), F::riff_chunk( 'XMP ', $xmp ) ), 'The C2PA manifest store is larger than the analysis limit.' ),
+			'ISOBMFF meta over 4 MiB'  => array( $ftyp . F::box( 'meta', str_repeat( "\x00", 4 * $mib - 7 ) ) . substr( $heif, strlen( $ftyp ) ), 'The metadata is larger than the analysis limit.' ),
+		);
+	}
+
+	/**
+	 * Too large for the corpus, whose README describes them.
+	 *
+	 * @dataProvider payloads_over_their_cap
+	 *
+	 * @param string $bytes   File.
+	 * @param string $message Message of the damage.
+	 */
+	public function test_a_payload_over_its_cap_spoils_only_itself( string $bytes, string $message ): void {
+		$result = self::detector()->detect( F::file( $bytes ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertSame( 'Partial read: ' . $message, $result->error );
+	}
+
+	/**
 	 * Too large for the corpus, whose README describes it: the refused EXIF
 	 * stops the walk but leaves room for the Extended XMP, joined after it.
 	 */
