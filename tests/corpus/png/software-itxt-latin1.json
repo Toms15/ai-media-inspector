@@ -1,0 +1,27 @@
+{
+    "file": "software-itxt-latin1.png",
+    "description": "A PNG Software iTXt that is not UTF-8, against the PNG specification, is read as Latin-1 too: the known generator is matched in the decoded text.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "DALL·E",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "DALL·E",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "DALL-E"
+    ]
+}

@@ -9,8 +9,6 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Detection;
 
-use AiMediaInspector\Domain\BoundedText;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -259,9 +257,8 @@ final class AiMentions {
 	}
 
 	/**
-	 * Untrusted text as UTF-8. Each byte that is not UTF-8 is read as Latin-1,
-	 * the encoding of PNG `tEXt` and the usual one of old IPTC, with the
-	 * Windows-1252 apostrophe; a character cut at the end is dropped.
+	 * Free text as UTF-8 (Latin1Fallback). It may have been cut to its cap: a
+	 * character cut at the end is dropped, not read as Latin-1.
 	 *
 	 * @param string $text Text.
 	 */
@@ -271,18 +268,7 @@ final class AiMentions {
 		}
 
 		$whole = (string) preg_replace( '/[\xC2-\xF4][\x80-\xBF]{0,2}$/D', '', $text );
-		if ( 1 === preg_match( '//u', $whole ) ) {
-			return $whole;
-		}
 
-		return (string) preg_replace_callback(
-			BoundedText::SEQUENCE,
-			static fn( array $m ): string => match ( true ) {
-				'' !== ( $m[1] ?? '' ) => $m[1],
-				"\x92" === $m[0]       => '’',
-				default                => chr( 0xC0 | ord( $m[0] ) >> 6 ) . chr( 0x80 | ord( $m[0] ) & 0x3F ),
-			},
-			$text
-		);
+		return 1 === preg_match( '//u', $whole ) ? $whole : Latin1Fallback::decode( $text );
 	}
 }

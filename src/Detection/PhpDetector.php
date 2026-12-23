@@ -266,7 +266,7 @@ final class PhpDetector implements Detector {
 		);
 
 		foreach ( $payloads->png_software as $value ) {
-			$software[] = array( trim( $value ), Container::PngText );
+			$software[] = array( self::png_software( trim( $value ) ), Container::PngText );
 		}
 
 		// NovelAI writes general keywords: its Comment counts only beside its Software.
@@ -282,8 +282,7 @@ final class PhpDetector implements Detector {
 		$skipped  = $search->skipped();
 		$ai_tools = $this->ai_tools( array_column( $software, 0 ), $systems, $search->signals() );
 		$verdict  = StatusDerivation::derive( $signals, SignatureState::Unsigned );
-		$tool     = $software[0][0] ?? null;
-		$tool     = '' === $tool ? null : $tool;
+		$tool     = self::first_filled( array_column( $software, 0 ) );
 		$creation = self::first_date( $dates );
 
 		$uri  = $payloads->c2pa_found ? null : self::remote_reference( $remote );
@@ -388,6 +387,36 @@ final class PhpDetector implements Detector {
 		}
 
 		return AiTools::named( $names );
+	}
+
+	/**
+	 * A PNG `Software` value as UTF-8 (Latin1Fallback). Only the bytes that
+	 * matching, Signals and the tool can use are decoded: decoding megabytes
+	 * of text that is not UTF-8 would take seconds.
+	 *
+	 * @param string $value Trimmed value (untrusted).
+	 */
+	private static function png_software( string $value ): string {
+		// Decoding never shortens text, and a character starting within the length used ends at most 3 bytes past it.
+		$used = KnownGenerators::MAX_FIELD_LENGTH + 3;
+
+		return Latin1Fallback::decode( substr( $value, 0, $used ) ) . substr( $value, $used );
+	}
+
+	/**
+	 * The first value that is not blank, or null: a blank one never hides a
+	 * later one.
+	 *
+	 * @param string[] $values Software values, in the order of their containers.
+	 */
+	private static function first_filled( array $values ): ?string {
+		foreach ( $values as $value ) {
+			if ( '' !== trim( $value ) ) {
+				return $value;
+			}
+		}
+
+		return null;
 	}
 
 	/**
