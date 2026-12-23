@@ -1,0 +1,24 @@
+{
+    "file": "damage-xmp-itxt-corrupt.png",
+    "description": "XMP in iTXt whose zlib stream is corrupt: damage of that chunk only, and the XMP after it is read.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

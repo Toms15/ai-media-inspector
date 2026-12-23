@@ -1,0 +1,16 @@
+{
+    "file": "damage-parameters-truncated-alone.png",
+    "description": "Compressed generation parameters whose zlib stream stops before any text: damage, never no_marker.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}
