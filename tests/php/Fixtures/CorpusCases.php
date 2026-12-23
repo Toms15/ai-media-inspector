@@ -43,7 +43,7 @@ final class CorpusCases {
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	public static function all(): array {
-		return array_merge( self::xmp(), self::generators(), self::png_text(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
+		return array_merge( self::xmp(), self::generators(), self::png_text(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::damage(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
 	}
 
 	/**
@@ -317,6 +317,45 @@ final class CorpusCases {
 			'heic/box-longer-than-file.heic'          => array( 'A box length past the end of the file.', F::ftyp( 'heic', array( 'mif1' ) ) . pack( 'N', 0x00FFFFFF ) . 'meta', $failed ),
 			'heic/extent-past-end.heic'               => array( 'An item extent past the end of the file.', substr( F::heif( 'heic', array( self::item( 'Exif', F::heif_exif( $tiff ) ) ) ), 0, -10 ), $failed ),
 			'avif/iloc-unknown-version.avif'          => array( 'An iloc box of an unknown version.', str_replace( 'iloc' . chr( 0 ), 'iloc' . chr( 3 ), F::heif( 'avif', array( self::item( 'mime', $xmp ) ) ) ), $failed ),
+		);
+	}
+
+	/**
+	 * JPEG damage that comes after, or beside, what the reader joins at the
+	 * end of its walk: Extended XMP, image resources and the C2PA store (ADR 0008).
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function jpeg_walk_damage(): array {
+		$generated = F::xmp( 'trainedAlgorithmicMedia' );
+		$half      = intdiv( strlen( $generated ), 2 );
+		$main      = F::jpeg_xmp( self::main_xmp( false ) );
+		$extended  = $main . F::jpeg_extended_xmp( self::GUID, strlen( $generated ), 0, $generated );
+		$halves    = $main . F::jpeg_extended_xmp( self::GUID, strlen( $generated ), 0, substr( $generated, 0, $half ) ) . F::jpeg_extended_xmp( self::GUID, strlen( $generated ), $half, substr( $generated, $half ) );
+		$bad_iptc  = F::segment( 0xED, "Photoshop 3.0\x00" . '8BIM' . pack( 'n', 0x0404 ) . "\x00\x00" . pack( 'N', 0xFFFFFFFF ) . 'abc' );
+		$partial   = self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' );
+
+		$segments = C::jpeg_segments( C::store_with( self::GENERATED ), 100 );
+		$store    = implode( '', $segments );
+		$remote   = F::jpeg_xmp( self::provenance_xmp( self::REMOTE ) );
+		$embedded = self::expect( 'generated', array( self::dst( self::GENERATED, 'c2pa' ) ), self::TEST_TOOL, c2pa: 'embedded', error: 'partial_read' );
+		$unread   = self::expect( 'error', array(), self::PHOTOSHOP, c2pa: 'embedded', readable: false, error: 'failed' );
+
+		// A file that ends where its scan should start.
+		$cut = static fn( string $segments ): string => "\xFF\xD8" . $segments;
+
+		return array(
+			'jpeg/extended-xmp-beside-false-iptc.jpg'    => array( 'An IPTC resource with a false size spoils only the IPTC container: the Extended XMP is still read, with a partial read.', F::jpeg( $extended, $bad_iptc ), $partial ),
+			'jpeg/extended-xmp-cut-before-scan.jpg'      => array( 'A file cut before its scan, after the whole Extended XMP: it is read, with a partial read.', $cut( $halves ), $partial ),
+			'jpeg/extended-xmp-before-false-segment.jpg' => array( 'A segment with a false length after the whole Extended XMP: it is read, with a partial read.', $cut( $extended . "\xFF\xE0\xFF\xF0abc" ), $partial ),
+			'jpeg/extended-xmp-1023-segments.jpg'        => array( '1023 segments before the scan, the most the walk allows with the scan, the Extended XMP among the first: the file is read in full.', F::jpeg( $extended, str_repeat( F::segment( 0xE0, '' ), 1021 ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ) ) ),
+			'jpeg/extended-xmp-too-many-segments.jpg'    => array( '1024 segments before the scan, one more than the walk allows with the scan, the Extended XMP among the first: it is read, with a partial read.', F::jpeg( $extended, str_repeat( F::segment( 0xE0, '' ), 1022 ) ), $partial ),
+			'jpeg/extended-xmp-cut-in-last-chunk.jpg'    => array( 'A file cut inside the last chunk of the Extended XMP: the extension does not join up and is not read.', $cut( substr( $halves, 0, -10 ) ), self::expect( 'error', error: 'failed' ) ),
+			'jpeg/iptc-cut-before-scan.jpg'              => array( 'A file cut before its scan, after a whole IPTC container: it is read, with a partial read.', $cut( F::jpeg_iptc( F::iim( 2, 65, 'Midjourney' ) ) ), self::with_tools( self::expect( 'review', array( self::generator( 'Midjourney', 'iptc' ) ), 'Midjourney', error: 'partial_read' ), 'Midjourney' ) ),
+			'jpeg/c2pa-cut-before-scan.jpg'              => array( 'A file cut before its scan, after the whole C2PA store: it is read, with a partial read.', $cut( $store ), $embedded ),
+			'jpeg/remote-reference-store-cut-before-scan.jpg' => array( 'A file cut before its scan, after a Remote manifest reference and a whole C2PA store: the embedded store is read and wins.', $cut( $remote . $store ), $embedded ),
+			'jpeg/remote-reference-store-cut-short.jpg'  => array( 'A file cut after the first segment of a C2PA store: the partial store still wins over a Remote manifest reference.', $cut( $remote . $segments[0] ), $unread ),
+			'jpeg/remote-reference-store-cut-in-first-segment.jpg' => array( 'A file cut inside the first segment of a C2PA store, after its description box: the partial store still wins over a Remote manifest reference.', $cut( $remote . substr( $segments[0], 0, -10 ) ), $unread ),
 		);
 	}
 

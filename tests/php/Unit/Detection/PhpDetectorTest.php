@@ -12,8 +12,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * What the shared fixture corpus cannot hold (CorpusTest covers every file
- * case): the versions a result records, a missing file, and files too large
- * to commit that check memory stays bounded.
+ * case): the versions a result records, a missing file, which damage is
+ * reported, and files too large to commit that check memory stays bounded.
  */
 final class PhpDetectorTest extends TestCase {
 
@@ -40,6 +40,16 @@ final class PhpDetectorTest extends TestCase {
 		$this->assertSame( Status::Error, $result->status );
 		$this->assertNotNull( $result->error );
 		$this->assertSame( PhpDetector::RULES_VERSION, $result->rules_version );
+	}
+
+	/**
+	 * The corpus holds the kind of error, not its message.
+	 */
+	public function test_the_damage_that_stopped_the_walk_is_the_one_reported(): void {
+		$main   = F::xmp_packet( 'xmlns:xmpNote="http://ns.adobe.com/xmp/note/" xmpNote:HasExtendedXMP="' . self::GUID . '"', '' );
+		$result = self::detector()->detect( F::file( "\xFF\xD8" . F::jpeg_xmp( $main ) . "\xFF\xE0\xFF\xF0abc" ) );
+
+		$this->assertSame( 'A JPEG segment has a false length.', $result->error );
 	}
 
 	/**
