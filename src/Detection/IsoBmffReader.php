@@ -44,6 +44,12 @@ final class IsoBmffReader implements ContainerReader {
 	 */
 	private const MAX_EXTENTS = 64;
 
+	/**
+	 * Most extents walked in one file, over every `iloc`. With field sizes of
+	 * 0 an extent takes no bytes, so the bytes read do not bound them.
+	 */
+	private const MAX_FILE_EXTENTS = 16384;
+
 	private const XMP_CONTENT_TYPE = 'application/rdf+xml';
 
 	/**
@@ -65,6 +71,13 @@ final class IsoBmffReader implements ContainerReader {
 	private ?string $damage = null;
 
 	/**
+	 * Extents walked so far in the file; stays over the cap once past it.
+	 *
+	 * @var int
+	 */
+	private int $extents = 0;
+
+	/**
 	 * {@inheritDoc}
 	 *
 	 * @param BoundedReader    $file     File to walk.
@@ -73,8 +86,9 @@ final class IsoBmffReader implements ContainerReader {
 	 * @throws UnreadableFile When the structure is corrupt or over a cap.
 	 */
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
-		$this->damage = null;
-		$c2pa         = array(
+		$this->damage  = null;
+		$this->extents = 0;
+		$c2pa          = array(
 			'manifest' => array(),
 			'update'   => array(),
 		);
@@ -435,13 +449,14 @@ final class IsoBmffReader implements ContainerReader {
 	/**
 	 * File extents of the wanted items, from `iloc`. An item with too many
 	 * extents or a false offset is damage of that item only: it is skipped,
-	 * and the list goes on.
+	 * and the list goes on. Past the cap on the extents of the whole file, no
+	 * item of this box, or of a later one with extents, is located.
 	 *
 	 * @param string             $iloc   `iloc` content.
 	 * @param array<int, string> $wanted Item IDs to locate.
 	 * @return array<int, array{method: int, extents: list<array{int, int}>}> Construction method and offset/length pairs by item ID.
 	 *
-	 * @throws UnreadableFile When the box is false.
+	 * @throws UnreadableFile When the box is false or takes the file over its cap on extents.
 	 */
 	private function locations( string $iloc, array $wanted ): array {
 		$version = Bytes::u8( $iloc, 0 );
@@ -481,6 +496,11 @@ final class IsoBmffReader implements ContainerReader {
 				$this->damage ??= 'An ISOBMFF item has too many extents.';
 				$position      += $extents * ( $index_size + $offset_size + $length_size );
 				continue;
+			}
+
+			$this->extents += $extents;
+			if ( $extents > 0 && $this->extents > self::MAX_FILE_EXTENTS ) {
+				throw new UnreadableFile( 'The ISOBMFF item locations have too many extents.' );
 			}
 
 			$pairs = array();
