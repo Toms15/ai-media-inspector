@@ -564,10 +564,10 @@ final class CorpusCases {
 		);
 
 		// XMP (1 extent), then meta boxes of zero-size extents, then one with an Exif item naming Midjourney: 16384 extents, the most walked in a file.
-		$near     = F::heif( 'heic', array( self::item( 'mime', $xmp ) ), 1 ) . self::empty_extents( 16381 );
-		$brand    = strlen( $ftyp );
-		$midj     = F::heif_exif( F::tiff( 'Midjourney' ) );
-		$exact    = $near . self::empty_extents( 1 ) . substr( F::heif( 'heic', array( self::item( 'Exif', $midj ) ), 1 ), $brand );
+		$near  = F::heif( 'heic', array( self::item( 'mime', $xmp ) ), 1 ) . self::empty_extents( 16381 );
+		$brand = strlen( $ftyp );
+		$midj  = F::heif_exif( F::tiff( 'Midjourney' ) );
+		$exact = $near . self::empty_extents( 1 ) . substr( F::heif( 'heic', array( self::item( 'Exif', $midj ) ), 1 ), $brand );
 
 		// Past the cap: the second item has two extents, the 16384th and the 16385th; the meta box after it has one.
 		$whole    = array( 0, strlen( $midj ) );
