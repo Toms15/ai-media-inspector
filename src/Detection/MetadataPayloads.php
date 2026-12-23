@@ -184,19 +184,21 @@ final class MetadataPayloads {
 	}
 
 	/**
-	 * Counts $payload against the caps.
+	 * Counts $payload against the caps. A refused one is not counted, so later
+	 * ones that fit are still kept.
 	 *
 	 * @param string $payload Payload about to be kept.
 	 *
 	 * @throws UnreadableFile When a cap is exceeded.
 	 */
 	public function admit( string $payload ): string {
-		$this->length += strlen( $payload );
-		++$this->count;
-
-		if ( $this->length > self::MAX_TOTAL_LENGTH || $this->count > self::MAX_PAYLOADS ) {
+		$length = $this->length + strlen( $payload );
+		if ( $length > self::MAX_TOTAL_LENGTH || $this->count >= self::MAX_PAYLOADS ) {
 			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
 		}
+
+		$this->length = $length;
+		++$this->count;
 
 		return $payload;
 	}

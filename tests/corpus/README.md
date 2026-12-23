@@ -78,6 +78,7 @@ A Detector must also give these results, on files its own tests build:
 
 - **An uncompressed raw profile at its cap.** A PNG with one `tEXt` chunk, keyword `Raw profile type xmp`: a line break, `xmp`, a line break, `4194304`, a line break, then in hex, without line breaks, an XMP packet declaring `trainedAlgorithmicMedia` padded with spaces to exactly 4 MiB (4,194,304 bytes; about 8.4 MB of PNG). It is `generated`, with no error: the caps are on the decoded bytes, compressed or not (`png/raw-profile-xmp-at-cap` is the compressed one). With one byte more, length included, it is `error`, as `png/raw-profile-xmp-over-cap`.
 - **A raw profile longer than what is read from one file.** An uncompressed `Raw profile type iptc` chunk of more than 12 MiB, then an `iTXt` XMP packet of 1.5 MiB declaring `trainedAlgorithmicMedia`: `generated`, with `partial_read`. The chunk is refused by its length and uses up none of the 12 MiB.
+- **A PNG chunk over its cap.** An `eXIf` chunk of 1 MiB and one byte (1,048,577 bytes), or a `caBX` chunk of 4 MiB and one byte (4,194,305 bytes), then an `iTXt` XMP packet declaring `trainedAlgorithmicMedia`: `generated`, with `partial_read`. With `caBX`, C2PA presence is `embedded` and not readable. The chunk spoils only itself, as `png/damage-exif-past-total` and `png/damage-c2pa-past-total`.
 
 ## Regenerating
 

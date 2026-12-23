@@ -54,6 +54,45 @@ final class PhpDetectorTest extends TestCase {
 	}
 
 	/**
+	 * The walk goes on past the first damage, inside a chunk, and stops at a
+	 * later one in the chunk structure.
+	 */
+	public function test_the_first_damage_met_in_a_png_is_the_one_reported(): void {
+		$png    = F::png( F::chunk( 'zTXt', "Software\x00\x00" . substr( (string) gzcompress( 'x' ), 0, -4 ) ), F::itxt( 'XML:com.adobe.xmp', F::xmp( 'trainedAlgorithmicMedia' ), false ) );
+		$result = self::detector()->detect( F::file( substr( $png, 0, -20 ) ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertSame( 'Partial read: Compressed metadata is truncated.', $result->error );
+	}
+
+	/**
+	 * Each case: PNG chunk type, one byte more than the longest chunk read.
+	 *
+	 * @return array<string, array{string, int}>
+	 */
+	public static function png_chunks_over_their_cap(): array {
+		return array(
+			'eXIf' => array( 'eXIf', 1024 * 1024 + 1 ),
+			'caBX' => array( 'caBX', 4 * 1024 * 1024 + 1 ),
+		);
+	}
+
+	/**
+	 * Too large for the corpus, whose README describes them.
+	 *
+	 * @dataProvider png_chunks_over_their_cap
+	 *
+	 * @param string $type   Chunk type.
+	 * @param int    $length Length of its data.
+	 */
+	public function test_a_png_chunk_over_its_cap_spoils_only_itself( string $type, int $length ): void {
+		$result = self::detector()->detect( F::file( F::png( F::chunk( $type, str_repeat( "\x00", $length ) ), F::itxt( 'XML:com.adobe.xmp', F::xmp( 'trainedAlgorithmicMedia' ), false ) ) ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertSame( 'Partial read: The metadata is larger than the analysis limit.', $result->error );
+	}
+
+	/**
 	 * Each case: corpus file with something in its XMP past a cap, message.
 	 *
 	 * @return array<string, array{string, string}>
