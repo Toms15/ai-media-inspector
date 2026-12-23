@@ -152,6 +152,7 @@ It stays, unless "Delete this site's data when the plugin is deleted" is on in M
 * The CSV report has new last columns: IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version.
 * Marker writing also covers WebP, animated images included.
 * The label can be added to more images. The setting for Image blocks now covers images in content, so it also labels images added with the classic editor: sites that already have it on will see those labels after the update. A new setting, off by default, labels featured images, on classic and block themes. As on Image blocks, the label is tied to its image for screen readers.
+* The admin JavaScript always loads from the domain of the page, also on a multisite whose sites have their own domains.
 * For developers: new filters `aimi_ai_mention_names` and `aimi_ai_mention_phrases`. In the list passed to `aimi_known_generators`, `Firefly` replaces `Adobe Firefly` and still matches it: a site that removes `Adobe Firefly` from the list must now remove `Firefly`.
 
 = 1.0.1 =

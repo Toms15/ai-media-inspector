@@ -82,7 +82,7 @@ final class MediaFields {
 			return;
 		}
 
-		wp_enqueue_script_module( self::HANDLE, plugins_url( 'assets/js/media-analysis.js', PLUGIN_FILE ), array(), VERSION );
+		ScriptModule::enqueue( self::HANDLE, 'assets/js/media-analysis.js' );
 		wp_enqueue_style( self::HANDLE, plugins_url( 'assets/css/media-analysis.css', PLUGIN_FILE ), array(), VERSION );
 	}
 

@@ -95,7 +95,7 @@ final class ScanPage {
 	 * Loads the script module and style; AdminPage calls it on the Scan tab only.
 	 */
 	public function enqueue(): void {
-		wp_enqueue_script_module( self::HANDLE, plugins_url( 'assets/js/library-scan.js', PLUGIN_FILE ), array(), VERSION );
+		ScriptModule::enqueue( self::HANDLE, 'assets/js/library-scan.js' );
 		wp_enqueue_style( self::HANDLE, plugins_url( 'assets/css/library-scan.css', PLUGIN_FILE ), array(), VERSION );
 	}
 
