@@ -1,0 +1,27 @@
+{
+    "file": "raw-profile-iptc-phut.png",
+    "description": "An iptc raw profile starting with a resource signed PHUT is read as image resources: the 8BIM one after it has an Originating Program.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Midjourney",
+            "container": "iptc",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Midjourney",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "Midjourney"
+    ]
+}

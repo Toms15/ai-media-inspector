@@ -224,11 +224,12 @@ final class FixtureFactory {
 	/**
 	 * One Photoshop image resource, without a name.
 	 *
-	 * @param int    $id   Resource ID.
-	 * @param string $data Data.
+	 * @param int    $id        Resource ID.
+	 * @param string $data      Data.
+	 * @param string $signature Signature, four bytes.
 	 */
-	public static function image_resource( int $id, string $data ): string {
-		return '8BIM' . pack( 'n', $id ) . "\x00\x00" . pack( 'N', strlen( $data ) ) . $data . ( strlen( $data ) % 2 ? "\x00" : '' );
+	public static function image_resource( int $id, string $data, string $signature = '8BIM' ): string {
+		return $signature . pack( 'n', $id ) . "\x00\x00" . pack( 'N', strlen( $data ) ) . $data . ( strlen( $data ) % 2 ? "\x00" : '' );
 	}
 
 	/**

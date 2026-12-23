@@ -1,0 +1,16 @@
+{
+    "file": "iptc-unknown-signature.jpg",
+    "description": "An image resource with an unknown signature before the one with an Originating Program: damage, never no_marker.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

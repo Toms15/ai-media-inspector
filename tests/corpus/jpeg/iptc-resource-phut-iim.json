@@ -1,0 +1,16 @@
+{
+    "file": "iptc-resource-phut-iim.jpg",
+    "description": "An Originating Program in a resource 0x0404 signed PHUT: only an 8BIM one is IPTC, so it is walked and not read.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}
