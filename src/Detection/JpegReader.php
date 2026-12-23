@@ -24,7 +24,9 @@ defined( 'ABSPATH' ) || exit;
  * those of the GUID the main XMP names (as XmpParser reads it) are read once
  * it ends; the image
  * resources of all APP13 segments are joined before they are parsed, since
- * Photoshop splits large ones across segments.
+ * Photoshop splits large ones across segments. A walk stopped by damage still
+ * joins what it located before it, and each join is damaged on its own
+ * (ADR 0008).
  */
 final class JpegReader implements ContainerReader {
 
@@ -106,14 +108,39 @@ final class JpegReader implements ContainerReader {
 		$this->chunks    = array();
 		$this->resources = '';
 		$this->jumbf     = array();
-		$offset          = 2;
+		$damage          = null;
+
+		// Each step spoils only itself; the first damage met is the one reported.
+		foreach ( array( $this->walk( ... ), $this->join_c2pa( ... ), $this->join_iptc( ... ), $this->join_extended_xmp( ... ) ) as $step ) {
+			try {
+				$step( $file, $payloads );
+			} catch ( UnreadableFile $e ) {
+				$damage ??= $e;
+			}
+		}
+
+		if ( null !== $damage ) {
+			throw $damage;
+		}
+	}
+
+	/**
+	 * Walks the segments up to the first scan, reading the payloads that
+	 * stand alone and locating the ones to join.
+	 *
+	 * @param BoundedReader    $file     File to walk.
+	 * @param MetadataPayloads $payloads Where to put what is found.
+	 *
+	 * @throws UnreadableFile When the structure is corrupt or over a cap.
+	 */
+	private function walk( BoundedReader $file, MetadataPayloads $payloads ): void {
+		$offset = 2;
 
 		for ( $i = 0; $i < self::MAX_SEGMENTS; $i++ ) {
 			$marker = $this->next_marker( $file, $offset );
 			$offset = $marker['offset'];
 
 			if ( self::SOS === $marker['type'] || self::EOI === $marker['type'] ) {
-				$this->finish( $file, $payloads );
 				return;
 			}
 
@@ -122,7 +149,12 @@ final class JpegReader implements ContainerReader {
 			}
 
 			$length = Bytes::u16( $file->read( $offset, 2 ), 0 );
-			if ( $length < 2 || $length - 2 > $file->size() - $offset - 2 ) {
+			$left   = $file->size() - $offset - 2;
+			if ( $length < 2 || $length - 2 > $left ) {
+				if ( self::APP11 === $marker['type'] && $length > 2 ) {
+					// A store cut inside this segment is still an embedded one (ADR 0010).
+					$this->locate_jumbf( $file->read( $offset + 2, min( self::HEADER_PROBE, $left ) ), $offset + 2, $length - 2 );
+				}
 				throw new UnreadableFile( 'A JPEG segment has a false length.' );
 			}
 
@@ -209,10 +241,10 @@ final class JpegReader implements ContainerReader {
 	 *
 	 * @param string $probe  Start of the segment payload.
 	 * @param int    $start  Payload start in the file.
-	 * @param int    $length Payload length.
+	 * @param int    $length Payload length, as declared.
 	 */
 	private function locate_jumbf( string $probe, int $start, int $length ): void {
-		if ( $length < self::JUMBF_FIELDS + 8 || ! str_starts_with( $probe, 'JP' ) ) {
+		if ( strlen( $probe ) < self::JUMBF_FIELDS + 8 || ! str_starts_with( $probe, 'JP' ) ) {
 			return; // Not JUMBF: APP11 has other uses.
 		}
 
@@ -319,45 +351,29 @@ final class JpegReader implements ContainerReader {
 	}
 
 	/**
-	 * Joins the C2PA manifest store, then the image resources and the
-	 * Extended XMP.
+	 * Splits the joined image resources into IIM blocks.
 	 *
-	 * @param BoundedReader    $file     File.
-	 * @param MetadataPayloads $payloads Where to put the results.
+	 * @param BoundedReader    $file     File; the resources are already read.
+	 * @param MetadataPayloads $payloads Where to put the blocks.
 	 *
-	 * @throws UnreadableFile When a resource is false, the C2PA store does not join up, or the named extension is missing or does not join up.
+	 * @throws UnreadableFile When a resource is false.
 	 */
-	private function finish( BoundedReader $file, MetadataPayloads $payloads ): void {
-		// A damaged C2PA store spoils only itself: the XMP is still read.
-		$c2pa_damage = null;
-		try {
-			$this->join_c2pa( $file, $payloads );
-		} catch ( UnreadableFile $e ) {
-			$c2pa_damage = $e;
-		}
-
-		$this->finish_xmp_and_iptc( $file, $payloads );
-
-		if ( null !== $c2pa_damage ) {
-			throw $c2pa_damage;
+	private function join_iptc( BoundedReader $file, MetadataPayloads $payloads ): void {
+		if ( '' !== $this->resources ) {
+			$payloads->iptc = IptcParser::iim_blocks( $this->resources );
 		}
 	}
 
 	/**
-	 * Splits the joined image resources into IIM blocks, then reads and joins
-	 * the chunks of the Extended XMP the main packet names. They must agree on
-	 * the full length and cover it with no gap or overlap.
+	 * Reads and joins the chunks of the Extended XMP the main packet names.
+	 * They must agree on the full length and cover it with no gap or overlap.
 	 *
 	 * @param BoundedReader    $file     File.
-	 * @param MetadataPayloads $payloads Where to put the results.
+	 * @param MetadataPayloads $payloads Where to put the extension.
 	 *
-	 * @throws UnreadableFile When a resource is false, or the named extension is missing or does not join up.
+	 * @throws UnreadableFile When the named extension is missing or does not join up.
 	 */
-	private function finish_xmp_and_iptc( BoundedReader $file, MetadataPayloads $payloads ): void {
-		if ( '' !== $this->resources ) {
-			$payloads->iptc = array_merge( $payloads->iptc, IptcParser::iim_blocks( $this->resources ) );
-		}
-
+	private function join_extended_xmp( BoundedReader $file, MetadataPayloads $payloads ): void {
 		$this->guid = self::extended_guid( $payloads->xmp[0] ?? null );
 		if ( null === $this->guid ) {
 			return;
