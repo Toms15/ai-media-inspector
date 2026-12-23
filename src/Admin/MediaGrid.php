@@ -82,7 +82,7 @@ final class MediaGrid {
 			return;
 		}
 
-		wp_enqueue_script_module( self::HANDLE, plugins_url( 'assets/js/media-grid.js', PLUGIN_FILE ), array(), VERSION );
+		ScriptModule::enqueue( self::HANDLE, 'assets/js/media-grid.js' );
 		wp_enqueue_style( self::HANDLE, plugins_url( 'assets/css/media-grid.css', PLUGIN_FILE ), array(), VERSION );
 	}
 }
