@@ -141,7 +141,7 @@ The indicator over a thumbnail in the admin Media Library grid for an image whos
 _Avoid_: Badge
 
 **Marker writing**:
-Adding an IPTC Digital Source Type (`generated` or `edited`), and optionally the AI system used, to a JPEG or PNG at a person's request, only when the Detected status is neither `generated` nor `edited`. It only adds: it never replaces or removes a value, and never writes to a file with C2PA (ADR 0018).
+Adding an IPTC Digital Source Type (`generated` or `edited`), and optionally the AI system used, to a JPEG, PNG or WebP at a person's request, only when the Detected status is neither `generated` nor `edited`. It only adds: it never replaces or removes a value, and never writes to a file with C2PA (ADR 0018).
 _Avoid_: Tagging, stamping, certifying
 
 **Marked copy**:

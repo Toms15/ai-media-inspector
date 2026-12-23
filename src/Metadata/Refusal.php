@@ -23,7 +23,7 @@ enum Refusal: string {
 	case AlreadyMarked = 'already_marked';
 
 	/**
-	 * Not a JPEG or a PNG.
+	 * Not a JPEG, a PNG or a WebP.
 	 */
 	case UnsupportedFormat = 'unsupported_format';
 
@@ -31,6 +31,12 @@ enum Refusal: string {
 	 * The container or its XMP cannot be read safely.
 	 */
 	case Malformed = 'malformed';
+
+	/**
+	 * A simple-format WebP whose own data states another size than the one
+	 * WordPress recorded: the header to add would be a guess.
+	 */
+	case SizeMismatch = 'size_mismatch';
 
 	/**
 	 * The XMP continues in Extended XMP segments.

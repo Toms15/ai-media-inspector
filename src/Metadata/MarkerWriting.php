@@ -119,7 +119,9 @@ final class MarkerWriting {
 			throw new WriteRefused( Refusal::Io ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
 
-		$temp = $this->writer->prepare( $original, $uploads['path'], $origin, $ai_system );
+		$metadata = wp_get_attachment_metadata( $source_id, true );
+		$recorded = self::recorded( $source_id, is_array( $metadata ) ? $metadata : array() );
+		$temp     = $this->writer->prepare( $original, $uploads['path'], $origin, $ai_system, $recorded[ $original ] ?? null );
 		if ( null === $temp ) {
 			return new WriteOutcome( $source_id, WriteMode::Copy, false );
 		}
@@ -159,11 +161,12 @@ final class MarkerWriting {
 
 		// The Original file of the copy is marked; its sizes are made from it
 		// and keep the marker only if the image editor keeps XMP.
+		$recorded = self::recorded( $copy_id, $metadata );
 		$prepared = array();
 		$skipped  = array();
 		foreach ( self::files( $copy_id, $metadata, false ) as $path ) {
 			try {
-				$file = $this->writer->prepare( $path, dirname( $path ), $origin, $ai_system );
+				$file = $this->writer->prepare( $path, dirname( $path ), $origin, $ai_system, $recorded[ $path ] ?? null );
 			} catch ( WriteRefused $refusal ) {
 				$skipped[ wp_basename( $path ) ] = $refusal;
 				continue;
@@ -198,13 +201,15 @@ final class MarkerWriting {
 	 */
 	private function in_place( int $attachment_id, string $original, IptcOrigin $origin, ?string $ai_system ): WriteOutcome {
 		$metadata = wp_get_attachment_metadata( $attachment_id, true );
-		$paths    = array_values( array_unique( array_merge( array( $original ), self::files( $attachment_id, is_array( $metadata ) ? $metadata : array(), true ) ) ) );
+		$metadata = is_array( $metadata ) ? $metadata : array();
+		$recorded = self::recorded( $attachment_id, $metadata );
+		$paths    = array_values( array_unique( array_merge( array( $original ), self::files( $attachment_id, $metadata, true ) ) ) );
 
 		$prepared = array();
 		$refusal  = null;
 		foreach ( $paths as $path ) {
 			try {
-				$file = $this->writer->prepare( $path, dirname( $path ), $origin, $ai_system );
+				$file = $this->writer->prepare( $path, dirname( $path ), $origin, $ai_system, $recorded[ $path ] ?? null );
 			} catch ( WriteRefused $refused ) {
 				$refusal = new WriteRefused( $refused->reason, $refused->format, $refused->existing, wp_basename( $path ) );
 				break;
@@ -274,6 +279,35 @@ final class MarkerWriting {
 		);
 
 		return array_values( $paths );
+	}
+
+	/**
+	 * The width and height WordPress recorded for the attached file and for
+	 * every size, by path. It records none for an Original file that was
+	 * scaled.
+	 *
+	 * @param int                  $attachment_id Attachment.
+	 * @param array<string, mixed> $metadata      Its metadata.
+	 * @return array<string, array{int, int}>
+	 */
+	private static function recorded( int $attachment_id, array $metadata ): array {
+		$attached = (string) get_attached_file( $attachment_id, true );
+		$base     = trailingslashit( dirname( $attached ) );
+		$files    = array( $attached => $metadata );
+		foreach ( (array) ( $metadata['sizes'] ?? array() ) as $size ) {
+			if ( is_array( $size ) && isset( $size['file'] ) && is_string( $size['file'] ) ) {
+				$files[ $base . wp_basename( $size['file'] ) ] = $size;
+			}
+		}
+
+		$recorded = array();
+		foreach ( $files as $path => $size ) {
+			if ( is_numeric( $size['width'] ?? null ) && is_numeric( $size['height'] ?? null ) ) {
+				$recorded[ $path ] = array( (int) $size['width'], (int) $size['height'] );
+			}
+		}
+
+		return $recorded;
 	}
 
 	/**

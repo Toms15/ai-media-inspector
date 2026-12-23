@@ -1,0 +1,16 @@
+{
+    "file": "simple-vp8l.webp",
+    "description": "Simple format, lossless: one VP8L chunk, no metadata. 26 bytes.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}
