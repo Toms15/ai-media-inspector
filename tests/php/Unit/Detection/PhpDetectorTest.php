@@ -53,6 +53,42 @@ final class PhpDetectorTest extends TestCase {
 	}
 
 	/**
+	 * Each case: corpus file with something in its XMP past a cap, message.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function xmp_past_a_cap(): array {
+		$attributes = 'An XMP element has more attributes than the analysis limit.';
+		$markup     = 'An XMP comment, CDATA section or processing instruction is longer than the analysis limit.';
+		$namespace  = 'An XMP namespace URI is longer than the analysis limit.';
+
+		return array(
+			'namespace URI'               => array( 'jpeg/xmp-namespace-uri-1025.jpg', $namespace ),
+			'namespace URI in a value'    => array( 'jpeg/xmp-namespace-uri-in-value.jpg', $namespace ),
+			'attributes'                  => array( 'jpeg/xmp-attributes-1025.jpg', $attributes ),
+			'attributes and declarations' => array( 'jpeg/xmp-attributes-1025-xmlns.jpg', $attributes ),
+			'declarations'                => array( 'jpeg/xmp-declarations-1025.jpg', 'The XMP metadata declares more namespaces than the analysis limit.' ),
+			'">" in values'               => array( 'jpeg/xmp-value-gt-1025.jpg', "An XMP element has more '>' in its values than the analysis limit." ),
+			'comment'                     => array( 'png/xmp-comment-over-cap.png', $markup ),
+			'CDATA section'               => array( 'png/xmp-cdata-over-cap.png', $markup ),
+			'processing instruction'      => array( 'png/xmp-instruction-over-cap.png', $markup ),
+			'reserved instructions'       => array( 'jpeg/xmp-reserved-instructions-1025.jpg', 'The XMP metadata has more XML processing instructions than the analysis limit.' ),
+		);
+	}
+
+	/**
+	 * The corpus holds the kind of error, not its message.
+	 *
+	 * @dataProvider xmp_past_a_cap
+	 *
+	 * @param string $file    Corpus path.
+	 * @param string $message Expected error.
+	 */
+	public function test_each_xmp_cap_has_its_own_message( string $file, string $message ): void {
+		$this->assertSame( $message, self::detector()->detect( __DIR__ . '/../../../corpus/' . $file )->error );
+	}
+
+	/**
 	 * Each case: file whose unused metadata is large.
 	 *
 	 * @return array<string, array{string}>

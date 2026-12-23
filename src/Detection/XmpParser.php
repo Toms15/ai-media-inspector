@@ -247,7 +247,7 @@ final class XmpParser {
 
 			$next = $xml[ $at + 1 ] ?? '';
 			if ( '?' === $next && 0 === substr_compare( $xml, 'xml', $at + 2, 3, true ) && ++$reserved > self::MAX_RESERVED_INSTRUCTIONS ) {
-				throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
+				throw new UnreadableFile( 'The XMP metadata has more XML processing instructions than the analysis limit.' );
 			}
 
 			$end = '?' === $next || '!' === $next ? self::skip_non_tag( $xml, $at ) : self::skip_tag( $xml, $at + 1, $declarations );
@@ -289,7 +289,7 @@ final class XmpParser {
 			return null;
 		}
 		if ( $end - $at > self::MAX_MARKUP_LENGTH ) {
-			throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
+			throw new UnreadableFile( 'An XMP comment, CDATA section or processing instruction is longer than the analysis limit.' );
 		}
 
 		return $end + ( '--' === $close ? 3 : strlen( $close ) );
@@ -335,8 +335,14 @@ final class XmpParser {
 			if ( 0 === substr_compare( $xml, 'xmlns', $name, 5 ) && 1 === strspn( $xml, ":= \t\r\n", $name + 5, 1 ) ) {
 				++$declarations;
 			}
-			if ( ++$count > self::MAX_ATTRIBUTES || $gt > self::MAX_QUOTED_GT || $declarations > self::MAX_DECLARATIONS ) {
-				throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
+			if ( ++$count > self::MAX_ATTRIBUTES ) {
+				throw new UnreadableFile( 'An XMP element has more attributes than the analysis limit.' );
+			}
+			if ( $gt > self::MAX_QUOTED_GT ) {
+				throw new UnreadableFile( "An XMP element has more '>' in its values than the analysis limit." );
+			}
+			if ( $declarations > self::MAX_DECLARATIONS ) {
+				throw new UnreadableFile( 'The XMP metadata declares more namespaces than the analysis limit.' );
 			}
 			$at = $end + 1;
 		}
@@ -594,7 +600,7 @@ final class XmpParser {
 		while ( $reader->moveToNextAttribute() ) {
 			$name = $reader->name;
 			if ( ( 'xmlns' === $name || str_starts_with( $name, 'xmlns:' ) ) && strlen( $reader->value ) > self::MAX_NAMESPACE_LENGTH ) {
-				throw new UnreadableFile( 'The XMP metadata is larger than the analysis limit.' );
+				throw new UnreadableFile( 'An XMP namespace URI is longer than the analysis limit.' );
 			}
 		}
 
