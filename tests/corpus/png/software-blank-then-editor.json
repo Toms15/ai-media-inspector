@@ -1,0 +1,16 @@
+{
+    "file": "software-blank-then-editor.png",
+    "description": "A blank PNG Software does not hide the one after it: the tool is the first value that is not blank.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": "GIMP 2.10",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

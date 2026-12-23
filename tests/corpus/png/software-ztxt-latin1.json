@@ -1,0 +1,27 @@
+{
+    "file": "software-ztxt-latin1.png",
+    "description": "A PNG Software zTXt mixing UTF-8, Latin-1 and the Windows-1252 apostrophe: valid UTF-8 is kept and each other byte is read on its own. The known generator, its Signal and the tool come from the decoded text.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "DALL·E café l’art",
+            "container": "png_text",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "DALL·E café l’art",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "DALL-E"
+    ]
+}

@@ -1,0 +1,16 @@
+{
+    "file": "software-text-utf8.png",
+    "description": "A PNG Software tEXt in UTF-8, against the PNG specification, is kept as it is, not read as Latin-1.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": "café",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

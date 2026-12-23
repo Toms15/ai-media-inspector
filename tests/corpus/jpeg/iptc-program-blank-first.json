@@ -1,0 +1,16 @@
+{
+    "file": "iptc-program-blank-first.jpg",
+    "description": "A blank IPTC Originating Program does not hide the one after it.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": "GIMP 2.10",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}
