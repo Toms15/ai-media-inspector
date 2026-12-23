@@ -1,0 +1,24 @@
+{
+    "file": "raw-profile-xmp-text-at-cap.png",
+    "description": "The same XMP raw profile of exactly 4 MiB once decoded in an uncompressed tEXt chunk, 8 MiB of hex: read, since the cap is on the decoded bytes. The image takes 8.4 MB.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}
