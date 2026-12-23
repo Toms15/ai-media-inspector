@@ -18,12 +18,23 @@ defined( 'ABSPATH' ) || exit;
  * values and floats become bool or null, since nothing read from C2PA needs a
  * number with a fraction.
  *
- * C2PA requires deterministic encoding, so indefinite lengths are refused.
- * Non-shortest integers are accepted (C2PA allows them for hash ranges).
- * Every length is checked against the bytes left, and nesting depth and the
- * number of items are capped.
+ * C2PA requires deterministic encoding, but real files hold strings, lists and
+ * maps of indefinite length (ADR 0009), so those are read. Non-shortest
+ * integers are accepted (C2PA allows them for hash ranges). Every length is
+ * checked against the bytes left, and nesting depth and the number of items are
+ * capped, each chunk of a string of indefinite length counting as an item.
  */
 final class Cbor {
+
+	/**
+	 * Additional information of an indefinite length, or of the break code.
+	 */
+	private const INDEFINITE = 31;
+
+	/**
+	 * Break code, which closes an item of indefinite length.
+	 */
+	private const BREAK_CODE = 0xFF;
 
 	/**
 	 * Deepest nesting of arrays, maps and tags.
@@ -31,7 +42,7 @@ final class Cbor {
 	public const MAX_DEPTH = 16;
 
 	/**
-	 * Most items decoded from one document.
+	 * Most items decoded from one document, chunks of strings included.
 	 */
 	public const MAX_ITEMS = 65536;
 
@@ -82,9 +93,10 @@ final class Cbor {
 	 * @throws UnreadableFile When the item is malformed, truncated or over a cap.
 	 */
 	private function item( int $depth ): mixed {
-		if ( $depth > self::MAX_DEPTH || ++$this->items > self::MAX_ITEMS ) {
+		if ( $depth > self::MAX_DEPTH ) {
 			throw new UnreadableFile( 'A C2PA CBOR item is larger than the analysis limit.' );
 		}
+		$this->count_item();
 
 		$initial = Bytes::u8( $this->data, $this->offset++ );
 		$major   = $initial >> 5;
@@ -92,6 +104,14 @@ final class Cbor {
 
 		if ( 7 === $major ) {
 			return $this->simple( $info );
+		}
+
+		if ( self::INDEFINITE === $info && $major >= 2 && $major <= 5 ) {
+			return match ( $major ) {
+				4       => $this->entries( null, $depth ),
+				5       => $this->map( null, $depth ),
+				default => $this->chunks( $major ),
+			};
 		}
 
 		$argument = $this->argument( $info );
@@ -103,31 +123,118 @@ final class Cbor {
 				return -1 - $argument;
 			case 2:
 			case 3:
-				$value         = Bytes::slice( $this->data, $this->offset, $argument );
-				$this->offset += $argument;
-				return $value;
+				return $this->bytes( $argument );
 			case 4:
 				$this->fits( $argument, 1 );
-				$list = array();
-				for ( $i = 0; $i < $argument; $i++ ) {
-					$list[] = $this->item( $depth + 1 );
-				}
-				return $list;
+				return $this->entries( $argument, $depth );
 			case 5:
 				$this->fits( $argument, 2 );
-				$map = array();
-				for ( $i = 0; $i < $argument; $i++ ) {
-					$text  = 3 === ( Bytes::u8( $this->data, $this->offset ) >> 5 );
-					$key   = $this->item( $depth + 1 );
-					$value = $this->item( $depth + 1 );
-					// Only text keys are used by C2PA; the first of a duplicate wins.
-					if ( $text && is_string( $key ) && ! array_key_exists( $key, $map ) ) {
-						$map[ $key ] = $value;
-					}
-				}
-				return $map;
+				return $this->map( $argument, $depth );
 			default:
 				return $this->item( $depth + 1 ); // Tag: keep the tagged item.
+		}
+	}
+
+	/**
+	 * The entries of a list.
+	 *
+	 * @param int|null $count Number of entries, or null when a break code ends them.
+	 * @param int      $depth Nesting depth of the list.
+	 * @return list<mixed>
+	 *
+	 * @throws UnreadableFile When an entry is malformed, truncated or over a cap.
+	 */
+	private function entries( ?int $count, int $depth ): array {
+		$list = array();
+		while ( null === $count ? ! $this->at_break() : $count-- > 0 ) {
+			$list[] = $this->item( $depth + 1 );
+		}
+
+		return $list;
+	}
+
+	/**
+	 * The entries of a map that have a text key; the first of a duplicate wins.
+	 * A break code in place of a value is refused by item().
+	 *
+	 * @param int|null $count Number of entries, or null when a break code ends them.
+	 * @param int      $depth Nesting depth of the map.
+	 * @return array<mixed>
+	 *
+	 * @throws UnreadableFile When an entry is malformed, truncated or over a cap.
+	 */
+	private function map( ?int $count, int $depth ): array {
+		$map = array();
+		while ( null === $count ? ! $this->at_break() : $count-- > 0 ) {
+			$text  = 3 === ( Bytes::u8( $this->data, $this->offset ) >> 5 );
+			$key   = $this->item( $depth + 1 );
+			$value = $this->item( $depth + 1 );
+			if ( $text && is_string( $key ) && ! array_key_exists( $key, $map ) ) {
+				$map[ $key ] = $value;
+			}
+		}
+
+		return $map;
+	}
+
+	/**
+	 * The joined chunks of a string of indefinite length: strings of the same
+	 * major type, each of definite length.
+	 *
+	 * @param int $major Major type of the string.
+	 *
+	 * @throws UnreadableFile When a chunk is malformed, truncated or over the cap.
+	 */
+	private function chunks( int $major ): string {
+		$value = '';
+		while ( ! $this->at_break() ) {
+			$this->count_item();
+			$initial = Bytes::u8( $this->data, $this->offset++ );
+			if ( $initial >> 5 !== $major ) {
+				throw new UnreadableFile( 'A C2PA CBOR item has an indefinite or reserved length.' );
+			}
+			$value .= $this->bytes( $this->argument( $initial & 0x1F ) ); // An indefinite chunk is refused by argument().
+		}
+
+		return $value;
+	}
+
+	/**
+	 * The next $length bytes.
+	 *
+	 * @param int $length Number of bytes.
+	 *
+	 * @throws UnreadableFile When fewer bytes are left.
+	 */
+	private function bytes( int $length ): string {
+		$value         = Bytes::slice( $this->data, $this->offset, $length );
+		$this->offset += $length;
+
+		return $value;
+	}
+
+	/**
+	 * Whether a break code comes next; it is then passed over.
+	 *
+	 * @throws UnreadableFile When no byte is left.
+	 */
+	private function at_break(): bool {
+		if ( self::BREAK_CODE !== Bytes::u8( $this->data, $this->offset ) ) {
+			return false;
+		}
+		++$this->offset;
+
+		return true;
+	}
+
+	/**
+	 * Counts one more item or chunk.
+	 *
+	 * @throws UnreadableFile When the document holds more than MAX_ITEMS.
+	 */
+	private function count_item(): void {
+		if ( ++$this->items > self::MAX_ITEMS ) {
+			throw new UnreadableFile( 'A C2PA CBOR item is larger than the analysis limit.' );
 		}
 	}
 
@@ -136,7 +243,7 @@ final class Cbor {
 	 *
 	 * @param int $info Low five bits of the initial byte.
 	 *
-	 * @throws UnreadableFile When it is reserved, indefinite or truncated.
+	 * @throws UnreadableFile When it is reserved, truncated, or indefinite where that is not allowed.
 	 */
 	private function argument( int $info ): int {
 		if ( $info < 24 ) {
@@ -168,7 +275,7 @@ final class Cbor {
 	 *
 	 * @param int $info Low five bits of the initial byte.
 	 *
-	 * @throws UnreadableFile When it is a break code, reserved or truncated.
+	 * @throws UnreadableFile When it is a break code out of place, reserved or truncated.
 	 */
 	private function simple( int $info ): ?bool {
 		$skip = match ( true ) {
