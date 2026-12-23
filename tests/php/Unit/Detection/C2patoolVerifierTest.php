@@ -10,6 +10,7 @@ use AiMediaInspector\Domain\SignatureState;
 use PHPUnit\Framework\TestCase;
 
 // phpcs:disable WordPress.WP.AlternativeFunctions -- Test scaffolding outside WordPress: temporary files and a fake executable.
+// phpcs:disable WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- Starts the fake executable once, untimed.
 // phpcs:disable WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Sets variables the verifier must not pass on.
 
 /**
@@ -22,8 +23,8 @@ final class C2patoolVerifierTest extends TestCase {
 
 	/**
 	 * Directory of the fake binary and its files, shared by the class: the
-	 * binary is written once (a fresh executable is slow to start the first
-	 * time on some systems), and each test sets what it prints.
+	 * binary is written and started once before any timed call, and each test
+	 * sets what it prints.
 	 *
 	 * @var string
 	 */
@@ -42,6 +43,13 @@ final class C2patoolVerifierTest extends TestCase {
 		$binary = self::$shared . '/c2patool';
 		file_put_contents( $binary, "#!/bin/sh\nif [ \"\$1\" = \"--version\" ]; then cat \"" . self::$shared . "/version\"; exit 0; fi\n. \"" . self::$shared . "/body.sh\"\n" );
 		chmod( $binary, 0755 );
+
+		// macOS checks a new executable the first time it starts, which under load outlasts the verifier's time limit: pay for it here, untimed.
+		file_put_contents( self::$shared . '/version', "warm-up\n" );
+		$pipes   = array();
+		$process = proc_open( array( $binary, '--version' ), array( 1 => array( 'file', '/dev/null', 'w' ) ), $pipes );
+		self::assertIsResource( $process );
+		self::assertSame( 0, proc_close( $process ), 'The fake c2patool starts.' );
 	}
 
 	public static function tearDownAfterClass(): void {
