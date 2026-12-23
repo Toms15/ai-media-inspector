@@ -6,7 +6,6 @@ namespace AiMediaInspector\Tests\Unit\Metadata;
 
 use AiMediaInspector\Detection\KnownGenerators;
 use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Detection\WebpReader;
 use AiMediaInspector\Domain\IptcOrigin;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Metadata\IptcXmpWriter;
@@ -154,14 +153,14 @@ final class IptcXmpWriterTest extends TestCase {
 
 	public function test_webp_limits_on_the_packet_and_on_the_chunks(): void {
 		$padded = static fn( int $length ): string => F::webp_of( F::vp8x( 0x04, 4, 3 ), F::vp8( 4, 3 ), F::riff_chunk( 'XMP ', str_pad( F::xmp( null ), $length ) ) );
-		$this->assertIsString( self::mark( $padded( IptcXmpWriter::MAX_PACKET ), IptcOrigin::Generated, null ) );
-		$this->assertSame( Refusal::TooLarge, self::refusal( $padded( IptcXmpWriter::MAX_PACKET + 1 ), IptcOrigin::Generated, null )->reason );
+		$this->assertIsString( self::mark( $padded( 1048576 ), IptcOrigin::Generated, null ) );
+		$this->assertSame( Refusal::TooLarge, self::refusal( $padded( 1048577 ), IptcOrigin::Generated, null )->reason );
 
 		// VP8X and the image, then empty chunks up to one below the Detector's cap: the XMP is the last it reads.
 		$chunks = static fn( int $count ): string => F::webp_of( F::vp8x( 0, 4, 3 ), str_repeat( F::riff_chunk( 'ABCD', '' ), $count - 3 ), F::vp8( 4, 3 ) );
-		$out    = (string) self::mark( $chunks( WebpReader::MAX_CHUNKS ), IptcOrigin::Generated, null );
+		$out    = (string) self::mark( $chunks( 16384 ), IptcOrigin::Generated, null );
 		$this->assertSame( Status::Generated, self::detect( $out )->status );
-		$this->assertSame( Refusal::Malformed, self::refusal( $chunks( WebpReader::MAX_CHUNKS + 1 ), IptcOrigin::Generated, null )->reason );
+		$this->assertSame( Refusal::Malformed, self::refusal( $chunks( 16385 ), IptcOrigin::Generated, null )->reason );
 	}
 
 	public function test_the_same_values_already_present_change_nothing(): void {
