@@ -61,7 +61,7 @@ final class SettingsPage {
 			'aimi-auto-label',
 			$settings->auto_label,
 			__( 'Add the label to images in content', 'ai-media-inspector' ),
-			__( 'For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes and images printed by the theme in its own way are up to the theme, with aimi_render_label().', 'ai-media-inspector' )
+			__( 'For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes, other blocks such as Cover or Media & Text, and images printed by the theme in its own way are up to the theme, with aimi_render_label().', 'ai-media-inspector' )
 		);
 		$this->checkbox(
 			$name( 'auto_label_featured' ),

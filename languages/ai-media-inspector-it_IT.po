@@ -1342,8 +1342,8 @@ msgid "Add the label to images in content"
 msgstr "Aggiungi l’etichetta alle immagini nei contenuti"
 
 #: src/Admin/SettingsPage.php:64
-msgid "For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes and images printed by the theme in its own way are up to the theme, with aimi_render_label()."
-msgstr "Vale per i blocchi Immagine e per le immagini inserite con l’editor classico. L’etichetta si sovrappone all’immagine, in basso a destra; didascalie e link restano come sono. Gli sfondi CSS, gli shortcode [gallery] e le immagini che il tema mostra a modo suo vanno gestiti nel tema, con aimi_render_label()."
+msgid "For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes, other blocks such as Cover or Media & Text, and images printed by the theme in its own way are up to the theme, with aimi_render_label()."
+msgstr "Vale per i blocchi Immagine e per le immagini inserite con l’editor classico. L’etichetta si sovrappone all’immagine, in basso a destra; didascalie e link restano come sono. Gli sfondi CSS, gli shortcode [gallery], gli altri blocchi, come Copertina o Media e testo, e le immagini che il tema mostra a modo suo vanno gestiti nel tema, con aimi_render_label()."
 
 #: src/Admin/SettingsPage.php:70
 msgid "Add the label to featured images"

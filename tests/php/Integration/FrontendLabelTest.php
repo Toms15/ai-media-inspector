@@ -279,6 +279,15 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 			$this->assertStringNotContainsString( 'data-aimi-image', $html, "$case: no note is left." );
 		}
 
+		// Another plugin renders blocks after the Labels were added, such as related posts.
+		$related = static fn( string $html ): string => $html . do_blocks( $cover );
+		add_filter( 'the_content', $related, 20 );
+		$html    = $this->content( $image );
+		remove_filter( 'the_content', $related, 20 );
+		$this->assertSame( 1, substr_count( $html, 'Generated with AI' ) );
+		$this->assertStringContainsString( 'wp-block-cover', $html );
+		$this->assertStringNotContainsString( 'data-aimi-image', $html );
+
 		// Filtered away: the image stays as it was.
 		add_filter( 'aimi_label_html', '__return_empty_string' );
 		$this->assertStringNotContainsString( 'aimi-', $this->content( $image ) );

@@ -56,12 +56,15 @@ final class ContentImageLabel {
 
 	/**
 	 * Adds the hooks. Core runs `wp_content_img_tag` on `the_content` at
-	 * priority 12; the Label follows at 13.
+	 * priority 12; the Label follows at 13. The pass runs again last, because
+	 * a later callback may render blocks of its own, such as related posts,
+	 * and their notes must not reach the page either.
 	 */
 	public function register(): void {
 		add_filter( 'render_block', array( $this, 'note_origin' ), 10, 2 );
 		add_filter( 'wp_content_img_tag', array( $this, 'note_attachment' ), 20, 3 );
 		add_filter( 'the_content', array( $this, 'add_labels' ), 13 );
+		add_filter( 'the_content', array( $this, 'add_labels' ), PHP_INT_MAX );
 	}
 
 	/**
