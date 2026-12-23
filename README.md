@@ -99,7 +99,7 @@ Each new image is analysed while it is uploaded, on every upload path (Media Lib
 | Format | Containers read |
 | --- | --- |
 | JPEG | APP1 (EXIF, XMP, Extended XMP), APP11 (JUMBF/C2PA, also across several segments), APP13 (IPTC), comments (COM) |
-| PNG | `iTXt`, `tEXt`, `zTXt` (also compressed), `eXIf`, `caBX` |
+| PNG | `iTXt`, `tEXt`, `zTXt` (also compressed), with the XMP, EXIF and IPTC profiles ImageMagick keeps there, `eXIf`, `caBX` |
 | WebP | `EXIF`, `XMP `, `C2PA` chunks |
 | AVIF, HEIC/HEIF | EXIF and XMP items, C2PA box |
 

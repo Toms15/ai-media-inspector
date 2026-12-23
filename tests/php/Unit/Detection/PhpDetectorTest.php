@@ -93,6 +93,37 @@ final class PhpDetectorTest extends TestCase {
 	}
 
 	/**
+	 * Each case: corpus file with a damaged raw profile, message.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function damaged_raw_profiles(): array {
+		$malformed = 'A raw profile in the PNG is malformed or has a false length.';
+		$limit     = 'The metadata is larger than the analysis limit.';
+
+		return array(
+			'invalid hex'      => array( 'png/raw-profile-invalid-hex.png', 'Partial read: ' . $malformed ),
+			'false length'     => array( 'png/raw-profile-length-short.png', $malformed ),
+			'too much space'   => array( 'png/raw-profile-whitespace-over-cap.png', $malformed ),
+			'truncated stream' => array( 'png/raw-profile-truncated-stream.png', 'Compressed metadata is truncated.' ),
+			'over its cap'     => array( 'png/raw-profile-xmp-over-cap.png', $limit ),
+			'one too many'     => array( 'png/raw-profile-257.png', $limit ),
+		);
+	}
+
+	/**
+	 * The corpus holds the kind of error, not its message.
+	 *
+	 * @dataProvider damaged_raw_profiles
+	 *
+	 * @param string $file    Corpus path.
+	 * @param string $message Expected error.
+	 */
+	public function test_a_damaged_raw_profile_says_why( string $file, string $message ): void {
+		$this->assertSame( $message, self::detector()->detect( __DIR__ . '/../../../corpus/' . $file )->error );
+	}
+
+	/**
 	 * Each case: file whose unused metadata is large.
 	 *
 	 * @return array<string, array{string}>

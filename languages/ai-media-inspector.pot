@@ -480,214 +480,218 @@ msgid "A length or offset points outside the metadata."
 msgstr ""
 
 #: src/Admin/ErrorText.php:61
-msgid "A string in the metadata is not terminated."
+msgid "A raw profile in the PNG is malformed or has a false length."
 msgstr ""
 
 #: src/Admin/ErrorText.php:62
-msgid "An EXIF directory has too many entries."
+msgid "A string in the metadata is not terminated."
 msgstr ""
 
 #: src/Admin/ErrorText.php:63
-msgid "An Extended XMP chunk has a false length or offset."
+msgid "An EXIF directory has too many entries."
 msgstr ""
 
 #: src/Admin/ErrorText.php:64
-msgid "An ISOBMFF box has a false length."
+msgid "An Extended XMP chunk has a false length or offset."
 msgstr ""
 
 #: src/Admin/ErrorText.php:65
-msgid "An ISOBMFF extent has a false offset."
+msgid "An ISOBMFF box has a false length."
 msgstr ""
 
 #: src/Admin/ErrorText.php:66
-msgid "An ISOBMFF field has an invalid size."
+msgid "An ISOBMFF extent has a false offset."
 msgstr ""
 
 #: src/Admin/ErrorText.php:67
-msgid "An ISOBMFF item has too many extents."
+msgid "An ISOBMFF field has an invalid size."
 msgstr ""
 
 #: src/Admin/ErrorText.php:68
-msgid "An XMP comment, CDATA section or processing instruction is longer than the analysis limit."
+msgid "An ISOBMFF item has too many extents."
 msgstr ""
 
 #: src/Admin/ErrorText.php:69
-msgid "An XMP element has more '>' in its values than the analysis limit."
+msgid "An XMP comment, CDATA section or processing instruction is longer than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:70
-msgid "An XMP element has more attributes than the analysis limit."
+msgid "An XMP element has more '>' in its values than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:71
-msgid "An XMP namespace URI is longer than the analysis limit."
+msgid "An XMP element has more attributes than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:72
-msgid "Compressed metadata cannot be read."
+msgid "An XMP namespace URI is longer than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:73
-msgid "Compressed metadata cannot be read: the zlib extension is missing."
+msgid "Compressed metadata cannot be read."
 msgstr ""
 
 #: src/Admin/ErrorText.php:74
-msgid "Compressed metadata is corrupt."
+msgid "Compressed metadata cannot be read: the zlib extension is missing."
 msgstr ""
 
 #: src/Admin/ErrorText.php:75
-msgid "Compressed metadata is larger than the decompression limit."
+msgid "Compressed metadata is corrupt."
 msgstr ""
 
 #: src/Admin/ErrorText.php:76
-msgid "Compressed metadata is truncated."
+msgid "Compressed metadata is larger than the decompression limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:77
-msgid "The C2PA box is truncated."
+msgid "Compressed metadata is truncated."
 msgstr ""
 
 #: src/Admin/ErrorText.php:78
-msgid "The C2PA manifest store has more manifests than the analysis limit."
+msgid "The C2PA box is truncated."
 msgstr ""
 
 #: src/Admin/ErrorText.php:79
-msgid "The C2PA manifest store has more signals than the analysis limit."
+msgid "The C2PA manifest store has more manifests than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:80
-msgid "The C2PA manifest store has the wrong type."
+msgid "The C2PA manifest store has more signals than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:81
-msgid "The C2PA manifest store is larger than the analysis limit."
+msgid "The C2PA manifest store has the wrong type."
 msgstr ""
 
 #: src/Admin/ErrorText.php:82
-msgid "The C2PA manifest store is not a JUMBF superbox."
+msgid "The C2PA manifest store is larger than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:83
-msgid "The C2PA manifest store is truncated."
+msgid "The C2PA manifest store is not a JUMBF superbox."
 msgstr ""
 
 #: src/Admin/ErrorText.php:84
-msgid "The C2PA manifest store uses a 64-bit length, which is not supported."
+msgid "The C2PA manifest store is truncated."
 msgstr ""
 
 #: src/Admin/ErrorText.php:85
-msgid "The C2PA segments are missing, repeated or do not agree."
+msgid "The C2PA manifest store uses a 64-bit length, which is not supported."
 msgstr ""
 
 #: src/Admin/ErrorText.php:86
-msgid "The EXIF block has no valid TIFF header."
+msgid "The C2PA segments are missing, repeated or do not agree."
 msgstr ""
 
 #: src/Admin/ErrorText.php:87
-msgid "The Extended XMP chunks do not join up."
+msgid "The EXIF block has no valid TIFF header."
 msgstr ""
 
 #: src/Admin/ErrorText.php:88
-msgid "The Extended XMP named by the main XMP is missing."
+msgid "The Extended XMP chunks do not join up."
 msgstr ""
 
 #: src/Admin/ErrorText.php:89
-msgid "The ISOBMFF item list is too long."
+msgid "The Extended XMP named by the main XMP is missing."
 msgstr ""
 
 #: src/Admin/ErrorText.php:90
-msgid "The ISOBMFF item locations use an unknown version."
+msgid "The ISOBMFF item list is too long."
 msgstr ""
 
 #: src/Admin/ErrorText.php:91
-msgid "The JPEG file has too many segments."
+msgid "The ISOBMFF item locations use an unknown version."
 msgstr ""
 
 #: src/Admin/ErrorText.php:92
-msgid "The JPEG structure is corrupt."
+msgid "The JPEG file has too many segments."
 msgstr ""
 
 #: src/Admin/ErrorText.php:93
-msgid "The PNG file has too many chunks."
+msgid "The JPEG structure is corrupt."
 msgstr ""
 
 #: src/Admin/ErrorText.php:94
-msgid "The PNG has more compressed generation parameters than the analysis limit."
+msgid "The PNG file has too many chunks."
 msgstr ""
 
 #: src/Admin/ErrorText.php:95
-msgid "The WebP file has a false length."
+msgid "The PNG has more compressed generation parameters than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:96
-msgid "The WebP file has too many chunks."
+msgid "The WebP file has a false length."
 msgstr ""
 
 #: src/Admin/ErrorText.php:97
-msgid "The XMP metadata declares a DTD, which is not allowed."
+msgid "The WebP file has too many chunks."
 msgstr ""
 
 #: src/Admin/ErrorText.php:98
-msgid "The XMP metadata declares more namespaces than the analysis limit."
+msgid "The XMP metadata declares a DTD, which is not allowed."
 msgstr ""
 
 #: src/Admin/ErrorText.php:99
-msgid "The XMP metadata has more XML processing instructions than the analysis limit."
+msgid "The XMP metadata declares more namespaces than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:100
-msgid "The XMP metadata is larger than the analysis limit."
+msgid "The XMP metadata has more XML processing instructions than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:101
-msgid "The XMP metadata is not UTF-8."
+msgid "The XMP metadata is larger than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:102
-msgid "The XMP metadata is not well-formed."
+msgid "The XMP metadata is not UTF-8."
 msgstr ""
 
 #: src/Admin/ErrorText.php:103
-msgid "The analysis failed unexpectedly."
+msgid "The XMP metadata is not well-formed."
 msgstr ""
 
 #: src/Admin/ErrorText.php:104
-msgid "The attachment has no file."
+msgid "The analysis failed unexpectedly."
 msgstr ""
 
 #: src/Admin/ErrorText.php:105
-msgid "The file could not be analysed."
+msgid "The attachment has no file."
 msgstr ""
 
 #: src/Admin/ErrorText.php:106
-msgid "The file could not be opened."
+msgid "The file could not be analysed."
 msgstr ""
 
 #: src/Admin/ErrorText.php:107
-msgid "The file could not be read."
+msgid "The file could not be opened."
 msgstr ""
 
 #: src/Admin/ErrorText.php:108
-msgid "The file has more boxes than the analysis limit."
+msgid "The file could not be read."
 msgstr ""
 
 #: src/Admin/ErrorText.php:109
-msgid "The file has more than one C2PA manifest store."
+msgid "The file has more boxes than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:110
-msgid "The file is empty."
+msgid "The file has more than one C2PA manifest store."
 msgstr ""
 
 #: src/Admin/ErrorText.php:111
-msgid "The file is missing or not readable."
+msgid "The file is empty."
 msgstr ""
 
 #: src/Admin/ErrorText.php:112
-msgid "The file is not readable on this server; it may be kept on remote storage. It was not downloaded, so it was not analysed."
+msgid "The file is missing or not readable."
 msgstr ""
 
 #: src/Admin/ErrorText.php:113
+msgid "The file is not readable on this server; it may be kept on remote storage. It was not downloaded, so it was not analysed."
+msgstr ""
+
+#: src/Admin/ErrorText.php:114
 msgid "The metadata is larger than the analysis limit."
 msgstr ""
 

@@ -191,13 +191,35 @@ final class MetadataPayloads {
 	 * @throws UnreadableFile When a cap is exceeded.
 	 */
 	public function admit( string $payload ): string {
-		$this->length += strlen( $payload );
-		++$this->count;
-
-		if ( $this->length > self::MAX_TOTAL_LENGTH || $this->count > self::MAX_PAYLOADS ) {
-			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
-		}
+		$this->count_payload();
+		$this->count_length( strlen( $payload ) );
 
 		return $payload;
+	}
+
+	/**
+	 * Counts one payload, for a caller that must know before it reads it.
+	 *
+	 * @throws UnreadableFile When there are more than MAX_PAYLOADS.
+	 */
+	public function count_payload(): void {
+		if ( ++$this->count > self::MAX_PAYLOADS ) {
+			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
+		}
+	}
+
+	/**
+	 * Counts the bytes of a payload, for a caller that must know before it
+	 * decodes them.
+	 *
+	 * @param int $length Bytes about to be kept.
+	 *
+	 * @throws UnreadableFile When the total is over MAX_TOTAL_LENGTH.
+	 */
+	public function count_length( int $length ): void {
+		$this->length += $length;
+		if ( $this->length > self::MAX_TOTAL_LENGTH ) {
+			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
+		}
 	}
 }

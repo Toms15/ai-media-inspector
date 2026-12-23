@@ -12,7 +12,8 @@ namespace AiMediaInspector\Detection;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Reads IPTC IIM from Photoshop image resources (JPEG APP13): the
+ * Reads IPTC IIM from Photoshop image resources (JPEG APP13, or ImageMagick's
+ * raw profiles in a PNG) or on its own (the same profiles): the
  * Originating Program (2:65) and the free text that may hold an AI mention.
  * IIM has no Digital Source Type, which exists only in XMP (research §3).
  */
@@ -55,21 +56,22 @@ final class IptcParser {
 	 * a resource are ignored (ADR 0008).
 	 *
 	 * @param string $resources Resource blocks, after the "Photoshop 3.0\0" header (untrusted).
+	 * @param int    $count     Resources of the file met so far; updated.
 	 * @return list<string>
 	 *
 	 * @throws UnreadableFile When a length is false or there are more than MAX_RESOURCES resources.
 	 */
-	public static function iim_blocks( string $resources ): array {
+	public static function iim_blocks( string $resources, int &$count = 0 ): array {
 		$blocks = array();
 		$offset = 0;
 		$length = strlen( $resources );
 
-		for ( $i = 0; $offset + 12 <= $length; $i++ ) {
+		while ( $offset + 12 <= $length ) {
 			if ( '8BIM' !== Bytes::slice( $resources, $offset, 4 ) ) {
 				break;
 			}
 
-			if ( $i >= self::MAX_RESOURCES ) {
+			if ( ++$count > self::MAX_RESOURCES ) {
 				throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
 			}
 
@@ -86,6 +88,44 @@ final class IptcParser {
 		}
 
 		return $blocks;
+	}
+
+	/**
+	 * The IIM blocks in the IPTC profiles ImageMagick keeps in PNG text: image
+	 * resources when they start with a resource signature, else one IIM block.
+	 * A false length spoils only its own profile and is returned as the
+	 * damage; past MAX_RESOURCES, counted over all of them, no block is kept.
+	 *
+	 * @param string[] $profiles Profiles (untrusted).
+	 * @return array{blocks: list<string>, damage: UnreadableFile|null}
+	 *
+	 * @throws UnreadableFile When there are more than MAX_RESOURCES resources.
+	 */
+	public static function profile_blocks( array $profiles ): array {
+		$blocks = array();
+		$damage = null;
+		$count  = 0;
+
+		foreach ( $profiles as $profile ) {
+			if ( ! str_starts_with( $profile, '8BIM' ) ) {
+				$blocks[] = $profile;
+				continue;
+			}
+
+			try {
+				array_push( $blocks, ...self::iim_blocks( $profile, $count ) );
+			} catch ( UnreadableFile $e ) {
+				if ( $count > self::MAX_RESOURCES ) {
+					throw $e;
+				}
+				$damage ??= $e;
+			}
+		}
+
+		return array(
+			'blocks' => $blocks,
+			'damage' => $damage,
+		);
 	}
 
 	/**
