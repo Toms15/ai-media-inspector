@@ -109,7 +109,8 @@ final class IptcParser {
 	 * The IIM blocks in the IPTC profiles ImageMagick keeps in PNG text: image
 	 * resources when they start with a resource signature, else one IIM block.
 	 * A false length or unknown signature in the resources spoils only its own
-	 * profile and is returned as the damage; past MAX_RESOURCES, counted over all of them, no block is kept.
+	 * profile and is returned as the damage; past MAX_RESOURCES,
+	 * counted over all of them, no block is kept.
 	 *
 	 * @param string[] $profiles Profiles (untrusted).
 	 * @return array{blocks: list<string>, damage: UnreadableFile|null}
