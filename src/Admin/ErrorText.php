@@ -45,9 +45,10 @@ final class ErrorText {
 			'A 32-bit length is too large for this PHP build.' => __( 'A 32-bit length is too large for this PHP build.', 'ai-media-inspector' ),
 			'A 64-bit length is too large.' => __( 'A 64-bit length is too large.', 'ai-media-inspector' ),
 			'A C2PA CBOR item has a false length.' => __( 'A C2PA CBOR item has a false length.', 'ai-media-inspector' ),
-			'A C2PA CBOR item has an indefinite or reserved length.' => __( 'A C2PA CBOR item has an indefinite or reserved length.', 'ai-media-inspector' ),
+			'A C2PA CBOR item has an indefinite or reserved length.' => __( 'A C2PA CBOR item has an indefinite or reserved length.', 'ai-media-inspector' ), // No longer given; kept for stored analyses.
 			'A C2PA CBOR item has trailing bytes.' => __( 'A C2PA CBOR item has trailing bytes.', 'ai-media-inspector' ),
 			'A C2PA CBOR item is larger than the analysis limit.' => __( 'A C2PA CBOR item is larger than the analysis limit.', 'ai-media-inspector' ),
+			'A C2PA CBOR item is malformed.' => __( 'A C2PA CBOR item is malformed.', 'ai-media-inspector' ),
 			'A C2PA JSON assertion is malformed.' => __( 'A C2PA JSON assertion is malformed.', 'ai-media-inspector' ),
 			'A JPEG segment has a false length.' => __( 'A JPEG segment has a false length.', 'ai-media-inspector' ),
 			'A JUMBF box has a false length or is truncated.' => __( 'A JUMBF box has a false length or is truncated.', 'ai-media-inspector' ),

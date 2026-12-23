@@ -191,7 +191,7 @@ final class Cbor {
 			$this->count_item();
 			$initial = Bytes::u8( $this->data, $this->offset++ );
 			if ( $initial >> 5 !== $major ) {
-				throw new UnreadableFile( 'A C2PA CBOR item has an indefinite or reserved length.' );
+				throw new UnreadableFile( 'A C2PA CBOR item is malformed.' );
 			}
 			$value .= $this->bytes( $this->argument( $initial & 0x1F ) ); // An indefinite chunk is refused by argument().
 		}
@@ -255,7 +255,7 @@ final class Cbor {
 			25      => 2,
 			26      => 4,
 			27      => 8,
-			default => throw new UnreadableFile( 'A C2PA CBOR item has an indefinite or reserved length.' ),
+			default => throw new UnreadableFile( 'A C2PA CBOR item is malformed.' ),
 		};
 
 		$value = match ( $size ) {
@@ -284,7 +284,7 @@ final class Cbor {
 			25 === $info => 2,
 			26 === $info => 4,
 			27 === $info => 8,
-			default      => throw new UnreadableFile( 'A C2PA CBOR item has an indefinite or reserved length.' ),
+			default      => throw new UnreadableFile( 'A C2PA CBOR item is malformed.' ),
 		};
 
 		Bytes::slice( $this->data, $this->offset, $skip );
