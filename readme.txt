@@ -150,6 +150,7 @@ It stays, unless "Delete this site's data when the plugin is deleted" is on in M
 * A "How it works" tab, for everyone who can upload media, explains what is read, what each marker leads to and what the plugin cannot tell.
 * A scan scope for images analysed with earlier detection rules, on the page and in WP-CLI (`--scope=earlier-rules`).
 * The CSV report has new last columns: IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version.
+* Marker writing also covers WebP, animated images included.
 * For developers: new filters `aimi_ai_mention_names` and `aimi_ai_mention_phrases`. In the list passed to `aimi_known_generators`, `Firefly` replaces `Adobe Firefly` and still matches it: a site that removes `Adobe Firefly` from the list must now remove `Firefly`.
 
 = 1.0.1 =
