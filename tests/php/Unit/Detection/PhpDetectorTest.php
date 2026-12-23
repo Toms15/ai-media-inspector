@@ -93,6 +93,20 @@ final class PhpDetectorTest extends TestCase {
 	}
 
 	/**
+	 * Too large for the corpus, whose README describes it: the refused EXIF
+	 * stops the walk but leaves room for the Extended XMP, joined after it.
+	 */
+	public function test_a_refused_jpeg_payload_leaves_room_for_the_extended_xmp(): void {
+		$main     = F::xmp_packet( 'xmlns:xmpNote="http://ns.adobe.com/xmp/note/" xmpNote:HasExtendedXMP="' . self::GUID . '"', '' );
+		$extended = F::xmp( 'trainedAlgorithmicMedia' );
+		$exif     = F::jpeg_exif( str_pad( F::tiff( 'GIMP' ), 65000, "\x00" ) );
+		$result   = self::detector()->detect( F::file( F::jpeg( F::jpeg_xmp( $main ), F::jpeg_extended_xmp( self::GUID, strlen( $extended ), 0, $extended ), str_repeat( $exif, 130 ) ) ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertSame( 'Partial read: The metadata is larger than the analysis limit.', $result->error );
+	}
+
+	/**
 	 * Each case: corpus file with something in its XMP past a cap, message.
 	 *
 	 * @return array<string, array{string, string}>
