@@ -1,0 +1,24 @@
+{
+    "file": "parameters-compressed-32.png",
+    "description": "Exactly 32 compressed chunks under generation-parameters keywords, the most inflated, beside uncompressed ones and another keyword, which do not count: the last one is read.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "generation_parameters",
+            "value": "parameters",
+            "container": "png_text",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

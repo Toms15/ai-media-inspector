@@ -166,14 +166,22 @@ final class CorpusCases {
 		$graph  = '{"3":{"class_type":"KSampler","inputs":{"text":"a secret prompt"}}}';
 		$params = static fn( string $keyword ): array => self::expect( 'generated', array( self::parameters( $keyword ) ) );
 
+		// 31 compressed chunks that hold no parameters, under several of the tools' keywords and in both chunk types.
+		$blank = str_repeat( F::ztxt( 'parameters', ' ' ), 15 ) . str_repeat( F::itxt( 'workflow', 'x', true ), 15 ) . F::ztxt( 'Dream', 'x' );
+		// Chunks that do not count towards the cap on compressed ones: uncompressed, or under another keyword.
+		$other = str_repeat( F::text( 'parameters', ' ' ), 33 ) . F::itxt( 'prompt', 'x', false ) . F::ztxt( 'Description', 'x' );
+
 		return array(
-			'png/parameters-text.png'       => array( 'Stable Diffusion parameters in tEXt; the prompt is never kept.', F::png( F::text( 'parameters', $prompt ) ), $params( 'parameters' ) ),
-			'png/parameters-ztxt.png'       => array( 'Stable Diffusion parameters in zTXt.', F::png( F::ztxt( 'parameters', $prompt ) ), $params( 'parameters' ) ),
-			'png/parameters-bomb.png'       => array( 'Parameters inflating to 8 MiB: only their head is inflated, and they still count.', F::png( F::ztxt( 'parameters', str_repeat( 'a', 8 * 1024 * 1024 ) ) ), $params( 'parameters' ) ),
-			'png/comfyui-prompt-ztxt.png'   => array( 'A ComfyUI prompt graph in zTXt.', F::png( F::ztxt( 'prompt', $graph ) ), $params( 'prompt' ) ),
-			'png/comfyui-workflow-itxt.png' => array( 'A ComfyUI workflow in compressed iTXt.', F::png( F::itxt( 'workflow', $graph, true ) ), $params( 'workflow' ) ),
-			'png/prompt-caption-only.png'   => array( 'A "prompt" chunk that is not a ComfyUI graph is no Marker.', F::png( F::text( 'prompt', 'just a caption' ) ), self::expect( 'no_marker' ) ),
-			'png/xmp-beside-parameters.png' => array( 'XMP wins over PNG parameters; both Signals are kept.', F::png( F::text( 'parameters', 'x' ), F::itxt( 'XML:com.adobe.xmp', F::xmp( 'compositeWithTrainedAlgorithmicMedia' ), false ) ), self::expect( 'edited', array( self::dst( self::EDITED ), self::parameters( 'parameters' ) ) ) ),
+			'png/parameters-text.png'                  => array( 'Stable Diffusion parameters in tEXt; the prompt is never kept.', F::png( F::text( 'parameters', $prompt ) ), $params( 'parameters' ) ),
+			'png/parameters-ztxt.png'                  => array( 'Stable Diffusion parameters in zTXt.', F::png( F::ztxt( 'parameters', $prompt ) ), $params( 'parameters' ) ),
+			'png/parameters-bomb.png'                  => array( 'Parameters inflating to 8 MiB: only their head is inflated, and they still count.', F::png( F::ztxt( 'parameters', str_repeat( 'a', 8 * 1024 * 1024 ) ) ), $params( 'parameters' ) ),
+			'png/comfyui-prompt-ztxt.png'              => array( 'A ComfyUI prompt graph in zTXt.', F::png( F::ztxt( 'prompt', $graph ) ), $params( 'prompt' ) ),
+			'png/comfyui-workflow-itxt.png'            => array( 'A ComfyUI workflow in compressed iTXt.', F::png( F::itxt( 'workflow', $graph, true ) ), $params( 'workflow' ) ),
+			'png/prompt-caption-only.png'              => array( 'A "prompt" chunk that is not a ComfyUI graph is no Marker.', F::png( F::text( 'prompt', 'just a caption' ) ), self::expect( 'no_marker' ) ),
+			'png/xmp-beside-parameters.png'            => array( 'XMP wins over PNG parameters; both Signals are kept.', F::png( F::text( 'parameters', 'x' ), F::itxt( 'XML:com.adobe.xmp', F::xmp( 'compositeWithTrainedAlgorithmicMedia' ), false ) ), self::expect( 'edited', array( self::dst( self::EDITED ), self::parameters( 'parameters' ) ) ) ),
+			'png/parameters-compressed-32.png'         => array( 'Exactly 32 compressed chunks under generation-parameters keywords, the most inflated, beside uncompressed ones and another keyword, which do not count: the last one is read.', F::png( $other, $blank, F::ztxt( 'parameters', $prompt ) ), $params( 'parameters' ) ),
+			'png/parameters-compressed-33.png'         => array( 'A 33rd compressed chunk under a generation-parameters keyword is not inflated: damage, even if it is the only one holding parameters.', F::png( $blank, F::ztxt( 'parameters', ' ' ), F::itxt( 'prompt', $graph, true ) ), self::expect( 'error', error: 'failed' ) ),
+			'png/parameters-compressed-33-partial.png' => array( 'Past the 32 compressed chunks the rest of the file is still read: parameters among the first 32, uncompressed ones and XMP after the 33rd all count, as a partial read.', F::png( F::ztxt( 'parameters', $prompt ), $blank, F::ztxt( 'invokeai', $graph ), F::text( 'prompt', $graph ), F::itxt( 'XML:com.adobe.xmp', F::xmp( 'compositeWithTrainedAlgorithmicMedia' ), false ) ), self::expect( 'edited', array( self::dst( self::EDITED ), self::parameters( 'parameters' ), self::parameters( 'prompt' ) ), error: 'partial_read' ) ),
 		) + self::invokeai_and_novelai();
 	}
 
