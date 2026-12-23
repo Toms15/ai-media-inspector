@@ -1,0 +1,24 @@
+{
+    "file": "damage-inflated-at-cap.png",
+    "description": "Seven compressed XMP packets over their cap, each counted as the 4 MiB inflated, and two sound ones that make exactly 32 MiB, the most inflated from the Software and XMP of one file: the last is read, with a partial read.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

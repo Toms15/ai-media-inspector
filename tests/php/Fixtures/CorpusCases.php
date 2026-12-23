@@ -58,7 +58,7 @@ final class CorpusCases {
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	public static function all(): array {
-		return array_merge( self::xmp(), self::generators(), self::png_text(), self::raw_profiles(), self::raw_profile_damage(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::damage(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
+		return array_merge( self::xmp(), self::generators(), self::png_text(), self::raw_profiles(), self::raw_profile_damage(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::damage(), self::png_damage_then_xmp(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
 	}
 
 	/**
@@ -435,6 +435,62 @@ final class CorpusCases {
 			'heic/box-longer-than-file.heic'          => array( 'A box length past the end of the file.', F::ftyp( 'heic', array( 'mif1' ) ) . pack( 'N', 0x00FFFFFF ) . 'meta', $failed ),
 			'heic/extent-past-end.heic'               => array( 'An item extent past the end of the file.', substr( F::heif( 'heic', array( self::item( 'Exif', F::heif_exif( $tiff ) ) ) ), 0, -10 ), $failed ),
 			'avif/iloc-unknown-version.avif'          => array( 'An iloc box of an unknown version.', str_replace( 'iloc' . chr( 0 ), 'iloc' . chr( 3 ), F::heif( 'avif', array( self::item( 'mime', $xmp ) ) ) ), $failed ),
+		);
+	}
+
+	/**
+	 * PNG damage inside a chunk: it spoils only that container, and the XMP
+	 * after it is still read (ADR 0008).
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function png_damage_then_xmp(): array {
+		$mib     = 1024 * 1024;
+		$xmp     = F::xmp( 'trainedAlgorithmicMedia' );
+		$plain   = F::xmp( null );
+		$itxt    = F::itxt( 'XML:com.adobe.xmp', $xmp, false );
+		$last    = F::itxt( 'XML:com.adobe.xmp', $xmp, true );
+		$dst     = array( self::dst( self::GENERATED ) );
+		$partial = self::expect( 'generated', $dst, error: 'partial_read' );
+		$failed  = self::expect( 'error', error: 'failed' );
+		$lost    = self::expect( 'generated', $dst, c2pa: 'embedded', readable: false, error: 'partial_read' );
+		$zlib    = static fn( string $text ): string => (string) gzcompress( $text, 9 );
+		$ztxt    = static fn( string $keyword, string $stream ): string => F::chunk( 'zTXt', $keyword . "\x00\x00" . $stream );
+		$itxt_z  = static fn( string $stream ): string => F::chunk( 'iTXt', "XML:com.adobe.xmp\x00\x01\x00\x00\x00" . $stream );
+		$padded  = static fn( int $length ): string => F::itxt( 'XML:com.adobe.xmp', str_pad( $plain, $length ), true );
+
+		// Two XMP packets that leave exactly $free bytes of the 8 MiB kept from one file.
+		$fill  = static fn( int $free ): string => $padded( 4 * $mib ) . $padded( 4 * $mib - $free );
+		$large = F::tiff( str_repeat( 'x', strlen( $xmp ) ) );
+		$store = C::store_with( self::GENERATED );
+		$none  = str_repeat( F::text( 'Raw profile type iptc', "\niptc\n0\n" ), 253 );
+
+		// Compressed chunks whose damage is found only once inflated.
+		$tiny = $ztxt( 'Software', substr( $zlib( 'x' ), 0, -4 ) );
+		$over = str_repeat( F::itxt( 'XML:com.adobe.xmp', str_repeat( ' ', 4 * $mib + 1 ), true ), 7 );
+
+		return array(
+			'png/damage-parameters-corrupt.png'         => array( 'Compressed generation parameters whose zlib stream is corrupt: damage of that chunk only, and the XMP after it is read.', F::png( $ztxt( 'parameters', 'not a zlib stream' ), $itxt ), $partial ),
+			'png/damage-parameters-truncated.png'       => array( 'Compressed generation parameters whose zlib stream stops within the first 64 bytes of text: what was read still counts, the chunk is damage, and the XMP after it is read.', F::png( $ztxt( 'parameters', substr( $zlib( 'a secret prompt' ), 0, -6 ) ), $itxt ), self::expect( 'generated', array( ...$dst, self::parameters( 'parameters' ) ), error: 'partial_read' ) ),
+			'png/damage-parameters-truncated-alone.png' => array( 'Compressed generation parameters whose zlib stream stops before any text: damage, never no_marker.', F::png( $ztxt( 'parameters', substr( $zlib( 'a secret prompt' ), 0, 2 ) ) ), $failed ),
+			'png/damage-parameters-header.png'          => array( 'Generation parameters in an iTXt chunk that ends inside its header fields: damage of that chunk only, and the XMP after it is read.', F::png( F::chunk( 'iTXt', "workflow\x00\x01\x00en" ), $itxt ), $partial ),
+			'png/damage-software-corrupt.png'           => array( 'A Software text whose zlib stream is corrupt: damage of that chunk only, and the XMP after it is read.', F::png( $ztxt( 'Software', 'not a zlib stream' ), $itxt ), $partial ),
+			'png/damage-software-truncated.png'         => array( 'A Software text whose zlib stream stops before its end: damage of that chunk only, and the XMP after it is read.', F::png( $ztxt( 'Software', substr( $zlib( 'Midjourney' ), 0, -6 ) ), $itxt ), $partial ),
+			'png/damage-software-over-cap.png'          => array( 'A Software text inflating to one byte over 64 KiB: damage of that chunk only, and the XMP after it is read.', F::png( F::ztxt( 'Software', str_repeat( 'a', 64 * 1024 + 1 ) ), $itxt ), $partial ),
+			'png/damage-xmp-itxt-corrupt.png'           => array( 'XMP in iTXt whose zlib stream is corrupt: damage of that chunk only, and the XMP after it is read.', F::png( $itxt_z( 'not a zlib stream' ), $itxt ), $partial ),
+			'png/damage-xmp-itxt-truncated.png'         => array( 'XMP in iTXt whose zlib stream stops before its end: damage of that chunk only, and the XMP after it is read.', F::png( $itxt_z( substr( $zlib( $plain ), 0, -6 ) ), $itxt ), $partial ),
+			'png/damage-xmp-itxt-over-cap.png'          => array( 'XMP in iTXt inflating to one byte over 4 MiB: damage of that chunk only, and the XMP after it is read.', F::png( $padded( 4 * $mib + 1 ), $itxt ), $partial ),
+			'png/damage-xmp-ztxt-corrupt.png'           => array( 'XMP in zTXt whose zlib stream is corrupt: damage of that chunk only, and the XMP after it is read.', F::png( $ztxt( 'XML:com.adobe.xmp', 'not a zlib stream' ), $itxt ), $partial ),
+			'png/damage-exif-past-total.png'            => array( 'An eXIf chunk that would pass the 8 MiB of metadata kept from one file is damage and is not counted: the XMP after it fills those 8 MiB exactly and is read.', F::png( $fill( strlen( $xmp ) ), F::chunk( 'eXIf', $large ), $itxt ), $partial ),
+			'png/damage-refused-not-a-payload.png'      => array( 'An eXIf chunk refused for the 8 MiB does not count towards the 256 payloads either: with 255 kept, the XMP after it is the 256th and is read.', F::png( $fill( strlen( $xmp ) ), $none, F::chunk( 'eXIf', $large ), $itxt ), $partial ),
+			'png/damage-c2pa-past-total.png'            => array( 'A caBX chunk that would pass the 8 MiB of metadata kept from one file: the store is embedded but not readable, and the XMP after it is read.', F::png( $fill( strlen( $xmp ) ), F::chunk( 'caBX', str_pad( $store, strlen( $xmp ) + 1, "\x00" ) ), $itxt ), $lost ),
+			'png/damage-c2pa-refused-then-sound.png'    => array( 'A caBX chunk refused for the 8 MiB, then a sound one that fits: two manifest stores, so none counts, though only one could be kept.', F::png( $fill( strlen( $store ) ), F::chunk( 'caBX', $store . "\x00" ), F::chunk( 'caBX', $store ) ), self::expect( 'error', c2pa: 'embedded', readable: false, error: 'failed' ) ),
+			'png/damage-c2pa-sound-then-refused.png'    => array( 'A sound caBX chunk, then one refused for the 8 MiB: two manifest stores, so none counts, not even the one that declares AI and was kept.', F::png( $fill( strlen( $store ) ), F::chunk( 'caBX', $store ), F::chunk( 'caBX', $store ) ), self::expect( 'error', c2pa: 'embedded', readable: false, error: 'failed' ) ),
+			'png/damage-inflated-255.png'               => array( '255 damaged compressed Software texts, then compressed XMP, the 256th and last inflated of the two: it is read, with a partial read.', F::png( str_repeat( $tiny, 255 ), $last ), $partial ),
+			'png/damage-inflated-256.png'               => array( '256 damaged compressed Software texts, then compressed XMP, which is not inflated: damage.', F::png( str_repeat( $tiny, 256 ), $last ), $failed ),
+			'png/damage-inflated-256-others.png'        => array( 'Past the 256 compressed Software and XMP texts inflated, a compressed raw profile and uncompressed parameters are still read, with a partial read.', F::png( str_repeat( $tiny, 257 ), F::raw_profile( 'xmp', $xmp ), F::text( 'parameters', 'a secret prompt' ) ), self::expect( 'generated', array( ...$dst, self::parameters( 'parameters' ) ), error: 'partial_read' ) ),
+			'png/damage-inflated-at-cap.png'            => array( 'Seven compressed XMP packets over their cap, each counted as the 4 MiB inflated, and two sound ones that make exactly 32 MiB, the most inflated from the Software and XMP of one file: the last is read, with a partial read.', F::png( $over, $padded( 4 * $mib - strlen( $xmp ) ), $last ), $partial ),
+			'png/damage-inflated-over-cap.png'          => array( 'The same one byte over 32 MiB: the last packet is not read, and is damage.', F::png( $over, $padded( 4 * $mib - strlen( $xmp ) + 1 ), $last ), $failed ),
 		);
 	}
 

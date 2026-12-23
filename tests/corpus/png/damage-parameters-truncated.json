@@ -1,0 +1,31 @@
+{
+    "file": "damage-parameters-truncated.png",
+    "description": "Compressed generation parameters whose zlib stream stops within the first 64 bytes of text: what was read still counts, the chunk is damage, and the XMP after it is read.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "generation_parameters",
+            "value": "parameters",
+            "container": "png_text",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

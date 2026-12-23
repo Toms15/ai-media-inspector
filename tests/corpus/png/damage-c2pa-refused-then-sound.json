@@ -1,0 +1,16 @@
+{
+    "file": "damage-c2pa-refused-then-sound.png",
+    "description": "A caBX chunk refused for the 8 MiB, then a sound one that fits: two manifest stores, so none counts, though only one could be kept.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": "failed"
+}

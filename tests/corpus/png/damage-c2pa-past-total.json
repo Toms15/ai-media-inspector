@@ -1,0 +1,24 @@
+{
+    "file": "damage-c2pa-past-total.png",
+    "description": "A caBX chunk that would pass the 8 MiB of metadata kept from one file: the store is embedded but not readable, and the XMP after it is read.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

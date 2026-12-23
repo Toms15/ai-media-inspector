@@ -1,0 +1,31 @@
+{
+    "file": "damage-inflated-256-others.png",
+    "description": "Past the 256 compressed Software and XMP texts inflated, a compressed raw profile and uncompressed parameters are still read, with a partial read.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "generation_parameters",
+            "value": "parameters",
+            "container": "png_text",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

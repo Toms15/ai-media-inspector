@@ -1,0 +1,16 @@
+{
+    "file": "damage-inflated-over-cap.png",
+    "description": "The same one byte over 32 MiB: the last packet is not read, and is damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

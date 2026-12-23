@@ -23,9 +23,10 @@ defined( 'ABSPATH' ) || exit;
  * to 64 KiB, and the free text of `Title`, `Description` and `Comment` up to
  * 64 KiB, to look for an AI mention and to tell NovelAI's settings in `Comment`
  * by their shape (ADR 0016). ImageMagick's raw profiles of XMP, EXIF and IPTC
- * are decoded, each damaged on its own. `eXIf` and `caBX` (C2PA) are read in full, CRC
- * checked; every other chunk, image data included, is skipped by its length
- * without being read.
+ * are decoded. `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every
+ * other chunk, image data included, is skipped by its length without being
+ * read. Damage inside a chunk spoils only what it holds and is reported once
+ * the walk ends; only a damaged chunk structure stops the walk (ADR 0008).
  */
 final class PngReader implements ContainerReader {
 
@@ -119,37 +120,19 @@ final class PngReader implements ContainerReader {
 	);
 
 	/**
-	 * Most compressed raw profiles inflated in one file, sound or not: a
-	 * chunk of a few hundred bytes can inflate to about 260 KB before its
-	 * header is checked.
-	 */
-	private const MAX_COMPRESSED_PROFILES = 256;
-
-	/**
-	 * Most text inflated from the raw profiles of one file, in bytes: about
-	 * twice what the sound ones can take, since damaged ones do not count
-	 * towards the caps of MetadataPayloads.
-	 */
-	private const MAX_PROFILE_TEXT = 32 * 1024 * 1024;
-
-	/**
-	 * Most bytes one byte of deflate data can inflate to.
-	 */
-	private const MAX_DEFLATE_RATIO = 1032;
-
-	/**
-	 * Compressed raw profiles met so far.
+	 * What the compressed raw profiles may inflate to.
 	 *
-	 * @var int
+	 * @var InflateBudget
 	 */
-	private int $compressed_profiles = 0;
+	private InflateBudget $profile_budget;
 
 	/**
-	 * Bytes of raw profile text that may still be inflated.
+	 * What the compressed XMP and `Software` texts may inflate to: apart from
+	 * the raw profiles, so neither takes the place of the other.
 	 *
-	 * @var int
+	 * @var InflateBudget
 	 */
-	private int $profile_text_left = self::MAX_PROFILE_TEXT;
+	private InflateBudget $text_budget;
 
 	/**
 	 * Compressed generation-parameters chunks met so far.
@@ -164,6 +147,13 @@ final class PngReader implements ContainerReader {
 	 * @var list<string>
 	 */
 	private array $iptc = array();
+
+	/**
+	 * Whether a C2PA store was refused: any other is then not the only one.
+	 *
+	 * @var bool
+	 */
+	private bool $store_refused = false;
 
 	/**
 	 * Message of the first damage met, whether or not it stopped the walk. Not
@@ -183,15 +173,20 @@ final class PngReader implements ContainerReader {
 	 */
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
 		$this->compressed_parameters = 0;
-		$this->compressed_profiles   = 0;
-		$this->profile_text_left     = self::MAX_PROFILE_TEXT;
+		$this->profile_budget        = new InflateBudget();
+		$this->text_budget           = new InflateBudget();
 		$this->iptc                  = array();
+		$this->store_refused         = false;
 		$this->damage                = null;
 
 		try {
 			$this->walk( $file, $payloads );
 		} catch ( UnreadableFile $e ) {
 			$this->damage ??= $e->getMessage();
+		}
+
+		if ( $this->store_refused ) {
+			$payloads->c2pa = array(); // Several stores: none counts (C2PA §14.5.2.1), even if only one was kept.
 		}
 
 		try {
@@ -209,12 +204,12 @@ final class PngReader implements ContainerReader {
 	}
 
 	/**
-	 * Walks the chunks to IEND.
+	 * Walks the chunks to IEND. Damage inside a chunk does not stop it.
 	 *
 	 * @param BoundedReader    $file     File to walk.
 	 * @param MetadataPayloads $payloads Where to put what is found.
 	 *
-	 * @throws UnreadableFile When the structure is corrupt or over a cap.
+	 * @throws UnreadableFile When the chunk structure is corrupt or there are too many chunks.
 	 */
 	private function walk( BoundedReader $file, MetadataPayloads $payloads ): void {
 		$offset = 8;
@@ -232,25 +227,50 @@ final class PngReader implements ContainerReader {
 				return;
 			}
 
-			if ( 'eXIf' === $type ) {
-				$data = $this->checked_body( $file, $offset, $type, $length, self::MAX_EXIF_LENGTH );
-				if ( null !== $data ) {
-					$payloads->exif[] = $payloads->admit( $data );
-				}
-			} elseif ( 'caBX' === $type ) {
-				$payloads->c2pa_found = true;
-				$data                 = $this->checked_body( $file, $offset, $type, $length, JumbfStore::MAX_STORE_LENGTH );
-				if ( null !== $data ) {
-					$payloads->c2pa[] = $payloads->admit( $data );
-				}
-			} elseif ( in_array( $type, array( 'tEXt', 'zTXt', 'iTXt' ), true ) ) {
-				$this->text( $file, $offset, $type, $length, $payloads );
+			try {
+				$this->chunk( $file, $offset, $type, $length, $payloads );
+			} catch ( UnreadableFile $e ) {
+				$this->damage ??= $e->getMessage();
+				unset( $e ); // Its trace can hold the damaged text: free it before the next chunk is read.
 			}
 
 			$offset += 12 + $length;
 		}
 
 		throw new UnreadableFile( 'The PNG file has too many chunks.' );
+	}
+
+	/**
+	 * Files one chunk, if its type holds metadata.
+	 *
+	 * @param BoundedReader    $file     File.
+	 * @param int              $offset   Chunk start.
+	 * @param string           $type     Chunk type.
+	 * @param int              $length   Chunk data length, already checked against the file.
+	 * @param MetadataPayloads $payloads Where to put it.
+	 *
+	 * @throws UnreadableFile When the chunk is corrupt or over a cap.
+	 */
+	private function chunk( BoundedReader $file, int $offset, string $type, int $length, MetadataPayloads $payloads ): void {
+		if ( 'eXIf' === $type ) {
+			$data = $this->checked_body( $file, $offset, $type, $length, self::MAX_EXIF_LENGTH );
+			if ( null !== $data ) {
+				$payloads->exif[] = $payloads->admit( $data );
+			}
+		} elseif ( 'caBX' === $type ) {
+			$payloads->c2pa_found = true;
+			try {
+				$data = $this->checked_body( $file, $offset, $type, $length, JumbfStore::MAX_STORE_LENGTH );
+				if ( null !== $data ) {
+					$payloads->c2pa[] = $payloads->admit( $data );
+				}
+			} catch ( UnreadableFile $e ) {
+				$this->store_refused = true;
+				throw $e;
+			}
+		} elseif ( in_array( $type, array( 'tEXt', 'zTXt', 'iTXt' ), true ) ) {
+			$this->text( $file, $offset, $type, $length, $payloads );
+		}
 	}
 
 	/**
@@ -274,17 +294,7 @@ final class PngReader implements ContainerReader {
 		$keyword = substr( $probe, 0, $nul );
 
 		if ( GenerationParameters::is_keyword( $keyword ) ) {
-			// Only the head, and no CRC: the body is never read in full.
-			[ $text, $compressed ] = self::text_body( $type, $file->read( $offset + 8, min( $length, $nul + self::PARAMETERS_PROBE ) ) );
-			if ( $compressed && ++$this->compressed_parameters > self::MAX_COMPRESSED_PARAMETERS ) {
-				// Not inflated: damage, reported once the walk ends.
-				$this->damage ??= 'The PNG has more compressed generation parameters than the analysis limit.';
-				return;
-			}
-			$head = $compressed ? Inflater::inflate( $text, self::PARAMETERS_HEAD )[0] : substr( $text, 0, self::PARAMETERS_HEAD );
-			if ( GenerationParameters::recognise( $keyword, $head ) ) {
-				$payloads->generation_parameters[] = $keyword;
-			}
+			$this->parameters( $file, $offset, $type, $length, $payloads, $keyword );
 			return;
 		}
 
@@ -304,11 +314,7 @@ final class PngReader implements ContainerReader {
 		}
 
 		if ( isset( self::RAW_PROFILES[ $keyword ] ) ) {
-			try {
-				$this->raw_profile( $file, $offset, $type, $length, $payloads, $keyword );
-			} catch ( UnreadableFile $e ) {
-				$this->damage ??= $e->getMessage(); // Only this profile is lost: the walk goes on.
-			}
+			$this->raw_profile( $file, $offset, $type, $length, $payloads, $keyword );
 			return;
 		}
 
@@ -327,12 +333,46 @@ final class PngReader implements ContainerReader {
 		}
 
 		[ $text, $compressed ] = self::text_body( $type, $data );
-		$text                  = self::whole( $text, $compressed, $max );
+		$text                  = $this->whole( $text, $compressed, $max );
 
 		if ( self::XMP_KEYWORD === $keyword ) {
 			$payloads->xmp[] = $payloads->admit( $text );
 		} else {
 			$payloads->png_software[] = $payloads->admit( $text );
+		}
+	}
+
+	/**
+	 * Files one chunk of a tool's generation parameters, from its head only
+	 * and with no CRC check: the body is never read in full. One whose stream
+	 * stops within that head is damaged, but what was read still counts.
+	 *
+	 * @param BoundedReader    $file     File.
+	 * @param int              $offset   Chunk start.
+	 * @param string           $type     Chunk type.
+	 * @param int              $length   Chunk data length.
+	 * @param MetadataPayloads $payloads Where to put it.
+	 * @param string           $keyword  Its keyword, one of GenerationParameters.
+	 *
+	 * @throws UnreadableFile When the chunk is corrupt or truncated, or is one compressed chunk too many.
+	 */
+	private function parameters( BoundedReader $file, int $offset, string $type, int $length, MetadataPayloads $payloads, string $keyword ): void {
+		$probe                 = min( $length, strlen( $keyword ) + self::PARAMETERS_PROBE );
+		[ $text, $compressed ] = self::text_body( $type, $file->read( $offset + 8, $probe ) );
+		$truncated             = false;
+		if ( $compressed ) {
+			if ( ++$this->compressed_parameters > self::MAX_COMPRESSED_PARAMETERS ) {
+				throw new UnreadableFile( 'The PNG has more compressed generation parameters than the analysis limit.' );
+			}
+			[ $text, $cut, $ended ] = Inflater::inflate( $text, self::PARAMETERS_HEAD );
+			$truncated              = $probe === $length && ! $cut && ! $ended;
+		}
+
+		if ( GenerationParameters::recognise( $keyword, substr( $text, 0, self::PARAMETERS_HEAD ) ) ) {
+			$payloads->generation_parameters[] = $keyword;
+		}
+		if ( $truncated ) {
+			throw new UnreadableFile( 'Compressed metadata is truncated.' );
 		}
 	}
 
@@ -360,8 +400,8 @@ final class PngReader implements ContainerReader {
 
 		[ $text, $compressed ] = self::text_body( $type, $data );
 		unset( $data );
-		if ( $compressed && ++$this->compressed_profiles > self::MAX_COMPRESSED_PROFILES ) {
-			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
+		if ( $compressed ) {
+			$this->profile_budget->admit();
 		}
 
 		$profile = RawProfile::from_head( $compressed ? Inflater::inflate( $text, RawProfile::MAX_HEADER )[0] : $text );
@@ -369,7 +409,8 @@ final class PngReader implements ContainerReader {
 			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
 		}
 		if ( $compressed ) {
-			$text = $this->profile_text( $text, $profile->text_limit() );
+			// One byte over is enough for RawProfile to refuse it.
+			[ $text ] = $this->profile_budget->inflate( $text, $profile->text_limit() + 1 );
 		}
 
 		$data = $payloads->admit( $profile->decode( $text ) );
@@ -378,35 +419,6 @@ final class PngReader implements ContainerReader {
 			'Raw profile type exif' => $payloads->exif[] = $data,
 			default                 => $this->iptc[]     = $data,
 		};
-	}
-
-	/**
-	 * The text of a compressed raw profile, counted against MAX_PROFILE_TEXT.
-	 * Past $limit it is cut one byte over, enough for RawProfile to refuse it.
-	 * How far a corrupt stream got is not known, so it counts as the most its
-	 * bytes could have inflated to.
-	 *
-	 * @param string $data  zlib stream (untrusted).
-	 * @param int    $limit Longest text the profile can have.
-	 *
-	 * @throws UnreadableFile When the stream is corrupt or truncated, or the text is past the cap.
-	 */
-	private function profile_text( string $data, int $limit ): string {
-		$max                      = min( $limit + 1, $this->profile_text_left );
-		$left                     = $this->profile_text_left;
-		$this->profile_text_left -= min( $max, self::MAX_DEFLATE_RATIO * strlen( $data ) );
-
-		[ $text, $cut, $ended ]  = Inflater::inflate( $data, $max );
-		$this->profile_text_left = $left - strlen( $text );
-
-		if ( $cut && $max <= $limit ) {
-			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
-		}
-		if ( ! $cut && ! $ended ) {
-			throw new UnreadableFile( 'Compressed metadata is truncated.' );
-		}
-
-		return $text;
 	}
 
 	/**
@@ -566,7 +578,7 @@ final class PngReader implements ContainerReader {
 	 *
 	 * @throws UnreadableFile When the text is over the cap, truncated or corrupt.
 	 */
-	private static function whole( string $text, bool $compressed, int $max ): string {
+	private function whole( string $text, bool $compressed, int $max ): string {
 		if ( ! $compressed ) {
 			if ( strlen( $text ) > $max ) {
 				throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
@@ -574,14 +586,10 @@ final class PngReader implements ContainerReader {
 			return $text;
 		}
 
-		[ $text, $cut, $ended ] = Inflater::inflate( $text, $max );
-
+		$this->text_budget->admit();
+		[ $text, $cut ] = $this->text_budget->inflate( $text, $max );
 		if ( $cut ) {
 			throw new UnreadableFile( 'Compressed metadata is larger than the decompression limit.' );
-		}
-
-		if ( ! $ended ) {
-			throw new UnreadableFile( 'Compressed metadata is truncated.' );
 		}
 
 		return $text;
