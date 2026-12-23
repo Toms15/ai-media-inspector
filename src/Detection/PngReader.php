@@ -19,11 +19,12 @@ defined( 'ABSPATH' ) || exit;
  * Walks PNG chunks to IEND. For `tEXt`, `zTXt` and `iTXt` it reads the keyword
  * first, and the body only for the keywords the detector uses: XMP and
  * `Software` in full (CRC checked), a tool's generation parameters only their
- * head, the `AIGC` label up to 64 KiB, and the free text of `Title`,
- * `Description` and `Comment` up to 64 KiB, to look for an AI mention and to
- * tell NovelAI's settings in `Comment` by their shape (ADR 0016). `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every
- * other chunk, image data included, is skipped by its length without being
- * read.
+ * head and at most 32 compressed ones (more are damage), the `AIGC` label up
+ * to 64 KiB, and the free text of `Title`, `Description` and `Comment` up to
+ * 64 KiB, to look for an AI mention and to tell NovelAI's settings in `Comment`
+ * by their shape (ADR 0016). `eXIf` and `caBX` (C2PA) are read in full, CRC
+ * checked; every other chunk, image data included, is skipped by its length
+ * without being read.
  */
 final class PngReader implements ContainerReader {
 
@@ -64,6 +65,13 @@ final class PngReader implements ContainerReader {
 	 */
 	private const PARAMETERS_PROBE = 1024;
 
+	/**
+	 * Most compressed generation-parameters chunks inflated in one file: a
+	 * chunk of a few hundred bytes can inflate to about 260 KB before
+	 * PARAMETERS_HEAD is checked, and a file can hold tens of thousands.
+	 */
+	private const MAX_COMPRESSED_PARAMETERS = 32;
+
 	private const XMP_KEYWORD = 'XML:com.adobe.xmp';
 
 	/**
@@ -93,6 +101,13 @@ final class PngReader implements ContainerReader {
 	private const FREE_TEXT_PROBE = 2 * GenerationParameters::MAX_TEXT_LENGTH + self::KEYWORD_PROBE;
 
 	/**
+	 * Compressed generation-parameters chunks met so far.
+	 *
+	 * @var int
+	 */
+	private int $compressed_parameters = 0;
+
+	/**
 	 * {@inheritDoc}
 	 *
 	 * @param BoundedReader    $file     File to walk.
@@ -101,6 +116,34 @@ final class PngReader implements ContainerReader {
 	 * @throws UnreadableFile When the structure is corrupt or over a cap.
 	 */
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
+		$this->compressed_parameters = 0;
+		$damage                      = null;
+
+		try {
+			$this->walk( $file, $payloads );
+		} catch ( UnreadableFile $e ) {
+			$damage = $e;
+		}
+
+		// Passing this cap does not stop the walk, so it came before any other damage: the first one met is reported.
+		if ( $this->compressed_parameters > self::MAX_COMPRESSED_PARAMETERS ) {
+			throw new UnreadableFile( 'The PNG has more compressed generation parameters than the analysis limit.' );
+		}
+
+		if ( null !== $damage ) {
+			throw $damage;
+		}
+	}
+
+	/**
+	 * Walks the chunks to IEND.
+	 *
+	 * @param BoundedReader    $file     File to walk.
+	 * @param MetadataPayloads $payloads Where to put what is found.
+	 *
+	 * @throws UnreadableFile When the structure is corrupt or over a cap.
+	 */
+	private function walk( BoundedReader $file, MetadataPayloads $payloads ): void {
 		$offset = 8;
 
 		for ( $i = 0; $i < self::MAX_CHUNKS; $i++ ) {
@@ -160,7 +203,10 @@ final class PngReader implements ContainerReader {
 		if ( GenerationParameters::is_keyword( $keyword ) ) {
 			// Only the head, and no CRC: the body is never read in full.
 			[ $text, $compressed ] = self::text_body( $type, $file->read( $offset + 8, min( $length, $nul + self::PARAMETERS_PROBE ) ) );
-			$head                  = $compressed ? Inflater::inflate( $text, self::PARAMETERS_HEAD )[0] : substr( $text, 0, self::PARAMETERS_HEAD );
+			if ( $compressed && ++$this->compressed_parameters > self::MAX_COMPRESSED_PARAMETERS ) {
+				return; // Not inflated: damage, reported once the walk ends.
+			}
+			$head = $compressed ? Inflater::inflate( $text, self::PARAMETERS_HEAD )[0] : substr( $text, 0, self::PARAMETERS_HEAD );
 			if ( GenerationParameters::recognise( $keyword, $head ) ) {
 				$payloads->generation_parameters[] = $keyword;
 			}

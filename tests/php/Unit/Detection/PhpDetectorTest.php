@@ -88,6 +88,10 @@ final class PhpDetectorTest extends TestCase {
 		$this->assertSame( $message, self::detector()->detect( __DIR__ . '/../../../corpus/' . $file )->error );
 	}
 
+	public function test_too_many_compressed_png_parameters_have_their_own_message(): void {
+		$this->assertSame( 'The PNG has more compressed generation parameters than the analysis limit.', self::detector()->detect( __DIR__ . '/../../../corpus/png/parameters-compressed-33.png' )->error );
+	}
+
 	/**
 	 * Each case: file whose unused metadata is large.
 	 *

@@ -592,78 +592,82 @@ msgid "The PNG file has too many chunks."
 msgstr "Il file PNG ha troppi chunk."
 
 #: src/Admin/ErrorText.php:94
+msgid "The PNG has more compressed generation parameters than the analysis limit."
+msgstr "Il file PNG ha più parametri di generazione compressi del limite dell’analisi."
+
+#: src/Admin/ErrorText.php:95
 msgid "The WebP file has a false length."
 msgstr "Il file WebP ha una lunghezza falsa."
 
-#: src/Admin/ErrorText.php:95
+#: src/Admin/ErrorText.php:96
 msgid "The WebP file has too many chunks."
 msgstr "Il file WebP ha troppi chunk."
 
-#: src/Admin/ErrorText.php:96
+#: src/Admin/ErrorText.php:97
 msgid "The XMP metadata declares a DTD, which is not allowed."
 msgstr "I metadati XMP dichiarano una DTD, che non è ammessa."
 
-#: src/Admin/ErrorText.php:97
+#: src/Admin/ErrorText.php:98
 msgid "The XMP metadata declares more namespaces than the analysis limit."
 msgstr "I metadati XMP dichiarano più namespace del limite dell’analisi."
 
-#: src/Admin/ErrorText.php:98
+#: src/Admin/ErrorText.php:99
 msgid "The XMP metadata has more XML processing instructions than the analysis limit."
 msgstr "I metadati XMP hanno più istruzioni di elaborazione XML del limite dell’analisi."
 
-#: src/Admin/ErrorText.php:99
+#: src/Admin/ErrorText.php:100
 msgid "The XMP metadata is larger than the analysis limit."
 msgstr "I metadati XMP superano il limite dell’analisi."
 
-#: src/Admin/ErrorText.php:100
+#: src/Admin/ErrorText.php:101
 msgid "The XMP metadata is not UTF-8."
 msgstr "I metadati XMP non sono in UTF-8."
 
-#: src/Admin/ErrorText.php:101
+#: src/Admin/ErrorText.php:102
 msgid "The XMP metadata is not well-formed."
 msgstr "I metadati XMP non sono ben formati."
 
-#: src/Admin/ErrorText.php:102
+#: src/Admin/ErrorText.php:103
 msgid "The analysis failed unexpectedly."
 msgstr "L’analisi non è riuscita per un errore imprevisto."
 
-#: src/Admin/ErrorText.php:103
+#: src/Admin/ErrorText.php:104
 msgid "The attachment has no file."
 msgstr "L’allegato non ha un file."
 
-#: src/Admin/ErrorText.php:104
+#: src/Admin/ErrorText.php:105
 msgid "The file could not be analysed."
 msgstr "Non è stato possibile analizzare il file."
 
-#: src/Admin/ErrorText.php:105
+#: src/Admin/ErrorText.php:106
 msgid "The file could not be opened."
 msgstr "Non è stato possibile aprire il file."
 
-#: src/Admin/ErrorText.php:106
+#: src/Admin/ErrorText.php:107
 msgid "The file could not be read."
 msgstr "Non è stato possibile leggere il file."
 
-#: src/Admin/ErrorText.php:107
+#: src/Admin/ErrorText.php:108
 msgid "The file has more boxes than the analysis limit."
 msgstr "Il file ha più box del limite dell’analisi."
 
-#: src/Admin/ErrorText.php:108
+#: src/Admin/ErrorText.php:109
 msgid "The file has more than one C2PA manifest store."
 msgstr "Il file ha più di un archivio di manifest C2PA."
 
-#: src/Admin/ErrorText.php:109
+#: src/Admin/ErrorText.php:110
 msgid "The file is empty."
 msgstr "Il file è vuoto."
 
-#: src/Admin/ErrorText.php:110
+#: src/Admin/ErrorText.php:111
 msgid "The file is missing or not readable."
 msgstr "Il file manca o non è leggibile."
 
-#: src/Admin/ErrorText.php:111
+#: src/Admin/ErrorText.php:112
 msgid "The file is not readable on this server; it may be kept on remote storage. It was not downloaded, so it was not analysed."
 msgstr "Il file non è leggibile su questo server; potrebbe trovarsi su uno spazio di archiviazione remoto. Non è stato scaricato, quindi non è stato analizzato."
 
-#: src/Admin/ErrorText.php:112
+#: src/Admin/ErrorText.php:113
 msgid "The metadata is larger than the analysis limit."
 msgstr "I metadati superano il limite dell’analisi."
 
