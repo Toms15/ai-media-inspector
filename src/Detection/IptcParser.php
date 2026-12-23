@@ -40,7 +40,7 @@ final class IptcParser {
 	);
 
 	/**
-	 * Most image resources walked.
+	 * Most image resources walked in one file.
 	 */
 	private const MAX_RESOURCES = 4096;
 
@@ -50,21 +50,27 @@ final class IptcParser {
 	private const MAX_DATASETS = 4096;
 
 	/**
-	 * The IIM blocks in Photoshop image resources.
+	 * The IIM blocks in Photoshop image resources. A resource past
+	 * MAX_RESOURCES is damage and no block is kept; trailing bytes that are not
+	 * a resource are ignored (ADR 0008).
 	 *
 	 * @param string $resources Resource blocks, after the "Photoshop 3.0\0" header (untrusted).
 	 * @return list<string>
 	 *
-	 * @throws UnreadableFile When a length is false.
+	 * @throws UnreadableFile When a length is false or there are more than MAX_RESOURCES resources.
 	 */
 	public static function iim_blocks( string $resources ): array {
 		$blocks = array();
 		$offset = 0;
 		$length = strlen( $resources );
 
-		for ( $i = 0; $offset + 12 <= $length && $i < self::MAX_RESOURCES; $i++ ) {
+		for ( $i = 0; $offset + 12 <= $length; $i++ ) {
 			if ( '8BIM' !== Bytes::slice( $resources, $offset, 4 ) ) {
 				break;
+			}
+
+			if ( $i >= self::MAX_RESOURCES ) {
+				throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
 			}
 
 			$id          = Bytes::u16( $resources, $offset + 4 );

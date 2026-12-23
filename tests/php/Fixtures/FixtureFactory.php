@@ -209,9 +209,26 @@ final class FixtureFactory {
 	 * @param string $iim IIM datasets.
 	 */
 	public static function jpeg_iptc( string $iim ): string {
-		$padding = strlen( $iim ) % 2 ? "\x00" : '';
+		return self::jpeg_resources( self::image_resource( 0x0404, $iim ) );
+	}
 
-		return self::segment( 0xED, "Photoshop 3.0\x00" . '8BIM' . pack( 'n', 0x0404 ) . "\x00\x00" . pack( 'N', strlen( $iim ) ) . $iim . $padding );
+	/**
+	 * JPEG APP13 segment holding Photoshop image resources.
+	 *
+	 * @param string $resources Image resources.
+	 */
+	public static function jpeg_resources( string $resources ): string {
+		return self::segment( 0xED, "Photoshop 3.0\x00" . $resources );
+	}
+
+	/**
+	 * One Photoshop image resource, without a name.
+	 *
+	 * @param int    $id   Resource ID.
+	 * @param string $data Data.
+	 */
+	public static function image_resource( int $id, string $data ): string {
+		return '8BIM' . pack( 'n', $id ) . "\x00\x00" . pack( 'N', strlen( $data ) ) . $data . ( strlen( $data ) % 2 ? "\x00" : '' );
 	}
 
 	/**
@@ -222,9 +239,8 @@ final class FixtureFactory {
 	 * @return array{string, string}
 	 */
 	public static function jpeg_iptc_split( string $iim ): array {
-		$padding = strlen( $iim ) % 2 ? "\x00" : '';
-		$irb     = '8BIM' . pack( 'n', 0x0404 ) . "\x00\x00" . pack( 'N', strlen( $iim ) ) . $iim . $padding;
-		$half    = intdiv( strlen( $irb ), 2 );
+		$irb  = self::image_resource( 0x0404, $iim );
+		$half = intdiv( strlen( $irb ), 2 );
 
 		return array(
 			self::segment( 0xED, "Photoshop 3.0\x00" . substr( $irb, 0, $half ) ),
