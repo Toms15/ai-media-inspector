@@ -397,8 +397,10 @@ final class PhpDetector implements Detector {
 	 * @param string $value Trimmed value (untrusted).
 	 */
 	private static function png_software( string $value ): string {
-		// Decoding never shortens text, and a character starting within the length used ends at most 3 bytes past it.
-		$used = KnownGenerators::MAX_FIELD_LENGTH + 3;
+		// Decoding never shortens text. A character of 4 bytes with 2 of them within the length used ends 2 bytes
+		// past it, and must not be split: its first byte would be read as a letter, joined to a name before it.
+		// With 1 byte within, that letter takes 2 bytes and falls outside too.
+		$used = KnownGenerators::MAX_FIELD_LENGTH + 2;
 
 		return Latin1Fallback::decode( substr( $value, 0, $used ) ) . substr( $value, $used );
 	}
