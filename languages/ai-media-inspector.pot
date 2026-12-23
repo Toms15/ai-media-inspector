@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-22T13:15:29+00:00\n"
+"POT-Creation-Date: 2026-12-23T17:09:36+00:00\n"
 "Project-Id-Version: AI Media Inspector 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
 "X-Domain: ai-media-inspector\n"
@@ -1773,12 +1773,12 @@ msgid "This image is already detected as generated or edited with AI: there is n
 msgstr ""
 
 #: src/Rest/AnalysisController.php:331
-msgid "Writing is possible only on JPEG and PNG images."
+msgid "Writing is possible only on JPEG, PNG and WebP images."
 msgstr ""
 
 #: src/Rest/AnalysisController.php:333
 #, php-format
-msgid "Writing is possible only on JPEG and PNG images, not on %s."
+msgid "Writing is possible only on JPEG, PNG and WebP images, not on %s."
 msgstr ""
 
 #: src/Rest/AnalysisController.php:337
@@ -1797,36 +1797,42 @@ msgstr ""
 msgid "The file already names another AI system: %s. The field now shows it; write again with this name or leave the field empty."
 msgstr ""
 
-#. translators: %s: image format, JPEG or PNG.
+#. translators: %s: image format, JPEG, PNG or WebP.
 #: src/Rest/AnalysisController.php:353
 #, php-format
 msgid "This %s has Extended XMP, which the plugin does not rewrite."
 msgstr ""
 
-#. translators: %s: image format, JPEG or PNG.
+#. translators: %s: image format, JPEG, PNG or WebP.
 #: src/Rest/AnalysisController.php:358
 #, php-format
 msgid "This %s has more than one XMP packet, so it is unclear which one to change."
 msgstr ""
 
-#. translators: %s: image format, JPEG or PNG.
+#. translators: %s: image format, JPEG, PNG or WebP.
 #: src/Rest/AnalysisController.php:363
 #, php-format
 msgid "The XMP metadata of this %s is too large to rewrite safely."
 msgstr ""
 
-#. translators: %s: image format, JPEG or PNG.
+#. translators: %s: image format, WebP.
 #: src/Rest/AnalysisController.php:368
+#, php-format
+msgid "The size stated inside this %s is not the one WordPress recorded for it, so it cannot be written safely."
+msgstr ""
+
+#. translators: %s: image format, JPEG, PNG or WebP.
+#: src/Rest/AnalysisController.php:373
 #, php-format
 msgid "This %s has a damaged structure or unreadable XMP metadata, so it cannot be written safely."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:372
+#: src/Rest/AnalysisController.php:377
 msgid "The image files could not be read or saved."
 msgstr ""
 
 #. translators: %s: file name of the image or of one of its sizes.
-#: src/Rest/AnalysisController.php:377
+#: src/Rest/AnalysisController.php:382
 #, php-format
 msgid "File: %s."
 msgstr ""
