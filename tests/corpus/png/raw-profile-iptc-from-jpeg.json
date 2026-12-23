@@ -1,0 +1,27 @@
+{
+    "file": "raw-profile-iptc-from-jpeg.png",
+    "description": "A PNG ImageMagick wrote from a JPEG: the 8bim raw profile holds the image resources and the iptc one the same IIM block alone.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Midjourney",
+            "container": "iptc",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Midjourney",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "Midjourney"
+    ]
+}

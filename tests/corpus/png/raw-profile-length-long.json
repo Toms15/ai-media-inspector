@@ -1,0 +1,16 @@
+{
+    "file": "raw-profile-length-long.png",
+    "description": "A raw profile declaring one byte more than it holds: damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

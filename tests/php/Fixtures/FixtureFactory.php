@@ -386,6 +386,31 @@ final class FixtureFactory {
 	}
 
 	/**
+	 * Text of an ImageMagick raw profile: a blank line, the name, the length
+	 * in 8 columns, then the data in lines of hex.
+	 *
+	 * @param string   $name   Profile name.
+	 * @param string   $data   Profile data.
+	 * @param int|null $length Length declared, or null for the true one.
+	 * @param int      $digits Hex digits per line.
+	 */
+	public static function raw_profile_text( string $name, string $data, ?int $length = null, int $digits = 72 ): string {
+		return "\n" . $name . "\n" . sprintf( '%8d', $length ?? strlen( $data ) ) . "\n" . chunk_split( bin2hex( $data ), $digits, "\n" );
+	}
+
+	/**
+	 * PNG `zTXt` chunk holding an ImageMagick raw profile.
+	 *
+	 * @param string   $name   Profile name.
+	 * @param string   $data   Profile data.
+	 * @param int|null $length Length declared, or null for the true one.
+	 * @param int      $digits Hex digits per line.
+	 */
+	public static function raw_profile( string $name, string $data, ?int $length = null, int $digits = 72 ): string {
+		return self::ztxt( 'Raw profile type ' . $name, self::raw_profile_text( $name, $data, $length, $digits ) );
+	}
+
+	/**
 	 * A WebP file (extended format): VP8X, the given chunks and image data.
 	 *
 	 * @param string ...$chunks RIFF chunks.
