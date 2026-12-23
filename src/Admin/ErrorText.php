@@ -91,6 +91,7 @@ final class ErrorText {
 			'The JPEG file has too many segments.' => __( 'The JPEG file has too many segments.', 'ai-media-inspector' ),
 			'The JPEG structure is corrupt.' => __( 'The JPEG structure is corrupt.', 'ai-media-inspector' ),
 			'The PNG file has too many chunks.' => __( 'The PNG file has too many chunks.', 'ai-media-inspector' ),
+			'The PNG has more compressed generation parameters than the analysis limit.' => __( 'The PNG has more compressed generation parameters than the analysis limit.', 'ai-media-inspector' ),
 			'The WebP file has a false length.' => __( 'The WebP file has a false length.', 'ai-media-inspector' ),
 			'The WebP file has too many chunks.' => __( 'The WebP file has too many chunks.', 'ai-media-inspector' ),
 			'The XMP metadata declares a DTD, which is not allowed.' => __( 'The XMP metadata declares a DTD, which is not allowed.', 'ai-media-inspector' ),

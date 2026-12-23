@@ -612,78 +612,82 @@ msgid "The PNG file has too many chunks."
 msgstr ""
 
 #: src/Admin/ErrorText.php:94
-msgid "The WebP file has a false length."
+msgid "The PNG has more compressed generation parameters than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:95
-msgid "The WebP file has too many chunks."
+msgid "The WebP file has a false length."
 msgstr ""
 
 #: src/Admin/ErrorText.php:96
-msgid "The XMP metadata declares a DTD, which is not allowed."
+msgid "The WebP file has too many chunks."
 msgstr ""
 
 #: src/Admin/ErrorText.php:97
-msgid "The XMP metadata declares more namespaces than the analysis limit."
+msgid "The XMP metadata declares a DTD, which is not allowed."
 msgstr ""
 
 #: src/Admin/ErrorText.php:98
-msgid "The XMP metadata has more XML processing instructions than the analysis limit."
+msgid "The XMP metadata declares more namespaces than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:99
-msgid "The XMP metadata is larger than the analysis limit."
+msgid "The XMP metadata has more XML processing instructions than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:100
-msgid "The XMP metadata is not UTF-8."
+msgid "The XMP metadata is larger than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:101
-msgid "The XMP metadata is not well-formed."
+msgid "The XMP metadata is not UTF-8."
 msgstr ""
 
 #: src/Admin/ErrorText.php:102
-msgid "The analysis failed unexpectedly."
+msgid "The XMP metadata is not well-formed."
 msgstr ""
 
 #: src/Admin/ErrorText.php:103
-msgid "The attachment has no file."
+msgid "The analysis failed unexpectedly."
 msgstr ""
 
 #: src/Admin/ErrorText.php:104
-msgid "The file could not be analysed."
+msgid "The attachment has no file."
 msgstr ""
 
 #: src/Admin/ErrorText.php:105
-msgid "The file could not be opened."
+msgid "The file could not be analysed."
 msgstr ""
 
 #: src/Admin/ErrorText.php:106
-msgid "The file could not be read."
+msgid "The file could not be opened."
 msgstr ""
 
 #: src/Admin/ErrorText.php:107
-msgid "The file has more boxes than the analysis limit."
+msgid "The file could not be read."
 msgstr ""
 
 #: src/Admin/ErrorText.php:108
-msgid "The file has more than one C2PA manifest store."
+msgid "The file has more boxes than the analysis limit."
 msgstr ""
 
 #: src/Admin/ErrorText.php:109
-msgid "The file is empty."
+msgid "The file has more than one C2PA manifest store."
 msgstr ""
 
 #: src/Admin/ErrorText.php:110
-msgid "The file is missing or not readable."
+msgid "The file is empty."
 msgstr ""
 
 #: src/Admin/ErrorText.php:111
-msgid "The file is not readable on this server; it may be kept on remote storage. It was not downloaded, so it was not analysed."
+msgid "The file is missing or not readable."
 msgstr ""
 
 #: src/Admin/ErrorText.php:112
+msgid "The file is not readable on this server; it may be kept on remote storage. It was not downloaded, so it was not analysed."
+msgstr ""
+
+#: src/Admin/ErrorText.php:113
 msgid "The metadata is larger than the analysis limit."
 msgstr ""
 
