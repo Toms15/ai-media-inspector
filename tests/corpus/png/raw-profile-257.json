@@ -1,0 +1,16 @@
+{
+    "file": "raw-profile-257.png",
+    "description": "257 raw profiles, one more than the payloads kept from one file: the last is not read, and is damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

@@ -1,0 +1,24 @@
+{
+    "file": "raw-profile-inflated-at-cap.png",
+    "description": "Two damaged raw profiles and a sound one inflating to exactly 32 MiB of text, the most inflated from the raw profiles of one file: the sound one is read, with a partial read.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

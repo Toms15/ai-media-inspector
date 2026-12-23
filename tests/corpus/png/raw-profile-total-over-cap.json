@@ -1,0 +1,27 @@
+{
+    "file": "raw-profile-total-over-cap.png",
+    "description": "An iptc raw profile of exactly 8 MiB once decoded, the most metadata kept from one file, is read; one more byte in a second profile is past the total and is not, with a partial read.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Midjourney",
+            "container": "iptc",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Midjourney",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read",
+    "ai_tools": [
+        "Midjourney"
+    ]
+}

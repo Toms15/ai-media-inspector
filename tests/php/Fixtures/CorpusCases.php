@@ -38,12 +38,27 @@ final class CorpusCases {
 	private const TEST_TOOL = 'Test Tool';
 
 	/**
+	 * More hex digits per line than any raw profile here holds: it compresses
+	 * better than ImageMagick's lines of 72, so the large files stay small.
+	 */
+	private const ONE_LINE = 1 << 30;
+
+	/**
+	 * Whole PNGs written by ImageMagick 7.1.2-34 from a 1x1 image carrying the
+	 * profiles of the fixture builders, in base64: `magick in.png|in.jpg -define
+	 * png:exclude-chunks=date,tIME,cHRM out.png`.
+	 */
+	private const MAGICK_XMP       = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEX/AAAZ4gk3AAABpnpUWHRSYXcgcHJvZmlsZSB0eXBlIHhtcAAAKJGdU0t2BCEI3HOKHMEGBD1OT6u7vJdljp9CO5meyWST9r32AxRFifT5/kFv8WnZSA4ZXjzZZmI3y66cjC2bW7UujbmP2+02mHFeTeMku2RtkrR5UoFvsUpafHcEZvFde1bDDEARBDHLkC6HF9m9GMKsRSrbOMXeDusuYZNGzOCiNoKF7Mvw4w4eE4jhYbJnVlV7Alm2CVRcMZLsCBw+P+4OL+424Og8ZJMaA6skjD/j3xYIZvFKwEVuL9wiQ9ivHEAAgqBctuoJnhXcOziddlTDSAb+FOKFkFe6uoJEdCmjGdcxZX5kf4JP5rSog5xC3PEaYpaSMMB7ltawrzyuBGipHkEvMkax/X4ZWAtWDYkL5EihHXdJAUmhyB+lhEI1+ilUtCPLVIMBlrM6YnDP/Ts1nbnFDfkuNa+SrUNsD7nBZArPMV/g/YSnwPcTH5TVo69qAJgqHBEy5p2phRrVRFvYsNrkuKtK/yknAJ4bhB475NFpdfJ59uuZxPn9ndLPQ80oZ/YK+nq+MfoCE5nmpQk4jfUAAABkdEVYdElwdGM0eG1wRXh0OkRpZ2l0YWxTb3VyY2VUeXBlAGh0dHA6Ly9jdi5pcHRjLm9yZy9uZXdzY29kZXMvZGlnaXRhbHNvdXJjZXR5cGUvdHJhaW5lZEFsZ29yaXRobWljTWVkaWGTzbTtAAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==';
+	private const MAGICK_IPTC_PNG  = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEX/AAAZ4gk3AAAAXnRFWHRSYXcgcHJvZmlsZSB0eXBlIGlwdGMACmlwdGMKICAgICAgMjgKMzg0MjQ5NGQwNDA0MDAwMDAwMDAwMDBmMWMwMjQxMDAwYTRkNjk2NDZhNmY3NTcyNmU2NTc5MDAK9mOJEwAAAApJREFUCNdjYAAAAAIAAeIhvDMAAAAASUVORK5CYII=';
+	private const MAGICK_IPTC_JPEG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEX+AAAYIGMAAAAAXnRFWHRSYXcgcHJvZmlsZSB0eXBlIDhiaW0ACjhiaW0KICAgICAgMjgKMzg0MjQ5NGQwNDA0MDAwMDAwMDAwMDBmMWMwMjQxMDAwYTRkNjk2NDZhNmY3NTcyNmU2NTc5MDAKNGgxUQAAAER0RVh0UmF3IHByb2ZpbGUgdHlwZSBpcHRjAAppcHRjCiAgICAgIDE1CjFjMDI0MTAwMGE0ZDY5NjQ2YTZmNzU3MjZlNjU3OQqkEIiFAAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==';
+
+	/**
 	 * Every case: corpus path of the image => description, bytes, expected result.
 	 *
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	public static function all(): array {
-		return array_merge( self::xmp(), self::generators(), self::png_text(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::damage(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
+		return array_merge( self::xmp(), self::generators(), self::png_text(), self::raw_profiles(), self::raw_profile_damage(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::damage(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
 	}
 
 	/**
@@ -207,6 +222,93 @@ final class CorpusCases {
 			'png/novelai.png'                          => array( 'NovelAI: Software NovelAI and a Comment holding its JSON settings; the prompt is never kept.', F::png( F::text( 'Software', 'NovelAI' ), F::text( 'Description', 'a secret prompt' ), F::text( 'Comment', $settings ) ), $novelai ),
 			'png/novelai-comment-past-cap.png'         => array( 'A NovelAI Comment inflating past 64 KiB is read up to the cap, where its keys are found, and is no error.', F::png( F::ztxt( 'Comment', '{"steps":28,"seed":1,"uc":"' . str_repeat( 'a', 100 * 1024 ) . '"}' ), F::text( 'Software', 'NovelAI' ) ), $novelai ),
 			'png/novelai-comment-without-software.png' => array( 'NovelAI-shaped settings in Comment without Software NovelAI: a general keyword alone is no Marker.', F::png( F::text( 'Comment', $settings ) ), self::expect( 'no_marker' ) ),
+		);
+	}
+
+	/**
+	 * The profiles ImageMagick keeps in PNG text when it converts an image.
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function raw_profiles(): array {
+		$file       = static fn( string $base64 ): string => (string) base64_decode( $base64, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Real files kept as text.
+		$generated  = self::expect( 'generated', array( self::dst( self::GENERATED ) ) );
+		$midjourney = static fn( string $container ): array => self::with_tools( self::expect( 'review', array( self::generator( 'Midjourney', $container ) ), 'Midjourney' ), 'Midjourney' );
+		$xmp        = F::xmp( 'trainedAlgorithmicMedia' );
+		$exif       = "Exif\x00\x00" . F::tiff( 'Midjourney' );
+		$program    = F::image_resource( 0x0404, F::iim( 2, 65, 'Midjourney' ) );
+		$empty      = F::image_resource( 0x03ED, '' );
+
+		// The most whitespace accepted: a byte for every 16 of data, and 64 more.
+		$spaces = str_repeat( " \t\r\n", intdiv( intdiv( strlen( $xmp ), 16 ) + 64, 4 ) ) . str_repeat( ' ', ( intdiv( strlen( $xmp ), 16 ) + 64 ) % 4 );
+
+		return array(
+			'png/raw-profile-xmp.png'               => array( 'A PNG ImageMagick wrote from one with XMP: the packet is in a zTXt raw profile, in hex.', $file( self::MAGICK_XMP ), $generated ),
+			'png/raw-profile-iptc-from-png.png'     => array( 'A PNG ImageMagick wrote from a PNG: the iptc raw profile, in tEXt, holds Photoshop image resources.', $file( self::MAGICK_IPTC_PNG ), $midjourney( 'iptc' ) ),
+			'png/raw-profile-iptc-from-jpeg.png'    => array( 'A PNG ImageMagick wrote from a JPEG: the 8bim raw profile holds the image resources and the iptc one the same IIM block alone.', $file( self::MAGICK_IPTC_JPEG ), $midjourney( 'iptc' ) ),
+			'png/raw-profile-exif.png'              => array( 'EXIF in an exif raw profile, as ImageMagick wrote it before the eXIf chunk.', F::png( F::raw_profile( 'exif', $exif ) ), $midjourney( 'exif' ) ),
+			'png/raw-profile-other-names.png'       => array( 'The keyword is matched exactly, case included, and the APP1 raw profile is not read.', F::png( F::raw_profile( 'XMP', $xmp ), F::raw_profile( 'APP1', $exif ) ), self::expect( 'no_marker' ) ),
+			'png/raw-profile-whitespace-at-cap.png' => array( 'A raw profile header of exactly 64 bytes, the longest accepted, upper-case hex, and as much whitespace among the digits as is accepted, one byte for every 16 of data and 64 more: read.', F::png( F::text( 'Raw profile type xmp', "\nxmp\n" . str_pad( (string) strlen( $xmp ), 58, ' ', STR_PAD_LEFT ) . "\n" . strtoupper( substr( bin2hex( $xmp ), 0, 3 ) ) . $spaces . strtoupper( substr( bin2hex( $xmp ), 3 ) ) ) ), $generated ),
+			'png/raw-profile-xmp-at-cap.png'        => array( 'An XMP raw profile of exactly 4 MiB once decoded, the largest accepted, is read.', F::png( F::raw_profile( 'xmp', str_pad( $xmp, 4 * 1024 * 1024 ) ) ), $generated ),
+			'png/raw-profile-exif-at-cap.png'       => array( 'An EXIF raw profile of exactly 1 MiB once decoded, the largest accepted, is read.', F::png( F::raw_profile( 'exif', str_pad( $exif, 1024 * 1024, "\x00" ), digits: self::ONE_LINE ) ), $midjourney( 'exif' ) ),
+			'png/raw-profile-256.png'               => array( '256 raw profiles, the most payloads kept from one file, the last with an Originating Program: read.', F::png( str_repeat( F::text( 'Raw profile type iptc', "\niptc\n0\n" ), 255 ), F::raw_profile( 'iptc', $program ) ), $midjourney( 'iptc' ) ),
+			'png/raw-profile-resources-at-cap.png'  => array( '4096 image resources over two raw profiles, the most walked in one file, the last with an Originating Program: read.', F::png( F::raw_profile( '8bim', str_repeat( $empty, 2048 ) ), F::raw_profile( 'iptc', str_repeat( $empty, 2047 ) . $program ) ), $midjourney( 'iptc' ) ),
+		);
+	}
+
+	/**
+	 * Raw profiles that are damaged or over a cap: each spoils only itself,
+	 * and the walk goes on (ADR 0008).
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function raw_profile_damage(): array {
+		$xmp       = F::xmp( 'trainedAlgorithmicMedia' );
+		$size      = strlen( $xmp );
+		$exif      = "Exif\x00\x00" . F::tiff( 'Midjourney' );
+		$program   = F::image_resource( 0x0404, F::iim( 2, 65, 'Midjourney' ) );
+		$empty     = F::image_resource( 0x03ED, '' );
+		$failed    = self::expect( 'error', error: 'failed' );
+		$review    = self::with_tools( self::expect( 'review', array( self::generator( 'Midjourney', 'iptc' ) ), 'Midjourney', error: 'partial_read' ), 'Midjourney' );
+		$generated = self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' );
+		$itxt      = F::itxt( 'XML:com.adobe.xmp', $xmp, false );
+		$text      = static fn( string $text ): string => F::png( F::text( 'Raw profile type xmp', $text ) );
+		$spaces    = str_repeat( ' ', intdiv( $size, 16 ) + 65 );
+
+		// Compressed profiles whose damage is found only once inflated: 16 MiB of digits and one that is not, then as many as fill 32 MiB of text with the XMP profile, or pass it by one byte.
+		$mib     = 1024 * 1024;
+		$bad     = static fn( int $length, int $text ): string => F::ztxt( 'Raw profile type iptc', str_pad( "\niptc\n" . $length . "\n", $text - 1, '0' ) . 'g' );
+		$last    = F::raw_profile( 'xmp', $xmp );
+		$left    = 16 * $mib - strlen( F::raw_profile_text( 'xmp', $xmp ) );
+		$tiny    = F::ztxt( 'Raw profile type iptc', "\niptc\n1\n" );
+		$partial = self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' );
+
+		// 8 MiB of image resources, the last with an Originating Program.
+		$large = 8 * 1024 * 1024 - strlen( $program );
+		$large = F::image_resource( 0x03ED, str_repeat( "\x00", $large - 12 ) ) . $program;
+
+		return array(
+			'png/raw-profile-huge-length.png'         => array( 'A raw profile declaring 8 MiB but holding one byte is damage and uses up nothing: the XMP after it is still read, with a partial read.', F::png( F::raw_profile( 'iptc', 'x', 8 * $mib ), $itxt ), $partial ),
+			'png/raw-profile-corrupt-huge-length.png' => array( 'Four small raw profiles declaring 4 MiB whose zlib checksum is wrong do not use up what may be inflated: the sound raw profile after them is read, with a partial read.', F::png( str_repeat( F::chunk( 'zTXt', "Raw profile type xmp\x00\x00" . substr( (string) gzcompress( F::raw_profile_text( 'xmp', $xmp, 4 * $mib ), 9 ), 0, -4 ) . 'xxxx' ), 4 ), $last ), $partial ),
+			'png/raw-profile-damaged-255.png'         => array( '255 damaged compressed raw profiles, then a sound one, the 256th and last inflated: it is read, with a partial read.', F::png( str_repeat( $tiny, 255 ), $last ), $partial ),
+			'png/raw-profile-damaged-256.png'         => array( '256 damaged compressed raw profiles, then a sound one, which is not inflated: damage.', F::png( str_repeat( $tiny, 256 ), $last ), $failed ),
+			'png/raw-profile-damaged-256-itxt.png'    => array( 'Past the 256 compressed raw profiles inflated, the XMP in an iTXt chunk is still read, with a partial read.', F::png( str_repeat( $tiny, 257 ), $itxt ), $partial ),
+			'png/raw-profile-inflated-at-cap.png'     => array( 'Two damaged raw profiles and a sound one inflating to exactly 32 MiB of text, the most inflated from the raw profiles of one file: the sound one is read, with a partial read.', F::png( $bad( 8 * $mib, 16 * $mib ), $bad( 8 * $mib, $left ), $last ), $partial ),
+			'png/raw-profile-inflated-over-cap.png'   => array( 'The same one byte over 32 MiB of text: the sound raw profile is not read, and is damage.', F::png( $bad( 8 * $mib, 16 * $mib ), $bad( 8 * $mib, $left + 1 ), $last ), $failed ),
+			'png/raw-profile-invalid-hex.png'         => array( 'A raw profile with a character that is not a hex digit is damage; the XMP after it is still read, with a partial read.', F::png( F::text( 'Raw profile type exif', substr_replace( F::raw_profile_text( 'exif', $exif ), 'g', 40, 1 ) ), $itxt ), $generated ),
+			'png/raw-profile-odd-digits.png'          => array( 'A raw profile with one hex digit more than its length needs: damage.', $text( F::raw_profile_text( 'xmp', $xmp ) . '0' ), $failed ),
+			'png/raw-profile-length-short.png'        => array( 'A raw profile declaring one byte less than it holds: damage.', F::png( F::raw_profile( 'xmp', $xmp, $size - 1 ) ), $failed ),
+			'png/raw-profile-length-long.png'         => array( 'A raw profile declaring one byte more than it holds: damage.', F::png( F::raw_profile( 'xmp', $xmp, $size + 1 ) ), $failed ),
+			'png/raw-profile-no-length.png'           => array( 'A raw profile without a length in its header: damage.', $text( "\nxmp\n" . bin2hex( $xmp ) ), $failed ),
+			'png/raw-profile-truncated-stream.png'    => array( 'A raw profile whose zlib stream stops before its end: damage.', F::png( F::chunk( 'zTXt', "Raw profile type xmp\x00\x00" . substr( (string) gzcompress( F::raw_profile_text( 'xmp', $xmp ), 9 ), 0, -6 ) ) ), $failed ),
+			'png/raw-profile-header-over-cap.png'     => array( 'A raw profile header of 65 bytes, one more than is accepted: damage.', $text( "\nxmp\n" . str_pad( (string) $size, 59, ' ', STR_PAD_LEFT ) . "\n" . bin2hex( $xmp ) ), $failed ),
+			'png/raw-profile-whitespace-over-cap.png' => array( 'One byte of whitespace more than is accepted among the digits of a raw profile: damage.', $text( "\nxmp\n" . $size . "\n" . $spaces . bin2hex( $xmp ) ), $failed ),
+			'png/raw-profile-xmp-over-cap.png'        => array( 'An XMP raw profile one byte over 4 MiB once decoded: damage.', F::png( F::raw_profile( 'xmp', str_pad( $xmp, 4 * 1024 * 1024 + 1 ), digits: self::ONE_LINE ) ), $failed ),
+			'png/raw-profile-exif-over-cap.png'       => array( 'An EXIF raw profile one byte over 1 MiB once decoded: damage.', F::png( F::raw_profile( 'exif', str_pad( $exif, 1024 * 1024 + 1, "\x00" ), digits: self::ONE_LINE ) ), $failed ),
+			'png/raw-profile-total-over-cap.png'      => array( 'An iptc raw profile of exactly 8 MiB once decoded, the most metadata kept from one file, is read; one more byte in a second profile is past the total and is not, with a partial read.', F::png( F::raw_profile( 'iptc', $large, digits: self::ONE_LINE ), F::raw_profile( 'iptc', 'x' ) ), $review ),
+			'png/raw-profile-257.png'                 => array( '257 raw profiles, one more than the payloads kept from one file: the last is not read, and is damage.', F::png( str_repeat( F::text( 'Raw profile type iptc', "\niptc\n0\n" ), 256 ), F::raw_profile( 'iptc', $program ) ), $failed ),
+			'png/raw-profile-false-resource.png'      => array( 'An 8bim raw profile with a false resource size spoils only itself: the iptc one is read, with a partial read.', F::png( F::raw_profile( '8bim', '8BIM' . pack( 'n', 0x0404 ) . "\x00\x00" . pack( 'N', 5000 ) . 'abc' ), F::raw_profile( 'iptc', F::iim( 2, 65, 'Midjourney' ) ) ), $review ),
+			'png/raw-profile-resources-over-cap.png'  => array( '4097 image resources over two raw profiles, neither past the cap alone: the whole IPTC container is damage, the Originating Program in the first included, and the XMP stands with a partial read.', F::png( F::raw_profile( 'iptc', $program . str_repeat( $empty, 2048 ) ), F::raw_profile( '8bim', str_repeat( $empty, 2048 ) ), $itxt ), $generated ),
 		);
 	}
 

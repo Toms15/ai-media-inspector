@@ -1,0 +1,24 @@
+{
+    "file": "raw-profile-resources-over-cap.png",
+    "description": "4097 image resources over two raw profiles, neither past the cap alone: the whole IPTC container is damage, the Originating Program in the first included, and the XMP stands with a partial read.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

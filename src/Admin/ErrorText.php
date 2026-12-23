@@ -58,6 +58,7 @@ final class ErrorText {
 			'A WebP chunk has a false length.' => __( 'A WebP chunk has a false length.', 'ai-media-inspector' ),
 			'A length or offset points outside the file.' => __( 'A length or offset points outside the file.', 'ai-media-inspector' ),
 			'A length or offset points outside the metadata.' => __( 'A length or offset points outside the metadata.', 'ai-media-inspector' ),
+			'A raw profile in the PNG is malformed or has a false length.' => __( 'A raw profile in the PNG is malformed or has a false length.', 'ai-media-inspector' ),
 			'A string in the metadata is not terminated.' => __( 'A string in the metadata is not terminated.', 'ai-media-inspector' ),
 			'An EXIF directory has too many entries.' => __( 'An EXIF directory has too many entries.', 'ai-media-inspector' ),
 			'An Extended XMP chunk has a false length or offset.' => __( 'An Extended XMP chunk has a false length or offset.', 'ai-media-inspector' ),
