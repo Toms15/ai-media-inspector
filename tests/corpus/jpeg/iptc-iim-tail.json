@@ -1,0 +1,27 @@
+{
+    "file": "iptc-iim-tail.jpg",
+    "description": "An IIM block with an Originating Program ending in 5 bytes, four zeros and one that is not: not padding, so that block is damage, and the one after it is still read, with a partial read.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Midjourney",
+            "container": "iptc",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Midjourney",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read",
+    "ai_tools": [
+        "Midjourney"
+    ]
+}

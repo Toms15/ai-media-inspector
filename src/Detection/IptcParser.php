@@ -35,6 +35,11 @@ final class IptcParser {
 	private const RESOURCE_IPTC = 0x0404;
 
 	/**
+	 * First byte of every IIM dataset.
+	 */
+	private const DATASET_MARKER = "\x1C";
+
+	/**
 	 * Dataset of the Originating Program, in record 2.
 	 */
 	private const PROGRAM = 65;
@@ -80,7 +85,7 @@ final class IptcParser {
 		while ( $offset + 12 <= $length ) {
 			$signature = Bytes::slice( $resources, $offset, 4 );
 			if ( ! in_array( $signature, self::SIGNATURES, true ) ) {
-				if ( strspn( $resources, "\x00", $offset ) === $length - $offset ) {
+				if ( self::only_zeros( $resources, $offset ) ) {
 					break;
 				}
 				throw new UnreadableFile( 'A length or offset points outside the metadata.' );
@@ -107,10 +112,11 @@ final class IptcParser {
 
 	/**
 	 * The IIM blocks in the IPTC profiles ImageMagick keeps in PNG text: image
-	 * resources when they start with a resource signature, else one IIM block.
-	 * A false length or unknown signature in the resources spoils only its own
-	 * profile and is returned as the damage; past MAX_RESOURCES,
-	 * counted over all of them, no block is kept.
+	 * resources when they start with a resource signature, one IIM block when
+	 * they start with a dataset. An empty one, or one of only zeros, is ignored;
+	 * any other start, or a false length or unknown signature in the resources,
+	 * spoils only its own profile and is returned as the damage. Past
+	 * MAX_RESOURCES, counted over all of them, no block is kept (ADR 0008).
 	 *
 	 * @param string[] $profiles Profiles (untrusted).
 	 * @return array{blocks: list<string>, damage: UnreadableFile|null}
@@ -123,8 +129,15 @@ final class IptcParser {
 		$count  = 0;
 
 		foreach ( $profiles as $profile ) {
-			if ( ! in_array( substr( $profile, 0, 4 ), self::SIGNATURES, true ) ) {
+			if ( str_starts_with( $profile, self::DATASET_MARKER ) ) {
 				$blocks[] = $profile;
+				continue;
+			}
+
+			if ( ! in_array( substr( $profile, 0, 4 ), self::SIGNATURES, true ) ) {
+				if ( ! self::only_zeros( $profile, 0 ) ) {
+					$damage ??= new UnreadableFile( 'A raw profile in the PNG is malformed or has a false length.' );
+				}
 				continue;
 			}
 
@@ -146,9 +159,10 @@ final class IptcParser {
 
 	/**
 	 * Originating Program values, each once, and the free text with its field
-	 * names, from all the IIM blocks of a file. A false length spoils only its
-	 * own block and is returned as the damage; past MAX_DATASETS the whole
-	 * container is damage and nothing is kept (ADR 0008).
+	 * names, from all the IIM blocks of a file. A false length, or bytes that
+	 * are neither a dataset nor padding, spoil only their own block and are
+	 * returned as the damage; past MAX_DATASETS the whole container is damage
+	 * and nothing is kept (ADR 0008).
 	 *
 	 * @param string[] $blocks IIM blocks (untrusted).
 	 * @return array{programs: list<string>, free_text: list<array{string, string}>, damage: UnreadableFile|null}
@@ -192,20 +206,28 @@ final class IptcParser {
 	/**
 	 * The Originating Programs and free texts of one block that are not blank,
 	 * with their dataset number. The walk stops as soon as $count is past
-	 * MAX_DATASETS.
+	 * MAX_DATASETS. 5 or more bytes left that are neither a dataset nor all zero
+	 * are damage; fewer, or only zeros, are ignored (ADR 0008).
 	 *
 	 * @param string $iim   IIM datasets (untrusted).
 	 * @param int    $count Datasets of the file met so far, of any kind; updated.
 	 * @return list<array{int, string}>
 	 *
-	 * @throws UnreadableFile When a length is false.
+	 * @throws UnreadableFile When a length is false or a dataset does not start with its marker.
 	 */
 	private static function values( string $iim, int &$count ): array {
 		$values = array();
 		$offset = 0;
 		$length = strlen( $iim );
 
-		while ( $offset + 5 <= $length && 0x1C === Bytes::u8( $iim, $offset ) ) {
+		while ( $offset + 5 <= $length ) {
+			if ( self::DATASET_MARKER !== $iim[ $offset ] ) {
+				if ( self::only_zeros( $iim, $offset ) ) {
+					break;
+				}
+				throw new UnreadableFile( 'A length or offset points outside the metadata.' );
+			}
+
 			$size = Bytes::u16( $iim, $offset + 3 );
 			if ( $size & 0x8000 ) {
 				// Extended datasets hold large binary data, never a name or a caption.
@@ -226,5 +248,15 @@ final class IptcParser {
 		}
 
 		return $values;
+	}
+
+	/**
+	 * Whether every byte from $offset to the end is zero, or none is left.
+	 *
+	 * @param string $data   Bytes (untrusted).
+	 * @param int    $offset Where to start, within them.
+	 */
+	private static function only_zeros( string $data, int $offset ): bool {
+		return strspn( $data, "\x00", $offset ) === strlen( $data ) - $offset;
 	}
 }
