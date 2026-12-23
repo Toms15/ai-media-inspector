@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Tests\Unit\Detection;
 
+use AiMediaInspector\Detection\BoundedReader;
 use AiMediaInspector\Detection\KnownGenerators;
 use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\Status;
@@ -121,6 +122,55 @@ final class PhpDetectorTest extends TestCase {
 	 */
 	public function test_a_damaged_raw_profile_says_why( string $file, string $message ): void {
 		$this->assertSame( $message, self::detector()->detect( __DIR__ . '/../../../corpus/' . $file )->error );
+	}
+
+	/**
+	 * Too large for the corpus, whose README describes it: the cap is on the
+	 * decoded bytes, so the chunk is twice as long.
+	 */
+	public function test_an_uncompressed_raw_profile_is_read_up_to_4_mib_decoded(): void {
+		$xmp    = str_pad( F::xmp( 'trainedAlgorithmicMedia' ), 4 * 1024 * 1024 );
+		$result = self::detector()->detect( F::file( F::png( F::text( 'Raw profile type xmp', F::raw_profile_text( 'xmp', $xmp, digits: 1 << 30 ) ) ) ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertNull( $result->error );
+	}
+
+	/**
+	 * Too large for the corpus, whose README describes it.
+	 */
+	public function test_a_raw_profile_past_the_read_budget_uses_up_none_of_it(): void {
+		$long   = F::text( 'Raw profile type iptc', str_repeat( '0', BoundedReader::MAX_TOTAL_READ ) );
+		$xmp    = str_pad( F::xmp( 'trainedAlgorithmicMedia' ), 1536 * 1024 );
+		$result = self::detector()->detect( F::file( F::png( $long, F::itxt( 'XML:com.adobe.xmp', $xmp, false ) ) ) );
+
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertSame( 'Partial read: The metadata is larger than the analysis limit.', $result->error );
+	}
+
+	/**
+	 * An exception's trace keeps the arguments, here 16 MiB of text, unless
+	 * PHP is told not to: the damage of the first profile must not be held
+	 * while the second is decoded.
+	 */
+	public function test_a_damaged_raw_profile_is_not_kept_in_memory(): void {
+		$text     = str_pad( "\niptc\n8388608\n", 16 * 1024 * 1024, '0' ) . 'g';
+		$path     = F::file( F::png( str_repeat( F::ztxt( 'Raw profile type iptc', $text ), 2 ) ) );
+		$detector = self::detector();
+		unset( $text );
+		$ignore = (string) ini_set( 'zend.exception_ignore_args', '0' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Restored below.
+		try {
+			gc_collect_cycles();
+			memory_reset_peak_usage();
+			$before = memory_get_usage();
+			$result = $detector->detect( $path );
+			$peak   = memory_get_peak_usage() - $before;
+		} finally {
+			ini_set( 'zend.exception_ignore_args', $ignore ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- As it was.
+		}
+
+		$this->assertSame( Status::Error, $result->status );
+		$this->assertLessThan( 40 * 1024 * 1024, $peak );
 	}
 
 	/**

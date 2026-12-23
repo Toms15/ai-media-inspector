@@ -82,6 +82,13 @@ final class BoundedReader {
 	}
 
 	/**
+	 * Bytes that may still be read from the file.
+	 */
+	public function remaining(): int {
+		return $this->budget - $this->total;
+	}
+
+	/**
 	 * Exactly $length bytes from $offset.
 	 *
 	 * @param int $offset Start, from the beginning of the file.

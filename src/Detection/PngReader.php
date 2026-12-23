@@ -166,11 +166,12 @@ final class PngReader implements ContainerReader {
 	private array $iptc = array();
 
 	/**
-	 * The first damage met, whether or not it stopped the walk.
+	 * Message of the first damage met, whether or not it stopped the walk. Not
+	 * the exception: its trace can hold the text being decoded.
 	 *
-	 * @var UnreadableFile|null
+	 * @var string|null
 	 */
-	private ?UnreadableFile $damage = null;
+	private ?string $damage = null;
 
 	/**
 	 * {@inheritDoc}
@@ -190,20 +191,20 @@ final class PngReader implements ContainerReader {
 		try {
 			$this->walk( $file, $payloads );
 		} catch ( UnreadableFile $e ) {
-			$this->damage ??= $e;
+			$this->damage ??= $e->getMessage();
 		}
 
 		try {
 			$iptc           = IptcParser::profile_blocks( $this->iptc );
 			$payloads->iptc = $iptc['blocks'];
-			$this->damage ??= $iptc['damage'];
+			$this->damage ??= $iptc['damage']?->getMessage();
 		} catch ( UnreadableFile $e ) {
-			$this->damage ??= $e;
+			$this->damage ??= $e->getMessage();
 		}
 		$this->iptc = array();
 
 		if ( null !== $this->damage ) {
-			throw $this->damage;
+			throw new UnreadableFile( $this->damage ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- One of this plugin's own messages; escaped where it is shown.
 		}
 	}
 
@@ -277,7 +278,7 @@ final class PngReader implements ContainerReader {
 			[ $text, $compressed ] = self::text_body( $type, $file->read( $offset + 8, min( $length, $nul + self::PARAMETERS_PROBE ) ) );
 			if ( $compressed && ++$this->compressed_parameters > self::MAX_COMPRESSED_PARAMETERS ) {
 				// Not inflated: damage, reported once the walk ends.
-				$this->damage ??= new UnreadableFile( 'The PNG has more compressed generation parameters than the analysis limit.' );
+				$this->damage ??= 'The PNG has more compressed generation parameters than the analysis limit.';
 				return;
 			}
 			$head = $compressed ? Inflater::inflate( $text, self::PARAMETERS_HEAD )[0] : substr( $text, 0, self::PARAMETERS_HEAD );
@@ -306,7 +307,7 @@ final class PngReader implements ContainerReader {
 			try {
 				$this->raw_profile( $file, $offset, $type, $length, $payloads, $keyword );
 			} catch ( UnreadableFile $e ) {
-				$this->damage ??= $e; // Only this profile is lost: the walk goes on.
+				$this->damage ??= $e->getMessage(); // Only this profile is lost: the walk goes on.
 			}
 			return;
 		}
@@ -511,7 +512,8 @@ final class PngReader implements ContainerReader {
 	 * @throws UnreadableFile When the chunk is over $max or cannot be read.
 	 */
 	private function checked_body( BoundedReader $file, int $offset, string $type, int $length, int $max ): ?string {
-		if ( $length > $max ) {
+		// With its CRC, and before the first piece: a chunk that cannot be read whole must not use up what the file has left.
+		if ( $length > $max || $length + 4 > $file->remaining() ) {
 			throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
 		}
 
