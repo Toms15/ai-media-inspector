@@ -12,11 +12,12 @@ namespace AiMediaInspector\Domain;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * What a site's administrator chose: whether core Image blocks get the
- * Label, the Label texts, whether the minimal stylesheet loads, whether
- * Marker writing writes into the image's own files (ADR 0018), and whether
- * the plugin's data is deleted on uninstall. Stored per site, also on a
- * network (decision 6 in #1). An empty text means "the translated default".
+ * What a site's administrator chose: whether images in content and featured
+ * images get the Label (ADR 0020), the Label texts, whether the minimal
+ * stylesheet loads, whether Marker writing writes into the image's own files
+ * (ADR 0018), and whether the plugin's data is deleted on uninstall. Stored
+ * per site, also on a network (decision 6 in #1). An empty text means "the
+ * translated default".
  */
 final class Settings {
 
@@ -28,12 +29,13 @@ final class Settings {
 	/**
 	 * Builds the settings.
 	 *
-	 * @param bool   $auto_label     Add the Label to core Image blocks.
-	 * @param string $generated_text Label text for `generated`; '' for the default.
-	 * @param string $edited_text    Label text for `edited`; '' for the default.
-	 * @param bool   $minimal_css    Load the minimal Label stylesheet.
-	 * @param bool   $delete_data    Delete the plugin's data on uninstall.
-	 * @param bool   $write_in_place Marker writing writes into the image's own files instead of a Marked copy.
+	 * @param bool   $auto_label          Add the Label to images in content: core Image blocks and classic-editor images.
+	 * @param string $generated_text      Label text for `generated`; '' for the default.
+	 * @param string $edited_text         Label text for `edited`; '' for the default.
+	 * @param bool   $minimal_css         Load the minimal Label stylesheet.
+	 * @param bool   $delete_data         Delete the plugin's data on uninstall.
+	 * @param bool   $write_in_place      Marker writing writes into the image's own files instead of a Marked copy.
+	 * @param bool   $auto_label_featured Add the Label to featured images.
 	 */
 	public function __construct(
 		public readonly bool $auto_label = false,
@@ -42,6 +44,7 @@ final class Settings {
 		public readonly bool $minimal_css = true,
 		public readonly bool $delete_data = false,
 		public readonly bool $write_in_place = false,
+		public readonly bool $auto_label_featured = false,
 	) {
 		$this->generated_text = self::text( $generated_text );
 		$this->edited_text    = self::text( $edited_text );
@@ -77,6 +80,7 @@ final class Settings {
 			self::flag( $stored['minimal_css'] ?? $defaults->minimal_css ),
 			self::flag( $stored['delete_data'] ?? $defaults->delete_data ),
 			self::flag( $stored['write_in_place'] ?? $defaults->write_in_place ),
+			self::flag( $stored['auto_label_featured'] ?? $defaults->auto_label_featured ),
 		);
 	}
 
@@ -96,22 +100,24 @@ final class Settings {
 			self::flag( $input['minimal_css'] ?? false ),
 			self::flag( $input['delete_data'] ?? false ),
 			self::flag( $input['write_in_place'] ?? false ),
+			self::flag( $input['auto_label_featured'] ?? false ),
 		);
 	}
 
 	/**
 	 * The settings as they are stored.
 	 *
-	 * @return array{auto_label: bool, generated_text: string, edited_text: string, minimal_css: bool, delete_data: bool, write_in_place: bool}
+	 * @return array{auto_label: bool, generated_text: string, edited_text: string, minimal_css: bool, delete_data: bool, write_in_place: bool, auto_label_featured: bool}
 	 */
 	public function to_option(): array {
 		return array(
-			'auto_label'     => $this->auto_label,
-			'generated_text' => $this->generated_text,
-			'edited_text'    => $this->edited_text,
-			'minimal_css'    => $this->minimal_css,
-			'delete_data'    => $this->delete_data,
-			'write_in_place' => $this->write_in_place,
+			'auto_label'          => $this->auto_label,
+			'generated_text'      => $this->generated_text,
+			'edited_text'         => $this->edited_text,
+			'minimal_css'         => $this->minimal_css,
+			'delete_data'         => $this->delete_data,
+			'write_in_place'      => $this->write_in_place,
+			'auto_label_featured' => $this->auto_label_featured,
 		);
 	}
 

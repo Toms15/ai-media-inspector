@@ -16,9 +16,12 @@ use AiMediaInspector\Domain\WriteMode;
 use AiMediaInspector\Domain\WriteRecord;
 use AiMediaInspector\Frontend\ImageBlockLabel;
 use AiMediaInspector\Frontend\Label;
+use AiMediaInspector\Frontend\LabelWrap;
 use AiMediaInspector\Storage\AnalysisRepository;
 use AiMediaInspector\Storage\SettingsStore;
 use DateTimeImmutable;
+use WP_Block;
+use WP_REST_Request;
 use WP_UnitTestCase;
 
 /**
@@ -138,7 +141,7 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 	public function test_the_image_block_label_keeps_captions_and_links_is_added_once_and_describes_the_image(): void {
 		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
 		$id     = $this->image( Status::Generated );
-		$filter = new ImageBlockLabel( new Label( $this->repository, new SettingsStore() ), new SettingsStore() );
+		$filter = new ImageBlockLabel( new LabelWrap( new Label( $this->repository, new SettingsStore() ) ), new SettingsStore() );
 
 		foreach ( array( array( false, false, '' ), array( true, false, 'A dog' ), array( false, true, '' ), array( true, true, 'A dog' ) ) as [ $caption, $link, $alt ] ) {
 			$case = ( $caption ? 'caption' : 'no caption' ) . ', ' . ( $link ? 'link' : 'no link' ) . ", alt '$alt'";
@@ -220,6 +223,124 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'aimi-label', do_blocks( '<!-- wp:image --><figure class="wp-block-image"><img src="https://example.com/x.jpg" alt=""/></figure><!-- /wp:image -->' ) );
 	}
 
+	public function test_classic_images_in_content_get_the_label_with_and_without_a_link(): void {
+		$this->print_page( array( 'auto_label' => true ) );
+		$id    = $this->image( Status::Generated );
+		$image = $this->classic( $id, 'alignright size-medium' );
+		$tied  = '<img [^>]*aria-describedby="\1"[^>]*>';
+
+		// The alignment moves to the wrapper, which now stands in the text; the wrapper is a span, valid in a paragraph.
+		$html = $this->content( "Before $image after" );
+		$this->assertMatchesRegularExpression( '#<p>Before <span class="aimi-label-wrap alignright">' . self::LABEL_ID_AHEAD . $tied . self::BLOCK_LABEL . '</span> after</p>#', $html );
+		$this->assertStringContainsString( 'alt="A dog"', $html );
+		$this->assertStringContainsString( 'class="size-medium wp-image-' . $id . '"', $html );
+
+		// A link that holds only the image goes into the wrapper and gets the description; the caption stays outside.
+		$html = $this->content( '[caption id="attachment_1" width="300"]<a href="https://example.com/">' . $image . '</a> A caption[/caption]' );
+		$this->assertMatchesRegularExpression( '#<span class="aimi-label-wrap alignright">' . self::LABEL_ID_AHEAD . '<a [^>]*aria-describedby="\1"[^>]*><img [^>]*></a>' . self::BLOCK_LABEL . '</span><(p|figcaption) [^>]*>A caption#', $html );
+		$this->assertSame( 1, substr_count( $html, 'aria-describedby="aimi-label-' ) );
+
+		// A link that holds more stays as it is.
+		$html = $this->content( '<a href="https://example.com/">' . $image . ' More</a>' );
+		$this->assertMatchesRegularExpression( '#<a href="https://example.com/"><span class="aimi-label-wrap alignright">' . self::LABEL_ID_AHEAD . $tied . self::BLOCK_LABEL . '</span> More</a>#', $html );
+
+		// The same tag twice: core filters it once, each still gets its own id.
+		preg_match_all( '#aria-describedby="(aimi-label-\d+)"[^>]*>' . self::BLOCK_LABEL . '#', $this->content( $image . $image ), $ids );
+		$this->assertCount( 2, $ids[1] );
+		$this->assertSame( $ids[1], $ids[2] );
+		$this->assertNotSame( $ids[1][0], $ids[1][1] );
+
+		// Another plugin's <picture> goes into the wrapper whole.
+		$picture = static fn( string $tag ): string => '<picture><source srcset="x.webp">' . $tag . '</picture>';
+		add_filter( 'wp_content_img_tag', $picture );
+		$html    = $this->content( $image );
+		remove_filter( 'wp_content_img_tag', $picture );
+		$this->assertMatchesRegularExpression( '#<span class="aimi-label-wrap alignright"><picture><source srcset="x.webp"><img [^>]*></picture><span id=#', $html );
+	}
+
+	public function test_content_images_never_get_two_labels_and_other_blocks_none(): void {
+		$this->print_page( array( 'auto_label' => true ) );
+		$id    = $this->image( Status::Generated );
+		$image = $this->classic( $id );
+		$cover = '<!-- wp:cover {"id":' . $id . '} --><div class="wp-block-cover"><img class="wp-block-cover__image-background wp-image-' . $id . '" alt="" src="https://example.com/x.jpg"/></div><!-- /wp:cover -->';
+
+		$cases = array(
+			'an Image block'                  => array( 1, $this->block( $id, true, true ) ),
+			'an Image block beside a classic' => array( 2, $this->block( $id, false, false ) . "\n\n<p>$image</p>\n\n" ),
+			'a Classic block'                 => array( 1, "<!-- wp:freeform --><p>$image</p><!-- /wp:freeform -->" ),
+			'a Cover block'                   => array( 0, $cover ),
+			'a wrapper the theme printed'     => array( 0, '<div class="aimi-label-wrap"><a href="#">' . $image . '</a></div>' ),
+			'an image that needs review'      => array( 0, $this->classic( $this->image( Status::Review ) ) ),
+			'an image from a bare URL'        => array( 0, '<img src="https://example.com/x.jpg" alt=""/>' ),
+		);
+		foreach ( $cases as $case => [ $labels, $content ] ) {
+			$html = $this->content( $content );
+			$this->assertSame( $labels, substr_count( $html, 'Generated with AI' ), $case );
+			$this->assertStringNotContainsString( 'data-aimi-image', $html, "$case: no note is left." );
+		}
+
+		// Filtered away: the image stays as it was.
+		add_filter( 'aimi_label_html', '__return_empty_string' );
+		$this->assertStringNotContainsString( 'aimi-', $this->content( $image ) );
+	}
+
+	public function test_featured_images_have_their_own_setting(): void {
+		$id   = $this->image( Status::Generated );
+		$post = self::factory()->post->create( array( 'post_content' => $this->classic( $id ) ) );
+		set_post_thumbnail( $post, $id );
+
+		$this->print_page( array( 'auto_label' => true ) );
+		$this->assertStringNotContainsString( 'aimi-', get_the_post_thumbnail( $post ), 'Off by default, also with images in content on.' );
+
+		$this->print_page( array( 'auto_label_featured' => true ) );
+		$this->assertStringNotContainsString( 'aimi-', $this->content( $this->classic( $id ) ) );
+
+		// A classic theme prints the_post_thumbnail().
+		$wrapped = '<span class="aimi-label-wrap">' . self::LABEL_ID_AHEAD . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</span>';
+		$this->assertMatchesRegularExpression( "#^$wrapped$#", get_the_post_thumbnail( $post ) );
+
+		// A block theme prints the Post Featured Image block: its link is described, as on the Image block.
+		$figure = '#^<figure [^>]*><div class="aimi-label-wrap">' . self::LABEL_ID_AHEAD;
+		$this->assertMatchesRegularExpression( $figure . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</div></figure>$#', $this->featured_block( $post, array() ) );
+		$linked = $this->featured_block( $post, array( 'isLink' => true ) );
+		$this->assertMatchesRegularExpression( $figure . '<a [^>]*aria-describedby="\1"[^>]*><img [^>]*></a>' . self::BLOCK_LABEL . '</div></figure>$#', $linked );
+		$this->assertSame( 1, substr_count( $linked, 'aria-describedby' ) );
+
+		// A Cover block prints it as a background.
+		$this->assertStringNotContainsString( 'aimi-', get_the_post_thumbnail( $post, 'full', array( 'class' => 'wp-block-cover__image-background' ) ) );
+	}
+
+	public function test_content_and_featured_labels_stay_out_of_rest_feeds_and_excerpts(): void {
+		$id   = $this->image( Status::Generated );
+		$post = self::factory()->post->create(
+			array(
+				'post_content' => 'Text ' . $this->classic( $id ),
+				'post_excerpt' => '',
+			)
+		);
+		set_post_thumbnail( $post, $id );
+		$settings = array(
+			'auto_label'          => true,
+			'auto_label_featured' => true,
+		);
+
+		// No page is being printed: REST, WP-Cron (emails) and the admin never reach template_redirect.
+		update_option( SettingsStore::OPTION, $settings );
+		unset( $GLOBALS['wp_actions']['template_redirect'] );
+		$response = rest_do_request( new WP_REST_Request( 'GET', "/wp/v2/posts/$post" ) );
+		$this->assertStringContainsString( 'wp-image-' . $id, $response->get_data()['content']['rendered'] );
+		$this->assertStringNotContainsString( 'aimi-', $response->get_data()['content']['rendered'] );
+		$this->assertStringNotContainsString( 'aimi-', get_the_post_thumbnail( $post ) );
+
+		$this->print_page( $settings );
+		$this->assertStringContainsString( 'aimi-', $this->content( $this->classic( $id ) ), 'The same settings label a page.' );
+		$this->assertStringNotContainsString( 'Generated', get_the_excerpt( $post ) );
+
+		$this->go_to( '/?feed=rss2' );
+		$this->assertTrue( is_feed() );
+		$this->assertStringNotContainsString( 'aimi-', $this->content( $this->classic( $id ) ) . get_the_post_thumbnail( $post ) );
+	}
+
 	public function test_settings_are_sanitized_and_the_page_needs_manage_options(): void {
 		update_option(
 			SettingsStore::OPTION,
@@ -231,12 +352,13 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		);
 		$this->assertSame(
 			array(
-				'auto_label'     => true,
-				'generated_text' => 'xAI',
-				'edited_text'    => '',
-				'minimal_css'    => false,
-				'delete_data'    => false,
-				'write_in_place' => false,
+				'auto_label'          => true,
+				'generated_text'      => 'xAI',
+				'edited_text'         => '',
+				'minimal_css'         => false,
+				'delete_data'         => false,
+				'write_in_place'      => false,
+				'auto_label_featured' => false,
 			),
 			get_option( SettingsStore::OPTION ),
 			'Saved as the form sends it: an unchecked box is off.'
@@ -253,6 +375,7 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$page->render();
 		$html = (string) ob_get_clean();
 		$this->assertStringContainsString( 'name="aimi_settings[auto_label]" value="1" aria-describedby="aimi-auto-label-description" checked', $html );
+		$this->assertStringContainsString( 'name="aimi_settings[auto_label_featured]" value="1" aria-describedby="aimi-auto-label-featured-description">', $html, 'Featured images have their own box, unchecked.' );
 		$this->assertStringContainsString( 'name="aimi_settings[delete_data]" value="1" aria-describedby="aimi-delete-data-description">', $html, 'Unchecked.' );
 		$this->assertStringContainsString( 'name="aimi_settings[write_in_place]" value="1" aria-describedby="aimi-write-in-place-description">', $html, 'Writing into the image’s own files is off by default.' );
 		$this->assertStringContainsString( '<h2>Marker writing</h2>', $html );
@@ -317,5 +440,54 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 			$link ? '<a href="https://example.com/page">' . $image . '</a>' : $image,
 			$caption ? '<figcaption class="wp-element-caption">A <strong>caption</strong></figcaption>' : ''
 		);
+	}
+
+	/**
+	 * Saves the settings and lets the code run as on a page of the site,
+	 * without the redirects `template_redirect` itself would make. The test
+	 * case restores `$wp_actions`.
+	 *
+	 * @param array<string, bool> $settings Settings to turn on.
+	 */
+	private function print_page( array $settings ): void {
+		update_option( SettingsStore::OPTION, $settings );
+		$GLOBALS['wp_actions']['template_redirect'] = 1; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Stands in for the action.
+	}
+
+	/**
+	 * Post content as a theme prints it.
+	 *
+	 * @param string $content Raw content.
+	 */
+	private function content( string $content ): string {
+		return (string) apply_filters( 'the_content', $content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's filter.
+	}
+
+	/**
+	 * An image as the classic editor inserts it.
+	 *
+	 * @param int    $id      Attachment ID.
+	 * @param string $classes Classes before `wp-image-N`.
+	 */
+	private function classic( int $id, string $classes = 'size-full' ): string {
+		return '<img class="' . $classes . ' wp-image-' . $id . '" src="https://example.com/x.jpg" alt="A dog" width="300" height="200" />';
+	}
+
+	/**
+	 * The Post Featured Image block of a post.
+	 *
+	 * @param int                  $post       Post ID.
+	 * @param array<string, mixed> $attributes Block attributes.
+	 */
+	private function featured_block( int $post, array $attributes ): string {
+		$block = array(
+			'blockName'    => 'core/post-featured-image',
+			'attrs'        => $attributes,
+			'innerBlocks'  => array(),
+			'innerHTML'    => '',
+			'innerContent' => array(),
+		);
+
+		return ( new WP_Block( $block, array( 'postId' => $post ) ) )->render();
 	}
 }

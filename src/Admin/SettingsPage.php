@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The site's settings (`manage_options`, AdminPage), saved by `options.php`
- * through the Settings API: the Label on core Image blocks, its texts, the
+ * through the Settings API: where the Label is added, its texts, the
  * minimal stylesheet and the uninstall choice. Per site, also on a network.
  */
 final class SettingsPage {
@@ -60,8 +60,15 @@ final class SettingsPage {
 			$name( 'auto_label' ),
 			'aimi-auto-label',
 			$settings->auto_label,
-			__( 'Add the label to core Image blocks', 'ai-media-inspector' ),
-			__( 'The label sits over the image, at the bottom right; captions and links stay as they are. Images in CSS backgrounds or outside the Image block are up to the theme, with aimi_render_label().', 'ai-media-inspector' )
+			__( 'Add the label to images in content', 'ai-media-inspector' ),
+			__( 'For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes and images printed by the theme in its own way are up to the theme, with aimi_render_label().', 'ai-media-inspector' )
+		);
+		$this->checkbox(
+			$name( 'auto_label_featured' ),
+			'aimi-auto-label-featured',
+			$settings->auto_label_featured,
+			__( 'Add the label to featured images', 'ai-media-inspector' ),
+			__( 'Themes often style featured images in their own way, and the element added around the image can change their layout: check your site after turning it on.', 'ai-media-inspector' )
 		);
 		$this->text( $name( 'generated_text' ), 'aimi-generated-text', $settings->generated_text, __( 'Text for generated images', 'ai-media-inspector' ), __( 'Generated with AI', 'ai-media-inspector' ) );
 		$this->text( $name( 'edited_text' ), 'aimi-edited-text', $settings->edited_text, __( 'Text for edited images', 'ai-media-inspector' ), __( 'Edited with AI', 'ai-media-inspector' ) );

@@ -21,8 +21,11 @@ use AiMediaInspector\Analysis\Analyzer;
 use AiMediaInspector\Analysis\UploadHooks;
 use AiMediaInspector\Cli\ScanCommand;
 use AiMediaInspector\Cli\WpCliOutput;
+use AiMediaInspector\Frontend\ContentImageLabel;
+use AiMediaInspector\Frontend\FeaturedImageLabel;
 use AiMediaInspector\Frontend\ImageBlockLabel;
 use AiMediaInspector\Frontend\Label;
+use AiMediaInspector\Frontend\LabelWrap;
 use AiMediaInspector\Metadata\MarkerWriting;
 use AiMediaInspector\Rest\AnalysisController;
 use AiMediaInspector\Rest\ScanController;
@@ -85,7 +88,11 @@ final class Plugin {
 		$settings_page = new SettingsPage( $settings );
 		$settings_page->register();
 		( new AdminPage( $scan_page, $settings_page, new HowItWorksPage() ) )->register();
-		( new ImageBlockLabel( new Label( $repository, $settings ), $settings ) )->register();
+
+		$wrap = new LabelWrap( new Label( $repository, $settings ) );
+		( new ImageBlockLabel( $wrap, $settings ) )->register();
+		( new ContentImageLabel( $wrap, $settings ) )->register();
+		( new FeaturedImageLabel( $wrap, $settings ) )->register();
 
 		self::register_commands(
 			defined( 'WP_CLI' ) && WP_CLI,

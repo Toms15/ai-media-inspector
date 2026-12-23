@@ -42,7 +42,7 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 * Media > AI analysis: what needs attention first (images to review, errors, never analysed, analysed with earlier detection rules), counts per status and per provenance metadata, the ten AI tools mentioned most in the metadata (a name does not prove the tool was used), and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export with the provenance metadata, AI tools and deciding signal of each image.
 * Media > AI analysis > How it works, for everyone who can upload media: what is read, what each marker leads to and what the plugin cannot tell.
 * `wp aimi scan` for WP-CLI, with `--scope` (`pending`, `errors`, `earlier-rules` or `all`), `--ids`, `--dry-run` and `--url` on a network.
-* A frontend label for images generated or edited with AI, never for those that only need review: added to core Image blocks (off by default) or printed by the theme with `aimi_render_label()`. On Image blocks the label is tied to its image for screen readers.
+* A frontend label for images generated or edited with AI, never for those that only need review: added to images in content (Image blocks and classic-editor images) and to featured images, with a setting for each, both off by default, or printed by the theme with `aimi_render_label()`. A label the plugin adds is tied to its image for screen readers.
 * Filters for developers: `aimi_known_generators`, `aimi_ai_mention_names` and `aimi_ai_mention_phrases` change the names and phrases looked for, `aimi_label_html` the label.
 * Configurable, translatable label texts. Translations come from translate.wordpress.org.
 * Single site and multisite, with settings per site.
@@ -70,17 +70,17 @@ The plugin sends nothing to any external service and never downloads files. Prom
 * A C2PA manifest stored outside the file (a remote reference or a sidecar file) is never read.
 * Metadata removed before the upload, or before this plugin was installed, cannot be recovered unless the original file is still on the server. Another plugin may still run first on upload.
 * A different image written over an AI image outside WordPress (by FTP, say) keeps the old AI status until a person changes it.
-* Images used as CSS backgrounds or outside the core Image block must be labelled by the theme, with `aimi_render_label()`.
+* CSS backgrounds, `[gallery]` shortcodes, blocks other than Image and Post Featured Image, and images a theme or plugin prints in its own way must be labelled by the theme, with `aimi_render_label()`.
 * WPML is not integrated yet: each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
 * Files kept only on remote storage (such as S3) are not downloaded: they get an analysis error.
 * Marker writing works on JPEG, PNG and WebP only, not on AVIF or HEIC. Written into the image's own files, it cannot be undone. Extra files made by other plugins (WebP copies, CDN variants) are not written.
-* The label on core Image blocks was checked on Twenty Twenty-Five (a block theme) only; classic themes were not checked on a real install. In an uncropped core Gallery, on a very short image the core caption already covers most of it, and the label sits over that area.
+* The label on classic-editor images and featured images was checked on Twenty Twenty-One and Twenty Twenty-Five, on core Image blocks on Twenty Twenty-Five only. Other themes may need a look, above all with the label on featured images. In an uncropped core Gallery, on a very short image the core caption already covers most of it, and the label sits over that area.
 
 == Installation ==
 
 1. Upload the plugin through Plugins > Add New > Upload Plugin, or into `wp-content/plugins/`, and activate it.
 2. New uploads are analysed from then on. To analyse existing images, go to Media > AI analysis and start a scan, or run `wp aimi scan`.
-3. Optional: in Media > AI analysis > Settings, turn on the label for core Image blocks and adjust its texts.
+3. Optional: in Media > AI analysis > Settings, turn on the label for images in content, for featured images or for both, and adjust its texts.
 4. Optional: install `c2patool` on the server and define `AIMI_C2PATOOL_PATH` to check C2PA signatures.
 
 On Bedrock, the plugin can be installed with Composer as `toms15/ai-media-inspector` from its GitHub repository; that copy also carries an Italian translation.
@@ -151,6 +151,7 @@ It stays, unless "Delete this site's data when the plugin is deleted" is on in M
 * A scan scope for images analysed with earlier detection rules, on the page and in WP-CLI (`--scope=earlier-rules`).
 * The CSV report has new last columns: IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version.
 * Marker writing also covers WebP, animated images included.
+* The label can be added to more images. The setting for Image blocks now covers images in content, so it also labels images added with the classic editor: sites that already have it on will see those labels after the update. A new setting, off by default, labels featured images, on classic and block themes. As on Image blocks, the label is tied to its image for screen readers.
 * For developers: new filters `aimi_ai_mention_names` and `aimi_ai_mention_phrases`. In the list passed to `aimi_known_generators`, `Firefly` replaces `Adobe Firefly` and still matches it: a site that removes `Adobe Firefly` from the list must now remove `Firefly`.
 
 = 1.0.1 =
