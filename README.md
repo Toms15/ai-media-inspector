@@ -174,7 +174,7 @@ A written marker records what a person declared. It does not certify where the i
 
 ### On the frontend
 
-A **label** is shown only for images whose effective status is `generated` or `edited`, never for `review`, a provisional result or "No marker found". The theme prints it with the [PHP API](#php-api), or the plugin adds it to core Image blocks when that setting is on.
+A **label** is shown only for images whose effective status is `generated` or `edited`, never for `review`, a provisional result or "No marker found". The theme prints it with the [PHP API](#php-api), or the plugin adds it when the [settings](#settings) say so: to images in content (core Image blocks and classic-editor images), and to featured images ([ADR 0020](docs/adr/0020-automatic-label-contexts.md)).
 
 ## Screenshots
 
@@ -214,14 +214,17 @@ Media > AI analysis > Settings, stored per site in the `aimi_settings` option:
 
 | Setting | Default |
 | --- | --- |
-| Add the label to core Image blocks | Off |
+| Add the label to images in content | Off |
+| Add the label to featured images | Off |
 | Text for generated images | Empty: "Generated with AI", translated |
 | Text for edited images | Empty: "Edited with AI", translated |
 | Load the minimal label style | On |
 | Write the AI marker into the image's own files (see [Marker writing](#marker-writing)) | Off: a marked copy is created instead |
 | Delete this site's data when the plugin is deleted | Off |
 
-With the label on core Image blocks, the image and its link are wrapped together with the label, which sits over the image at the bottom right; the caption stays outside the wrapper, and a block that already has the label is left alone. Images in a Gallery get it the same way; when the Gallery lays its caption over the image, the label moves to the top right.
+With the label on images in content, an Image block's image and its link are wrapped together with the label, which sits over the image at the bottom right; the caption stays outside the wrapper, and a block that already has the label is left alone. Images in a Gallery get it the same way; when the Gallery lays its caption over the image, the label moves to the top right. Classic-editor images (`<img class="wp-image-123">`) get the same wrapper, as a `<span>` that takes over the image's alignment class.
+
+Featured images have their own setting because themes often style them in their own way, and the wrapper can change their layout: check the site after turning it on. It covers `the_post_thumbnail()` and the Post Featured Image block. A theme that already prints `aimi_render_label()` beside its featured image would show two labels: use one or the other.
 
 The minimal style (`assets/css/label.css`) loads only on pages that print a label. Turn it off to style these classes in the theme:
 
@@ -229,7 +232,7 @@ The minimal style (`assets/css/label.css`) loads only on pages that print a labe
 | --- | --- |
 | `aimi-label` | The label (`<span>`) |
 | `aimi-label--generated`, `aimi-label--edited` | The label, by status |
-| `aimi-label-wrap` | The wrapper around a core Image block's image and its label |
+| `aimi-label-wrap` | The wrapper around an image and its label |
 
 ## PHP API
 
@@ -262,17 +265,17 @@ echo aimi_render_label( $id ); // Escaped by the plugin.
 echo '</div>';
 ```
 
-To tie the label to its image for screen readers, as the automatic label on Image blocks does, wrap `aimi_render_label()` in an element with a unique `id` and add that `id` to the `aria-describedby` of the image (for example through the `$attr` argument of `wp_get_attachment_image()`), or of the link when the image is inside one; the label stays visible page text.
+To tie the label to its image for screen readers, as the automatic label does, wrap `aimi_render_label()` in an element with a unique `id` and add that `id` to the `aria-describedby` of the image (for example through the `$attr` argument of `wp_get_attachment_image()`), or of the link when the image is inside one; the label stays visible page text.
 
 ## Hooks and filters
 
 ### `aimi_label_html` (filter)
 
-Filters the label's HTML. Return `''` to show no label. The result is printed as is: return escaped HTML. On an Image block, `$html` carries an `id` that ties the label to its image for screen readers: keep it, as the example does. A label rebuilt without it is still shown, but no longer tied to the image.
+Filters the label's HTML. Return `''` to show no label. The result is printed as is: return escaped HTML. Where the plugin adds the label by itself, `$html` carries an `id` that ties the label to its image for screen readers: keep it, as the example does. A label rebuilt without it is still shown, but no longer tied to the image.
 
 | Parameter | Type | |
 | --- | --- | --- |
-| `$html` | `string` | The label's HTML, escaped; with an `id` on Image blocks |
+| `$html` | `string` | The label's HTML, escaped; with an `id` where the plugin adds it by itself |
 | `$attachment_id` | `int` | Attachment ID |
 | `$status` | `string` | `generated` or `edited` |
 | `$text` | `string` | The label text, unescaped |
@@ -459,9 +462,9 @@ Deactivating the plugin deletes nothing.
 - **C2PA manifests outside the file**, behind a remote reference or in a `.c2pa` sidecar file, are never read.
 - **Metadata can be wrong.** Markers can be added, removed or forged with ordinary tools. Without the verifier, C2PA signatures are not checked.
 - **Not an AI Act compliance guarantee.** The plugin helps a person disclose; it does not decide what must be disclosed.
-- **CSS backgrounds and images outside the core Image block** are handled by the theme, with `aimi_render_label()`. The automatic label covers the core Image block only (also inside a Gallery), not featured images, cover blocks, other blocks or page builders.
+- **Images the automatic label does not cover** are handled by the theme, with `aimi_render_label()`: CSS backgrounds, `[gallery]` shortcodes, blocks other than Image (also inside a Gallery) and Post Featured Image, and images a theme or plugin prints with `wp_get_attachment_image()` or from a bare URL.
 - **Core Gallery, uncropped.** On a very short image, the caption that core lays over the image already covers most of it, and the label sits over that area.
-- **Themes tested.** The label on core Image blocks was checked on Twenty Twenty-Five (a block theme) only. Classic themes, and the lightbox hover rule of WordPress 6.6, were simulated in tests, not checked on a real install.
+- **Themes tested.** The label on classic-editor images and featured images was checked on Twenty Twenty-One (a classic theme) and Twenty Twenty-Five (a block theme), on core Image blocks on Twenty Twenty-Five only. On Twenty Twenty-One, the featured image of a single post moves down by 20 pixels. The lightbox hover rule of WordPress 6.6 was simulated in tests, not checked on a real install.
 - **WPML** is not integrated yet ([#15](https://github.com/Toms15/ai-media-inspector/issues/15)). Each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
 - **c2patool on upload depends on WP-Cron**: see [above](#optional-signature-verifier-c2patool). Without WP-Cron, signatures are checked by the next scan or by "Analyse again".
 - **Remote storage.** An image whose file is not on the server (for example offloaded to S3) gets "Analysis error" with a message saying so. The plugin never downloads it. An AI status found before is not lost: it comes back, under the rules above, when the file can be read again and the image is analysed.
@@ -476,8 +479,8 @@ Deactivating the plugin deletes nothing.
 
 - PHPCS (WordPress Coding Standards adapted to PSR-4), PHPStan level 8 and Plugin Check.
 - **Unit suite** (no WordPress): the parsers, the XMP writer against hostile files (false lengths, DTD and entities, Extended XMP, multiple packets, the cap on compressed `iTXt`, C2PA), the PHP detector against the shared fixture corpus (`tests/corpus`: generated and edited via XMP and C2PA, a camera C2PA manifest without AI, generation parameters in PNG text and EXIF, AIGC labels, IPTC AI fields, AI mentions and negated ones, declared watermarks, no metadata, unsupported format, damaged files with false lengths, known generator only, software agents, ingredients, signature states), status derivation, staleness, the `c2patool` verifier against a fake executable, settings, CSV escaping.
-- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, REST permissions, Marker writing (copy, in place with rollback, refusals, permissions, label text), the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filters, the provenance counts, the AI tools summary, the frontend label and the Image block, per-site settings, uninstall, the Italian translation.
-- **Playwright** (Chromium): the single-media section and the Library scan, by keyboard, and "What needs attention" refreshed when a scan ends.
+- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, REST permissions, Marker writing (copy, in place with rollback, refusals, permissions, label text), the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filters, the provenance counts, the AI tools summary, the frontend label on Image blocks, classic-editor images and featured images, per-site settings, uninstall, the Italian translation.
+- **Playwright** (Chromium): the single-media section and the Library scan, by keyboard, and "What needs attention" refreshed when a scan ends, and the frontend label as the description of its image.
 
 **By hand only**, because the CI environment cannot provide them:
 
@@ -487,7 +490,7 @@ Deactivating the plugin deletes nothing.
 - **Screen readers**, and right-to-left languages in the admin.
 - **The real `c2patool` binary**: the automated tests use a fake executable. v0.29.1 was checked by hand (see above); other versions and platforms are not.
 - **Remote storage such as S3**: the "file not on the server" case is tested with a missing file, not with a real offload plugin.
-- **Themes**: the label on classic themes and with the WordPress 6.6 lightbox on a real install.
+- **Themes**: the look of the label on classic and block themes, and with the WordPress 6.6 lightbox on a real install.
 
 ## Changelog
 
@@ -513,6 +516,7 @@ The same entries as `readme.txt`, which WordPress.org shows.
 - A scan scope for images analysed with earlier detection rules, on the page and in WP-CLI (`--scope=earlier-rules`).
 - The CSV report has new last columns: IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version.
 - Marker writing also covers WebP, animated images included.
+- The label can be added to more images. The setting for Image blocks now covers images in content, so it also labels images added with the classic editor: sites that already have it on will see those labels after the update. A new setting, off by default, labels featured images, on classic and block themes. As on Image blocks, the label is tied to its image for screen readers.
 - For developers: new filters `aimi_ai_mention_names` and `aimi_ai_mention_phrases`. In the list passed to `aimi_known_generators`, `Firefly` replaces `Adobe Firefly` and still matches it: a site that removes `Adobe Firefly` from the list must now remove `Firefly`.
 
 ### 1.0.1

@@ -14,12 +14,13 @@ final class SettingsTest extends TestCase {
 
 	public function test_defaults_keep_the_label_and_the_data_deletion_off(): void {
 		$expected = array(
-			'auto_label'     => false,
-			'generated_text' => '',
-			'edited_text'    => '',
-			'minimal_css'    => true,
-			'delete_data'    => false,
-			'write_in_place' => false,
+			'auto_label'          => false,
+			'generated_text'      => '',
+			'edited_text'         => '',
+			'minimal_css'         => true,
+			'delete_data'         => false,
+			'write_in_place'      => false,
+			'auto_label_featured' => false,
 		);
 
 		$this->assertSame( $expected, ( new Settings() )->to_option() );
@@ -33,13 +34,14 @@ final class SettingsTest extends TestCase {
 
 		$form = Settings::from_form(
 			array(
-				'auto_label'     => '1',
-				'minimal_css'    => '1',
-				'delete_data'    => '1',
-				'write_in_place' => '1',
+				'auto_label'          => '1',
+				'minimal_css'         => '1',
+				'delete_data'         => '1',
+				'write_in_place'      => '1',
+				'auto_label_featured' => '1',
 			)
 		);
-		$this->assertTrue( $form->auto_label && $form->minimal_css && $form->delete_data && $form->write_in_place );
+		$this->assertTrue( $form->auto_label && $form->minimal_css && $form->delete_data && $form->write_in_place && $form->auto_label_featured );
 		$this->assertEquals( $form, Settings::from_option( $form->to_option() ), 'What is stored reads back the same.' );
 	}
 

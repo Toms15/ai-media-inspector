@@ -95,7 +95,7 @@ msgstr ""
 
 #: src/Admin/AnalysisPanel.php:143
 #: src/Admin/AnalysisPanel.php:495
-#: src/Admin/SettingsPage.php:66
+#: src/Admin/SettingsPage.php:73
 #: src/Admin/Wording.php:46
 #: src/Admin/Wording.php:75
 #: src/Frontend/Label.php:143
@@ -104,7 +104,7 @@ msgstr ""
 
 #: src/Admin/AnalysisPanel.php:143
 #: src/Admin/AnalysisPanel.php:495
-#: src/Admin/SettingsPage.php:67
+#: src/Admin/SettingsPage.php:74
 #: src/Admin/Wording.php:47
 #: src/Admin/Wording.php:76
 #: src/Frontend/Label.php:144
@@ -1336,55 +1336,63 @@ msgid "A label is shown only for images that are generated or edited with AI, ac
 msgstr ""
 
 #: src/Admin/SettingsPage.php:63
-msgid "Add the label to core Image blocks"
+msgid "Add the label to images in content"
 msgstr ""
 
 #: src/Admin/SettingsPage.php:64
-msgid "The label sits over the image, at the bottom right; captions and links stay as they are. Images in CSS backgrounds or outside the Image block are up to the theme, with aimi_render_label()."
+msgid "For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes, other blocks such as Cover or Media & Text, and images printed by the theme in its own way are up to the theme, with aimi_render_label()."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:66
-msgid "Text for generated images"
+#: src/Admin/SettingsPage.php:70
+msgid "Add the label to featured images"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:67
-msgid "Text for edited images"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:72
-msgid "Load the minimal label style"
+#: src/Admin/SettingsPage.php:71
+msgid "Themes often style featured images in their own way, and the element added around the image can change their layout: check your site after turning it on."
 msgstr ""
 
 #: src/Admin/SettingsPage.php:73
+msgid "Text for generated images"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:74
+msgid "Text for edited images"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:79
+msgid "Load the minimal label style"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:80
 msgid "Turn it off to style the label in the theme."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:76
+#: src/Admin/SettingsPage.php:83
 msgid "Marker writing"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:82
+#: src/Admin/SettingsPage.php:89
 msgid "Write the AI marker into the image’s own files"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:83
+#: src/Admin/SettingsPage.php:90
 msgid "Off: adding an AI marker creates a marked copy in the Media Library and never changes the image. On: it writes into the Original file, the -scaled file and every size. No backup is kept and it cannot be undone. Images with C2PA are never written."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:86
+#: src/Admin/SettingsPage.php:93
 msgid "Uninstall"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:93
+#: src/Admin/SettingsPage.php:100
 msgid "Delete this site’s data when the plugin is deleted"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:94
+#: src/Admin/SettingsPage.php:101
 msgid "Analyses, manual choices and settings of this site are removed. Off by default: deleting the plugin otherwise keeps them."
 msgstr ""
 
 #. translators: %s: the default label text.
-#: src/Admin/SettingsPage.php:141
+#: src/Admin/SettingsPage.php:148
 #, php-format
 msgid "Leave empty to use “%s”, translated into the site’s language."
 msgstr ""

@@ -97,7 +97,7 @@ msgstr "Scegli un’origine"
 
 #: src/Admin/AnalysisPanel.php:143
 #: src/Admin/AnalysisPanel.php:495
-#: src/Admin/SettingsPage.php:66
+#: src/Admin/SettingsPage.php:73
 #: src/Admin/Wording.php:46
 #: src/Admin/Wording.php:75
 #: src/Frontend/Label.php:143
@@ -106,7 +106,7 @@ msgstr "Generata con IA"
 
 #: src/Admin/AnalysisPanel.php:143
 #: src/Admin/AnalysisPanel.php:495
-#: src/Admin/SettingsPage.php:67
+#: src/Admin/SettingsPage.php:74
 #: src/Admin/Wording.php:47
 #: src/Admin/Wording.php:76
 #: src/Frontend/Label.php:144
@@ -1338,55 +1338,63 @@ msgid "A label is shown only for images that are generated or edited with AI, ac
 msgstr "L’etichetta compare solo sulle immagini generate o modificate con IA, secondo l’analisi o la scelta di una persona. Le immagini da verificare non la ricevono mai, e l’assenza di marcatori non significa mai che un’immagine non sia IA."
 
 #: src/Admin/SettingsPage.php:63
-msgid "Add the label to core Image blocks"
-msgstr "Aggiungi l’etichetta ai blocchi Immagine"
+msgid "Add the label to images in content"
+msgstr "Aggiungi l’etichetta alle immagini nei contenuti"
 
 #: src/Admin/SettingsPage.php:64
-msgid "The label sits over the image, at the bottom right; captions and links stay as they are. Images in CSS backgrounds or outside the Image block are up to the theme, with aimi_render_label()."
-msgstr "L’etichetta si sovrappone all’immagine, in basso a destra; didascalie e link restano come sono. Le immagini usate come sfondi CSS o fuori dal blocco Immagine vanno gestite nel tema, con aimi_render_label()."
+msgid "For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes, other blocks such as Cover or Media & Text, and images printed by the theme in its own way are up to the theme, with aimi_render_label()."
+msgstr "Vale per i blocchi Immagine e per le immagini inserite con l’editor classico. L’etichetta si sovrappone all’immagine, in basso a destra; didascalie e link restano come sono. Gli sfondi CSS, gli shortcode [gallery], gli altri blocchi, come Copertina o Media e testo, e le immagini che il tema mostra a modo suo vanno gestiti nel tema, con aimi_render_label()."
 
-#: src/Admin/SettingsPage.php:66
+#: src/Admin/SettingsPage.php:70
+msgid "Add the label to featured images"
+msgstr "Aggiungi l’etichetta alle immagini in evidenza"
+
+#: src/Admin/SettingsPage.php:71
+msgid "Themes often style featured images in their own way, and the element added around the image can change their layout: check your site after turning it on."
+msgstr "Spesso i temi danno uno stile proprio alle immagini in evidenza, e l’elemento aggiunto intorno all’immagine può cambiarne il layout: dopo l’attivazione, controlla il sito."
+
+#: src/Admin/SettingsPage.php:73
 msgid "Text for generated images"
 msgstr "Testo per le immagini generate"
 
-#: src/Admin/SettingsPage.php:67
+#: src/Admin/SettingsPage.php:74
 msgid "Text for edited images"
 msgstr "Testo per le immagini modificate"
 
-#: src/Admin/SettingsPage.php:72
+#: src/Admin/SettingsPage.php:79
 msgid "Load the minimal label style"
 msgstr "Carica lo stile minimo dell’etichetta"
 
-#: src/Admin/SettingsPage.php:73
+#: src/Admin/SettingsPage.php:80
 msgid "Turn it off to style the label in the theme."
 msgstr "Disattivalo per definire lo stile dell’etichetta nel tema."
 
-#: src/Admin/SettingsPage.php:76
+#: src/Admin/SettingsPage.php:83
 msgid "Marker writing"
 msgstr "Scrittura del marcatore"
 
-#: src/Admin/SettingsPage.php:82
+#: src/Admin/SettingsPage.php:89
 msgid "Write the AI marker into the image’s own files"
 msgstr "Scrivi il marcatore IA nei file dell’immagine stessa"
 
-#: src/Admin/SettingsPage.php:83
+#: src/Admin/SettingsPage.php:90
 msgid "Off: adding an AI marker creates a marked copy in the Media Library and never changes the image. On: it writes into the Original file, the -scaled file and every size. No backup is kept and it cannot be undone. Images with C2PA are never written."
 msgstr "Disattivata: aggiungere un marcatore IA crea una copia marcata nella Libreria media e non modifica mai l’immagine. Attivata: scrive nel file originale, nel file -scaled e in ogni dimensione. Non viene conservata alcuna copia di sicurezza e l’operazione non si può annullare. Le immagini con C2PA non vengono mai scritte."
 
-#: src/Admin/SettingsPage.php:86
+#: src/Admin/SettingsPage.php:93
 msgid "Uninstall"
 msgstr "Disinstallazione"
 
-#: src/Admin/SettingsPage.php:93
+#: src/Admin/SettingsPage.php:100
 msgid "Delete this site’s data when the plugin is deleted"
 msgstr "Elimina i dati di questo sito quando il plugin viene eliminato"
 
-#: src/Admin/SettingsPage.php:94
+#: src/Admin/SettingsPage.php:101
 msgid "Analyses, manual choices and settings of this site are removed. Off by default: deleting the plugin otherwise keeps them."
 msgstr "Vengono rimosse le analisi, le scelte manuali e le impostazioni di questo sito. Disattivata in modo predefinito: altrimenti, eliminando il plugin, i dati restano."
 
 #. translators: %s: the default label text.
-#: src/Admin/SettingsPage.php:141
+#: src/Admin/SettingsPage.php:148
 #, php-format
 msgid "Leave empty to use “%s”, translated into the site’s language."
 msgstr "Lascia vuoto per usare “%s”, tradotto nella lingua del sito."

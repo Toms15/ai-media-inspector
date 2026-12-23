@@ -10,7 +10,7 @@
 	line-height: 1.4;
 }
 
-/* Core Image block: the Label sits over the image, at the bottom right. */
+/* An image with its Label: the Label sits over the image, at the bottom right. */
 .aimi-label-wrap {
 	position: relative;
 	display: inline-block;
@@ -28,6 +28,23 @@
 	right: 0.5em;
 	bottom: 0.5em;
 	max-width: calc(100% - 1em);
+}
+
+/* An image on the text baseline leaves a gap under it, where the Label would sit too low. */
+.aimi-label-wrap img {
+	vertical-align: bottom;
+}
+
+/* Classic-editor image: the wrapper takes over the image's alignment class; the theme's margins centre it. */
+.aimi-label-wrap.aligncenter {
+	display: block;
+	width: fit-content;
+}
+
+/* Post Featured Image block: the image may fill a height or an aspect ratio set on the block. */
+.wp-block-post-featured-image > .aimi-label-wrap {
+	display: block;
+	height: 100%;
 }
 
 /* Lightbox: the figure is a flex column; keep the wrapper as wide as the image, not the figure. */
