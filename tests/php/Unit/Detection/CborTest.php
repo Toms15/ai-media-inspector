@@ -38,7 +38,7 @@ final class CborTest extends TestCase {
 	 */
 	public static function malformed(): array {
 		return array(
-			'indefinite map'      => array( "\xBF\xFF" ),
+			'indefinite integer'  => array( "\x1F" ),
 			'reserved length'     => array( "\x1C" ),
 			'text past the end'   => array( "\x65abc" ),
 			'trailing bytes'      => array( "\x01\x02" ),

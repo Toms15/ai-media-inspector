@@ -1,0 +1,24 @@
+{
+    "file": "c2pa-indefinite-length-photoshop.png",
+    "description": "Shaped like a Photoshop 26.1 file: the claim_generator_info of an intact claim is a list with one map of indefinite length.",
+    "status": "edited",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia",
+            "container": "c2pa",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": "Adobe Photoshop 26.1.0",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null
+}

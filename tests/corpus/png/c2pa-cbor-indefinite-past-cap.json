@@ -1,0 +1,16 @@
+{
+    "file": "c2pa-cbor-indefinite-past-cap.png",
+    "description": "CBOR lists of indefinite length nested one level past the cap of 16.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": "failed"
+}

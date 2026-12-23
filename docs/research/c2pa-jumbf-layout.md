@@ -257,7 +257,7 @@ Major types from [RFC 8949 §3.1][rfc-major]:
 | 6 (tag) | **0** (date-time string, [§8.9][s-time]), **37** (UUID, v1 `instanceID`), **18** (COSE_Sign1 in the signature box, not needed) | unwrap unknown tags and keep the inner value |
 | 7 (simple/float) | `false`/`true`/`null`, floats (half/single/double) | `allActionsIncluded` is a bool |
 
-**Indefinite lengths** are forbidden by the encoding rule ([RFC 8949 §4.2.1][rfc-det]; break code [§3.2][rfc-indef]). Recommendation: reject them as malformed, which is simpler and safer. Whether to tolerate them is an open question.
+**Indefinite lengths** are forbidden by the encoding rule ([RFC 8949 §4.2.1][rfc-det]; break code [§3.2][rfc-indef]). Real files have them all the same, so they are read under the caps below (ADR 0009; open question 7, closed).
 
 Enforce caps on nesting depth, item counts and total bytes.
 
@@ -302,7 +302,7 @@ Enforce caps on nesting depth, item counts and total bytes.
 4. **Compressed active manifests (`c2cm`).** How common are they in the wild? What status applies without Brotli: "C2PA present, unreadable" → `review`, or information only?
 5. **Ingredient serialization.** Table 3 says "JUMBF Embedded File" for ingredients, while the CDDL and all examples are CBOR ([§16.2][s-assum] vs [§16.5.6][s-ing-schema]). This looks like a spec erratum; the mitigation is to dispatch by content-type UUID.
 6. **JPEG APP11 with XLBox.** If the store's LBox == 1, is the repeated header in later segments 8 or 16 bytes? ISO 19566-5 D.2 is not available. c2pa-rs always repeats 8 bytes. Hint: the c2pa-rs writer comment ([`jpeg_io.rs` ~L292-L298](https://github.com/contentauth/c2pa-rs/blob/fa79ed0f313abc343b2d35c1c2d4d07326ec0320/sdk/src/asset_handlers/jpeg_io.rs#L292-L298)) paraphrases ISO 19566-5: for a payload under 2^32−8 bytes, every field **except XLBox** repeats in each segment, which suggests XLBox is not repeated in that case. **[c2pa-rs]**, not the ISO text. Safe default unchanged: needs a fixture or the ISO text; until then treat LBox == 1 in JPEG as unsupported.
-7. **Indefinite-length CBOR.** Reject (spec-strict) or tolerate (robust against sloppy generators)? Needs real-world fixtures (Adobe, OpenAI, Google, Leica/Sony cameras).
+7. **Indefinite-length CBOR. Closed (2026-12-23, #129): tolerate.** An intact JPEG whose claim names `Adobe_Photoshop/26.1.0` and `c2pa-rs/0.32.5` holds `claim_generator_info` as a list with one map of indefinite length (`81 bf … ff`), and declares `compositeWithTrainedAlgorithmicMedia` in its active manifest. It was 1 of 57 real C2PA images tried; the other 56 were already read. The file is not in the repository; `png/c2pa-indefinite-length-photoshop` in the corpus has its shape. The rule is in ADR 0009.
 8. **Size caps.** What default maximum manifest-store size and depth should apply (no spec limit)? Real stores with ingredient chains and thumbnails can reach hundreds of KB to several MB.
 9. **WebP without VP8X** but with a `C2PA` chunk: accept on read? (Proposed: yes.)
 10. **jumd field widths** (ID 4 bytes, signature 32 bytes) and the content-type UUIDs come from c2pa-rs, not from the ISO text. Validate them against fixtures.

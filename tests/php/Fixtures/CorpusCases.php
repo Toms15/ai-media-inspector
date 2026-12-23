@@ -453,12 +453,26 @@ final class CorpusCases {
 				),
 			)
 		);
-		$damaged  = C::superbox( 'cbor', 'c2pa.soft-binding__1', C::box( 'cbor', "\xBF\x61a\x01\xFF" ) );
+		$damaged  = C::superbox( 'cbor', 'c2pa.soft-binding__1', C::box( 'cbor', "\xBF\x61a\xFF" ) );
 		$inserted = static fn( string $action ): string => C::actions( null, $action );
 		$source   = array( 'digitalSourceType' => self::GENERATED );
 		$gpt      = array(
 			'name'    => 'gpt-image',
 			'version' => '2.0',
+		);
+		$cbor     = static fn( string $actions ): string => C::store( C::manifest( 'urn:c2pa:a', array( C::superbox( 'cbor', 'c2pa.actions.v2', C::box( 'cbor', $actions ) ) ) ) );
+		$chunks   = static fn( string ...$parts ): string => "\x7F" . implode( '', array_map( array( C::class, 'cbor' ), $parts ) ) . "\xFF";
+		$forms    = "\xBF" . C::cbor( 'actions' ) . "\x9F\xBF" . C::cbor( 'action' ) . C::cbor( 'c2pa.created' ) . C::cbor( 'pad' ) . "\x5F\x42\x00\x00\x40\xFF"
+			. $chunks( 'digital', 'SourceType' ) . $chunks( F::DST_URI, '', 'trainedAlgorithmic', 'Media' ) . "\xFF\xFF\xFF";
+		$adobe    = array(
+			'claim_generator_info' => array(
+				new \ArrayObject(
+					array(
+						'name'    => 'Adobe Photoshop',
+						'version' => '26.1.0',
+					)
+				),
+			),
 		);
 		$capped   = array( 7, array( 'version' => '1.0' ), array( 'name' => 7 ), ...array_fill( 0, C2paParser::MAX_AGENT_ACTIONS - 4, 'x' ), 'DALL-E', 'Midjourney' );
 
@@ -477,6 +491,11 @@ final class CorpusCases {
 			'png/c2pa-software-agent-cut.png'             => array( 'A softwareAgent of 311 bytes: the Signal value is cut to 255.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $agents( array( 'Midjourney ' . str_repeat( 'x', 300 ) ) ) ) ) ) ), self::with_tools( $embedded( 'review', array( self::generator( 'Midjourney ' . str_repeat( 'x', 244 ), 'c2pa' ) ) ), 'Midjourney' ) ),
 			'png/c2pa-software-agent-ignored.png'         => array( 'An editor as softwareAgent gives nothing, and the softwareAgent of an ingredient is not read.', $png( C::store( C::manifest( 'urn:c2pa:parent', array( $agents( array( 'Midjourney' ) ) ) ), C::manifest( 'urn:c2pa:active', array( $agents( array( self::PHOTOSHOP, array( 'name' => 'Adobe Lightroom' ) ) ), C::ingredient( 'parentOf', 'urn:c2pa:parent' ) ) ) ) ), $embedded( 'no_marker', array() ) ),
 			'png/c2pa-software-agent-past-cap.png'        => array( 'A softwareAgent of the wrong type is skipped, and only the first 64 actions of the active manifest are read for one: the known generator in the 64th gives review, the one in the 65th gives nothing.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $agents( $capped ) ) ) ) ), self::with_tools( $embedded( 'review', array( self::generator( 'DALL-E', 'c2pa' ) ) ), 'DALL-E' ) ),
+			'png/c2pa-indefinite-length-cbor.png'         => array( 'CBOR of indefinite length is read: an actions assertion that is such a map, and holds no action.', $png( $cbor( "\xBF\x61a\x01\xFF" ) ), $embedded( 'no_marker', array() ) ),
+			'png/c2pa-indefinite-length-forms.png'        => array( 'Each form of CBOR of indefinite length: maps, a list, text strings as a key and as the Digital Source Type, whose chunks are joined, and a byte string with an empty chunk.', $png( $cbor( $forms ) ), $active ),
+			'png/c2pa-indefinite-length-photoshop.png'    => array( 'Shaped like a Photoshop 26.1 file: the claim_generator_info of an intact claim is a list with one map of indefinite length.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( self::EDITED, 'c2pa.edited' ) ), $adobe ) ) ), $embedded( 'edited', array( self::dst( self::EDITED, 'c2pa' ) ), 'Adobe Photoshop 26.1.0' ) ),
+			'png/c2pa-cbor-chunks-at-cap.png'             => array( 'Exactly 65,536 CBOR items, each chunk of a string of indefinite length counting as one.', $png( $cbor( self::padded_actions( "\x7F" . str_repeat( "\x60", 65526 ) . "\xFF" ) ) ), $active ),
+			'png/c2pa-cbor-indefinite-at-cap.png'         => array( 'CBOR lists of indefinite length nested to the cap of 16 levels.', $png( $cbor( self::padded_actions( str_repeat( "\x9F", 15 ) . "\x00" . str_repeat( "\xFF", 15 ) ) ) ), $active ),
 			'png/c2pa-ai-disclosure.png'                  => array( 'A c2pa.ai-disclosure assertion is kept for the details and decides nothing.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( self::CAPTURE ), $disclose ) ) ) ), $embedded( 'no_marker', array( self::dst( self::CAPTURE, 'c2pa' ), self::disclosure( 'modelType: diffusion; humanOversightLevel: reviewed' ) ) ) ),
 			'png/c2pa-watermark-trustmark.png'            => array( 'A camera photo whose active manifest declares an invisible watermark (c2pa.watermarked.bound and the soft binding of Adobe TrustMark) and no AI: the watermark is information only, the status stays no_marker, and the fingerprint beside it is not a watermark.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( self::CAPTURE ), C::assertion( 'c2pa.actions.v2__1', array( 'actions' => array( array( 'action' => 'c2pa.watermarked.bound' ) ) ) ), $binding( 'com.adobe.icn.dense' ), $binding( 'com.adobe.trustmark.P', '__1' ) ) ) ) ), $embedded( 'no_marker', array( self::dst( self::CAPTURE, 'c2pa' ), self::watermark( 'com.adobe.trustmark.P' ) ) ) ),
 			'png/c2pa-watermark-soft-binding-alone.png'   => array( 'A soft binding whose algorithm the C2PA list calls a watermark declares it without an action, as before C2PA 2.0.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( null ), $binding( 'com.adobe.trustmark.Q' ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( 'com.adobe.trustmark.Q' ) ) ) ),
@@ -486,7 +505,7 @@ final class CorpusCases {
 			'png/c2pa-watermark-no-text-alg-beside.png'   => array( 'c2pa.watermarked.bound beside an unlisted algorithm and a soft binding whose alg is a number: no name.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $inserted( 'c2pa.watermarked.bound' ), $binding( 'com.example.one' ), $binding( 7, '__1' ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( '' ) ) ) ),
 			'png/c2pa-watermark-past-cap.png'             => array( 'c2pa.watermarked.bound beside an unlisted algorithm, 15 fingerprints and Adobe TrustMark as the 17th soft binding, which is not read: the unlisted algorithm is not named in its place.', $png( C::store( C::manifest( 'urn:c2pa:a', array_merge( array( $inserted( 'c2pa.watermarked.bound' ), $binding( 'com.example.one' ) ), array_map( static fn( int $i ): string => $binding( 'com.adobe.icn.dense', '__' . $i ), range( 1, C2paParser::MAX_SOFT_BINDINGS - 1 ) ), array( $binding( 'com.adobe.trustmark.P', '__' . C2paParser::MAX_SOFT_BINDINGS ) ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( '' ) ) ) ),
 			'png/c2pa-watermark-listed-named.png'         => array( 'A listed watermark algorithm is still named beside a damaged soft binding.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $inserted( 'c2pa.watermarked.bound' ), $binding( 'com.adobe.trustmark.P' ), $damaged ) ) ) ), $embedded( 'no_marker', array( self::watermark( 'com.adobe.trustmark.P' ) ) ) ),
-			'png/c2pa-watermark-unbound.png'              => array( 'c2pa.watermarked.unbound names no algorithm; a damaged soft binding is skipped and is no error.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $inserted( 'c2pa.watermarked.unbound' ), C::superbox( 'cbor', 'c2pa.soft-binding', C::box( 'cbor', "\xBF\x61a\x01\xFF" ) ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( '' ) ) ) ),
+			'png/c2pa-watermark-unbound.png'              => array( 'c2pa.watermarked.unbound names no algorithm; a damaged soft binding is skipped and is no error.', $png( C::store( C::manifest( 'urn:c2pa:a', array( $inserted( 'c2pa.watermarked.unbound' ), C::superbox( 'cbor', 'c2pa.soft-binding', C::box( 'cbor', "\xBF\x61a\xFF" ) ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( '' ) ) ) ),
 			'png/c2pa-watermark-ignored.png'              => array( 'Without an action, a fingerprint, an unlisted algorithm and one of the wrong type declare no watermark; one declared in an ingredient is not read, and neither is the 17th soft binding.', $png( C::store( C::manifest( 'urn:c2pa:parent', array( $inserted( 'c2pa.watermarked.bound' ), $binding( 'com.adobe.trustmark.P' ) ) ), C::manifest( 'urn:c2pa:active', array_merge( array( C::actions( null ), C::ingredient( 'parentOf', 'urn:c2pa:parent' ), $binding( 'com.example.one' ), $binding( 7, '__1' ) ), array_map( static fn( int $i ): string => $binding( 'com.adobe.icn.dense', '__' . $i ), range( 2, C2paParser::MAX_SOFT_BINDINGS - 1 ) ), array( $binding( 'com.adobe.trustmark.P', '__' . C2paParser::MAX_SOFT_BINDINGS ) ) ) ) ) ), $embedded( 'no_marker', array() ) ),
 			'png/c2pa-repeated-signals.png'               => array( 'A Signal repeated across the store is kept once per scope.', $png( C::store( C::manifest( 'urn:c2pa:a', $repeated ), C::manifest( 'urn:c2pa:b', $repeated ) ) ), $embedded( 'generated', array( self::dst( self::GENERATED, 'c2pa' ), self::dst( self::GENERATED, 'c2pa', 'ingredient' ), self::disclosure( 'modelType: diffusion' ), self::disclosure( 'modelType: diffusion', 'ingredient' ) ) ) ),
 			'png/c2pa-ingredient-parent-of.png'           => array( 'An AI parentOf ingredient gives `generated`; its Signal keeps scope `parent_of`.', $png( C::store( $parent, C::manifest( 'urn:c2pa:active', $opened( C::ingredient( 'parentOf', 'urn:c2pa:parent' ) ) ) ) ), $embedded( 'generated', array( $from ) ) ),
@@ -536,12 +555,33 @@ final class CorpusCases {
 			'jpeg/c2pa-damaged-store-xmp-after.jpg' => array( 'A damaged store keeps the XMP read after it: partial read.', F::jpeg( $capture[0], F::jpeg_xmp( F::xmp( 'trainedAlgorithmicMedia' ) ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ), c2pa: 'embedded', readable: false, error: 'partial_read' ) ),
 			'png/c2pa-truncated-jumbf.png'          => array( 'A truncated JUMBF store.', F::png( F::chunk( 'caBX', substr( $store, 0, -30 ) ) ), $failed ),
 			'png/c2pa-two-stores.png'               => array( 'Two manifest stores: none counts.', F::png( F::chunk( 'caBX', $store ), F::chunk( 'caBX', $store ) ), $failed ),
-			'png/c2pa-indefinite-length-cbor.png'   => array( 'Indefinite-length CBOR is refused.', $broken( "\xBF\x61a\x01\xFF" ), $failed ),
 			'png/c2pa-cbor-nested-past-cap.png'     => array( 'CBOR nested past the depth cap.', $broken( str_repeat( "\x81", 40 ) . "\x00" ), $failed ),
+			'png/c2pa-cbor-break-outside.png'       => array( 'A CBOR break code in a list of definite length.', $broken( "\x81\xFF" ), $failed ),
+			'png/c2pa-cbor-break-missing.png'       => array( 'A CBOR map of indefinite length with no break code.', $broken( "\xBF\x61a\x01" ), $failed ),
+			'png/c2pa-cbor-chunk-other-type.png'    => array( 'A byte string chunk in a CBOR text string of indefinite length.', $broken( "\x7F\x41a\xFF" ), $failed ),
+			'png/c2pa-cbor-chunk-indefinite.png'    => array( 'A chunk that is itself of indefinite length in a CBOR text string of indefinite length.', $broken( "\x7F\x7F\x61a\xFF\xFF" ), $failed ),
+			'png/c2pa-cbor-map-odd-items.png'       => array( 'A CBOR map of indefinite length whose last key has no value.', $broken( "\xBF\x61a\x01\x61b\xFF" ), $failed ),
+			'png/c2pa-cbor-chunks-past-cap.png'     => array( 'One more CBOR item than the cap of 65,536, each chunk of a string of indefinite length counting as one.', $broken( self::padded_actions( "\x7F" . str_repeat( "\x60", 65527 ) . "\xFF" ) ), $failed ),
+			'png/c2pa-cbor-indefinite-past-cap.png' => array( 'CBOR lists of indefinite length nested one level past the cap of 16.', $broken( self::padded_actions( str_repeat( "\x9F", 16 ) . "\x00" . str_repeat( "\xFF", 16 ) ) ), $failed ),
 			'png/c2pa-cbor-array-past-data.png'     => array( 'A CBOR array longer than its data.', $broken( "\x9B\x7F\xFF\xFF\xFF\xFF\xFF\xFF\xFF" ), $failed ),
 			'png/c2pa-signals-over-cap.png'         => array( 'More distinct Signals than the cap.', F::png( F::chunk( 'caBX', $many ) ), $failed ),
 			'webp/c2pa-box-past-parent.webp'        => array( 'A JUMBF box length past its parent.', F::webp( F::riff_chunk( 'C2PA', substr( $store, 0, 8 ) . pack( 'N', 0x7FFFFFF0 ) . substr( $store, 12 ) ) ), $failed ),
 		);
+	}
+
+	/**
+	 * The CBOR of an actions assertion declaring AI, 10 items with $pad, which
+	 * comes last and is one level deep.
+	 *
+	 * @param string $pad CBOR item.
+	 */
+	private static function padded_actions( string $pad ): string {
+		$action = array(
+			'action'            => 'c2pa.created',
+			'digitalSourceType' => self::GENERATED,
+		);
+
+		return C::head( 5, 2 ) . C::cbor( 'actions' ) . C::cbor( array( $action ) ) . C::cbor( 'pad' ) . $pad;
 	}
 
 	/**

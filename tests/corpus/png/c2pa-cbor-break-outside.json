@@ -1,0 +1,16 @@
+{
+    "file": "c2pa-cbor-break-outside.png",
+    "description": "A CBOR break code in a list of definite length.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": "failed"
+}
