@@ -98,8 +98,13 @@ final class XmpParserTest extends TestCase {
 			'not well-formed'     => array( '<x:xmpmeta><rdf:RDF>' ),
 			'utf-16be with a dtd' => array( "\xFE\xFF" . self::utf16be( '<!DOCTYPE x [<!ENTITY e SYSTEM "file:///etc/passwd">]><x>&e;</x>' ) ),
 			'utf-16be'            => array( "\xFE\xFF" . self::utf16be( '<x/>' ) ),
-			'over the cap'        => array( FixtureFactory::xmp_packet( '', str_repeat( ' ', XmpParser::MAX_XMP_LENGTH ) ) ),
 		);
+	}
+
+	public function test_a_packet_over_the_cap_says_the_metadata_is_too_large(): void {
+		$this->expectException( UnreadableFile::class );
+		$this->expectExceptionMessage( 'The XMP metadata is larger than the analysis limit.' );
+		XmpParser::parse( str_repeat( ' ', XmpParser::MAX_XMP_LENGTH + 1 ) );
 	}
 
 	private static function utf16be( string $ascii ): string {
@@ -107,7 +112,7 @@ final class XmpParserTest extends TestCase {
 	}
 
 	/**
-	 * A DTD, broken XML or an oversized packet is refused, never expanded,
+	 * A DTD, broken XML or another encoding is refused, never expanded,
 	 * and raises no PHP warning.
 	 *
 	 * @dataProvider hostile
