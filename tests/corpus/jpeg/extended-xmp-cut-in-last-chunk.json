@@ -1,0 +1,16 @@
+{
+    "file": "extended-xmp-cut-in-last-chunk.jpg",
+    "description": "A file cut inside the last chunk of the Extended XMP: the extension does not join up and is not read.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}
