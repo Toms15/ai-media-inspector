@@ -138,7 +138,8 @@ final class PhpDetectorTest extends TestCase {
 
 	/**
 	 * Too large for the corpus, whose README describes it: the refused EXIF
-	 * stops the walk but leaves room for the Extended XMP, joined after it.
+	 * is not counted, so it leaves room for the Extended XMP, joined after
+	 * the walk.
 	 */
 	public function test_a_refused_jpeg_payload_leaves_room_for_the_extended_xmp(): void {
 		$main     = F::xmp_packet( 'xmlns:xmpNote="http://ns.adobe.com/xmp/note/" xmpNote:HasExtendedXMP="' . self::GUID . '"', '' );

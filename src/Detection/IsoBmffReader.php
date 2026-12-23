@@ -308,7 +308,9 @@ final class IsoBmffReader implements ContainerReader {
 
 	/**
 	 * Reads one Exif or XMP item, checked against the caps before it is read.
-	 * Of an Exif item only the TIFF block is read.
+	 * Every extent is checked against the end of the file or of the `idat`
+	 * before any is copied, so a false one costs nothing. Of an Exif item
+	 * only the TIFF block is read.
 	 *
 	 * @param BoundedReader                                      $file     File.
 	 * @param string                                             $idat     Content of the `meta` box's `idat`, if any.
@@ -319,10 +321,15 @@ final class IsoBmffReader implements ContainerReader {
 	 * @throws UnreadableFile When an extent is false or the item is over a cap.
 	 */
 	private static function item( BoundedReader $file, string $idat, array $location, string $type, MetadataPayloads $payloads ): void {
-		$total = 0;
-		foreach ( $location['extents'] as [ , $length ] ) {
+		$in_idat = 1 === $location['method'];
+		$end     = $in_idat ? strlen( $idat ) : $file->size();
+		$total   = 0;
+		foreach ( $location['extents'] as [ $offset, $length ] ) {
 			if ( $length > XmpParser::MAX_XMP_LENGTH - $total ) {
 				throw new UnreadableFile( 'The metadata is larger than the analysis limit.' );
+			}
+			if ( $offset > $end || $length > $end - $offset ) {
+				throw new UnreadableFile( $in_idat ? 'A length or offset points outside the metadata.' : 'A length or offset points outside the file.' );
 			}
 			$total += $length;
 		}
@@ -347,7 +354,8 @@ final class IsoBmffReader implements ContainerReader {
 	}
 
 	/**
-	 * $length bytes of an item, from $from, read across its extents.
+	 * $length bytes of an item, from $from, read across its extents, all
+	 * already checked against the end of the file or of the `idat`.
 	 *
 	 * @param BoundedReader                                      $file     File.
 	 * @param string                                             $idat     Content of the `meta` box's `idat`, if any.
@@ -355,7 +363,7 @@ final class IsoBmffReader implements ContainerReader {
 	 * @param int                                                $from     Start in the item, at most its length.
 	 * @param int                                                $length   Bytes wanted, at most what the item holds from $from.
 	 *
-	 * @throws UnreadableFile When an extent lies outside the file or the `idat`.
+	 * @throws UnreadableFile When the item holds fewer bytes than wanted.
 	 */
 	private static function range( BoundedReader $file, string $idat, array $location, int $from, int $length ): string {
 		$data = '';
@@ -367,10 +375,6 @@ final class IsoBmffReader implements ContainerReader {
 				$from -= $size;
 				continue;
 			}
-			if ( $offset > PHP_INT_MAX - $from ) {
-				throw new UnreadableFile( 'An ISOBMFF extent has a false offset.' );
-			}
-
 			$take  = min( $size - $from, $length - strlen( $data ) );
 			$data .= 1 === $location['method'] ? Bytes::slice( $idat, $offset + $from, $take ) : $file->read( $offset + $from, $take );
 			$from  = 0;
