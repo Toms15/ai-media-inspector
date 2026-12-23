@@ -20,7 +20,17 @@ defined( 'ABSPATH' ) || exit;
 final class IptcParser {
 
 	/**
-	 * Photoshop resource ID of IPTC-NAA data.
+	 * Signature of the resources that may hold IPTC.
+	 */
+	private const SIGNATURE = '8BIM';
+
+	/**
+	 * Every signature a resource is walked with (ADR 0008).
+	 */
+	private const SIGNATURES = array( self::SIGNATURE, 'PHUT', 'DCSR', 'AgHg', 'MeSa' );
+
+	/**
+	 * Photoshop resource ID of IPTC-NAA data, under SIGNATURE only.
 	 */
 	private const RESOURCE_IPTC = 0x0404;
 
@@ -52,14 +62,15 @@ final class IptcParser {
 
 	/**
 	 * The IIM blocks in Photoshop image resources. A resource past
-	 * MAX_RESOURCES is damage and no block is kept; trailing bytes that are not
-	 * a resource are ignored (ADR 0008).
+	 * MAX_RESOURCES is damage and no block is kept, and so are 12 or more bytes
+	 * left that are neither a resource nor all zero; fewer, or only zeros, are
+	 * ignored (ADR 0008).
 	 *
 	 * @param string $resources Resource blocks, after the "Photoshop 3.0\0" header (untrusted).
 	 * @param int    $count     Resources of the file met so far; updated.
 	 * @return list<string>
 	 *
-	 * @throws UnreadableFile When a length is false or there are more than MAX_RESOURCES resources.
+	 * @throws UnreadableFile When a length is false, a signature is unknown or there are more than MAX_RESOURCES resources.
 	 */
 	public static function iim_blocks( string $resources, int &$count = 0 ): array {
 		$blocks = array();
@@ -67,8 +78,12 @@ final class IptcParser {
 		$length = strlen( $resources );
 
 		while ( $offset + 12 <= $length ) {
-			if ( '8BIM' !== Bytes::slice( $resources, $offset, 4 ) ) {
-				break;
+			$signature = Bytes::slice( $resources, $offset, 4 );
+			if ( ! in_array( $signature, self::SIGNATURES, true ) ) {
+				if ( strspn( $resources, "\x00", $offset ) === $length - $offset ) {
+					break;
+				}
+				throw new UnreadableFile( 'A length or offset points outside the metadata.' );
 			}
 
 			if ( ++$count > self::MAX_RESOURCES ) {
@@ -82,7 +97,7 @@ final class IptcParser {
 			$data        = Bytes::slice( $resources, $offset + 4, $size );
 			$offset     += 4 + $size + ( $size % 2 );
 
-			if ( self::RESOURCE_IPTC === $id ) {
+			if ( self::SIGNATURE === $signature && self::RESOURCE_IPTC === $id ) {
 				$blocks[] = $data;
 			}
 		}
@@ -93,8 +108,8 @@ final class IptcParser {
 	/**
 	 * The IIM blocks in the IPTC profiles ImageMagick keeps in PNG text: image
 	 * resources when they start with a resource signature, else one IIM block.
-	 * A false length spoils only its own profile and is returned as the
-	 * damage; past MAX_RESOURCES, counted over all of them, no block is kept.
+	 * A false length or unknown signature in the resources spoils only its own
+	 * profile and is returned as the damage; past MAX_RESOURCES, counted over all of them, no block is kept.
 	 *
 	 * @param string[] $profiles Profiles (untrusted).
 	 * @return array{blocks: list<string>, damage: UnreadableFile|null}
@@ -107,7 +122,7 @@ final class IptcParser {
 		$count  = 0;
 
 		foreach ( $profiles as $profile ) {
-			if ( ! str_starts_with( $profile, '8BIM' ) ) {
+			if ( ! in_array( substr( $profile, 0, 4 ), self::SIGNATURES, true ) ) {
 				$blocks[] = $profile;
 				continue;
 			}

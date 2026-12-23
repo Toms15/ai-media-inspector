@@ -1,0 +1,24 @@
+{
+    "file": "iptc-unknown-tail.jpg",
+    "description": "Image resources ending in 12 bytes, eleven zeros and one that is not: not padding, so the whole IPTC container is damage, the Originating Program before them included, and the XMP Digital Source Type stands with a partial read.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}
