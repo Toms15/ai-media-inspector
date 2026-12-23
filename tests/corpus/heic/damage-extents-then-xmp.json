@@ -1,6 +1,6 @@
 {
     "file": "damage-extents-then-xmp.heic",
-    "description": "An Exif item in 65 extents, one more than an item may have, then an XMP item in the same meta box: the damaged item spoils only itself, and the XMP is read, with a partial read. 1.2 KB.",
+    "description": "A sound Exif item naming Midjourney, split into 65 extents, one more than an item may have, then an XMP item in the same meta box: the item is damage and gives no Signal, and the XMP is read, with a partial read. 1.3 KB.",
     "status": "generated",
     "signals": [
         {
