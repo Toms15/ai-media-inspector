@@ -1,0 +1,24 @@
+{
+    "file": "iptc-cut-before-scan.jpg",
+    "description": "A file cut before its scan, after a whole IPTC container: it is read, with a partial read.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "Midjourney",
+            "container": "iptc",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "Midjourney",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

@@ -1,0 +1,16 @@
+{
+    "file": "remote-reference-store-cut-short.jpg",
+    "description": "A file cut after the first segment of a C2PA store: the partial store still wins over a Remote manifest reference.",
+    "status": "error",
+    "signals": [],
+    "tool": "Adobe Photoshop 26.0",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": "failed"
+}
