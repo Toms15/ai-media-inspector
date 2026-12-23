@@ -1,6 +1,6 @@
 <?php
 /**
- * Adds an IPTC Digital Source Type to the XMP of a JPEG or a PNG.
+ * Adds an IPTC Digital Source Type to the XMP of a JPEG, a PNG or a WebP.
  *
  * @package AiMediaInspector
  */
@@ -14,6 +14,7 @@ use AiMediaInspector\Detection\FormatSniffer;
 use AiMediaInspector\Detection\ImageFormat;
 use AiMediaInspector\Detection\Inflater;
 use AiMediaInspector\Detection\UnreadableFile;
+use AiMediaInspector\Detection\WebpReader;
 use AiMediaInspector\Detection\XmpParser;
 use AiMediaInspector\Domain\BoundedText;
 use AiMediaInspector\Domain\DetectionResult;
@@ -61,10 +62,23 @@ final class IptcXmpWriter {
 	private const XMP_EXT_ID = "http://ns.adobe.com/xmp/extension/\0";
 	private const PNG_XMP    = "XML:com.adobe.xmp\0";
 	private const PNG_HEADER = "\x89PNG\r\n\x1A\n";
-	private const IPTC       = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
-	private const RDF        = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
-	private const META       = 'adobe:ns:meta/';
-	private const XMP_NOTE   = 'http://ns.adobe.com/xmp/note/';
+
+	/**
+	 * Flags in the first byte of a WebP `VP8X` chunk.
+	 */
+	private const WEBP_ALPHA     = 0x10;
+	private const WEBP_XMP       = 0x04;
+	private const WEBP_ANIMATION = 0x02;
+
+	/**
+	 * Largest RIFF size of a WebP: the specification stops at 2^32 - 10.
+	 */
+	private const MAX_RIFF_SIZE = 0xFFFFFFF6;
+
+	private const IPTC     = 'http://iptc.org/std/Iptc4xmpExt/2008-02-29/';
+	private const RDF      = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#';
+	private const META     = 'adobe:ns:meta/';
+	private const XMP_NOTE = 'http://ns.adobe.com/xmp/note/';
 
 	/**
 	 * Writes the marked image to a new temporary file in $directory, with
@@ -72,14 +86,17 @@ final class IptcXmpWriter {
 	 * already carries these values and nothing needs writing. $source is
 	 * never changed: the caller renames the temporary file into place.
 	 *
-	 * @param string      $source    JPEG or PNG to read.
+	 * @param string      $source    JPEG, PNG or WebP to read.
 	 * @param string      $directory Where to create the temporary file.
 	 * @param IptcOrigin  $origin    Digital Source Type to add.
 	 * @param string|null $ai_system AI system name to add, or null.
+	 * @param array|null  $recorded  Width and height WordPress recorded for the file, or null when it recorded none.
+	 *
+	 * @phpstan-param array{int, int}|null $recorded
 	 *
 	 * @throws WriteRefused When the file is not written; no temporary file is left.
 	 */
-	public function prepare( string $source, string $directory, IptcOrigin $origin, ?string $ai_system ): ?string {
+	public function prepare( string $source, string $directory, IptcOrigin $origin, ?string $ai_system, ?array $recorded = null ): ?string {
 		$format = self::format( $source );
 		if ( ! is_dir( $directory ) || ! is_writable( $directory ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- Checked before tempnam(), which would otherwise fall back to the system temp directory with a notice.
 			throw new WriteRefused( Refusal::Io, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
@@ -104,7 +121,7 @@ final class IptcXmpWriter {
 			if ( false === $output ) {
 				throw new WriteRefused( Refusal::Io, $format );
 			}
-			$changed = $this->mark( $input, $output, $origin, $ai_system );
+			$changed = $this->mark( $input, $output, $origin, $ai_system, $recorded );
 			$closed  = fclose( $output );
 			$output  = false;
 			if ( ! $closed ) {
@@ -143,23 +160,29 @@ final class IptcXmpWriter {
 	 * @param resource    $output    Empty stream for the result.
 	 * @param IptcOrigin  $origin    Digital Source Type to add.
 	 * @param string|null $ai_system AI system name to add, or null.
+	 * @param array|null  $recorded  Width and height WordPress recorded for the file, or null when it recorded none.
+	 *
+	 * @phpstan-param array{int, int}|null $recorded
 	 *
 	 * An AI system name that is not plain UTF-8 text within its budget is an
 	 * InvalidArgumentException: the REST route validates it first.
 	 *
 	 * @throws WriteRefused When the image is refused; $output may then hold part of it.
 	 */
-	public function mark( $input, $output, IptcOrigin $origin, ?string $ai_system ): bool {
+	public function mark( $input, $output, IptcOrigin $origin, ?string $ai_system, ?array $recorded = null ): bool {
 		$ai_system = self::name( $ai_system );
 		$stat      = fstat( $input );
 		$size      = false === $stat ? 0 : (int) $stat['size'];
-		$head      = $size >= 8 ? self::read( $input, 0, 8, '' ) : '';
+		$head      = $size >= 8 ? self::read( $input, 0, min( 12, $size ), '' ) : '';
 
 		if ( str_starts_with( $head, "\xFF\xD8\xFF" ) ) {
 			return $this->mark_jpeg( $input, $output, $size, $origin, $ai_system );
 		}
-		if ( self::PNG_HEADER === $head ) {
+		if ( str_starts_with( $head, self::PNG_HEADER ) ) {
 			return $this->mark_png( $input, $output, $size, $origin, $ai_system );
+		}
+		if ( str_starts_with( $head, 'RIFF' ) && 'WEBP' === substr( $head, 8 ) ) {
+			return $this->mark_webp( $input, $output, $size, $origin, $ai_system, $recorded );
 		}
 
 		throw new WriteRefused( Refusal::UnsupportedFormat ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
@@ -324,6 +347,184 @@ final class IptcXmpWriter {
 		self::copy( $input, $output, $end, $size - $end, $format );
 
 		return true;
+	}
+
+	/**
+	 * Walks the WebP chunks up to the end of the RIFF, then writes the `XMP `
+	 * chunk in place of the old one, or after the image data and any `EXIF`
+	 * when there was none, and sets the XMP flag of `VP8X`. A simple-format
+	 * image gets a `VP8X` chunk with the size its own data states.
+	 *
+	 * @param resource    $input     Image.
+	 * @param resource    $output    Result.
+	 * @param int         $size      Size of the image in bytes.
+	 * @param IptcOrigin  $origin    Digital Source Type.
+	 * @param string|null $ai_system AI system name.
+	 * @param array|null  $recorded  Width and height WordPress recorded, or null.
+	 *
+	 * @phpstan-param array{int, int}|null $recorded
+	 *
+	 * @throws WriteRefused When the WebP is refused.
+	 */
+	private function mark_webp( $input, $output, int $size, IptcOrigin $origin, ?string $ai_system, ?array $recorded ): bool {
+		$format = 'WebP';
+		if ( self::u32le( self::read( $input, 4, 4, $format ) ) !== $size - 8 ) { // Cut short, or bytes after the RIFF.
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		$offset    = 12;
+		$chunks    = 0;
+		$canvas    = null; // Of VP8X: width, height and flags.
+		$image     = null; // Of the still image: width, height and whether it has alpha.
+		$animation = false;
+		$frames    = 0;
+		$xmp       = null;
+		$insert    = 0;
+
+		while ( $offset < $size ) {
+			$header = self::read( $input, $offset, 8, $format );
+			$type   = substr( $header, 0, 4 );
+			$length = self::u32le( substr( $header, 4 ) );
+			$data   = $offset + 8;
+			$end    = $data + $length + ( $length % 2 );
+			if ( $end > $size || ++$chunks > WebpReader::MAX_CHUNKS ) {
+				throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+
+			switch ( $type ) {
+				case 'C2PA':
+					throw new WriteRefused( Refusal::C2pa, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+				case 'XMP ':
+					if ( null !== $xmp ) {
+						throw new WriteRefused( Refusal::MultiplePackets, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+					}
+					$xmp = array( $offset, $end, $length );
+					break;
+				case 'VP8X':
+					if ( 12 !== $offset || 10 !== $length ) {
+						throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+					}
+					$bytes  = self::read( $input, $data, 10, $format );
+					$canvas = array( 1 + self::u24le( $bytes, 4 ), 1 + self::u24le( $bytes, 7 ), ord( $bytes[0] ) );
+					break;
+				case 'VP8 ':
+				case 'VP8L':
+					if ( null !== $image ) {
+						throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+					}
+					$image  = self::webp_image( $type, self::read( $input, $data, min( $length, 10 ), $format ), $format );
+					$insert = $end;
+					break;
+				case 'ANIM':
+					$animation = true;
+					break;
+				case 'ANMF':
+					$frame = $length < 16 || null === $canvas ? null : self::read( $input, $data, 12, $format );
+					if ( null === $frame
+						|| 2 * self::u24le( $frame, 0 ) + 1 + self::u24le( $frame, 6 ) > $canvas[0]
+						|| 2 * self::u24le( $frame, 3 ) + 1 + self::u24le( $frame, 9 ) > $canvas[1] ) {
+						throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+					}
+					++$frames;
+					$insert = $end;
+					break;
+				case 'EXIF':
+					$insert = $end;
+					break;
+			}
+			$offset = $end;
+		}
+
+		// The Detector must reach the new chunks too.
+		if ( $chunks + ( null === $xmp ? 1 : 0 ) + ( null === $canvas ? 1 : 0 ) > WebpReader::MAX_CHUNKS ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		if ( null === $canvas ) { // Simple format: the image and nothing else.
+			if ( null === $image || 1 !== $chunks ) {
+				throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+			if ( null !== $recorded && array( $image[0], $image[1] ) !== $recorded ) {
+				throw new WriteRefused( Refusal::SizeMismatch, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+			$flags = self::WEBP_XMP | ( $image[2] ? self::WEBP_ALPHA : 0 );
+			$vp8x  = chr( $flags ) . "\0\0\0" . substr( pack( 'V', $image[0] - 1 ), 0, 3 ) . substr( pack( 'V', $image[1] - 1 ), 0, 3 );
+			$body  = 12;
+		} else {
+			$animated = 0 !== ( $canvas[2] & self::WEBP_ANIMATION );
+			$whole    = $animated
+				? $animation && $frames > 0 && null === $image
+				: ! $animation && 0 === $frames && null !== $image && $image[0] === $canvas[0] && $image[1] === $canvas[1];
+			if ( ! $whole ) {
+				throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+			$vp8x = chr( $canvas[2] | self::WEBP_XMP ) . self::read( $input, 21, 9, $format );
+			$body = 30;
+		}
+
+		$at  = $xmp[0] ?? $insert;
+		$end = $xmp[1] ?? $insert;
+		$xml = '';
+		if ( null !== $xmp ) {
+			if ( $xmp[2] > self::MAX_PACKET ) {
+				throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+			$xml = self::read( $input, $at + 8, $xmp[2], $format );
+		}
+
+		$packet = $this->packet( $xml, $origin, $ai_system, $format );
+		if ( null === $packet ) {
+			return false;
+		}
+		$head  = 'WEBPVP8X' . pack( 'V', 10 ) . $vp8x;
+		$chunk = 'XMP ' . pack( 'V', strlen( $packet ) ) . $packet . ( strlen( $packet ) % 2 ? "\0" : '' );
+		$riff  = strlen( $head ) + $at - $body + strlen( $chunk ) + $size - $end;
+		if ( $riff > self::MAX_RIFF_SIZE ) {
+			throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		self::put( $output, 'RIFF' . pack( 'V', $riff ) . $head, $format );
+		self::copy( $input, $output, $body, $at - $body, $format );
+		self::put( $output, $chunk, $format );
+		self::copy( $input, $output, $end, $size - $end, $format );
+
+		return true;
+	}
+
+	/**
+	 * Width, height and whether there is alpha, as the image data of a still
+	 * WebP states them. A `VP8 ` chunk never says there is alpha: that is in
+	 * `ALPH`, which only the extended format has.
+	 *
+	 * @param string $type   `VP8 ` or `VP8L`.
+	 * @param string $start  First bytes of the chunk data, at most 10 (untrusted).
+	 * @param string $format Format name.
+	 * @return array{int, int, bool}
+	 *
+	 * @throws WriteRefused When the header is cut or is not one of a still image.
+	 */
+	private static function webp_image( string $type, string $start, string $format ): array {
+		if ( 'VP8L' === $type ) {
+			// 0x2F, then 14 bits each for width and height less one, 1 of alpha, 3 of version.
+			$bits = strlen( $start ) >= 5 && "\x2F" === $start[0] ? self::u32le( substr( $start, 1, 4 ) ) : null;
+			if ( null === $bits || 0 !== $bits >> 29 ) {
+				throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+
+			return array( 1 + ( $bits & 0x3FFF ), 1 + ( ( $bits >> 14 ) & 0x3FFF ), 0 !== ( $bits & 1 << 28 ) );
+		}
+
+		// Three bytes whose lowest bit is 0 for a key frame, the start code, then 14 bits of size and 2 of scaling, twice.
+		if ( strlen( $start ) < 10 || 0 !== ( ord( $start[0] ) & 1 ) || "\x9D\x01\x2A" !== substr( $start, 3, 3 ) ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+		$width  = ( ord( $start[6] ) | ord( $start[7] ) << 8 ) & 0x3FFF;
+		$height = ( ord( $start[8] ) | ord( $start[9] ) << 8 ) & 0x3FFF;
+		if ( 0 === $width || 0 === $height ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		return array( $width, $height, false );
 	}
 
 	/**
@@ -606,7 +807,7 @@ final class IptcXmpWriter {
 	 *
 	 * @param string $path File.
 	 *
-	 * @throws WriteRefused When the file is not a JPEG or a PNG, or cannot be read.
+	 * @throws WriteRefused When the file is not a JPEG, a PNG or a WebP, or cannot be read.
 	 */
 	private static function format( string $path ): string {
 		try {
@@ -623,7 +824,7 @@ final class IptcXmpWriter {
 			ImageFormat::Heif => 'HEIC',
 			null              => '',
 		};
-		if ( 'JPEG' !== $name && 'PNG' !== $name ) {
+		if ( ! in_array( $name, array( 'JPEG', 'PNG', 'WebP' ), true ) ) {
 			throw new WriteRefused( Refusal::UnsupportedFormat, $name ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
 
@@ -710,6 +911,25 @@ final class IptcXmpWriter {
 	 */
 	private static function u32( string $bytes ): int {
 		return ( ord( $bytes[0] ) << 24 ) | ( ord( $bytes[1] ) << 16 ) | ( ord( $bytes[2] ) << 8 ) | ord( $bytes[3] );
+	}
+
+	/**
+	 * A little-endian 32-bit integer.
+	 *
+	 * @param string $bytes Four bytes.
+	 */
+	private static function u32le( string $bytes ): int {
+		return self::u32( strrev( $bytes ) );
+	}
+
+	/**
+	 * A little-endian 24-bit integer.
+	 *
+	 * @param string $bytes  Bytes read.
+	 * @param int    $offset Where it starts, with three bytes there.
+	 */
+	private static function u24le( string $bytes, int $offset ): int {
+		return self::u32le( substr( $bytes, $offset, 3 ) . "\0" );
 	}
 
 	/**

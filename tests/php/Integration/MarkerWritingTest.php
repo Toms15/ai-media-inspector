@@ -130,9 +130,59 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'AI system: Firefly.', $technical );
 	}
 
-	public function test_writing_to_the_original_marks_every_file_and_keeps_the_manual_choice(): void {
+	public function test_a_marked_copy_of_a_webp_carries_the_marker_in_every_size(): void {
+		$source = $this->upload( 'photo.webp', self::image( 'webp' ) );
+		$files  = $this->files( $source );
+		$hashes = array_map( 'md5_file', $files );
+
+		$response = $this->write( $source, array( 'origin' => 'generated' ) );
+		$this->assertSame( 201, $response->get_status(), (string) wp_json_encode( $response->get_data() ) );
+		$copy = (int) $response->get_data()['id'];
+		$this->assertSame( $hashes, array_map( 'md5_file', $files ), 'The source is never changed.' );
+		$this->assertSame( Status::Generated, $this->repository->detected_status( $copy ) );
+		$this->assertSame( 'photo-ai.webp', wp_basename( (string) wp_get_original_image_path( $copy ) ) );
+		$this->assertStringNotContainsString( 'do not carry it', (string) $response->get_data()['message'] );
+		$this->assert_marked( $this->files( $copy ) );
+	}
+
+	public function test_a_webp_size_that_is_not_the_one_recorded_restores_every_file(): void {
 		update_option( SettingsStore::OPTION, array( 'write_in_place' => true ) + ( new Settings() )->to_option() );
-		$id = $this->upload( 'own.png', self::image( 'png' ) );
+		$id    = $this->upload( 'swapped.webp', self::image( 'webp' ) );
+		$files = $this->files( $id );
+		$last  = (string) end( $files );
+		file_put_contents( $last, F::webp_of( F::vp8( 4, 3 ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Another image in the place of a size.
+		$hashes = array_map( 'md5_file', $files );
+
+		$error = $this->error( $this->write( $id, array( 'origin' => 'generated' ) ) );
+		$this->assertSame( array( 'aimi_write_size_mismatch', 422 ), array( $error->get_error_code(), $error->get_error_data()['status'] ) );
+		$this->assertStringContainsString( 'File: ' . wp_basename( $last ) . '.', $error->get_error_message() );
+		$this->assertSame( $hashes, array_map( 'md5_file', $files ) );
+		$this->assertSame( array(), glob( dirname( $last ) . '/.*aimi*' ) );
+		$this->assertNull( $this->repository->write_record( $id ) );
+	}
+
+	/**
+	 * Formats whose sizes WordPress makes in the same format.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public static function formats(): array {
+		return array(
+			'PNG'  => array( 'png' ),
+			'WebP' => array( 'webp' ),
+		);
+	}
+
+	/**
+	 * Writing in place, on every format whose sizes keep it.
+	 *
+	 * @dataProvider formats
+	 *
+	 * @param string $type Image type.
+	 */
+	public function test_writing_to_the_original_marks_every_file_and_keeps_the_manual_choice( string $type ): void {
+		update_option( SettingsStore::OPTION, array( 'write_in_place' => true ) + ( new Settings() )->to_option() );
+		$id = $this->upload( 'own.' . $type, self::image( $type ) );
 		$this->repository->save_manual_choice( $id, ManualChoice::Generated, 1 );
 		$this->assertStringContainsString( 'data-aimi-confirm=', ( new AnalysisPanel( $this->repository ) )->render( $id ), 'Writing in place is confirmed first.' );
 
@@ -148,10 +198,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->assertFalse( $response->get_data()['writable'], 'The form goes away: the file now says generated.' );
 
 		$files = $this->files( $id );
-		$this->assertGreaterThanOrEqual( 3, count( $files ), 'Original, -scaled and at least one size.' );
-		foreach ( $files as $file ) {
-			$this->assertStringContainsString( 'trainedAlgorithmicMedia', (string) file_get_contents( $file ), wp_basename( $file ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a test image.
-		}
+		$this->assert_marked( $files );
 		$this->assertSame( ManualChoice::Generated, $this->repository->manual_choice( $id )->choice, 'Writing never changes the Manual choice.' );
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ), (string) wp_json_encode( get_post_meta( $id ) ) );
 		$this->assertSame( WriteMode::Original, $this->repository->write_record( $id )?->mode );
@@ -180,12 +227,12 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$id    = $this->upload( 'optimized.jpg', self::image( 'jpeg' ) );
 		$files = $this->files( $id );
 		$last  = (string) end( $files );
-		file_put_contents( $last, F::webp() ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A size an optimizer turned into WebP.
+		file_put_contents( $last, F::heif( 'avif', array() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A size an optimizer turned into AVIF.
 		$hashes = array_map( 'md5_file', $files );
 
 		$error = $this->error( $this->write( $id, array( 'origin' => 'generated' ) ) );
 		$this->assertSame( 415, $error->get_error_data()['status'] );
-		$this->assertStringContainsString( 'not on WebP', $error->get_error_message() );
+		$this->assertStringContainsString( 'JPEG, PNG and WebP images, not on AVIF', $error->get_error_message() );
 		$this->assertStringContainsString( 'File: ' . wp_basename( $last ) . '.', $error->get_error_message() );
 		$this->assertSame( $hashes, array_map( 'md5_file', $files ), 'The Original file and the other sizes are not written either.' );
 		$this->assertNull( $this->repository->write_record( $id ) );
@@ -213,10 +260,10 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$error = $this->error( $this->write( $c2pa, array( 'origin' => 'edited' ) ) );
 		$this->assertSame( 'aimi_write_c2pa', $error->get_error_code() );
 
-		$webp  = $this->upload( 'image.webp', F::webp() );
-		$error = $this->error( $this->write( $webp, array( 'origin' => 'edited' ) ) );
+		$avif  = $this->upload( 'image.avif', F::heif( 'avif', array() ) );
+		$error = $this->error( $this->write( $avif, array( 'origin' => 'edited' ) ) );
 		$this->assertSame( 415, $error->get_error_data()['status'] );
-		$this->assertStringContainsString( 'not on WebP', $error->get_error_message() );
+		$this->assertStringContainsString( 'JPEG, PNG and WebP images, not on AVIF', $error->get_error_message() );
 
 		$detected = $this->upload( 'detected.jpg', F::jpeg() );
 		$this->repository->save( $detected, new Analysis( new DetectionResult( Status::Edited, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' ), 'x.jpg', null, new DateTimeImmutable() ) );
@@ -261,7 +308,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 			),
 			'No copy was made.'
 		);
-		foreach ( array( $capture, $named, $c2pa, $webp ) as $id ) {
+		foreach ( array( $capture, $named, $c2pa, $avif ) as $id ) {
 			$this->assertNull( $this->repository->write_record( $id ) );
 		}
 	}
@@ -395,15 +442,30 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Every file carries `generated` and is still an image of a real size.
+	 *
+	 * @param string[] $files Paths.
+	 */
+	private function assert_marked( array $files ): void {
+		$this->assertGreaterThanOrEqual( 3, count( $files ), 'Original, -scaled and at least one size.' );
+		foreach ( $files as $file ) {
+			$this->assertStringContainsString( '/trainedAlgorithmicMedia', (string) file_get_contents( $file ), wp_basename( $file ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a test image.
+			$this->assertIsArray( getimagesize( $file ), wp_basename( $file ) );
+		}
+	}
+
+	/**
 	 * A real 320×240 image, so WordPress makes sizes and a -scaled file.
 	 *
-	 * @param string $type `jpeg` or `png`.
+	 * @param string $type `jpeg`, `png` or `webp`.
 	 */
 	private static function image( string $type ): string {
 		$image = imagecreatetruecolor( 320, 240 );
 		ob_start();
 		if ( 'png' === $type ) {
 			imagepng( $image );
+		} elseif ( 'webp' === $type ) {
+			imagewebp( $image );
 		} else {
 			imagejpeg( $image );
 		}

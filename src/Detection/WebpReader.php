@@ -20,9 +20,9 @@ defined( 'ABSPATH' ) || exit;
 final class WebpReader implements ContainerReader {
 
 	/**
-	 * Most chunks walked.
+	 * Most chunks walked. Marker writing refuses a file that would pass it.
 	 */
-	private const MAX_CHUNKS = 16384;
+	public const MAX_CHUNKS = 16384;
 
 	/**
 	 * Whether a C2PA chunk was refused: any other is then not the only store.

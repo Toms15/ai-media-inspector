@@ -328,9 +328,9 @@ final class AnalysisController {
 			case Refusal::UnsupportedFormat:
 				$status  = 415;
 				$message = '' === $refusal->format
-					? __( 'Writing is possible only on JPEG and PNG images.', 'ai-media-inspector' )
-					/* translators: %s: image format, such as WebP, AVIF or HEIC. */
-					: sprintf( __( 'Writing is possible only on JPEG and PNG images, not on %s.', 'ai-media-inspector' ), $refusal->format );
+					? __( 'Writing is possible only on JPEG, PNG and WebP images.', 'ai-media-inspector' )
+					/* translators: %s: image format, AVIF or HEIC. */
+					: sprintf( __( 'Writing is possible only on JPEG, PNG and WebP images, not on %s.', 'ai-media-inspector' ), $refusal->format );
 				break;
 			case Refusal::C2pa:
 				$status  = 409;
@@ -349,22 +349,27 @@ final class AnalysisController {
 				break;
 			case Refusal::ExtendedXmp:
 				$status = 422;
-				/* translators: %s: image format, JPEG or PNG. */
+				/* translators: %s: image format, JPEG, PNG or WebP. */
 				$message = sprintf( __( 'This %s has Extended XMP, which the plugin does not rewrite.', 'ai-media-inspector' ), $format );
 				break;
 			case Refusal::MultiplePackets:
 				$status = 422;
-				/* translators: %s: image format, JPEG or PNG. */
+				/* translators: %s: image format, JPEG, PNG or WebP. */
 				$message = sprintf( __( 'This %s has more than one XMP packet, so it is unclear which one to change.', 'ai-media-inspector' ), $format );
 				break;
 			case Refusal::TooLarge:
 				$status = 422;
-				/* translators: %s: image format, JPEG or PNG. */
+				/* translators: %s: image format, JPEG, PNG or WebP. */
 				$message = sprintf( __( 'The XMP metadata of this %s is too large to rewrite safely.', 'ai-media-inspector' ), $format );
+				break;
+			case Refusal::SizeMismatch:
+				$status = 422;
+				/* translators: %s: image format, WebP. */
+				$message = sprintf( __( 'The size stated inside this %s is not the one WordPress recorded for it, so it cannot be written safely.', 'ai-media-inspector' ), $format );
 				break;
 			case Refusal::Malformed:
 				$status = 422;
-				/* translators: %s: image format, JPEG or PNG. */
+				/* translators: %s: image format, JPEG, PNG or WebP. */
 				$message = sprintf( __( 'This %s has a damaged structure or unreadable XMP metadata, so it cannot be written safely.', 'ai-media-inspector' ), $format );
 				break;
 			default:
