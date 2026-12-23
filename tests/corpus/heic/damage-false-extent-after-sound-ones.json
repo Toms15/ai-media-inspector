@@ -1,0 +1,24 @@
+{
+    "file": "damage-false-extent-after-sound-ones.heic",
+    "description": "26 XMP items whose 63 sound extents add up to more than the 12 MiB read from one file and whose last extent ends one byte past the end of the file, then a sound XMP item: every extent is checked before any is read, so the damaged items use up nothing and the last one is read, with a partial read. 31 KB.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read"
+}

@@ -1,0 +1,28 @@
+{
+    "file": "damage-payload-count-then-comment.jpg",
+    "description": "256 EXIF segments, then one more, refused by the 256 payloads kept from one file: the walk goes on, and the comment after it gives an AI mention, with a partial read. 6.2 KB.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "ai_mention",
+            "value": "Midjourney",
+            "container": "jpeg_comment",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Comment"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "partial_read",
+    "ai_tools": [
+        "Midjourney"
+    ]
+}
