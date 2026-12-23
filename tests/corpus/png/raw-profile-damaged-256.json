@@ -1,0 +1,16 @@
+{
+    "file": "raw-profile-damaged-256.png",
+    "description": "256 damaged compressed raw profiles, then a sound one, which is not inflated: damage.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

@@ -276,11 +276,26 @@ final class CorpusCases {
 		$text      = static fn( string $text ): string => F::png( F::text( 'Raw profile type xmp', $text ) );
 		$spaces    = str_repeat( ' ', intdiv( $size, 16 ) + 65 );
 
+		// Compressed profiles whose damage is found only once inflated: 16 MiB of digits and one that is not, then as many as fill 32 MiB of text with the XMP profile, or pass it by one byte.
+		$mib     = 1024 * 1024;
+		$bad     = static fn( int $length, int $text ): string => F::ztxt( 'Raw profile type iptc', str_pad( "\niptc\n" . $length . "\n", $text - 1, '0' ) . 'g' );
+		$last    = F::raw_profile( 'xmp', $xmp );
+		$left    = 16 * $mib - strlen( F::raw_profile_text( 'xmp', $xmp ) );
+		$tiny    = F::ztxt( 'Raw profile type iptc', "\niptc\n1\n" );
+		$partial = self::expect( 'generated', array( self::dst( self::GENERATED ) ), error: 'partial_read' );
+
 		// 8 MiB of image resources, the last with an Originating Program.
 		$large = 8 * 1024 * 1024 - strlen( $program );
 		$large = F::image_resource( 0x03ED, str_repeat( "\x00", $large - 12 ) ) . $program;
 
 		return array(
+			'png/raw-profile-huge-length.png'         => array( 'A raw profile declaring 8 MiB but holding one byte is damage and uses up nothing: the XMP after it is still read, with a partial read.', F::png( F::raw_profile( 'iptc', 'x', 8 * $mib ), $itxt ), $partial ),
+			'png/raw-profile-corrupt-huge-length.png' => array( 'Four small raw profiles declaring 4 MiB whose zlib checksum is wrong do not use up what may be inflated: the sound raw profile after them is read, with a partial read.', F::png( str_repeat( F::chunk( 'zTXt', "Raw profile type xmp\x00\x00" . substr( (string) gzcompress( F::raw_profile_text( 'xmp', $xmp, 4 * $mib ), 9 ), 0, -4 ) . 'xxxx' ), 4 ), $last ), $partial ),
+			'png/raw-profile-damaged-255.png'         => array( '255 damaged compressed raw profiles, then a sound one, the 256th and last inflated: it is read, with a partial read.', F::png( str_repeat( $tiny, 255 ), $last ), $partial ),
+			'png/raw-profile-damaged-256.png'         => array( '256 damaged compressed raw profiles, then a sound one, which is not inflated: damage.', F::png( str_repeat( $tiny, 256 ), $last ), $failed ),
+			'png/raw-profile-damaged-256-itxt.png'    => array( 'Past the 256 compressed raw profiles inflated, the XMP in an iTXt chunk is still read, with a partial read.', F::png( str_repeat( $tiny, 257 ), $itxt ), $partial ),
+			'png/raw-profile-inflated-at-cap.png'     => array( 'Two damaged raw profiles and a sound one inflating to exactly 32 MiB of text, the most inflated from the raw profiles of one file: the sound one is read, with a partial read.', F::png( $bad( 8 * $mib, 16 * $mib ), $bad( 8 * $mib, $left ), $last ), $partial ),
+			'png/raw-profile-inflated-over-cap.png'   => array( 'The same one byte over 32 MiB of text: the sound raw profile is not read, and is damage.', F::png( $bad( 8 * $mib, 16 * $mib ), $bad( 8 * $mib, $left + 1 ), $last ), $failed ),
 			'png/raw-profile-invalid-hex.png'         => array( 'A raw profile with a character that is not a hex digit is damage; the XMP after it is still read, with a partial read.', F::png( F::text( 'Raw profile type exif', substr_replace( F::raw_profile_text( 'exif', $exif ), 'g', 40, 1 ) ), $itxt ), $generated ),
 			'png/raw-profile-odd-digits.png'          => array( 'A raw profile with one hex digit more than its length needs: damage.', $text( F::raw_profile_text( 'xmp', $xmp ) . '0' ), $failed ),
 			'png/raw-profile-length-short.png'        => array( 'A raw profile declaring one byte less than it holds: damage.', F::png( F::raw_profile( 'xmp', $xmp, $size - 1 ) ), $failed ),
