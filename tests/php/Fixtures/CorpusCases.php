@@ -53,12 +53,21 @@ final class CorpusCases {
 	private const MAGICK_IPTC_JPEG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABAQMAAAAl21bKAAAAA1BMVEX+AAAYIGMAAAAAXnRFWHRSYXcgcHJvZmlsZSB0eXBlIDhiaW0ACjhiaW0KICAgICAgMjgKMzg0MjQ5NGQwNDA0MDAwMDAwMDAwMDBmMWMwMjQxMDAwYTRkNjk2NDZhNmY3NTcyNmU2NTc5MDAKNGgxUQAAAER0RVh0UmF3IHByb2ZpbGUgdHlwZSBpcHRjAAppcHRjCiAgICAgIDE1CjFjMDI0MTAwMGE0ZDY5NjQ2YTZmNzU3MjZlNjU3OQqkEIiFAAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==';
 
 	/**
+	 * Whole PNGs written by ImageMagick 7.1.2-34 from a 1x1 image whose XMP
+	 * ExifTool 13.68 wrote, in base64: `magick in.png +profile xmp -define
+	 * png:exclude-chunks=date,tIME,cHRM out.png`. The profile is gone and each
+	 * simple property has a chunk of its own.
+	 */
+	private const MAGICK_PROPERTY_DST = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAAAmJLR0QA/4ePzL8AAABkdEVYdElwdGM0eG1wRXh0OkRpZ2l0YWxTb3VyY2VUeXBlAGh0dHA6Ly9jdi5pcHRjLm9yZy9uZXdzY29kZXMvZGlnaXRhbHNvdXJjZXR5cGUvdHJhaW5lZEFsZ29yaXRobWljTWVkaWGTzbTtAAAACklEQVQI12OoAwAAgAB/zkuMpAAAAABJRU5ErkJggg==';
+	private const MAGICK_PROPERTIES   = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAAAmJLR0QA/4ePzL8AAAAvdEVYdElwdGM0eG1wRXh0OkFJUHJvbXB0SW5mb3JtYXRpb24AYSBzZWNyZXQgcHJvbXB0JSgxqQAAACp0RVh0SXB0YzR4bXBFeHQ6QUlQcm9tcHRXcml0ZXJOYW1lAEphbmUgV3JpdGVywjQ5MQAAADR0RVh0SXB0YzR4bXBFeHQ6QUlTeXN0ZW1Vc2VkAENoYXRHUFQgZm9yIGEgc2VjcmV0IGNsaWVudI/q1SkAAAAjdEVYdElwdGM0eG1wRXh0OkFJU3lzdGVtVmVyc2lvblVzZWQAMi4xEnplogAAACNpVFh0cGhvdG9zaG9wOkNyZWRpdAAAAAAAQ2Fmw6ksIERBTEzCt0VCRHWwAAAAJ3RFWHRwaG90b3Nob3A6SGVhZGxpbmUAQUkgZ2VuZXJhdGVkIGhhcmJvdXIyHzoiAAAAKHRFWHRwaG90b3Nob3A6SW5zdHJ1Y3Rpb25zAE1hZGUgd2l0aCBDb21meVVJrEDImgAAABd0RVh0dGlmZjpTb2Z0d2FyZQBUZXN0IFRvb2ytk84UAAAAHXRFWHR4bXA6Q3JlYXRvclRvb2wATWlkam91cm5leSB2Nm5txwUAAAAKSURBVAjXY6gDAACAAH/OS4ykAAAAAElFTkSuQmCC';
+
+	/**
 	 * Every case: corpus path of the image => description, bytes, expected result.
 	 *
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	public static function all(): array {
-		return array_merge( self::xmp(), self::generators(), self::png_text(), self::raw_profiles(), self::raw_profile_damage(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::webp_layouts(), self::damage(), self::png_damage_then_xmp(), self::damage_walks_on(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
+		return array_merge( self::xmp(), self::generators(), self::png_text(), self::raw_profiles(), self::raw_profile_damage(), self::png_properties(), self::exif_parameters(), self::iptc_ai_fields(), self::aigc_labels(), self::ai_mentions(), self::without_marker(), self::webp_layouts(), self::damage(), self::png_damage_then_xmp(), self::damage_walks_on(), self::jpeg_walk_damage(), self::c2pa(), self::c2pa_damage(), self::remote_references(), self::signatures() );
 	}
 
 	/**
@@ -258,7 +267,7 @@ final class CorpusCases {
 		$spaces = str_repeat( " \t\r\n", intdiv( intdiv( strlen( $xmp ), 16 ) + 64, 4 ) ) . str_repeat( ' ', ( intdiv( strlen( $xmp ), 16 ) + 64 ) % 4 );
 
 		return array(
-			'png/raw-profile-xmp.png'               => array( 'A PNG ImageMagick wrote from one with XMP: the packet is in a zTXt raw profile, in hex.', $file( self::MAGICK_XMP ), $generated ),
+			'png/raw-profile-xmp.png'               => array( 'A PNG ImageMagick wrote from one with XMP: the packet is in a zTXt raw profile, in hex, and its Digital Source Type in a property chunk too. Both are read, each a Signal of its own container.', $file( self::MAGICK_XMP ), self::expect( 'generated', array( self::dst( self::GENERATED ), self::property_dst( self::GENERATED ) ) ) ),
 			'png/raw-profile-iptc-from-png.png'     => array( 'A PNG ImageMagick wrote from a PNG: the iptc raw profile, in tEXt, holds Photoshop image resources.', $file( self::MAGICK_IPTC_PNG ), $midjourney( 'iptc' ) ),
 			'png/raw-profile-iptc-from-jpeg.png'    => array( 'A PNG ImageMagick wrote from a JPEG: the 8bim raw profile holds the image resources and the iptc one the same IIM block alone.', $file( self::MAGICK_IPTC_JPEG ), $midjourney( 'iptc' ) ),
 			'png/raw-profile-exif.png'              => array( 'EXIF in an exif raw profile, as ImageMagick wrote it before the eXIf chunk.', F::png( F::raw_profile( 'exif', $exif ) ), $midjourney( 'exif' ) ),
@@ -1049,6 +1058,50 @@ final class CorpusCases {
 	}
 
 	/**
+	 * XMP properties in PNG text chunks of their own, as ImageMagick writes them.
+	 *
+	 * @return array<string, array{string, string, array<string, mixed>}>
+	 */
+	private static function png_properties(): array {
+		$file    = static fn( string $base64 ): string => (string) base64_decode( $base64, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Real files kept as text.
+		$dst     = 'Iptc4xmpExt:DigitalSourceType';
+		$bad_crc = substr( F::text( $dst, self::GENERATED ), 0, -4 ) . 'XXXX';
+		$unknown = F::DST_URI . 'unknownCode';
+		$skipped = static fn( string ...$fields ): array => array(
+			'skipped_text' => array_map(
+				static fn( string $field ): array => array(
+					'container' => 'png_property',
+					'field'     => $field,
+				),
+				array_values( $fields )
+			),
+		);
+		$field   = static fn( string $name, bool $claims = true ): array => self::iptc_ai( $name, $claims, 'png_property' );
+		$mention = static fn( string $value, string $name ): array => self::mention( $value, $name, 'png_property' );
+
+		$fields = array(
+			$field( 'AISystemUsed' ),
+			$field( 'AIPromptInformation' ),
+			$field( 'AISystemVersionUsed', false ),
+			$field( 'AIPromptWriterName', false ),
+			self::generator( 'Midjourney v6', 'png_property' ),
+			$mention( 'AI generated', 'Headline' ),
+			$mention( 'ComfyUI', 'Instructions' ),
+			$mention( 'DALL·E', 'Credit' ),
+		);
+
+		return array(
+			'png/property-source-type.png'     => array( 'A PNG ImageMagick wrote without the XMP profile: the Digital Source Type is left in a tEXt property chunk alone, and gives generated.', $file( self::MAGICK_PROPERTY_DST ), self::expect( 'generated', array( self::property_dst( self::GENERATED ) ) ) ),
+			'png/property-fields.png'          => array( 'A PNG ImageMagick wrote without the XMP profile, with a chunk for each other property read, the credit in iTXt: each follows the rule of its XMP property, and the prompt, the names and the text around a mention are not kept.', $file( self::MAGICK_PROPERTIES ), self::with_tools( self::expect( 'review', $fields, self::TEST_TOOL ), 'Midjourney', 'ChatGPT', 'ComfyUI', 'DALL-E' ) ),
+			'png/property-software-latin1.png' => array( 'An exif:Software property chunk in zTXt that is not UTF-8 is read as Latin-1, as PNG Software: the known generator gives review.', F::png( F::ztxt( 'exif:Software', "DALL\xB7E" ) ), self::with_tools( self::expect( 'review', array( self::generator( 'DALL·E', 'png_property' ) ), 'DALL·E' ), 'DALL-E' ) ),
+			'png/property-damaged.png'         => array( 'A property chunk with a bad CRC, one whose zlib stream is truncated and one whose data is not zlib are skipped and noted: no error.', F::png( $bad_crc, F::chunk( 'zTXt', "xmp:CreatorTool\x00\x00" . substr( (string) gzcompress( 'Midjourney' ), 0, -6 ) ), F::chunk( 'iTXt', "photoshop:Credit\x00\x01\x00\x00\x00not zlib" ) ), self::expect( 'no_marker' ) + $skipped( 'DigitalSourceType', 'CreatorTool', 'Credit' ) ),
+			'png/property-other-names.png'     => array( 'Property keywords are matched exactly: another letter case, no prefix, another prefix and a property that is not listed are ignored.', F::png( F::text( 'iptc4xmpExt:DigitalSourceType', self::GENERATED ), F::text( 'Iptc4xmpExt:digitalSourceType', self::GENERATED ), F::text( 'DigitalSourceType', self::GENERATED ), F::text( 'xap:CreatorTool', 'Midjourney' ), F::text( 'dc:description', 'AI generated' ) ), self::expect( 'no_marker' ) ),
+			'png/property-no-value.png'        => array( 'Blank property chunks declare nothing; a Digital Source Type of no known code is kept for the details, as in XMP, and is no Marker.', F::png( F::text( $dst, ' ' ), F::text( 'Iptc4xmpExt:AISystemUsed', " \n" ), F::text( 'tiff:Software', ' ' ), F::text( $dst, $unknown ) ), self::expect( 'no_marker', array( self::property_dst( $unknown ) ) ) ),
+			'png/property-text-cap.png'        => array( 'Property chunks are read up to 64 KiB: a mention ending on byte 65536 counts, one ending a byte later is not read, and it is no error.', F::png( F::ztxt( 'photoshop:Headline', str_repeat( ' ', 65536 - 10 ) . 'Midjourney' ), F::ztxt( 'photoshop:Credit', str_repeat( ' ', 65537 - 10 ) . 'Midjourney' ) ), self::with_tools( self::expect( 'review', array( $mention( 'Midjourney', 'Headline' ) ) ), 'Midjourney' ) ),
+			'png/property-count-cap.png'       => array( 'Property chunks count towards the 32 PNG text chunks read in a file, blank ones and free text included: the 32nd is read, the 33rd is skipped and noted.', F::png( str_repeat( F::text( 'Title', ' ' ), 15 ), str_repeat( F::text( 'photoshop:Credit', ' ' ), 16 ), F::text( 'xmp:CreatorTool', 'Midjourney' ), F::text( $dst, self::GENERATED ) ), self::with_tools( self::expect( 'review', array( self::generator( 'Midjourney', 'png_property' ) ), 'Midjourney' ), 'Midjourney' ) + $skipped( 'DigitalSourceType' ) ),
+		);
+	}
+	/**
 	 * IPTC 2025.1 AI fields in XMP: only which fields are filled in is kept,
 	 * never their text.
 	 *
@@ -1212,6 +1265,16 @@ final class CorpusCases {
 	}
 
 	/**
+	 * A Digital Source Type Signal from an ImageMagick property chunk.
+	 *
+	 * @param string $value Digital Source Type URI.
+	 * @return array<string, string>
+	 */
+	private static function property_dst( string $value ): array {
+		return self::signal( 'digital_source_type', $value, 'png_property', 'medium', 'active' );
+	}
+
+	/**
 	 * A known generator Signal.
 	 *
 	 * @param string $value     Name found.
@@ -1238,10 +1301,11 @@ final class CorpusCases {
 	 *
 	 * @param string $field  Local name of the field.
 	 * @param bool   $claims Whether the field says AI was used (otherwise information only).
+	 * @param string $container Container.
 	 * @return array<string, string>
 	 */
-	private static function iptc_ai( string $field, bool $claims = true ): array {
-		return self::signal( $claims ? 'iptc_ai_field' : 'iptc_ai_information', $field, 'xmp', 'low', 'active' );
+	private static function iptc_ai( string $field, bool $claims = true, string $container = 'xmp' ): array {
+		return self::signal( $claims ? 'iptc_ai_field' : 'iptc_ai_information', $field, $container, 'low', 'active' );
 	}
 
 	/**

@@ -1,0 +1,16 @@
+{
+    "file": "property-other-names.png",
+    "description": "Property keywords are matched exactly: another letter case, no prefix, another prefix and a property that is not listed are ignored.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

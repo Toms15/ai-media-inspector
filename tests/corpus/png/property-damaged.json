@@ -1,0 +1,30 @@
+{
+    "file": "property-damaged.png",
+    "description": "A property chunk with a bad CRC, one whose zlib stream is truncated and one whose data is not zlib are skipped and noted: no error.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "skipped_text": [
+        {
+            "container": "png_property",
+            "field": "DigitalSourceType"
+        },
+        {
+            "container": "png_property",
+            "field": "CreatorTool"
+        },
+        {
+            "container": "png_property",
+            "field": "Credit"
+        }
+    ]
+}
