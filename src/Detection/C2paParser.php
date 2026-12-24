@@ -188,6 +188,7 @@ final class C2paParser {
 			}
 
 			$target = $this->resolve( $ingredient['activeManifest'] ?? $ingredient['c2pa_manifest'] ?? null );
+			unset( $ingredient ); // Freed before the next box is decoded, here or down the chain: each may take all the memory its caps allow.
 			if ( null !== $target && ! isset( $this->visited[ $target ] ) && $depth < self::MAX_CHAIN && 'compressed' !== $this->manifests[ $target ]['kind'] ) {
 				$this->visited[ $target ] = true;
 				$this->read_manifest( $target, $relation, $depth + 1 );
@@ -220,12 +221,14 @@ final class C2paParser {
 						$this->watermarks->action( $action['action'] ?? null );
 					}
 				}
+				unset( $actions, $action ); // Freed before the next box is decoded, as in read_manifest().
 			} elseif ( 'c2pa.soft-binding' === $base && Scope::Active === $scope ) {
 				$this->read_soft_binding( $type, $bytes );
 			} elseif ( 'c2pa.ai-disclosure' === $base || 'c2pa.ai-disclosure.ingredient' === $base ) {
 				$disclosure = self::decode( $type, $bytes );
 				$about      = 'c2pa.ai-disclosure' === $base ? $scope : Scope::Ingredient;
 				$this->add( new Signal( SignalKind::AiDisclosure, self::disclosure( $disclosure ), Container::C2pa, Confidence::Low, $about ) );
+				unset( $disclosure );
 			}
 		}
 	}
@@ -358,7 +361,7 @@ final class C2paParser {
 			return null;
 		}
 
-		$map = self::decode( $claim[0], 'json' === $claim[0] ? self::mark_json_maps( $claim[1] ) : $claim[1] );
+		$map = self::decode( $claim[0], $claim[1], true );
 		if ( is_string( $map['claim_generator'] ?? null ) && '' !== trim( $map['claim_generator'] ) ) {
 			return trim( $map['claim_generator'] );
 		}
@@ -471,19 +474,26 @@ final class C2paParser {
 	}
 
 	/**
-	 * A CBOR or JSON content box as a map (empty when it holds no map).
+	 * A CBOR or JSON content box as a map (empty when it holds no map). Both
+	 * encodings have the same cap on their items; those of JSON are counted
+	 * before anything is added to it or decoded.
 	 *
-	 * @param string $type  `cbor` or `json`.
-	 * @param string $bytes Content.
+	 * @param string $type      `cbor` or `json`.
+	 * @param string $bytes     Content.
+	 * @param bool   $mark_maps Whether to mark the maps of JSON that PHP would take for lists (only for the claim, see mark_json_maps()).
 	 * @return array<mixed>
 	 *
-	 * @throws UnreadableFile When the content is malformed.
+	 * @throws UnreadableFile When the content is malformed or over the item cap.
 	 */
-	private static function decode( string $type, string $bytes ): array {
+	private static function decode( string $type, string $bytes, bool $mark_maps = false ): array {
 		if ( 'cbor' === $type ) {
 			$value = Cbor::decode( $bytes );
 		} else {
-			$value = json_decode( $bytes, true, self::MAX_JSON_DEPTH );
+			if ( JsonItems::exceed( $bytes, Cbor::MAX_ITEMS ) ) {
+				throw new UnreadableFile( 'A C2PA JSON box is larger than the analysis limit.' );
+			}
+
+			$value = json_decode( $mark_maps ? self::mark_json_maps( $bytes ) : $bytes, true, self::MAX_JSON_DEPTH );
 			if ( JSON_ERROR_NONE !== json_last_error() ) {
 				throw new UnreadableFile( 'A C2PA JSON assertion is malformed.' );
 			}
