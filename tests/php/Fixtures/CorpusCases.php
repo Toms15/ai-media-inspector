@@ -1110,6 +1110,7 @@ final class CorpusCases {
 					),
 				),
 			),
+			'png/property-repeated.png'        => array( 'A Digital Source Type repeated in property chunks gives one Signal, so it cannot push others out of the technical details.', F::png( F::text( $dst, self::CAPTURE ), F::text( $dst, self::CAPTURE ), F::text( 'parameters', 'x' ) ), self::expect( 'generated', array( self::property_dst( self::CAPTURE ), self::parameters( 'parameters' ) ) ) ),
 			'png/property-count-cap.png'       => array( 'Property chunks count towards the 32 PNG text chunks read in a file, blank ones and free text included: the 32nd is read, the 33rd is skipped and noted.', F::png( str_repeat( F::text( 'Title', ' ' ), 15 ), str_repeat( F::text( 'photoshop:Credit', ' ' ), 16 ), F::text( 'xmp:CreatorTool', 'Midjourney' ), F::text( $dst, self::GENERATED ) ), self::with_tools( self::expect( 'review', array( self::generator( 'Midjourney', 'png_property' ) ), 'Midjourney' ), 'Midjourney' ) + $skipped( 'DigitalSourceType' ) ),
 		);
 	}

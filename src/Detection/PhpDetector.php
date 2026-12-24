@@ -232,7 +232,7 @@ final class PhpDetector implements Detector {
 			);
 		}
 
-		foreach ( $properties->digital_source_types as $value ) {
+		foreach ( array_unique( $properties->digital_source_types ) as $value ) {
 			$signals[] = new Signal( SignalKind::DigitalSourceType, $value, Container::PngProperty, Confidence::Medium );
 		}
 
