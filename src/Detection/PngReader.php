@@ -54,7 +54,7 @@ final class PngReader implements ContainerReader {
 	/**
 	 * Bytes read to find a keyword: at most 79 characters and its NUL.
 	 */
-	private const KEYWORD_PROBE = 80;
+	public const KEYWORD_PROBE = 80;
 
 	/**
 	 * Bytes of generation parameters inflated to recognise them: never the
@@ -585,7 +585,7 @@ final class PngReader implements ContainerReader {
 	 *
 	 * @throws UnreadableFile When a header field is missing.
 	 */
-	private static function text_body( string $type, string $data ): array {
+	public static function text_body( string $type, string $data ): array {
 		[ , $position ] = Bytes::cstring( $data, 0 );
 		$compressed     = false;
 
