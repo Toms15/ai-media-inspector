@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace AiMediaInspector\Detection;
 
 use AiMediaInspector\Domain\AigcLabel;
-use AiMediaInspector\Domain\BoundedText;
 use XMLReader;
 
 defined( 'ABSPATH' ) || exit;
@@ -782,7 +781,16 @@ final class XmpParser {
 	 * @param int                         $max_length Longest value kept, in bytes.
 	 */
 	private static function add( array &$values, string $key, string $value, int $max_length = self::MAX_VALUE_LENGTH ): void {
-		$value = trim( BoundedText::cut( $value, $max_length ) );
+		if ( strlen( $value ) > $max_length ) {
+			// libxml gives valid UTF-8, so stepping back over continuation bytes is enough: at most 3.
+			$end = $max_length;
+			while ( $end > 0 && 0x80 === ( ord( $value[ $end ] ) & 0xC0 ) ) {
+				--$end;
+			}
+			$value = substr( $value, 0, $end );
+		}
+
+		$value = trim( $value );
 		if ( '' !== $value && count( $values[ $key ] ?? array() ) < self::MAX_VALUES ) {
 			$values[ $key ][] = $value;
 		}
