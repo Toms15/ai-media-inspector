@@ -30,6 +30,11 @@ final class IsoBmffReader implements ContainerReader {
 	private const MAX_BOXES = 1024;
 
 	/**
+	 * Most child boxes walked in one file, over every top-level `meta`.
+	 */
+	private const MAX_FILE_CHILDREN = 4096;
+
+	/**
 	 * Largest `meta` box read, in bytes.
 	 */
 	private const MAX_META_LENGTH = 4 * 1024 * 1024;
@@ -77,6 +82,13 @@ final class IsoBmffReader implements ContainerReader {
 	private ?string $damage = null;
 
 	/**
+	 * Child boxes of `meta` walked so far in the file; stays over the cap once past it.
+	 *
+	 * @var int
+	 */
+	private int $children = 0;
+
+	/**
 	 * Extents walked so far in the file; stays over the cap once past it.
 	 *
 	 * @var int
@@ -99,10 +111,11 @@ final class IsoBmffReader implements ContainerReader {
 	 * @throws UnreadableFile When the structure is corrupt or over a cap.
 	 */
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
-		$this->damage  = null;
-		$this->extents = 0;
-		$this->items   = 0;
-		$c2pa          = array(
+		$this->damage   = null;
+		$this->children = 0;
+		$this->extents  = 0;
+		$this->items    = 0;
+		$c2pa           = array(
 			'manifest' => array(),
 			'update'   => array(),
 		);
@@ -280,19 +293,24 @@ final class IsoBmffReader implements ContainerReader {
 	}
 
 	/**
-	 * Child boxes of a container's content, by type (the first of each type).
+	 * Child boxes of a `meta` box, by type (the first of each type). Each one
+	 * counts towards the cap of the file, kept or not. Past it, no item of
+	 * this `meta` box, or of a later one with child boxes, is read.
 	 *
-	 * @param string $data Container content.
+	 * @param string $data `meta` content, after its version and flags.
 	 * @return array<string, string> Box content (after the header) by type.
 	 *
-	 * @throws UnreadableFile When a child box has a false length.
+	 * @throws UnreadableFile When a child box has a false length, or there are too many in the box or in the file.
 	 */
-	private static function children( string $data ): array {
+	private function children( string $data ): array {
 		$children = array();
 		$offset   = 0;
 		$length   = strlen( $data );
 
 		for ( $i = 0; $i < self::MAX_BOXES && $offset + 8 <= $length; $i++ ) {
+			if ( ++$this->children > self::MAX_FILE_CHILDREN ) {
+				throw new UnreadableFile( 'The ISOBMFF metadata boxes have too many child boxes.' );
+			}
 			$box = self::box_header( $data, $offset, $length - $offset );
 
 			$children[ $box['type'] ] ??= substr( $data, $offset + $box['header'], $box['size'] - $box['header'] );
@@ -315,7 +333,7 @@ final class IsoBmffReader implements ContainerReader {
 	 * @throws UnreadableFile When a child box, `iinf` or `iloc` is false.
 	 */
 	private function meta( BoundedReader $file, string $meta, MetadataPayloads $payloads ): void {
-		$boxes = self::children( Bytes::slice( $meta, 4, strlen( $meta ) - 4 ) );
+		$boxes = $this->children( Bytes::slice( $meta, 4, strlen( $meta ) - 4 ) );
 		if ( ! isset( $boxes['iinf'], $boxes['iloc'] ) ) {
 			return;
 		}
