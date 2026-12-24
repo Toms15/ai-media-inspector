@@ -12,7 +12,7 @@ namespace AiMediaInspector\Domain;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A free-text field the Detector could not read and skipped: noted for the
+ * A free-text field or PNG property chunk the Detector could not read and skipped: noted for the
  * technical details, never an error (ADR 0016). Only its name is kept.
  */
 final class SkippedText {

@@ -122,6 +122,7 @@ final class Wording {
 			Container::Iptc        => 'IPTC',
 			Container::C2pa        => __( 'C2PA manifest', 'ai-media-inspector' ),
 			Container::PngText     => __( 'PNG text chunk', 'ai-media-inspector' ),
+			Container::PngProperty => __( 'PNG property chunk', 'ai-media-inspector' ),
 			Container::JpegComment => __( 'JPEG comment', 'ai-media-inspector' ),
 		};
 	}

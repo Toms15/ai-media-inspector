@@ -35,7 +35,8 @@ final class MetadataPayloads {
 	public const MAX_PAYLOADS = 256;
 
 	/**
-	 * Most free texts read from one file's PNG text chunks and JPEG comments.
+	 * Most free texts read from one file's PNG text chunks, property chunks
+	 * included, and JPEG comments.
 	 */
 	public const MAX_FREE_TEXTS = 32;
 
@@ -113,7 +114,16 @@ final class MetadataPayloads {
 	public array $free_text = array();
 
 	/**
-	 * Free-text fields that could not be read and were skipped.
+	 * XMP properties found in PNG text chunks of their own (PngProperties):
+	 * keyword, and text of at most 64 KiB. Held only while the file is
+	 * analysed.
+	 *
+	 * @var list<array{string, string}>
+	 */
+	public array $png_properties = array();
+
+	/**
+	 * Free-text fields and PNG property chunks that could not be read and were skipped.
 	 *
 	 * @var list<SkippedText>
 	 */

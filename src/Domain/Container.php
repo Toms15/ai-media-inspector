@@ -24,6 +24,12 @@ enum Container: string {
 	case PngText = 'png_text';
 
 	/**
+	 * A PNG text chunk holding one XMP property, as ImageMagick writes them
+	 * beside or in place of the XMP profile.
+	 */
+	case PngProperty = 'png_property';
+
+	/**
 	 * A JPEG comment (COM segment).
 	 */
 	case JpegComment = 'jpeg_comment';

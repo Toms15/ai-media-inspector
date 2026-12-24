@@ -158,6 +158,19 @@ final class PhpDetector implements Detector {
 		}
 		$payloads->free_text = array(); // Searched: no text is held longer than needed.
 
+		$properties = PngProperties::facts(
+			array_values(
+				array_filter(
+					$payloads->png_properties,
+					static fn( array $chunk ): bool => $search->admit( Container::PngProperty, (string) PngProperties::field( $chunk[0] ), strlen( $chunk[1] ) )
+				)
+			)
+		);
+		foreach ( $properties->free_text as [ $field, $text ] ) {
+			$search->search( Container::PngProperty, $field, $text );
+		}
+		$payloads->png_properties = array(); // One of them can hold the prompt.
+
 		if ( $payloads->c2pa_found ) {
 			$readable = false;
 			$parse(
@@ -219,10 +232,12 @@ final class PhpDetector implements Detector {
 			);
 		}
 
-		foreach ( array_unique( $ai ) as $field ) {
-			$kind      = in_array( $field, self::IPTC_AI_CLAIMS, true ) ? SignalKind::IptcAiField : SignalKind::IptcAiInformation;
-			$signals[] = new Signal( $kind, $field, Container::Xmp, Confidence::Low );
+		foreach ( $properties->digital_source_types as $value ) {
+			$signals[] = new Signal( SignalKind::DigitalSourceType, $value, Container::PngProperty, Confidence::Medium );
 		}
+
+		array_push( $signals, ...self::iptc_ai_signals( $ai, Container::Xmp ), ...self::iptc_ai_signals( $properties->iptc_ai_fields, Container::PngProperty ) );
+		array_push( $systems, ...$properties->ai_systems );
 
 		foreach ( $payloads->aigc_labels as $label ) {
 			$labels[] = array( $label, Container::PngText );
@@ -266,7 +281,11 @@ final class PhpDetector implements Detector {
 		);
 
 		foreach ( $payloads->png_software as $value ) {
-			$software[] = array( self::png_software( trim( $value ) ), Container::PngText );
+			$software[] = array( Latin1Fallback::decode_start( trim( $value ), KnownGenerators::MAX_FIELD_LENGTH ), Container::PngText );
+		}
+
+		foreach ( $properties->software as $value ) {
+			$software[] = array( $value, Container::PngProperty );
 		}
 
 		// NovelAI writes general keywords: its Comment counts only beside its Software.
@@ -319,6 +338,23 @@ final class PhpDetector implements Detector {
 		}
 
 		return null;
+	}
+
+	/**
+	 * A Signal for each distinct IPTC AI field filled in, with its name only.
+	 *
+	 * @param string[]  $fields    Local names of the fields.
+	 * @param Container $container Where they are.
+	 * @return list<Signal>
+	 */
+	private static function iptc_ai_signals( array $fields, Container $container ): array {
+		$signals = array();
+		foreach ( array_unique( $fields ) as $field ) {
+			$kind      = in_array( $field, self::IPTC_AI_CLAIMS, true ) ? SignalKind::IptcAiField : SignalKind::IptcAiInformation;
+			$signals[] = new Signal( $kind, $field, $container, Confidence::Low );
+		}
+
+		return $signals;
 	}
 
 	/**
@@ -387,22 +423,6 @@ final class PhpDetector implements Detector {
 		}
 
 		return AiTools::named( $names );
-	}
-
-	/**
-	 * A PNG `Software` value as UTF-8 (Latin1Fallback). Only the bytes that
-	 * matching, Signals and the tool can use are decoded: decoding megabytes
-	 * of text that is not UTF-8 would take seconds.
-	 *
-	 * @param string $value Trimmed value (untrusted).
-	 */
-	private static function png_software( string $value ): string {
-		// Decoding never shortens text. A character of 4 bytes with 2 of them within the length used ends 2 bytes
-		// past it, and must not be split: its first byte would be read as a letter, joined to a name before it.
-		// With 1 byte within, that letter takes 2 bytes and falls outside too.
-		$used = KnownGenerators::MAX_FIELD_LENGTH + 2;
-
-		return Latin1Fallback::decode( substr( $value, 0, $used ) ) . substr( $value, $used );
 	}
 
 	/**

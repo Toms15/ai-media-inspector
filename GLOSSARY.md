@@ -9,11 +9,11 @@ Something in an image file's metadata that says the image was generated or edite
 _Avoid_: Watermark, tag, flag
 
 **Signal**:
-One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk, JPEG comment), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, a C2PA `c2pa.ai-disclosure` assertion, a Declared watermark, and an IPTC AI Prompt Writer Name or AI System Version Used may be kept as a Signal for the technical details; they never decide the status.
+One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk, PNG property chunk, JPEG comment), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, a C2PA `c2pa.ai-disclosure` assertion, a Declared watermark, and an IPTC AI Prompt Writer Name or AI System Version Used may be kept as a Signal for the technical details; they never decide the status.
 _Avoid_: Hit, match, finding
 
 **Known generator**:
-An AI image tool, or the model or company behind one (`gpt-image`, `OpenAI`), whose name is found in a field that states the software used: XMP Creator Tool and Software, EXIF and PNG `Software`, IPTC Originating Program, and the claim generator and the actions' `softwareAgent` of the active C2PA manifest. It asks for a Review and never confirms AI (ADR 0016).
+An AI image tool, or the model or company behind one (`gpt-image`, `OpenAI`), whose name is found in a field that states the software used: XMP Creator Tool and Software, also in a PNG property chunk, EXIF and PNG `Software`, IPTC Originating Program, and the claim generator and the actions' `softwareAgent` of the active C2PA manifest. It asks for a Review and never confirms AI (ADR 0016).
 _Avoid_: AI software, detected tool
 
 **AI tool**:
@@ -39,6 +39,10 @@ _Avoid_: Proof
 **Container**:
 The structure inside the file a Signal was read from: JPEG APP1/APP11/APP13 segments and comments, PNG chunks, WebP chunks, ISOBMFF boxes and items.
 _Avoid_: Block, section
+
+**PNG property chunk**:
+A PNG text chunk that holds one XMP property under its prefixed name, such as `Iptc4xmpExt:DigitalSourceType`. ImageMagick writes them beside the XMP, and they can outlive it. Each property on a closed list follows the rule it has in XMP; a Digital Source Type found there ranks just below one in XMP (ADR 0016).
+_Avoid_: PNG text chunk (alone: those have keywords of their own), raw profile (that one holds a whole XMP, EXIF or IPTC block)
 
 **Digital Source Type**:
 The IPTC controlled-vocabulary value describing how an image was made. `trainedAlgorithmicMedia` means generated, `compositeWithTrainedAlgorithmicMedia` means edited with AI; `algorithmicMedia` alone does not mean generative AI.

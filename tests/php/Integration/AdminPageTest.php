@@ -202,7 +202,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'the claim generator and the software agent of its actions', $html );
 		$this->assertStringContainsString( 'The Content Credentials declare the watermark; the plugin does not look for it in the pixels.', $html );
 		$this->assertStringContainsString( 'The built-in list of names is: ' . esc_html( implode( ', ', KnownGenerators::DEFAULTS ) ) . '.', $html );
-		$this->assertSame( 8, substr_count( (string) strstr( (string) strstr( $html, '<ol class="aimi-how__steps" role="list">' ), '</ol>', true ), '<li>' ), 'The eight steps of the ladder.' );
+		$this->assertSame( 9, substr_count( (string) strstr( (string) strstr( $html, '<ol class="aimi-how__steps" role="list">' ), '</ol>', true ), '<li>' ), 'The nine steps of the ladder.' );
 		foreach ( array( 'C2PA: yes', 'C2PA: no', 'IPTC: yes', 'IPTC: no' ) as $header ) {
 			$this->assertStringContainsString( 'scope="' . ( str_starts_with( $header, 'C2PA' ) ? 'col' : 'row' ) . '">' . $header . '</th>', $html );
 		}
