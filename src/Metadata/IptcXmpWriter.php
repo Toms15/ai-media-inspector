@@ -692,6 +692,10 @@ final class IptcXmpWriter {
 				[ $text ] = ( new InflateBudget() )->inflate( $text, 1 + ( null === $header ? $size : $header->text_limit() ) );
 			}
 
+			if ( null === $header && strlen( $text ) > self::MAX_PACKET ) { // Cut: the part read may be blank and the rest not.
+				throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+
 			return null === $header ? $text : $header->decode( $text );
 		} catch ( UnreadableFile ) {
 			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.

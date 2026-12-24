@@ -212,6 +212,7 @@ final class IptcXmpWriterTest extends TestCase {
 			'chunk naming another AI system'   => array( F::itxt( 'Iptc4xmpExt:AISystemUsed', 'Génie', true ), Refusal::DifferentAiSystem, 'Génie' ),
 			'Latin-1 name in a chunk'          => array( F::text( 'Iptc4xmpExt:AISystemUsed', "G\xE9nie" ), Refusal::DifferentAiSystem, 'Génie' ),
 			'XMP keyword in a zTXt chunk'      => array( F::ztxt( 'XML:com.adobe.xmp', F::xmp( 'digitalCapture' ) ), Refusal::DifferentSourceType, $capture ),
+			'XMP after 1 MiB of padding'       => array( F::ztxt( 'XML:com.adobe.xmp', str_repeat( ' ', IptcXmpWriter::MAX_PACKET + 1 ) . F::xmp( 'digitalCapture' ) ), Refusal::TooLarge, null ),
 			'profile with a remote manifest'   => array( F::raw_profile( 'xmp', F::xmp_packet( 'xmlns:dcterms="http://purl.org/dc/terms/" dcterms:provenance="https://example.com/m.c2pa"', '' ) ), Refusal::C2pa, null ),
 			'two profiles'                     => array( $profile . $profile, Refusal::MultiplePackets, null ),
 			'profile with a bad CRC'           => array( substr( $profile, 0, -1 ) . chr( ord( $profile[-1] ) ^ 1 ), Refusal::Malformed, null ),
