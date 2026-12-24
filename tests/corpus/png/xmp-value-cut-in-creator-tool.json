@@ -1,0 +1,16 @@
+{
+    "file": "xmp-value-cut-in-creator-tool.png",
+    "description": "An xmp:CreatorTool attribute holding white space, an editor and a 3-byte character whose first byte is the 4096th of the value: the value is cut before that character, not inside it, then trimmed, and the tool is the editor alone.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": "Editor",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}
