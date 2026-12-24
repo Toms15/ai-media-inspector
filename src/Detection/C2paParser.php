@@ -443,13 +443,26 @@ final class C2paParser {
 	}
 
 	/**
-	 * The maps in a decoded list, skipping anything else.
+	 * The maps in a decoded list, or among the values of a map whatever its
+	 * keys (a deliberate exception, ADR 0009), skipping anything else.
 	 *
 	 * @param mixed $value Decoded value.
 	 * @return list<array<mixed>>
 	 */
 	private static function maps( mixed $value ): array {
 		return is_array( $value ) ? array_values( array_filter( $value, 'is_array' ) ) : array();
+	}
+
+	/**
+	 * The JSON with Cbor::MAP_MARK added to every object whose first key is
+	 * "0", the only ones json_decode() can turn into what PHP takes for a list.
+	 * Inside a string the quotes are escaped, so valid JSON has this pattern
+	 * only at the start of an object; malformed JSON stays malformed.
+	 *
+	 * @param string $json JSON bytes (untrusted).
+	 */
+	private static function mark_json_maps( string $json ): string {
+		return preg_replace( '/\{(?=\s*+"(?:0|\\\\u0030)"\s*+:)/', '{"' . Cbor::MAP_MARK . '":null,', $json ) ?? $json;
 	}
 
 	/**
@@ -465,7 +478,7 @@ final class C2paParser {
 		if ( 'cbor' === $type ) {
 			$value = Cbor::decode( $bytes );
 		} else {
-			$value = json_decode( $bytes, true, self::MAX_JSON_DEPTH );
+			$value = json_decode( self::mark_json_maps( $bytes ), true, self::MAX_JSON_DEPTH );
 			if ( JSON_ERROR_NONE !== json_last_error() ) {
 				throw new UnreadableFile( 'A C2PA JSON assertion is malformed.' );
 			}

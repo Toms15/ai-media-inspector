@@ -49,8 +49,9 @@ final class Cbor {
 
 	/**
 	 * Key added, with a null value, to a map that PHP would take for a list.
+	 * C2paParser adds it to the maps of a JSON assertion too.
 	 */
-	private const MAP_MARK = '';
+	public const MAP_MARK = 'aimi:map';
 
 	/**
 	 * Position of the next byte to decode.
