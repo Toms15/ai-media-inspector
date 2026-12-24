@@ -49,9 +49,9 @@ final class SignaturePass {
 	public const SKIPPED = 'skipped';
 
 	/**
-	 * Seconds after which a pass still marked running is taken as dead (the
-	 * request died or timed out) and may be run again: well past the
-	 * verifier's own time limit.
+	 * Seconds after which a scan or WP-Cron picks up by itself a pass still
+	 * marked running, whose request died or timed out: well past the
+	 * verifier's own time limit. OVERLAP_TTL says when it counts as crashed.
 	 */
 	public const RUNNING_TTL = 300;
 
