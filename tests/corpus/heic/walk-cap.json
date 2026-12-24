@@ -1,6 +1,6 @@
 {
     "file": "walk-cap.heic",
-    "description": "More boxes than the walk reads.",
+    "description": "1025 top-level boxes, one more than are walked, and no AI Signal: an error, never no marker. 8.3 KB.",
     "status": "error",
     "signals": [],
     "tool": null,
