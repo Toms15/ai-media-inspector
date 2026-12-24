@@ -780,8 +780,8 @@ msgid "Confidence up to %s"
 msgstr "Affidabilità massima: %s"
 
 #: src/Admin/HowItWorksPage.php:188
-msgid "The IPTC Digital Source Type in the file’s XMP, and the Digital Source Type of the actions in a C2PA manifest: the active manifest, which describes the file itself, and its ingredients, the files it was made from."
-msgstr "L’IPTC Digital Source Type nell’XMP del file e il Digital Source Type delle azioni in un manifest C2PA: il manifest attivo, che descrive il file stesso, e i suoi ingredienti, cioè i file da cui è stato creato."
+msgid "The IPTC Digital Source Type in the file’s XMP or in a PNG text chunk of its own, as ImageMagick writes it, and the Digital Source Type of the actions in a C2PA manifest: the active manifest, which describes the file itself, and its ingredients, the files it was made from."
+msgstr "L’IPTC Digital Source Type nell’XMP del file o in un chunk di testo PNG tutto suo, come lo scrive ImageMagick, e il Digital Source Type delle azioni in un manifest C2PA: il manifest attivo, che descrive il file stesso, e i suoi ingredienti, cioè i file da cui è stato creato."
 
 #: src/Admin/HowItWorksPage.php:189
 msgid "The machine-readable label that Chinese providers write under the standard GB 45438-2025: the AIGC property in the file’s XMP, the EXIF user comment when it holds the label, and the PNG text chunk named AIGC, up to 64 KiB each. It is separate from IPTC and C2PA, and it is not the label this plugin can show on the site."
@@ -792,22 +792,22 @@ msgid "Settings that image generators write: PNG text chunks with their own keyw
 msgstr "Impostazioni scritte dai generatori di immagini: i chunk di testo PNG con parole chiave proprie (quelle delle interfacce web di Stable Diffusion, di ComfyUI e di InvokeAI), le impostazioni di NovelAI in un chunk Comment accanto al suo nome in Software, e i campi EXIF solo quando il contenuto ha una struttura riconoscibile (il commento utente delle interfacce web di Stable Diffusion e di NovelAI, e i campi in cui ComfyUI scrive il proprio workflow)."
 
 #: src/Admin/HowItWorksPage.php:191
-msgid "The IPTC fields AI System Used and AI Prompt Information in the file’s XMP, when one of them is filled in."
-msgstr "I campi IPTC AI System Used e AI Prompt Information nell’XMP del file, quando almeno uno dei due è compilato."
+msgid "The IPTC fields AI System Used and AI Prompt Information in the file’s XMP, or in the PNG text chunks ImageMagick copies them to, when one of them is filled in."
+msgstr "I campi IPTC AI System Used e AI Prompt Information nell’XMP del file, o nei chunk di testo PNG in cui ImageMagick li copia, quando almeno uno dei due è compilato."
 
 #. translators: %s: names of AI image generators, separated by commas.
 #: src/Admin/HowItWorksPage.php:193
 #, php-format
-msgid "Fields that state the software used: Creator Tool and Software in XMP, Software in EXIF and in PNG text, Originating Program in IPTC, and, in the active C2PA manifest, the claim generator and the software agent of its actions. When one field names both a company and its product, such as “Azure OpenAI DALL-E”, only the product counts as the AI tool. The built-in list of names is: %s. It can be changed with the aimi_known_generators filter."
-msgstr "I campi che indicano il software usato: Creator Tool e Software in XMP, Software in EXIF e nel testo PNG, Originating Program in IPTC e, nel manifest C2PA attivo, il claim generator e il software agent delle sue azioni. Quando un campo nomina sia un’azienda sia un suo prodotto, come “Azure OpenAI DALL-E”, conta come strumento IA solo il prodotto. L’elenco predefinito dei nomi è: %s. Si può cambiare con il filtro aimi_known_generators."
+msgid "Fields that state the software used: Creator Tool and Software in XMP or in the PNG text chunks ImageMagick copies them to, Software in EXIF and in PNG text, Originating Program in IPTC, and, in the active C2PA manifest, the claim generator and the software agent of its actions. When one field names both a company and its product, such as “Azure OpenAI DALL-E”, only the product counts as the AI tool. The built-in list of names is: %s. It can be changed with the aimi_known_generators filter."
+msgstr "I campi che indicano il software usato: Creator Tool e Software in XMP o nei chunk di testo PNG in cui ImageMagick li copia, Software in EXIF e nel testo PNG, Originating Program in IPTC e, nel manifest C2PA attivo, il claim generator e il software agent delle sue azioni. Quando un campo nomina sia un’azienda sia un suo prodotto, come “Azure OpenAI DALL-E”, conta come strumento IA solo il prodotto. L’elenco predefinito dei nomi è: %s. Si può cambiare con il filtro aimi_known_generators."
 
 #: src/Admin/HowItWorksPage.php:194
 msgid "Free text that a person may have typed: descriptions, titles, headlines, credits, instructions and comments in XMP, IPTC, EXIF, PNG text and JPEG comments, up to 64 KiB each. The plugin looks for names of AI tools that are not ordinary words, such as Midjourney or Stable Diffusion, and for phrases in English and Italian such as “AI generated”. The lists can be changed with the aimi_ai_mention_names and aimi_ai_mention_phrases filters."
 msgstr "Il testo libero che una persona può aver scritto: descrizioni, titoli, headline, crediti, istruzioni e commenti in XMP, IPTC, EXIF, testo PNG e commenti JPEG, fino a 64 KiB ciascuno. Il plugin cerca nomi di strumenti IA che non sono parole comuni, come Midjourney o Stable Diffusion, e frasi in inglese e in italiano come “generata con IA”. Gli elenchi si possono cambiare con i filtri aimi_ai_mention_names e aimi_ai_mention_phrases."
 
 #: src/Admin/HowItWorksPage.php:195
-msgid "The IPTC fields AI Prompt Writer Name and AI System Version Used in the file’s XMP."
-msgstr "I campi IPTC AI Prompt Writer Name e AI System Version Used nell’XMP del file."
+msgid "The IPTC fields AI Prompt Writer Name and AI System Version Used in the file’s XMP, or in the PNG text chunks ImageMagick copies them to."
+msgstr "I campi IPTC AI Prompt Writer Name e AI System Version Used nell’XMP del file, o nei chunk di testo PNG in cui ImageMagick li copia."
 
 #: src/Admin/HowItWorksPage.php:196
 msgid "An AI disclosure assertion in a C2PA manifest."
@@ -940,130 +940,134 @@ msgid "A Digital Source Type in XMP."
 msgstr "Un Digital Source Type in XMP."
 
 #: src/Admin/HowItWorksPage.php:302
+msgid "A Digital Source Type in a PNG text chunk of its own, as ImageMagick writes it."
+msgstr "Un Digital Source Type in un chunk di testo PNG tutto suo, come lo scrive ImageMagick."
+
+#: src/Admin/HowItWorksPage.php:303
 msgid "An AIGC label that states generated content."
 msgstr "Un’etichetta AIGC che dichiara un contenuto generato."
 
-#: src/Admin/HowItWorksPage.php:303
+#: src/Admin/HowItWorksPage.php:304
 msgid "Generation parameters, in PNG text or EXIF."
 msgstr "Parametri di generazione, nel testo PNG o in EXIF."
 
-#: src/Admin/HowItWorksPage.php:304
+#: src/Admin/HowItWorksPage.php:305
 msgid "A Marker in a C2PA ingredient: the ingredient’s status when the file is an edit of it, Edited with AI when a generated or edited ingredient was placed into the file, otherwise Needs review."
 msgstr "Un marcatore in un ingrediente C2PA: lo stato dell’ingrediente quando il file ne è una modifica, “Modificata con IA” quando un ingrediente generato o modificato è stato inserito nel file, altrimenti “Da verificare”."
 
-#: src/Admin/HowItWorksPage.php:305
+#: src/Admin/HowItWorksPage.php:306
 msgid "An IPTC AI field, or an AIGC label that is uncertain or cannot be read."
 msgstr "Un campo IA IPTC, oppure un’etichetta AIGC incerta o illeggibile."
 
-#: src/Admin/HowItWorksPage.php:306
+#: src/Admin/HowItWorksPage.php:307
 msgid "A Known generator name in a software field."
 msgstr "Il nome di un generatore noto in un campo software."
 
-#: src/Admin/HowItWorksPage.php:307
+#: src/Admin/HowItWorksPage.php:308
 msgid "An AI mention in free text."
 msgstr "Una menzione dell’IA nel testo libero."
 
-#: src/Admin/HowItWorksPage.php:318
+#: src/Admin/HowItWorksPage.php:319
 msgid "Which of the two provenance standards a file carries is a separate question from its status."
 msgstr "Quale dei due standard di provenienza contiene un file è una questione separata dal suo stato."
 
-#: src/Admin/HowItWorksPage.php:327
-#: src/Admin/Wording.php:280
+#: src/Admin/HowItWorksPage.php:328
+#: src/Admin/Wording.php:281
 msgid "IPTC and C2PA"
 msgstr "IPTC e C2PA"
 
-#: src/Admin/HowItWorksPage.php:327
+#: src/Admin/HowItWorksPage.php:328
 msgid "The file carries both standards."
 msgstr "Il file contiene entrambi gli standard."
 
-#: src/Admin/HowItWorksPage.php:328
-#: src/Admin/Wording.php:281
+#: src/Admin/HowItWorksPage.php:329
+#: src/Admin/Wording.php:282
 msgid "IPTC only"
 msgstr "Solo IPTC"
 
-#: src/Admin/HowItWorksPage.php:328
+#: src/Admin/HowItWorksPage.php:329
 msgid "The file carries a Digital Source Type in its XMP and no C2PA."
 msgstr "Il file contiene un Digital Source Type nell’XMP e nessun dato C2PA."
 
-#: src/Admin/HowItWorksPage.php:329
-#: src/Admin/Wording.php:282
+#: src/Admin/HowItWorksPage.php:330
+#: src/Admin/Wording.php:283
 msgid "C2PA only"
 msgstr "Solo C2PA"
 
-#: src/Admin/HowItWorksPage.php:329
+#: src/Admin/HowItWorksPage.php:330
 msgid "The file carries C2PA and no Digital Source Type in its XMP."
 msgstr "Il file contiene C2PA e nessun Digital Source Type nell’XMP."
 
-#: src/Admin/HowItWorksPage.php:330
+#: src/Admin/HowItWorksPage.php:331
 msgid "Neither"
 msgstr "Nessuno dei due"
 
-#: src/Admin/HowItWorksPage.php:330
+#: src/Admin/HowItWorksPage.php:331
 msgid "The file carries neither standard. This does not mean the image is not AI."
 msgstr "Il file non contiene nessuno dei due standard. Questo non significa che l’immagine non sia IA."
 
-#: src/Admin/HowItWorksPage.php:333
+#: src/Admin/HowItWorksPage.php:334
 msgid "IPTC counts when the file’s XMP carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC."
 msgstr "IPTC conta quando l’XMP del file contiene un Digital Source Type, qualunque sia il valore, digitalCapture compreso. Un Digital Source Type presente solo dentro un manifest C2PA conta come C2PA, non come IPTC."
 
-#: src/Admin/HowItWorksPage.php:334
+#: src/Admin/HowItWorksPage.php:335
 msgid "C2PA counts when a manifest store is embedded in the file, readable or not, or when the file carries only a Remote manifest reference, an address of a manifest stored elsewhere, which is never retrieved."
 msgstr "C2PA conta quando nel file è incorporato un archivio di manifest, leggibile o no, oppure quando il file contiene solo un riferimento a un manifest remoto, cioè l’indirizzo di un manifest conservato altrove, che non viene mai recuperato."
 
-#: src/Admin/HowItWorksPage.php:335
+#: src/Admin/HowItWorksPage.php:336
 msgid "The AI analysis section of an image says, for each standard, whether it declares AI, is present without declaring it, or was not found. A value that only asks for a review is not a declaration of AI. When one of the two already gives Generated with AI or Edited with AI, the other Markers that agree are listed as Confirmations, otherwise as Other AI traces."
 msgstr "La sezione Analisi IA di un’immagine dice, per ciascuno standard, se dichiara IA, se è presente senza dichiararla o se non è stato trovato. Un valore che chiede solo una verifica non è una dichiarazione di IA. Quando uno dei due porta già a “Generata con IA” o “Modificata con IA”, gli altri marcatori concordi sono elencati come Conferme, altrimenti come Altre tracce di IA."
 
-#: src/Admin/HowItWorksPage.php:344
+#: src/Admin/HowItWorksPage.php:345
 #: src/Admin/ScanPage.php:401
 msgid "It says the metadata is there, not that it declares AI: cameras and editing software write it too."
 msgstr "Dice che i metadati ci sono, non che dichiarano IA: li scrivono anche fotocamere e programmi di fotoritocco."
 
-#: src/Admin/HowItWorksPage.php:345
+#: src/Admin/HowItWorksPage.php:346
 msgid "Provenance combinations: IPTC in the rows, C2PA in the columns"
 msgstr "Combinazioni di provenienza: IPTC nelle righe, C2PA nelle colonne"
 
-#: src/Admin/HowItWorksPage.php:346
+#: src/Admin/HowItWorksPage.php:347
 msgid "C2PA: yes"
 msgstr "C2PA: sì"
 
-#: src/Admin/HowItWorksPage.php:347
+#: src/Admin/HowItWorksPage.php:348
 msgid "C2PA: no"
 msgstr "C2PA: no"
 
-#: src/Admin/HowItWorksPage.php:348
+#: src/Admin/HowItWorksPage.php:349
 msgid "IPTC: yes"
 msgstr "IPTC: sì"
 
-#: src/Admin/HowItWorksPage.php:349
+#: src/Admin/HowItWorksPage.php:350
 msgid "IPTC: no"
 msgstr "IPTC: no"
 
-#: src/Admin/HowItWorksPage.php:362
+#: src/Admin/HowItWorksPage.php:363
 msgid "A status is only as good as the metadata the file still carries."
 msgstr "Uno stato vale quanto i metadati che il file contiene ancora."
 
-#: src/Admin/HowItWorksPage.php:366
+#: src/Admin/HowItWorksPage.php:367
 msgid "It reads metadata only. It never looks at the pixels, so it cannot see invisible watermarks such as SynthID, only report one that the Content Credentials declare, and it never uses the network."
 msgstr "Legge solo i metadati. Non guarda mai i pixel, quindi non può vedere watermark invisibili come SynthID, ma solo segnalare quello dichiarato dalle Content Credentials, e non usa mai la rete."
 
-#: src/Admin/HowItWorksPage.php:367
+#: src/Admin/HowItWorksPage.php:368
 msgid "Metadata is easily lost: many apps, sites and image optimisation plugins remove it. An image made with AI can carry no Marker at all."
 msgstr "I metadati si perdono facilmente: molte app, siti e plugin di ottimizzazione delle immagini li rimuovono. Un’immagine creata con IA può non contenere alcun marcatore."
 
-#: src/Admin/HowItWorksPage.php:368
+#: src/Admin/HowItWorksPage.php:369
 msgid "“No marker found” never means the image is not AI."
 msgstr "“Nessun marcatore trovato” non significa mai che l’immagine non sia IA."
 
-#: src/Admin/HowItWorksPage.php:369
+#: src/Admin/HowItWorksPage.php:370
 msgid "Only a Manual choice, made by a person, can say an image is not AI."
 msgstr "Solo una scelta manuale, fatta da una persona, può dire che un’immagine non è IA."
 
-#: src/Admin/HowItWorksPage.php:370
+#: src/Admin/HowItWorksPage.php:371
 msgid "The signature of a C2PA manifest is checked only by a signature verifier, when one is configured; otherwise it is “Not verified”."
 msgstr "La firma di un manifest C2PA viene controllata solo da un verificatore di firme, quando è configurato; altrimenti risulta “Non verificata”."
 
-#: src/Admin/HowItWorksPage.php:371
+#: src/Admin/HowItWorksPage.php:372
 msgid "The plugin supports the disclosure of AI-generated and AI-edited images under the EU AI Act. It does not guarantee compliance: whoever publishes an image remains responsible for it."
 msgstr "Il plugin aiuta a dichiarare le immagini generate e modificate con IA ai sensi dell’AI Act dell’UE. Non garantisce la conformità: la responsabilità resta di chi pubblica l’immagine."
 
@@ -1304,8 +1308,8 @@ msgid "Rules version"
 msgstr "Versione delle regole"
 
 #: src/Admin/ScanPage.php:603
-#: src/Admin/Wording.php:217
-#: src/Admin/Wording.php:235
+#: src/Admin/Wording.php:218
+#: src/Admin/Wording.php:236
 msgid "None found"
 msgstr "Nessuno trovato"
 
@@ -1504,162 +1508,166 @@ msgid "PNG text chunk"
 msgstr "Chunk di testo PNG"
 
 #: src/Admin/Wording.php:125
+msgid "PNG property chunk"
+msgstr "Chunk di proprietà PNG"
+
+#: src/Admin/Wording.php:126
 msgid "JPEG comment"
 msgstr "Commento JPEG"
 
-#: src/Admin/Wording.php:151
+#: src/Admin/Wording.php:152
 msgid "This file"
 msgstr "Questo file"
 
-#: src/Admin/Wording.php:152
+#: src/Admin/Wording.php:153
 msgid "Ingredient: the file is an edit of it"
 msgstr "Ingrediente: il file ne è una modifica"
 
-#: src/Admin/Wording.php:153
+#: src/Admin/Wording.php:154
 msgid "Ingredient: placed into the file"
 msgstr "Ingrediente: inserito nel file"
 
-#: src/Admin/Wording.php:154
+#: src/Admin/Wording.php:155
 msgid "Ingredient: relationship unknown"
 msgstr "Ingrediente: relazione sconosciuta"
 
 #. translators: 1: container (XMP, EXIF…), 2: confidence, 3: scope (this file or an ingredient).
-#: src/Admin/Wording.php:167
+#: src/Admin/Wording.php:168
 #, php-format
 msgid "%1$s · %2$s · %3$s"
 msgstr "%1$s · %2$s · %3$s"
 
-#: src/Admin/Wording.php:194
+#: src/Admin/Wording.php:195
 msgid "States generated or synthesised content"
 msgstr "Dichiara un contenuto generato o sintetizzato"
 
-#: src/Admin/Wording.php:195
+#: src/Admin/Wording.php:196
 msgid "Does not state generated content with certainty, or cannot be read"
 msgstr "Non dichiara con certezza un contenuto generato, oppure è illeggibile"
 
-#: src/Admin/Wording.php:199
+#: src/Admin/Wording.php:200
 msgid "Algorithm not named"
 msgstr "Algoritmo non indicato"
 
-#: src/Admin/Wording.php:214
+#: src/Admin/Wording.php:215
 msgid "Present (provenance information, not a sign of AI by itself)"
 msgstr "Presente (informazione sulla provenienza, da sola non indica IA)"
 
-#: src/Admin/Wording.php:215
+#: src/Admin/Wording.php:216
 msgid "Present, not readable"
 msgstr "Presente, non leggibile"
 
-#: src/Admin/Wording.php:216
+#: src/Admin/Wording.php:217
 msgid "Reference to a remote manifest, not retrieved or verified"
 msgstr "Riferimento a un manifest remoto, non recuperato né verificato"
 
-#: src/Admin/Wording.php:229
+#: src/Admin/Wording.php:230
 msgid "Declares AI"
 msgstr "Dichiara IA"
 
-#: src/Admin/Wording.php:230
+#: src/Admin/Wording.php:231
 msgid "Present, does not clearly declare AI"
 msgstr "Presente, non dichiara chiaramente IA"
 
-#: src/Admin/Wording.php:231
+#: src/Admin/Wording.php:232
 msgid "Present, does not declare AI"
 msgstr "Presente, non dichiara IA"
 
-#: src/Admin/Wording.php:232
+#: src/Admin/Wording.php:233
 msgid "Present, with an AI disclosure (information only: the plugin does not use it to set the detected status)"
 msgstr "Presente, con una dichiarazione IA (solo informativa: il plugin non la usa per determinare lo stato rilevato)"
 
-#: src/Admin/Wording.php:233
+#: src/Admin/Wording.php:234
 msgid "Present, not readable: whether it declares AI is not known"
 msgstr "Presente, non leggibile: non è noto se dichiari IA"
 
-#: src/Admin/Wording.php:234
+#: src/Admin/Wording.php:235
 msgid "Present as a reference to a remote manifest, not retrieved: whether it declares AI is not known"
 msgstr "Presente come riferimento a un manifest remoto, non recuperato: non è noto se dichiari IA"
 
-#: src/Admin/Wording.php:236
+#: src/Admin/Wording.php:237
 msgid "Not known: the original file was not read in full"
 msgstr "Non noto: il file originale non è stato letto per intero"
 
-#: src/Admin/Wording.php:249
+#: src/Admin/Wording.php:250
 msgid "Never used to set the detected status"
 msgstr "Mai usato per determinare lo stato rilevato"
 
-#: src/Admin/Wording.php:250
+#: src/Admin/Wording.php:251
 msgid "This value is not an AI marker"
 msgstr "Questo valore non è un marcatore IA"
 
-#: src/Admin/Wording.php:251
+#: src/Admin/Wording.php:252
 msgid "Not counted: the signature of the C2PA manifest is invalid"
 msgstr "Non conteggiato: la firma del manifest C2PA non è valida"
 
 #. translators: %s: detected status, such as "Generated with AI".
-#: src/Admin/Wording.php:253
+#: src/Admin/Wording.php:254
 #, php-format
 msgid "Conflicts with the detected status: %s"
 msgstr "In conflitto con lo stato rilevato: %s"
 
-#: src/Admin/Wording.php:264
+#: src/Admin/Wording.php:265
 msgid "No signature"
 msgstr "Nessuna firma"
 
-#: src/Admin/Wording.php:265
+#: src/Admin/Wording.php:266
 msgid "Not verified"
 msgstr "Non verificata"
 
-#: src/Admin/Wording.php:266
+#: src/Admin/Wording.php:267
 msgid "Valid"
 msgstr "Valida"
 
-#: src/Admin/Wording.php:267
+#: src/Admin/Wording.php:268
 msgid "Valid, issuer not verified"
 msgstr "Valida, emittente non verificato"
 
-#: src/Admin/Wording.php:268
+#: src/Admin/Wording.php:269
 msgid "Invalid"
 msgstr "Non valida"
 
-#: src/Admin/Wording.php:283
+#: src/Admin/Wording.php:284
 msgid "Neither IPTC nor C2PA"
 msgstr "Né IPTC né C2PA"
 
-#: src/Admin/Wording.php:284
+#: src/Admin/Wording.php:285
 msgid "C2PA online only"
 msgstr "C2PA solo online"
 
-#: src/Admin/Wording.php:285
+#: src/Admin/Wording.php:286
 msgid "To analyse again"
 msgstr "Da analizzare di nuovo"
 
-#: src/Admin/Wording.php:296
+#: src/Admin/Wording.php:297
 msgid "Images not analysed yet, or changed since their analysis (recommended)"
 msgstr "Immagini mai analizzate o cambiate dopo l’analisi (consigliato)"
 
-#: src/Admin/Wording.php:297
+#: src/Admin/Wording.php:298
 msgid "Only images whose analysis ended with an error"
 msgstr "Solo le immagini la cui analisi è terminata con un errore"
 
-#: src/Admin/Wording.php:298
+#: src/Admin/Wording.php:299
 msgid "Only images analysed with earlier detection rules"
 msgstr "Solo le immagini analizzate con regole di rilevamento precedenti"
 
-#: src/Admin/Wording.php:299
+#: src/Admin/Wording.php:300
 msgid "All images, including those already analysed"
 msgstr "Tutte le immagini, anche quelle già analizzate"
 
-#: src/Admin/Wording.php:310
+#: src/Admin/Wording.php:311
 msgid "Running"
 msgstr "In corso"
 
-#: src/Admin/Wording.php:311
+#: src/Admin/Wording.php:312
 msgid "Paused"
 msgstr "In pausa"
 
-#: src/Admin/Wording.php:312
+#: src/Admin/Wording.php:313
 msgid "Cancelled"
 msgstr "Annullata"
 
-#: src/Admin/Wording.php:313
+#: src/Admin/Wording.php:314
 msgid "Complete"
 msgstr "Completata"
 
