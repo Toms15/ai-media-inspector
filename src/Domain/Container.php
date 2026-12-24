@@ -17,6 +17,12 @@ defined( 'ABSPATH' ) || exit;
  */
 enum Container: string {
 
+	/**
+	 * Where a Digital Source Type counts as IPTC (ADR 0017): the XMP, and the
+	 * PNG property chunks, which are copies of it.
+	 */
+	public const IPTC_SOURCES = array( self::Xmp, self::PngProperty );
+
 	case Xmp     = 'xmp';
 	case Exif    = 'exif';
 	case Iptc    = 'iptc';

@@ -146,7 +146,7 @@ final class DetectionResult {
 	 * @param string[]               $signature_failures Failure codes the Signature verifier reported.
 	 * @param string|null            $verifier_version Name and version of the Signature verifier, when one set the state.
 	 * @param SkippedText[]          $skipped_text     Free-text fields that could not be read, for the technical details (ADR 0016).
-	 * @param bool|null              $iptc_present     Whether the XMP carries a Digital Source Type, as stored; null to tell from $signals.
+	 * @param bool|null              $iptc_present     Whether the XMP or a PNG property chunk carries a Digital Source Type, as stored; null to tell from $signals.
 	 * @param string[]               $ai_tools         AI tools named in the metadata, as the plugin's lists name them.
 	 *
 	 * @throws InvalidArgumentException When the signature state, readability or URI contradicts C2PA presence, the URI is not a valid reference, or verifier details come without a verified state.
@@ -315,13 +315,13 @@ final class DetectionResult {
 	}
 
 	/**
-	 * Whether a Digital Source Type was read from XMP.
+	 * Whether a Digital Source Type was read from XMP or a PNG property chunk.
 	 *
 	 * @param Signal[] $signals Signals found.
 	 */
 	private static function has_iptc( array $signals ): bool {
 		foreach ( $signals as $signal ) {
-			if ( SignalKind::DigitalSourceType === $signal->kind && Container::Xmp === $signal->container ) {
+			if ( SignalKind::DigitalSourceType === $signal->kind && in_array( $signal->container, Container::IPTC_SOURCES, true ) ) {
 				return true;
 			}
 		}

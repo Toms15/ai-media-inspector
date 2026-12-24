@@ -57,7 +57,7 @@ An invisible watermark that a file's active C2PA manifest says was inserted, by 
 _Avoid_: Watermark (alone), watermark found, detected watermark
 
 **Provenance combination**:
-Which of the two standards a file carries: IPTC and C2PA, IPTC only, C2PA only, or neither. IPTC counts with any Digital Source Type in the file's XMP (one only inside a C2PA manifest counts as C2PA), and C2PA counts embedded or as a Remote manifest reference. It says the metadata is there, **not** that it declares AI (ADR 0017).
+Which of the two standards a file carries: IPTC and C2PA, IPTC only, C2PA only, or neither. IPTC counts with any Digital Source Type in the file's XMP or in a PNG property chunk (one only inside a C2PA manifest counts as C2PA), and C2PA counts embedded or as a Remote manifest reference. It says the metadata is there, **not** that it declares AI (ADR 0017).
 _Avoid_: Marking, AI metadata
 
 **Remote manifest reference**:
@@ -122,7 +122,7 @@ An optional component that checks the signature of a file's C2PA manifest and se
 _Avoid_: Validator (alone), c2patool detector
 
 **Detection result**:
-The immutable output of a Detector, with the Signature state a Signature verifier may set: Detected status, Signals, tool, AI tools, creation date, whether the XMP carries a Digital Source Type, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state and ingredient failure, detector version (or the Signature verifier's version beside it), Rules version, free-text fields that could not be read and were skipped (information only, ADR 0016), error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
+The immutable output of a Detector, with the Signature state a Signature verifier may set: Detected status, Signals, tool, AI tools, creation date, whether the XMP or a PNG property chunk carries a Digital Source Type, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state and ingredient failure, detector version (or the Signature verifier's version beside it), Rules version, free-text fields that could not be read and were skipped (information only, ADR 0016), error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
 
 **Rules version**:
 The version of the detection rules, carried by the shared fixture corpus: image files with the Detection result each must give. A Detector states the Rules version whose corpus it passes, and a Detection result reports it beside the detector version. Two Detectors on the same Rules version must give the same Detection result for the same file (ADR 0014).

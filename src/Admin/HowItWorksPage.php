@@ -326,12 +326,12 @@ final class HowItWorksPage {
 		);
 
 		$cells  = $cell( __( 'IPTC and C2PA', 'ai-media-inspector' ), __( 'The file carries both standards.', 'ai-media-inspector' ) )
-			. $cell( __( 'IPTC only', 'ai-media-inspector' ), __( 'The file carries a Digital Source Type in its XMP and no C2PA.', 'ai-media-inspector' ) );
-		$second = $cell( __( 'C2PA only', 'ai-media-inspector' ), __( 'The file carries C2PA and no Digital Source Type in its XMP.', 'ai-media-inspector' ) )
+			. $cell( __( 'IPTC only', 'ai-media-inspector' ), __( 'The file carries a Digital Source Type in its XMP, or in the PNG text chunk ImageMagick copies it to, and no C2PA.', 'ai-media-inspector' ) );
+		$second = $cell( __( 'C2PA only', 'ai-media-inspector' ), __( 'The file carries C2PA and no Digital Source Type in its XMP or in a PNG text chunk.', 'ai-media-inspector' ) )
 			. $cell( __( 'Neither', 'ai-media-inspector' ), __( 'The file carries neither standard. This does not mean the image is not AI.', 'ai-media-inspector' ), 'neither' );
 		$counts = self::items(
 			array(
-				__( 'IPTC counts when the file’s XMP carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC.', 'ai-media-inspector' ),
+				__( 'IPTC counts when the file’s XMP, or the PNG text chunk ImageMagick copies it to, carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC.', 'ai-media-inspector' ),
 				__( 'C2PA counts when a manifest store is embedded in the file, readable or not, or when the file carries only a Remote manifest reference, an address of a manifest stored elsewhere, which is never retrieved.', 'ai-media-inspector' ),
 				__( 'The AI analysis section of an image says, for each standard, whether it declares AI, is present without declaring it, or was not found. A value that only asks for a review is not a declaration of AI. When one of the two already gives Generated with AI or Edited with AI, the other Markers that agree are listed as Confirmations, otherwise as Other AI traces.', 'ai-media-inspector' ),
 			)

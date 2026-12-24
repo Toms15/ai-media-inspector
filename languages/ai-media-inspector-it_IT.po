@@ -986,8 +986,8 @@ msgid "IPTC only"
 msgstr "Solo IPTC"
 
 #: src/Admin/HowItWorksPage.php:329
-msgid "The file carries a Digital Source Type in its XMP and no C2PA."
-msgstr "Il file contiene un Digital Source Type nell’XMP e nessun dato C2PA."
+msgid "The file carries a Digital Source Type in its XMP, or in the PNG text chunk ImageMagick copies it to, and no C2PA."
+msgstr "Il file contiene un Digital Source Type nell’XMP, o nel chunk di testo PNG in cui ImageMagick lo copia, e nessun dato C2PA."
 
 #: src/Admin/HowItWorksPage.php:330
 #: src/Admin/Wording.php:283
@@ -995,8 +995,8 @@ msgid "C2PA only"
 msgstr "Solo C2PA"
 
 #: src/Admin/HowItWorksPage.php:330
-msgid "The file carries C2PA and no Digital Source Type in its XMP."
-msgstr "Il file contiene C2PA e nessun Digital Source Type nell’XMP."
+msgid "The file carries C2PA and no Digital Source Type in its XMP or in a PNG text chunk."
+msgstr "Il file contiene C2PA e nessun Digital Source Type nell’XMP o in un chunk di testo PNG."
 
 #: src/Admin/HowItWorksPage.php:331
 msgid "Neither"
@@ -1007,8 +1007,8 @@ msgid "The file carries neither standard. This does not mean the image is not AI
 msgstr "Il file non contiene nessuno dei due standard. Questo non significa che l’immagine non sia IA."
 
 #: src/Admin/HowItWorksPage.php:334
-msgid "IPTC counts when the file’s XMP carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC."
-msgstr "IPTC conta quando l’XMP del file contiene un Digital Source Type, qualunque sia il valore, digitalCapture compreso. Un Digital Source Type presente solo dentro un manifest C2PA conta come C2PA, non come IPTC."
+msgid "IPTC counts when the file’s XMP, or the PNG text chunk ImageMagick copies it to, carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC."
+msgstr "IPTC conta quando l’XMP del file, o il chunk di testo PNG in cui ImageMagick lo copia, contiene un Digital Source Type, qualunque sia il valore, digitalCapture compreso. Un Digital Source Type presente solo dentro un manifest C2PA conta come C2PA, non come IPTC."
 
 #: src/Admin/HowItWorksPage.php:335
 msgid "C2PA counts when a manifest store is embedded in the file, readable or not, or when the file carries only a Remote manifest reference, an address of a manifest stored elsewhere, which is never retrieved."

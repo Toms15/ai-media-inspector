@@ -55,7 +55,7 @@ enum ProvenanceDeclaration: string {
 	case Unknown = 'unknown';
 
 	/**
-	 * What the Digital Source Type in the file's XMP says.
+	 * What the Digital Source Type in the file's XMP, or in a PNG property chunk, says.
 	 *
 	 * @param Analysis $analysis Stored Analysis.
 	 */
@@ -64,7 +64,7 @@ enum ProvenanceDeclaration: string {
 			return $analysis->read_in_full() ? self::Absent : self::Unknown;
 		}
 
-		return self::declared( StatusDerivation::derive( self::source_types( $analysis->result, Container::Xmp ), SignatureState::Unsigned ) );
+		return self::declared( StatusDerivation::derive( self::source_types( $analysis->result, Container::IPTC_SOURCES ), SignatureState::Unsigned ) );
 	}
 
 	/**
@@ -81,7 +81,7 @@ enum ProvenanceDeclaration: string {
 			return self::Remote;
 		}
 
-		$declared = self::declared( StatusDerivation::derive( self::source_types( $result, Container::C2pa ), $result->signature_state, $result->ingredient_failure ) );
+		$declared = self::declared( StatusDerivation::derive( self::source_types( $result, array( Container::C2pa ) ), $result->signature_state, $result->ingredient_failure ) );
 
 		if ( self::DeclaresAi !== $declared && ! $result->c2pa_readable ) {
 			return self::Unreadable;
@@ -115,15 +115,15 @@ enum ProvenanceDeclaration: string {
 	}
 
 	/**
-	 * The Digital Source Types read from one container.
+	 * The Digital Source Types read from some containers.
 	 *
-	 * @param DetectionResult $result    Detection result.
-	 * @param Container       $container XMP for IPTC, or the C2PA manifest.
+	 * @param DetectionResult $result     Detection result.
+	 * @param Container[]     $containers Those of IPTC, or the C2PA manifest.
 	 * @return list<Signal>
 	 */
-	private static function source_types( DetectionResult $result, Container $container ): array {
+	private static function source_types( DetectionResult $result, array $containers ): array {
 		return array_values(
-			array_filter( $result->signals, static fn( Signal $s ): bool => SignalKind::DigitalSourceType === $s->kind && $container === $s->container )
+			array_filter( $result->signals, static fn( Signal $s ): bool => SignalKind::DigitalSourceType === $s->kind && in_array( $s->container, $containers, true ) )
 		);
 	}
 }
