@@ -37,6 +37,14 @@ final class C2patoolReport {
 	public const MAX_DEPTH = 128;
 
 	/**
+	 * Most items in a report, counted by JsonItems before json_decode(): a
+	 * larger report is refused, since a list takes two bytes in it and about
+	 * 200 in PHP, and a map about 376. A report at the cap still peaks at
+	 * about 42 MiB; the largest real one measured has 2,027 items (ADR 0015).
+	 */
+	public const MAX_ITEMS = 65536;
+
+	/**
 	 * Status entries per list at most; a longer list makes the report
 	 * unusable, since a failure past the limit could change the state.
 	 */
@@ -70,6 +78,10 @@ final class C2patoolReport {
 	 * @param string|null $verifier_version Name and version of the binary.
 	 */
 	public static function parse( string $json, ?string $verifier_version = null ): ?SignatureCheck {
+		if ( JsonItems::exceed( $json, self::MAX_ITEMS ) ) {
+			return null;
+		}
+
 		$report = json_decode( $json, true, self::MAX_DEPTH );
 		if ( ! is_array( $report ) || ! is_array( $report['validation_results'] ?? null ) ) {
 			return null;

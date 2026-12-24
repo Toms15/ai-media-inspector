@@ -171,6 +171,55 @@ final class C2patoolVerifierTest extends TestCase {
 	}
 
 	/**
+	 * Reports around the item cap (#184): the JSON, and the state it gives,
+	 * or null when it is refused.
+	 *
+	 * @return array<string, array{string, SignatureState|null}>
+	 */
+	public static function sizes(): array {
+		// 7 items around the list, and one per number in it.
+		$padded = static fn( int $items ): string => '{"validation_results":{"activeManifest":{"success":[],"failure":[]}},"manifests":[' . implode( ',', array_fill( 0, $items - 7, '0' ) ) . ']}';
+
+		$signed            = array( array( 'code' => 'claimSignature.validated' ), array( 'code' => 'claimSignature.insideValidity' ) );
+		$real              = self::report( $signed, array( 'signingCredential.untrusted' ), 'Valid' );
+		$manifest          = array(
+			'claim_generator_info' => array( array( 'name' => 'Example [generator], {test}' ) ),
+			'format'               => 'image/jpeg',
+			'thumbnail'            => array(
+				'format'     => 'image/jpeg',
+				'identifier' => 'self#jumbf=/c2pa/urn:c2pa:active/c2pa.assertions/c2pa.thumbnail.claim',
+			),
+			'ingredients'          => array( array( 'relationship' => 'parentOf' ) ),
+			'assertions'           => array(
+				array(
+					'label' => 'c2pa.actions.v2',
+					'data'  => array( 'actions' => array( array( 'action' => 'c2pa.created' ), array( 'action' => 'c2pa.resized' ) ) ),
+				),
+			),
+			'signature_info'       => array( 'alg' => 'Es256' ),
+		);
+		$real['manifests'] = array_fill_keys( array( 'urn:c2pa:active', 'urn:c2pa:one', 'urn:c2pa:two' ), $manifest );
+
+		return array(
+			'at the item cap'        => array( $padded( 65536 ), SignatureState::Invalid ),
+			'one item over'          => array( $padded( 65537 ), null ),
+			'shaped like a real one' => array( (string) json_encode( $real, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ), SignatureState::Untrusted ),
+		);
+	}
+
+	/**
+	 * A report over the item cap is refused before it is decoded.
+	 *
+	 * @dataProvider sizes
+	 *
+	 * @param string              $json  Report.
+	 * @param SignatureState|null $state Expected state, or null for an unusable report.
+	 */
+	public function test_a_report_is_read_up_to_the_item_cap( string $json, ?SignatureState $state ): void {
+		$this->assertSame( $state, C2patoolReport::parse( $json )?->state );
+	}
+
+	/**
 	 * Whether a process still exists.
 	 *
 	 * @param int $pid Process ID.
