@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-24T11:25:37+00:00\n"
+"POT-Creation-Date: 2026-12-24T15:49:45+00:00\n"
 "Project-Id-Version: AI Media Inspector 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/ai-media-inspector\n"
 "X-Domain: ai-media-inspector\n"
@@ -59,42 +59,42 @@ msgstr ""
 msgid "AI analysis sections"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:104
+#: src/Admin/AnalysisPanel.php:105
 msgid "Working…"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:105
+#: src/Admin/AnalysisPanel.php:106
 msgid "The request failed. Try again."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:108
+#: src/Admin/AnalysisPanel.php:109
 #: src/Admin/MediaList.php:92
 #: src/Admin/ScanPage.php:536
 msgid "Manual choice"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:110
+#: src/Admin/AnalysisPanel.php:111
 msgid "Save choice"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:111
+#: src/Admin/AnalysisPanel.php:112
 msgid "Analyse again"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:113
+#: src/Admin/AnalysisPanel.php:114
 msgid "Not saved yet: press Save choice."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:116
+#: src/Admin/AnalysisPanel.php:117
 msgid "How the analysis works"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:137
+#: src/Admin/AnalysisPanel.php:138
 msgid "Choose an origin"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:143
-#: src/Admin/AnalysisPanel.php:495
+#: src/Admin/AnalysisPanel.php:144
+#: src/Admin/AnalysisPanel.php:500
 #: src/Admin/SettingsPage.php:73
 #: src/Admin/Wording.php:46
 #: src/Admin/Wording.php:75
@@ -102,8 +102,8 @@ msgstr ""
 msgid "Generated with AI"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:143
-#: src/Admin/AnalysisPanel.php:495
+#: src/Admin/AnalysisPanel.php:144
+#: src/Admin/AnalysisPanel.php:500
 #: src/Admin/SettingsPage.php:74
 #: src/Admin/Wording.php:47
 #: src/Admin/Wording.php:76
@@ -111,300 +111,304 @@ msgstr ""
 msgid "Edited with AI"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:160
+#: src/Admin/AnalysisPanel.php:161
 msgid "Write the AI marker into this image’s files? No backup is kept and this cannot be undone."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:161
+#: src/Admin/AnalysisPanel.php:162
 msgid "Add an AI marker to the file"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:164
+#: src/Admin/AnalysisPanel.php:165
 msgid "Writes the IPTC Digital Source Type into this image’s files: the Original file and every size. No backup is kept and it cannot be undone."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:165
+#: src/Admin/AnalysisPanel.php:166
 msgid "Creates a new image in the Media Library from the Original file, with the IPTC Digital Source Type in its metadata. This image is not changed."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:168
+#: src/Admin/AnalysisPanel.php:169
 msgid "Origin"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:170
+#: src/Admin/AnalysisPanel.php:171
 msgid "AI system used (optional)"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:172
+#: src/Admin/AnalysisPanel.php:173
 msgid "Name the AI system in the Label, such as “Generated with {name}”"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:173
+#: src/Admin/AnalysisPanel.php:174
 msgid "Write to this image’s files"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:173
+#: src/Admin/AnalysisPanel.php:174
 msgid "Create a marked copy"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:174
+#: src/Admin/AnalysisPanel.php:175
 msgid "The plugin only adds a marker: it never removes or replaces one, and never writes to an image with C2PA. The marker records what you declare; it does not certify where the image comes from."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:175
+#: src/Admin/AnalysisPanel.php:176
 msgid "Choose the origin first."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:227
-#: src/Admin/AnalysisPanel.php:237
+#: src/Admin/AnalysisPanel.php:228
+#: src/Admin/AnalysisPanel.php:238
 #: src/Admin/ScanPage.php:275
 #: src/Admin/ScanPage.php:534
 msgid "Status"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:230
+#: src/Admin/AnalysisPanel.php:231
 msgid "This file has not been analysed yet."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:237
-#: src/Admin/AnalysisPanel.php:244
+#: src/Admin/AnalysisPanel.php:238
+#: src/Admin/AnalysisPanel.php:245
 msgid "(provisional: only a processed version of the upload was analysed)"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:246
+#: src/Admin/AnalysisPanel.php:247
 #: src/Admin/ScanPage.php:537
 msgid "Detected status"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:252
+#: src/Admin/AnalysisPanel.php:253
 msgid "Signal type"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:255
+#: src/Admin/AnalysisPanel.php:256
 #: src/Admin/ScanPage.php:545
 msgid "Confidence"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:258
+#: src/Admin/AnalysisPanel.php:259
 msgid "Tool"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:261
+#: src/Admin/AnalysisPanel.php:262
 msgid "Creation date"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:264
+#: src/Admin/AnalysisPanel.php:265
 msgid "IPTC (Digital Source Type)"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:265
+#: src/Admin/AnalysisPanel.php:266
 #: src/Admin/ScanPage.php:541
 msgid "C2PA"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:266
+#: src/Admin/AnalysisPanel.php:267
 #: src/Admin/ScanPage.php:542
 msgid "Signature"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:266
+#: src/Admin/AnalysisPanel.php:267
 #: src/Admin/ScanPage.php:602
 msgid "Not known"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:267
+#: src/Admin/AnalysisPanel.php:268
 msgid "Analysed on"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:269
+#: src/Admin/AnalysisPanel.php:270
 #: src/Admin/ScanPage.php:539
 msgid "Error"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:287
+#: src/Admin/AnalysisPanel.php:288
 msgid "No marker was found in the file’s metadata. This does not mean the image was made without AI: if AI was used to generate or edit it, declare it with the manual choice."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:289
+#: src/Admin/AnalysisPanel.php:290
 msgid "Only a processed version of the upload was analysed, so this result is provisional until the original file is analysed."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:293
+#: src/Admin/AnalysisPanel.php:294
 msgid "The file points to Content Credentials stored elsewhere, which were not retrieved: check them with the tool that exported the file before deciding."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:314
+#: src/Admin/AnalysisPanel.php:315
 #, php-format
 msgid "%s (to analyse again: read with earlier detection rules)"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:315
+#: src/Admin/AnalysisPanel.php:316
 msgid "To analyse again: read with earlier detection rules"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:327
+#: src/Admin/AnalysisPanel.php:328
 msgid "No signals found."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:333
+#: src/Admin/AnalysisPanel.php:334
 #: src/Admin/ScanPage.php:544
 msgid "Deciding signal"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:334
+#: src/Admin/AnalysisPanel.php:335
 msgid "Confirmations"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:334
+#: src/Admin/AnalysisPanel.php:335
 msgid "Other AI traces"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:335
+#: src/Admin/AnalysisPanel.php:336
 msgid "Other information"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:401
+#: src/Admin/AnalysisPanel.php:402
 msgid "Content Credentials: reference to a remote manifest, not retrieved or verified"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:403
+#: src/Admin/AnalysisPanel.php:404
 msgid "(its address was not kept)"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:408
+#: src/Admin/AnalysisPanel.php:409
 msgid "Content Credentials: manifest store embedded in the file."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:409
+#: src/Admin/AnalysisPanel.php:410
 msgid "Content Credentials: manifest store embedded in the file but not readable (compressed or damaged); its signals may be missing."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:414
+#: src/Admin/AnalysisPanel.php:415
 msgid "Watermark: only declared in the Content Credentials. The plugin does not look for it in the pixels, and it does not mean the image is AI."
 msgstr ""
 
 #. translators: %s: comma-separated list of metadata fields, such as "Description (PNG text chunk)".
-#: src/Admin/AnalysisPanel.php:420
+#: src/Admin/AnalysisPanel.php:421
 #, php-format
 msgid "Text that could not be read and was skipped: %s. An AI mention in it would not be listed here."
 msgstr ""
 
 #. translators: %s: name and version of the signature verifier, such as "c2patool 0.29.1".
-#: src/Admin/AnalysisPanel.php:425
+#: src/Admin/AnalysisPanel.php:426
 #, php-format
 msgid "Signature checked by %s, configured not to use the network."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:429
+#: src/Admin/AnalysisPanel.php:430
+msgid "Signature check stopped twice and was not retried"
+msgstr ""
+
+#: src/Admin/AnalysisPanel.php:434
 msgid "Ingredient failure: the Content Credentials of an ingredient failed the signature check. AI signals from ingredients give “Needs review” at most."
 msgstr ""
 
 #. translators: %s: comma-separated C2PA failure codes.
-#: src/Admin/AnalysisPanel.php:434
+#: src/Admin/AnalysisPanel.php:439
 #, php-format
 msgid "Signature check failures: %s"
 msgstr ""
 
 #. translators: %s: earlier status, such as "Generated with AI".
-#: src/Admin/AnalysisPanel.php:439
+#: src/Admin/AnalysisPanel.php:444
 #, php-format
 msgid "The file cannot be read now. Earlier result: %s. It comes back when the file can be read again and the image is analysed. The details listed here come from the earlier analysis."
 msgstr ""
 
 #. translators: %s: earlier status, such as "Generated with AI".
-#: src/Admin/AnalysisPanel.php:442
+#: src/Admin/AnalysisPanel.php:447
 #, php-format
 msgid "The image now points to a file other than the one analysed before, and no AI marker was found in it: a plugin may have converted the image, or it may be a different one. Earlier result: %s. The signals listed here come from the earlier file."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:444
+#: src/Admin/AnalysisPanel.php:449
 msgid "This result was read from the original upload, before its file was changed, for example by a plugin that converts, resizes or compresses images. The markers listed here may no longer be in the file."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:448
+#: src/Admin/AnalysisPanel.php:453
 msgid "The file was changed after it was first read, so the signature of its Content Credentials could not be checked."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:452
+#: src/Admin/AnalysisPanel.php:457
 msgid "Only a processed version of the upload was analysed (a browser-made copy or a scaled-down copy). The result becomes final when the original file is analysed."
 msgstr ""
 
 #. translators: %s: detector version.
-#: src/Admin/AnalysisPanel.php:456
+#: src/Admin/AnalysisPanel.php:461
 #, php-format
 msgid "Detector version: %s"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:458
+#: src/Admin/AnalysisPanel.php:463
 msgid "Rules version: unknown"
 msgstr ""
 
 #. translators: %s: version of the detection rules.
-#: src/Admin/AnalysisPanel.php:461
+#: src/Admin/AnalysisPanel.php:466
 #: src/Admin/HowItWorksPage.php:77
 #, php-format
 msgid "Rules version: %s"
 msgstr ""
 
 #. translators: %s: path of the analysed file, relative to the uploads directory.
-#: src/Admin/AnalysisPanel.php:465
+#: src/Admin/AnalysisPanel.php:470
 #, php-format
 msgid "Analysed file: %s"
 msgstr ""
 
 #. translators: %s: size of the analysed file, formatted.
-#: src/Admin/AnalysisPanel.php:470
+#: src/Admin/AnalysisPanel.php:475
 #, php-format
 msgid "Size: %s"
 msgstr ""
 
 #. translators: %s: SHA-256 hash of the analysed file, shortened on screen.
-#: src/Admin/AnalysisPanel.php:472
+#: src/Admin/AnalysisPanel.php:477
 #, php-format
 msgid "SHA-256: %s"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:481
+#: src/Admin/AnalysisPanel.php:486
 msgid "Technical details"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:483
+#: src/Admin/AnalysisPanel.php:488
 msgid "About this analysis"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:494
-#: src/Admin/AnalysisPanel.php:554
+#: src/Admin/AnalysisPanel.php:499
+#: src/Admin/AnalysisPanel.php:559
 msgid "an unknown user"
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:498
+#: src/Admin/AnalysisPanel.php:503
 #, php-format
 msgid "Marker written: %1$s, on this marked copy, by %2$s on %3$s."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:500
+#: src/Admin/AnalysisPanel.php:505
 #, php-format
 msgid "Marker written: %1$s, into this image’s files, by %2$s on %3$s."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:504
+#: src/Admin/AnalysisPanel.php:509
 #, php-format
 msgid "AI system: %s (named in the Label)."
 msgstr ""
 
-#: src/Admin/AnalysisPanel.php:506
+#: src/Admin/AnalysisPanel.php:511
 #, php-format
 msgid "AI system: %s."
 msgstr ""
 
 #. translators: %s: name of the person who made the choice.
-#: src/Admin/AnalysisPanel.php:558
+#: src/Admin/AnalysisPanel.php:563
 #, php-format
 msgid "(manual choice by %s)"
 msgstr ""
 
 #. translators: 1: name of the person who made the choice, 2: date and time.
-#: src/Admin/AnalysisPanel.php:562
+#: src/Admin/AnalysisPanel.php:567
 #, php-format
 msgid "(manual choice by %1$s on %2$s)"
 msgstr ""

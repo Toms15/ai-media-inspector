@@ -201,6 +201,49 @@ final class SignaturePassTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_a_check_that_crashed_twice_is_not_tried_again_until_the_file_changes(): void {
+		$id           = $this->upload( 'signed.jpg', self::signed() );
+		$analyzer     = $this->analyzer();
+		$this->answer = new SignatureCheck( SignatureState::Untrusted, false, array(), 'c2patool 0.29.1' );
+		$analyzer->analyse( $id, upload: true );
+
+		// Each check leaves the state a crash leaves: running, never ended.
+		$left         = '';
+		$this->during = static function () use ( $id, &$left ): void {
+			$left = (string) get_post_meta( $id, SignaturePass::META, true );
+		};
+		foreach ( array( 1, 2 ) as $attempt ) {
+			$this->scanner( $analyzer )->run_ids( array( $id ), ScanScope::Pending, LibraryScanner::token() );
+			$this->assertSame( $attempt, $this->calls );
+			update_post_meta( $id, SignaturePass::META, $left );
+			$state = $this->pass()->state( $id );
+			$this->assertSame( array( SignaturePass::RUNNING, $attempt ), array( $state['state'] ?? null, $state['attempts'] ?? null ) );
+			$this->now += SignaturePass::RUNNING_TTL + 1;
+		}
+		$line = 'Signature check stopped twice and was not retried';
+		$this->assertStringNotContainsString( $line, ( new AnalysisPanel( new AnalysisRepository() ) )->summary( $id ) );
+
+		// The third pick fails the pass; no later scan starts it again.
+		foreach ( array( ScanScope::Pending, ScanScope::All ) as $scope ) {
+			$job = $this->scanner( $analyzer )->run_ids( array( $id ), $scope, LibraryScanner::token() );
+			$this->assertSame( array( 1, 0 ), array( $job->analysed, $job->failed ) );
+			$this->assertSame( 2, $this->calls );
+			$state = $this->pass()->state( $id );
+			$this->assertSame( array( SignaturePass::FAILED, SignaturePass::CRASHED_TWICE ), array( $state['state'] ?? null, $state['reason'] ?? null ) );
+			$this->assertFalse( $analyzer->signature_pending( $id ) );
+		}
+		$result = ( new AnalysisRepository() )->find( $id )?->result;
+		$this->assertSame( array( SignatureState::NotVerified, Status::Generated ), array( $result?->signature_state, $result?->status ) );
+		$this->assertStringContainsString( $line, ( new AnalysisPanel( new AnalysisRepository() ) )->summary( $id ) );
+
+		// Another file: the count starts again.
+		file_put_contents( (string) get_attached_file( $id ), self::signed() . 'other' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The file changes behind WordPress.
+		$analyzer->analyse( $id, verify: true, fresh: true );
+		$this->assertSame( 3, $this->calls );
+		$this->assertSame( SignaturePass::DONE, $this->pass()->state( $id )['state'] ?? null );
+		$this->assertStringNotContainsString( $line, ( new AnalysisPanel( new AnalysisRepository() ) )->summary( $id ) );
+	}
+
 	/**
 	 * A tiny JPEG with an embedded C2PA store declaring trainedAlgorithmicMedia.
 	 */

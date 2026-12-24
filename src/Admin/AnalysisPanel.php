@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace AiMediaInspector\Admin;
 
+use AiMediaInspector\Analysis\SignaturePass;
 use AiMediaInspector\Domain\Analysis;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\DetectionResult;
@@ -423,6 +424,10 @@ final class AnalysisPanel {
 		if ( null !== $result->verifier_version ) {
 			/* translators: %s: name and version of the signature verifier, such as "c2patool 0.29.1". */
 			$lines[] = esc_html( sprintf( __( 'Signature checked by %s, configured not to use the network.', 'ai-media-inspector' ), $result->verifier_version ) );
+		}
+
+		if ( SignaturePass::crashed_twice( $attachment_id ) ) {
+			$lines[] = esc_html__( 'Signature check stopped twice and was not retried', 'ai-media-inspector' );
 		}
 
 		if ( $result->ingredient_failure ) {
