@@ -40,6 +40,12 @@ final class IsoBmffReader implements ContainerReader {
 	private const MAX_ITEMS = 4096;
 
 	/**
+	 * Most item entries walked in one file: the child boxes of every `iinf`
+	 * and the items of every `iloc`, so an honest item takes two.
+	 */
+	private const MAX_FILE_ITEMS = 16384;
+
+	/**
 	 * Most extents of one item.
 	 */
 	private const MAX_EXTENTS = 64;
@@ -78,6 +84,13 @@ final class IsoBmffReader implements ContainerReader {
 	private int $extents = 0;
 
 	/**
+	 * Item entries walked so far in the file; stays over the cap once past it.
+	 *
+	 * @var int
+	 */
+	private int $items = 0;
+
+	/**
 	 * {@inheritDoc}
 	 *
 	 * @param BoundedReader    $file     File to walk.
@@ -88,6 +101,7 @@ final class IsoBmffReader implements ContainerReader {
 	public function read( BoundedReader $file, MetadataPayloads $payloads ): void {
 		$this->damage  = null;
 		$this->extents = 0;
+		$this->items   = 0;
 		$c2pa          = array(
 			'manifest' => array(),
 			'update'   => array(),
@@ -306,7 +320,7 @@ final class IsoBmffReader implements ContainerReader {
 			return;
 		}
 
-		$wanted = self::item_types( $boxes['iinf'] );
+		$wanted = $this->item_types( $boxes['iinf'] );
 		if ( ! $wanted ) {
 			return;
 		}
@@ -407,9 +421,9 @@ final class IsoBmffReader implements ContainerReader {
 	 * @param string $iinf `iinf` content.
 	 * @return array<int, string>
 	 *
-	 * @throws UnreadableFile When an entry is false.
+	 * @throws UnreadableFile When an entry is false or takes the file over its cap on items.
 	 */
-	private static function item_types( string $iinf ): array {
+	private function item_types( string $iinf ): array {
 		$version = Bytes::u8( $iinf, 0 );
 		$start   = 0 === $version ? 6 : 8;
 		$items   = array();
@@ -417,6 +431,7 @@ final class IsoBmffReader implements ContainerReader {
 		$length  = strlen( $iinf );
 
 		for ( $i = 0; $i < self::MAX_ITEMS && $offset + 8 <= $length; $i++ ) {
+			$this->count_item();
 			$box     = self::box_header( $iinf, $offset, $length - $offset );
 			$infe    = substr( $iinf, $offset + $box['header'], $box['size'] - $box['header'] );
 			$offset += $box['size'];
@@ -447,16 +462,28 @@ final class IsoBmffReader implements ContainerReader {
 	}
 
 	/**
+	 * Counts one entry of an `iinf` or `iloc` before it is walked.
+	 *
+	 * @throws UnreadableFile When it takes the file over its cap on items.
+	 */
+	private function count_item(): void {
+		if ( ++$this->items > self::MAX_FILE_ITEMS ) {
+			throw new UnreadableFile( 'The ISOBMFF item lists have too many items.' );
+		}
+	}
+
+	/**
 	 * File extents of the wanted items, from `iloc`. An item with too many
 	 * extents or a false offset is damage of that item only: it is skipped,
 	 * and the list goes on. Past the cap on the extents of the whole file, no
-	 * item of this box, or of a later one with extents, is located.
+	 * item of this box, or of a later one with extents, is located; past the
+	 * one on its items, none of this box or of any later one.
 	 *
 	 * @param string             $iloc   `iloc` content.
 	 * @param array<int, string> $wanted Item IDs to locate.
 	 * @return array<int, array{method: int, extents: list<array{int, int}>}> Construction method and offset/length pairs by item ID.
 	 *
-	 * @throws UnreadableFile When the box is false or takes the file over its cap on extents.
+	 * @throws UnreadableFile When the box is false or takes the file over its cap on extents or on items.
 	 */
 	private function locations( string $iloc, array $wanted ): array {
 		$version = Bytes::u8( $iloc, 0 );
@@ -480,6 +507,7 @@ final class IsoBmffReader implements ContainerReader {
 
 		$found = array();
 		for ( $i = 0; $i < $count; $i++ ) {
+			$this->count_item();
 			$id        = $version < 2 ? Bytes::u16( $iloc, $position ) : Bytes::u32be( $iloc, $position );
 			$position += $version < 2 ? 2 : 4;
 			$method    = 0;

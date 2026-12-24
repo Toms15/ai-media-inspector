@@ -88,6 +88,7 @@ final class ErrorText {
 			'The Extended XMP chunks do not join up.' => __( 'The Extended XMP chunks do not join up.', 'ai-media-inspector' ),
 			'The Extended XMP named by the main XMP is missing.' => __( 'The Extended XMP named by the main XMP is missing.', 'ai-media-inspector' ),
 			'The ISOBMFF item list is too long.' => __( 'The ISOBMFF item list is too long.', 'ai-media-inspector' ),
+			'The ISOBMFF item lists have too many items.' => __( 'The ISOBMFF item lists have too many items.', 'ai-media-inspector' ),
 			'The ISOBMFF item locations have too many extents.' => __( 'The ISOBMFF item locations have too many extents.', 'ai-media-inspector' ),
 			'The ISOBMFF item locations use an unknown version.' => __( 'The ISOBMFF item locations use an unknown version.', 'ai-media-inspector' ),
 			'The JPEG file has too many segments.' => __( 'The JPEG file has too many segments.', 'ai-media-inspector' ),
