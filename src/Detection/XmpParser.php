@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace AiMediaInspector\Detection;
 
 use AiMediaInspector\Domain\AigcLabel;
+use AiMediaInspector\Domain\BoundedText;
 use XMLReader;
 
 defined( 'ABSPATH' ) || exit;
@@ -75,7 +76,8 @@ final class XmpParser {
 	private const MAX_VALUES = 32;
 
 	/**
-	 * Longest value kept, in bytes; longer text is cut.
+	 * Longest value kept, in bytes; longer text is cut before the character
+	 * that does not fit whole.
 	 */
 	private const MAX_VALUE_LENGTH = 4096;
 
@@ -645,7 +647,7 @@ final class XmpParser {
 	 *
 	 * @param XMLReader $reader      Reader on a property element.
 	 * @param int       $recoverable Recoverable errors met so far.
-	 * @param int       $max_length  Longest text node kept, in bytes.
+	 * @param int       $max_length  Longest text node kept, in bytes, plus the rest of a character that crosses it.
 	 * @return list<string>
 	 *
 	 * @throws UnreadableFile When the packet is damaged, or a namespace URI declared inside is over the cap.
@@ -678,7 +680,13 @@ final class XmpParser {
 				}
 				$item = '';
 			} elseif ( XMLReader::TEXT === $type || XMLReader::CDATA === $type ) {
-				$value = substr( $reader->value, 0, $max_length );
+				// The character across the limit is kept whole: add() cuts before it, once the nodes are joined.
+				$value = $reader->value;
+				$end   = $max_length;
+				while ( "\x80" === ( ( $value[ $end ] ?? '' ) & "\xC0" ) ) {
+					++$end;
+				}
+				$value = substr( $value, 0, $end );
 				if ( null === $item ) {
 					$text .= $value;
 				} else {
@@ -765,7 +773,8 @@ final class XmpParser {
 	}
 
 	/**
-	 * Adds a trimmed, non-empty value under $key, cut to $max_length.
+	 * Adds a non-empty value under $key, cut to $max_length between two
+	 * characters, then trimmed.
 	 *
 	 * @param array<string, list<string>> $values     Values found, by key.
 	 * @param string                      $key        Property key.
@@ -773,7 +782,7 @@ final class XmpParser {
 	 * @param int                         $max_length Longest value kept, in bytes.
 	 */
 	private static function add( array &$values, string $key, string $value, int $max_length = self::MAX_VALUE_LENGTH ): void {
-		$value = trim( substr( $value, 0, $max_length ) );
+		$value = trim( BoundedText::cut( $value, $max_length ) );
 		if ( '' !== $value && count( $values[ $key ] ?? array() ) < self::MAX_VALUES ) {
 			$values[ $key ][] = $value;
 		}
