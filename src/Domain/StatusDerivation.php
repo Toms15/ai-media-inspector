@@ -54,7 +54,7 @@ final class StatusDerivation {
 		$best = null;
 		foreach ( $signals as $signal ) {
 			$candidate = self::indication( $signal, $ingredient_failure );
-			if ( null !== $candidate && ( null === $best || self::outranks( $candidate, $best ) ) ) {
+			if ( null !== $candidate && self::rank( $candidate ) > self::rank( $best ) ) { // Ties keep the earlier Signal.
 				$best = $candidate;
 			}
 		}
@@ -80,6 +80,21 @@ final class StatusDerivation {
 		}
 
 		return self::indication( $signal, $ingredient_failure )['verdict']->status ?? null;
+	}
+
+	/**
+	 * The Signals from the one that would decide first to the weakest, those
+	 * that do not indicate AI last; equal ones keep their order, so the first
+	 * is the one derive() picks.
+	 *
+	 * @param Signal[] $signals Signals.
+	 * @return list<Signal>
+	 */
+	public static function by_precedence( array $signals ): array {
+		$ranked = array_map( static fn( Signal $s ): array => array( $s, self::rank( self::indication( $s, false ) ) ), array_values( $signals ) );
+		usort( $ranked, static fn( array $a, array $b ): int => $b[1] <=> $a[1] );
+
+		return array_column( $ranked, 0 );
 	}
 
 	/**
@@ -174,18 +189,14 @@ final class StatusDerivation {
 	}
 
 	/**
-	 * Whether $candidate beats $best: a higher source, or the same source with
-	 * a stronger status. Ties keep the earlier Signal.
+	 * The place of an indication: a higher source first, then, within one
+	 * source, the stronger status. Below all the others when there is none.
 	 *
-	 * @param array{source: int, verdict: Verdict} $candidate Challenger.
-	 * @param array{source: int, verdict: Verdict} $best      Current winner.
+	 * @param array{source: int, verdict: Verdict}|null $indication What a Signal indicates.
+	 * @return array{int, int}
 	 */
-	private static function outranks( array $candidate, array $best ): bool {
-		if ( $candidate['source'] !== $best['source'] ) {
-			return $candidate['source'] > $best['source'];
-		}
-
-		return self::strength( $candidate['verdict']->status ) > self::strength( $best['verdict']->status );
+	private static function rank( ?array $indication ): array {
+		return null === $indication ? array( 0, 0 ) : array( $indication['source'], self::strength( $indication['verdict']->status ) );
 	}
 
 	/**

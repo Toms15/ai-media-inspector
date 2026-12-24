@@ -294,7 +294,7 @@ final class PhpDetector implements Detector {
 		}
 
 		$signals = array_merge( $signals, self::aigc_signals( $labels ), $this->generator_signals( $software ), $search->signals() );
-		// Last, so that information only never takes the place of another Signal where the list is cut (AnalysisCodec::MAX_SIGNALS).
+		// Last: information only.
 		foreach ( $marks as $algorithm ) {
 			$signals[] = new Signal( SignalKind::DeclaredWatermark, $algorithm, Container::C2pa, Confidence::Low );
 		}

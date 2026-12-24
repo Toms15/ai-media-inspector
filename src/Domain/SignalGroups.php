@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The groups of the technical details (ADR 0017): the deciding Signal, the
  * other AI Signals, and the rest. Every Signal is in exactly one group, in
- * the order it was found.
+ * the order of the result: by precedence once stored.
  */
 final class SignalGroups {
 
