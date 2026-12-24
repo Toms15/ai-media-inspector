@@ -1,0 +1,16 @@
+{
+    "file": "iinf-items-over-cap.heic",
+    "description": "Five meta boxes with an empty iloc and 16385 iinf entries in all, one more than are walked, none of them an Exif or XMP item (boxes that are not infe, infe of version 0 and of version 2), and no AI Signal elsewhere: an error, never no marker. 159 KB.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

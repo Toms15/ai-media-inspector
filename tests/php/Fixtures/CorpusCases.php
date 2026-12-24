@@ -602,6 +602,18 @@ final class CorpusCases {
 		$overflow = substr( self::heif_iloc( static fn(): array => array( array( 'Exif', 1, array( $whole ) ), array( 'Exif', 1, array( $whole, $whole ) ) ), $midj ), $brand );
 		$later    = substr( F::heif( 'heic', array( self::item( 'Exif', F::heif_exif( F::tiff( 'DALL-E' ) ) ) ), 1 ), $brand );
 
+		// The entries of the file, iinf and iloc together: 2 for the XMP, 4 x 4095 in meta boxes of items with no extents, 2 for an Exif item naming Midjourney. 16384, the most walked in a file.
+		$listed = F::heif( 'heic', array( self::item( 'mime', $xmp ) ), 1 );
+		$full   = $listed . str_repeat( self::empty_extents( 0, items: 4094 ), 4 ) . substr( F::heif( 'heic', array( self::item( 'Exif', $midj ) ), 1 ), $brand );
+
+		// Past the cap: 2 entries, 3 x 4095, 4094 with an item of 65 extents, then a meta box of two items whose second iloc item is the 16385th; the meta box after it has 2.
+		$passed = $listed . str_repeat( self::empty_extents( 0, items: 4094 ), 3 ) . self::empty_extents( 65, 65, 4093 ) . $overflow . $later;
+
+		// The same count in iinf alone, beside an empty iloc: a box that is not an infe, an infe of version 2 that is not wanted and 14 of version 0, over and over.
+		$other = F::box( 'free', "\x00" ) . F::full_box( 'infe', 2, pack( 'nn', 1, 0 ) . 'hvc1' ) . str_repeat( F::box( 'infe', "\x00" ), 14 );
+		$iinf  = static fn( string $entries, int $count ): string => F::full_box( 'meta', 0, F::full_box( 'iinf', 0, pack( 'n', $count ) . $entries ) . F::full_box( 'iloc', 0, "\x00\x00\x00\x00" ) );
+		$types = $ftyp . str_repeat( $iinf( str_repeat( $other, 256 ), 4096 ), 4 ) . $iinf( F::box( 'infe', "\x00" ), 1 );
+
 		return array(
 			'jpeg/damage-payload-count-then-comment.jpg' => array( '256 EXIF segments, then one more, refused by the 256 payloads kept from one file: the walk goes on, and the comment after it gives an AI mention, with a partial read. 6.2 KB.', F::jpeg( str_repeat( F::jpeg_exif( $exif ), 257 ), F::segment( 0xFE, 'Made with Midjourney' ) ), self::with_tools( self::expect( 'review', array( self::mention( 'Midjourney', 'Comment', 'jpeg_comment' ) ), error: 'partial_read' ), 'Midjourney' ) ),
 			'jpeg/damage-app13-refused.jpg'              => array( 'XMP, an APP13 segment naming Midjourney, 254 EXIF segments, then a second APP13 segment refused by the 256 payloads: the image resources are joined from every APP13 segment, so the whole IPTC container is lost, and the XMP Digital Source Type stands with a partial read. 6.7 KB.', F::jpeg( F::jpeg_xmp( $xmp ), $iptc, str_repeat( F::jpeg_exif( $exif ), 254 ), $iptc ), $partial ),
@@ -614,6 +626,9 @@ final class CorpusCases {
 			'heic/damage-item-extents-then-cap.heic'     => array( 'A meta box with one item of 65 extents, one more than an item may have, then the 16384 extents of iloc-extents-at-cap: the item is damage, but its extents are not walked and do not count towards the 16384, so both items after it are read, with a partial read. 2.6 KB.', $ftyp . self::empty_extents( 65, 65 ) . substr( $exact, $brand ), self::with_tools( self::expect( 'generated', array( self::dst( self::GENERATED ), self::generator( 'Midjourney', 'exif' ) ), 'Midjourney', error: 'partial_read' ), 'Midjourney' ) ),
 			'heic/damage-iloc-extents-then-later-meta.heic' => array( 'An XMP item, a meta box whose iloc fields all have size 0, a meta box whose second item takes the file to 16385 extents, one more than are walked, then one with a single extent: neither the item naming Midjourney before the cap nor the one naming DALL-E in the later meta box is read, and the XMP stands with a partial read. 2.6 KB.', $near . $overflow . $later, $partial ),
 			'heic/iloc-extents-over-cap.heic'            => array( 'One meta box whose iloc fields all have size 0, with 16385 extents, one more than are walked, and no AI Signal elsewhere: an error, never no marker. 1.6 KB.', $ftyp . self::empty_extents( 16385 ), self::expect( 'error', error: 'failed' ) ),
+			'heic/items-at-cap.heic'                     => array( 'An XMP item, four meta boxes of items with no extents, then an Exif item naming Midjourney: 16384 entries in the iinf and iloc boxes of the whole file, the most walked, so both items are read and nothing is damage. 99 KB.', $full, self::with_tools( self::expect( 'generated', array( self::dst( self::GENERATED ), self::generator( 'Midjourney', 'exif' ) ), 'Midjourney' ), 'Midjourney' ) ),
+			'heic/damage-items-then-later-meta.heic'     => array( 'An XMP item, four meta boxes of items with no extents, but for one of 65, a meta box whose second iloc item takes the file to 16385 iinf and iloc entries, one more than are walked, then one with a single item: neither the item naming Midjourney before the cap nor the one naming DALL-E in the later meta box is read, and the XMP stands with a partial read. 99 KB.', $passed, $partial ),
+			'heic/iinf-items-over-cap.heic'              => array( 'Five meta boxes with an empty iloc and 16385 iinf entries in all, one more than are walked, none of them an Exif or XMP item (boxes that are not infe, infe of version 0 and of version 2), and no AI Signal elsewhere: an error, never no marker. 159 KB.', $types, self::expect( 'error', error: 'failed' ) ),
 			'avif/damage-meta-then-c2pa.avif'            => array( 'A meta box whose iloc has an unknown version, then a C2PA uuid box: the meta box spoils only itself, and the store after it is read, with a partial read. 1.1 KB.', str_replace( 'iloc' . chr( 0 ), 'iloc' . chr( 3 ), F::heif( 'avif', array( self::item( 'mime', F::xmp( null ) ) ) ) ) . C::bmff_box( $store ), self::expect( 'generated', array( self::dst( self::GENERATED, 'c2pa' ) ), self::TEST_TOOL, c2pa: 'embedded', error: 'partial_read' ) ),
 			'heic/damage-c2pa-truncated-then-xmp.heic'   => array( 'A truncated C2PA uuid box, then a meta box with an XMP item: the box spoils only itself, so the store is embedded but not readable, and the XMP after it is read, with a partial read. 0.7 KB.', $ftyp . $truncated . substr( F::heif( 'heic', array( self::item( 'mime', $xmp ) ), 1 ), strlen( $ftyp ) ), self::expect( 'generated', $dst, c2pa: 'embedded', readable: false, error: 'partial_read' ) ),
 		);
@@ -652,13 +667,14 @@ final class CorpusCases {
 	/**
 	 * A `meta` box listing one Exif item, whose `iloc` (version 0) gives every
 	 * field size 0, so an extent takes no bytes: $extents in all, at most
-	 * $per_item for each item.
+	 * $per_item for each item, then items with no extents up to $items.
 	 *
 	 * @param int $extents  Extents in all.
 	 * @param int $per_item Most extents of one item.
+	 * @param int $items    Fewest items in the `iloc`.
 	 */
-	private static function empty_extents( int $extents, int $per_item = 64 ): string {
-		$counts  = array( ...array_fill( 0, intdiv( $extents, $per_item ), $per_item ), $extents % $per_item );
+	private static function empty_extents( int $extents, int $per_item = 64, int $items = 0 ): string {
+		$counts  = array_pad( array( ...array_fill( 0, intdiv( $extents, $per_item ), $per_item ), $extents % $per_item ), $items, 0 );
 		$entries = '';
 		foreach ( $counts as $i => $count ) {
 			$entries .= pack( 'nnn', $i + 1, 0, $count );

@@ -232,6 +232,15 @@ final class PhpDetectorTest extends TestCase {
 	}
 
 	/**
+	 * The corpus holds the kind of error, not its message.
+	 */
+	public function test_too_many_isobmff_items_say_why(): void {
+		$result = self::detector()->detect( __DIR__ . '/../../../corpus/heic/iinf-items-over-cap.heic' );
+
+		$this->assertSame( 'The ISOBMFF item lists have too many items.', $result->error );
+	}
+
+	/**
 	 * Too large for the corpus, whose README describes it: the cap is on the
 	 * decoded bytes, so the chunk is twice as long.
 	 */
