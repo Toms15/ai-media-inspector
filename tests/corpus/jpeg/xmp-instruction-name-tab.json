@@ -1,6 +1,6 @@
 {
     "file": "xmp-instruction-name-tab.jpg",
-    "description": "A processing instruction whose name is followed by a tab, with a \"?\" in its text, is well-formed, and the packet is read.",
+    "description": "A processing instruction whose name is followed by a tab, with a colon and a \"?\" in its text, not in its name, is well-formed, and the packet is read.",
     "status": "generated",
     "signals": [
         {
