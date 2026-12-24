@@ -898,6 +898,7 @@ final class CorpusCases {
 			'png/c2pa-indefinite-length-photoshop.png'    => array( 'Shaped like a Photoshop 26.1 file: the claim_generator_info of an intact claim is a list with one map of indefinite length.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( self::EDITED, 'c2pa.edited' ) ), $adobe ) ) ), $embedded( 'edited', array( self::dst( self::EDITED, 'c2pa' ) ), 'Adobe Photoshop 26.1.0' ) ),
 			'png/c2pa-cbor-chunks-at-cap.png'             => array( 'Exactly 65,536 CBOR items, each chunk of a string of indefinite length counting as one.', $png( $cbor( self::padded_actions( "\x7F" . str_repeat( "\x60", 65526 ) . "\xFF" ) ) ), $active ),
 			'png/c2pa-cbor-indefinite-at-cap.png'         => array( 'CBOR lists of indefinite length nested to the cap of 16 levels.', $png( $cbor( self::padded_actions( str_repeat( "\x9F", 15 ) . "\x00" . str_repeat( "\xFF", 15 ) ) ) ), $active ),
+			'png/c2pa-json-items-at-cap.png'              => array( 'A claim whose JSON holds exactly 65,536 items: each "[", "{" and "," outside strings counts as one, in the bytes as they are in the file. It is read.', $png( self::json_claim_store( '0' ) ), $active ),
 			'png/c2pa-ai-disclosure.png'                  => array( 'A c2pa.ai-disclosure assertion is kept for the details and decides nothing.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( self::CAPTURE ), $disclose ) ) ) ), $embedded( 'no_marker', array( self::dst( self::CAPTURE, 'c2pa' ), self::disclosure( 'modelType: diffusion; humanOversightLevel: reviewed' ) ) ) ),
 			'png/c2pa-watermark-trustmark.png'            => array( 'A camera photo whose active manifest declares an invisible watermark (c2pa.watermarked.bound and the soft binding of Adobe TrustMark) and no AI: the watermark is information only, the status stays no_marker, and the fingerprint beside it is not a watermark.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( self::CAPTURE ), C::assertion( 'c2pa.actions.v2__1', array( 'actions' => array( array( 'action' => 'c2pa.watermarked.bound' ) ) ) ), $binding( 'com.adobe.icn.dense' ), $binding( 'com.adobe.trustmark.P', '__1' ) ) ) ) ), $embedded( 'no_marker', array( self::dst( self::CAPTURE, 'c2pa' ), self::watermark( 'com.adobe.trustmark.P' ) ) ) ),
 			'png/c2pa-watermark-soft-binding-alone.png'   => array( 'A soft binding whose algorithm the C2PA list calls a watermark declares it without an action, as before C2PA 2.0.', $png( C::store( C::manifest( 'urn:c2pa:a', array( C::actions( null ), $binding( 'com.adobe.trustmark.Q' ) ) ) ) ), $embedded( 'no_marker', array( self::watermark( 'com.adobe.trustmark.Q' ) ) ) ),
@@ -966,6 +967,8 @@ final class CorpusCases {
 			'png/c2pa-cbor-chunks-past-cap.png'     => array( 'One more CBOR item than the cap of 65,536, each chunk of a string of indefinite length counting as one.', $broken( self::padded_actions( "\x7F" . str_repeat( "\x60", 65527 ) . "\xFF" ) ), $failed ),
 			'png/c2pa-cbor-indefinite-past-cap.png' => array( 'CBOR lists of indefinite length nested one level past the cap of 16.', $broken( self::padded_actions( str_repeat( "\x9F", 16 ) . "\x00" . str_repeat( "\xFF", 16 ) ) ), $failed ),
 			'png/c2pa-cbor-array-past-data.png'     => array( 'A CBOR array longer than its data.', $broken( "\x9B\x7F\xFF\xFF\xFF\xFF\xFF\xFF\xFF" ), $failed ),
+			'png/c2pa-json-items-past-cap.png'      => array( 'The same JSON claim with one more item, an empty list in place of a number: the store is damage, and the XMP after it is read.', F::png( F::chunk( 'caBX', self::json_claim_store( '[]' ) ), F::itxt( 'XML:com.adobe.xmp', F::xmp( 'trainedAlgorithmicMedia' ), false ) ), self::expect( 'generated', array( self::dst( self::GENERATED ) ), c2pa: 'embedded', readable: false, error: 'partial_read' ) ),
+			'png/c2pa-json-actions-past-cap.png'    => array( 'An actions assertion declaring AI whose JSON holds 65,537 items: the cap is on every JSON box, not only on the claim.', F::png( F::chunk( 'caBX', C::store( C::manifest( 'urn:c2pa:a', array( C::superbox( 'json', 'c2pa.actions', C::box( 'json', self::padded_json( '"actions":[{"action":"c2pa.created","digitalSourceType":"' . self::GENERATED . '"}]', '[]' ) ) ) ) ) ) ) ), $failed ),
 			'png/c2pa-signals-over-cap.png'         => array( 'More distinct Signals than the cap.', F::png( F::chunk( 'caBX', $many ) ), $failed ),
 			'webp/c2pa-box-past-parent.webp'        => array( 'A JUMBF box length past its parent.', F::webp( F::riff_chunk( 'C2PA', substr( $store, 0, 8 ) . pack( 'N', 0x7FFFFFF0 ) . substr( $store, 12 ) ) ), $failed ),
 		);
@@ -984,6 +987,32 @@ final class CorpusCases {
 		);
 
 		return C::head( 5, 2 ) . C::cbor( 'actions' ) . C::cbor( array( $action ) ) . C::cbor( 'pad' ) . $pad;
+	}
+
+	/**
+	 * A store that declares AI, with a claim in JSON of 65,536 items when $last
+	 * is a number. The brackets, commas and escaped quotes in its string do not
+	 * count, and its map with the key "0" is one a reader may have to mark.
+	 *
+	 * @param string $last Last JSON value of the padding.
+	 */
+	private static function json_claim_store( string $last ): string {
+		$claim = self::padded_json( '"claim_generator":"' . self::TEST_TOOL . '","note":"[{,\\"[{,\\\\","map":{"0":0}', $last );
+
+		return C::store( C::superbox( 'c2ma', 'urn:c2pa:a', C::superbox( 'c2as', 'c2pa.assertions', C::actions( self::GENERATED ) ), C::superbox( 'c2cl', 'c2pa.claim.v2', C::box( 'json', $claim ) ) ) );
+	}
+
+	/**
+	 * A JSON object with $members, which must hold 3 items, then a list of
+	 * 32,765 empty lists and $last: 65,536 items when $last is a number. They
+	 * are the object, the comma before the list, the list, and for each empty
+	 * list its bracket and the comma after it.
+	 *
+	 * @param string $members Members of the object.
+	 * @param string $last    Last JSON value of the list.
+	 */
+	private static function padded_json( string $members, string $last ): string {
+		return '{' . $members . ',"pad":[' . str_repeat( '[],', 32765 ) . $last . ']}';
 	}
 
 	/**

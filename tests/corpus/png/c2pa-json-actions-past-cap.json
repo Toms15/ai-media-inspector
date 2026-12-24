@@ -1,0 +1,16 @@
+{
+    "file": "c2pa-json-actions-past-cap.png",
+    "description": "An actions assertion declaring AI whose JSON holds 65,537 items: the cap is on every JSON box, not only on the claim.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": false,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": "failed"
+}
