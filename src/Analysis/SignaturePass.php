@@ -26,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
  * skipped), and the Library scan picks up a pass left pending or running too
  * long (ADR 0006). A pass that fails changes nothing but its own state: the
  * Signature state stays `not_verified`. A check that crashes PHP twice on the
- * same file and Rules version is not tried again.
+ * same file and Rules version is tried again only when a person asks.
  */
 final class SignaturePass {
 
@@ -60,6 +60,14 @@ final class SignaturePass {
 	 * first and one retry, since a crash can be transient.
 	 */
 	public const MAX_ATTEMPTS = 2;
+
+	/**
+	 * Seconds during which a running attempt may still be under way when
+	 * another request asks for the pass: well past the verifier's own 10 s
+	 * limit. Shorter than RUNNING_TTL, so that a scan of all images started
+	 * soon after a crash still counts it.
+	 */
+	public const OVERLAP_TTL = 60;
 
 	/**
 	 * Reason of a pass that failed because every attempt crashed.
@@ -187,6 +195,19 @@ final class SignaturePass {
 	}
 
 	/**
+	 * Forgets the attempts that crashed, because a person asks for the check
+	 * again. The pass is left pending, so it is not lost if the Analysis that
+	 * follows crashes.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function forget_attempts( int $attachment_id ): void {
+		if ( ( $this->state( $attachment_id )['attempts'] ?? 0 ) > 0 ) {
+			$this->set( $attachment_id, self::PENDING );
+		}
+	}
+
+	/**
 	 * Forgets the pass state.
 	 *
 	 * @param int $attachment_id Attachment ID.
@@ -259,8 +280,9 @@ final class SignaturePass {
 	}
 
 	/**
-	 * Attempts on $analysis that started and never ended. One that ended,
-	 * whatever it said, and those on another file or Rules version do not
+	 * Attempts on $analysis that crashed: they started and never ended. One
+	 * that ended, whatever it said, one that may still be under way in
+	 * another request, and those on another file or Rules version do not
 	 * count.
 	 *
 	 * @param int      $attachment_id Attachment ID.
@@ -270,6 +292,10 @@ final class SignaturePass {
 		$state = $this->state( $attachment_id );
 		if ( null === $state || ( null !== $state['subject'] && self::subject( $analysis ) !== $state['subject'] ) ) {
 			return 0;
+		}
+
+		if ( self::RUNNING === $state['state'] && ( $this->clock )() - $state['at'] <= self::OVERLAP_TTL ) {
+			return max( 0, $state['attempts'] - 1 );
 		}
 
 		$open = in_array( $state['state'], array( self::PENDING, self::RUNNING ), true ) || self::CRASHED_TWICE === $state['reason'];
