@@ -259,7 +259,7 @@ final class ScanCommandTest extends WP_UnitTestCase {
 		foreach ( array( array(), array( 'ids' => (string) $image ) ) as $options ) {
 			$out = $this->run_command( $options );
 			$this->assertSame( 1, $out->code );
-			$this->assertStringContainsString( 'error: A scan is already in progress (running or paused).', $out->text() );
+			$this->assertStringContainsString( 'error: A scan is already in progress (running or paused). Resume or cancel it in Media > AI analysis first.', $out->text() );
 		}
 		$this->assertTrue( self::lock()->held_by_other( null ), 'The page keeps its lock.' );
 		$this->scanner()->cancel();

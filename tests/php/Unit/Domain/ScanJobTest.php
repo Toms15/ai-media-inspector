@@ -57,6 +57,24 @@ final class ScanJobTest extends TestCase {
 		$this->assertSame( 4, $paused->cancel( 4 )->cursor );
 	}
 
+	public function test_an_image_in_progress_is_kept_by_a_pause_and_passed_over_by_a_resume(): void {
+		$job  = ScanJob::start( 'job', ScanScope::All, 5, 0 )->with_batch( 4, 1, 1, 0, 0, array(), false, 1 )->working_on( 9, 2 );
+		$left = $job->pause( 3 );
+		$this->assertSame( array( 4, 9, 2 ), array( $left->cursor, $left->in_progress, $left->in_progress_since ) );
+		$this->assertEquals( $left, ScanJob::from_array( $left->to_array() ) );
+
+		$resumed = $left->resume( 5 );
+		$this->assertSame( array( ScanState::Running, 9, 2, 1, 1, 0 ), array( $resumed->state, $resumed->cursor, $resumed->examined, $resumed->analysed, $resumed->failed, $resumed->in_progress ) );
+
+		// The batch ended: nothing is left in progress, and a resume passes over nothing.
+		$ended = $job->with_batch( 9, 1, 1, 0, 0, array(), false, 5 );
+		$this->assertSame( array( 0, 2, 0 ), array( $ended->in_progress, $ended->resume( 6 )->examined, $ended->resume( 6 )->failed ) );
+
+		// A job stored by an earlier version, or an image not after the cursor.
+		$this->assertSame( 0, ScanJob::from_array( array_diff_key( $job->to_array(), array( 'in_progress' => 0 ) ) )?->in_progress );
+		$this->assertSame( 0, ScanJob::from_array( array( 'in_progress' => 4 ) + $job->to_array() )?->in_progress );
+	}
+
 	/**
 	 * Each case: a change that the job refuses.
 	 *

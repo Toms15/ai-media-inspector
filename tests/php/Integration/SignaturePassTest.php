@@ -10,17 +10,22 @@ use AiMediaInspector\Analysis\DetectorFactory;
 use AiMediaInspector\Analysis\SignaturePass;
 use AiMediaInspector\Analysis\UploadHooks;
 use AiMediaInspector\Detection\Detector;
+use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Detection\SignatureVerifier;
 use AiMediaInspector\Domain\ScanScope;
 use AiMediaInspector\Domain\SignatureCheck;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Metadata\MarkerWriting;
+use AiMediaInspector\Rest\AnalysisController;
 use AiMediaInspector\Scan\LibraryScanner;
 use AiMediaInspector\Storage\AnalysisRepository;
 use AiMediaInspector\Storage\ScanJobStore;
 use AiMediaInspector\Storage\ScanLock;
+use AiMediaInspector\Storage\SettingsStore;
 use AiMediaInspector\Tests\Fixtures\C2paFixtures as C;
 use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use WP_REST_Request;
 use WP_UnitTestCase;
 
 /**
@@ -198,6 +203,108 @@ final class SignaturePassTest extends WP_UnitTestCase {
 			$this->assertSame( SignatureState::Invalid, $result?->signature_state );
 			$this->assertSame( Status::Review, $result->status, 'An invalid signature stops C2PA winning (ADR 0007).' );
 			$this->assertSame( SignaturePass::DONE, $this->pass()->state( $id )['state'] ?? null );
+		}
+	}
+
+	public function test_a_check_that_crashed_twice_runs_again_only_when_asked_or_when_the_file_changes(): void {
+		$id           = $this->upload( 'signed.jpg', self::signed() );
+		$analyzer     = $this->analyzer();
+		$this->answer = new SignatureCheck( SignatureState::Untrusted, false, array(), 'c2patool 0.29.1' );
+		$analyzer->analyse( $id, upload: true );
+
+		// Each check leaves the state a crash leaves: running, never ended.
+		$left         = '';
+		$this->during = static function () use ( $id, &$left ): void {
+			$left = (string) get_post_meta( $id, SignaturePass::META, true );
+		};
+		foreach ( array( 1, 2 ) as $attempt ) {
+			$this->scanner( $analyzer )->run_ids( array( $id ), ScanScope::Pending, LibraryScanner::token() );
+			$this->assertSame( $attempt, $this->calls );
+			update_post_meta( $id, SignaturePass::META, $left );
+			$state = $this->pass()->state( $id );
+			$this->assertSame( array( SignaturePass::RUNNING, $attempt ), array( $state['state'] ?? null, $state['attempts'] ?? null ) );
+			$this->now += SignaturePass::RUNNING_TTL + 1;
+		}
+		$line = 'Signature check stopped twice and was not retried';
+		$this->assertStringNotContainsString( $line, ( new AnalysisPanel( new AnalysisRepository() ) )->summary( $id ) );
+
+		// The third pick fails the pass; no later scan starts it again.
+		foreach ( array( ScanScope::Pending, ScanScope::All ) as $scope ) {
+			$job = $this->scanner( $analyzer )->run_ids( array( $id ), $scope, LibraryScanner::token() );
+			$this->assertSame( array( 1, 0 ), array( $job->analysed, $job->failed ) );
+			$this->assertSame( 2, $this->calls );
+			$state = $this->pass()->state( $id );
+			$this->assertSame( array( SignaturePass::FAILED, SignaturePass::CRASHED_TWICE ), array( $state['state'] ?? null, $state['reason'] ?? null ) );
+			$this->assertFalse( $analyzer->signature_pending( $id ) );
+		}
+		$result = ( new AnalysisRepository() )->find( $id )?->result;
+		$this->assertSame( array( SignatureState::NotVerified, Status::Generated ), array( $result?->signature_state, $result?->status ) );
+		$this->assertStringContainsString( $line, ( new AnalysisPanel( new AnalysisRepository() ) )->summary( $id ) );
+
+		// "Analyse again" on the image resets the count and runs the check.
+		$given_up     = (string) get_post_meta( $id, SignaturePass::META, true );
+		$repository   = new AnalysisRepository();
+		$request      = new WP_REST_Request( 'POST' );
+		$this->during = function () use ( $id ): void {
+			$this->assertSame( 1, $this->pass()->state( $id )['attempts'] ?? null );
+		};
+		$request->set_param( 'id', $id );
+		( new AnalysisController( $analyzer, $repository, new AnalysisPanel( $repository ), new MarkerWriting( $analyzer, $repository, new SettingsStore() ) ) )->rescan( $request );
+		$this->assertSame( 3, $this->calls );
+		$this->assertSame( SignaturePass::DONE, $this->pass()->state( $id )['state'] ?? null );
+		$this->assertSame( SignatureState::Untrusted, $repository->find( $id )?->result->signature_state );
+		update_post_meta( $id, SignaturePass::META, $given_up );
+
+		// Another file: the count starts again.
+		file_put_contents( (string) get_attached_file( $id ), self::signed() . 'other' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- The file changes behind WordPress.
+		$analyzer->analyse( $id, verify: true, fresh: true );
+		$this->assertSame( 4, $this->calls );
+		$this->assertSame( SignaturePass::DONE, $this->pass()->state( $id )['state'] ?? null );
+		$this->assertStringNotContainsString( $line, ( new AnalysisPanel( new AnalysisRepository() ) )->summary( $id ) );
+	}
+
+	public function test_checks_that_overlap_use_no_attempt(): void {
+		$id           = $this->upload( 'signed.jpg', self::signed() );
+		$analyzer     = $this->analyzer();
+		$this->answer = new SignatureCheck( SignatureState::Untrusted, false, array(), 'c2patool 0.29.1' );
+
+		// While a check runs, two more requests analyse the same file.
+		$attempts     = array();
+		$this->during = function () use ( $id, $analyzer, &$attempts ): void {
+			$attempts[] = $this->pass()->state( $id )['attempts'] ?? null;
+			if ( count( $attempts ) % 3 > 0 ) {
+				$this->now += 5;
+				$analyzer->analyse( $id, verify: true );
+			}
+		};
+
+		// With no crash before, then with one: a running attempt counts as a crash only past the time it may overlap.
+		foreach ( array(
+			array( SignaturePass::OVERLAP_TTL, 1 ),
+			array( SignaturePass::OVERLAP_TTL + 1, 2 ),
+		) as list( $age, $expected ) ) {
+			$analyzer->analyse( $id, verify: true );
+			$this->assertSame( SignaturePass::DONE, $this->pass()->state( $id )['state'] ?? null );
+			$subject = ( new AnalysisRepository() )->find( $id )?->fingerprint?->hash . '|' . PhpDetector::RULES_VERSION;
+			update_post_meta(
+				$id,
+				SignaturePass::META,
+				(string) wp_json_encode(
+					array(
+						'state'    => SignaturePass::RUNNING,
+						'at'       => $this->now - $age,
+						'attempts' => 1,
+						'subject'  => $subject,
+					)
+				)
+			);
+			$attempts = array();
+			$analyzer->analyse( $id, verify: true );
+
+			$this->assertSame( array( $expected, $expected, $expected ), $attempts );
+			$this->assertSame( SignaturePass::DONE, $this->pass()->state( $id )['state'] ?? null );
+			$this->assertSame( SignatureState::Untrusted, ( new AnalysisRepository() )->find( $id )?->result->signature_state );
+			$attempts = array();
 		}
 	}
 

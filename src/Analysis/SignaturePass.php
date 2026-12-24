@@ -25,7 +25,8 @@ defined( 'ABSPATH' ) || exit;
  * keeps its own state in post meta (pending, running since, done, failed,
  * skipped), and the Library scan picks up a pass left pending or running too
  * long (ADR 0006). A pass that fails changes nothing but its own state: the
- * Signature state stays `not_verified`.
+ * Signature state stays `not_verified`. A check that crashes PHP twice on the
+ * same file and Rules version is tried again only when a person asks.
  */
 final class SignaturePass {
 
@@ -35,7 +36,9 @@ final class SignaturePass {
 	public const HOOK = 'aimi_verify_signature';
 
 	/**
-	 * Post meta holding the pass state, as JSON `{"state": ..., "at": ...}`.
+	 * Post meta holding the pass state, as JSON `{"state": ..., "at": ...}`,
+	 * with `attempts` and the `subject` they were made on once one started,
+	 * and the `reason` when they ran out.
 	 */
 	public const META = AnalysisRepository::SIGNATURE_PASS;
 
@@ -46,11 +49,30 @@ final class SignaturePass {
 	public const SKIPPED = 'skipped';
 
 	/**
-	 * Seconds after which a pass still marked running is taken as dead (the
-	 * request died or timed out) and may be run again: well past the
-	 * verifier's own time limit.
+	 * Seconds after which a scan or WP-Cron picks up by itself a pass still
+	 * marked running, whose request died or timed out: well past the
+	 * verifier's own time limit. OVERLAP_TTL says when it counts as crashed.
 	 */
 	public const RUNNING_TTL = 300;
+
+	/**
+	 * Attempts at most on one file and Analysis when each one crashes: the
+	 * first and one retry, since a crash can be transient.
+	 */
+	public const MAX_ATTEMPTS = 2;
+
+	/**
+	 * Seconds during which a running attempt may still be under way when
+	 * another request asks for the pass: well past the verifier's own 10 s
+	 * limit. Shorter than RUNNING_TTL, so that a scan of all images started
+	 * soon after a crash still counts it.
+	 */
+	public const OVERLAP_TTL = 60;
+
+	/**
+	 * Reason of a pass that failed because every attempt crashed.
+	 */
+	public const CRASHED_TWICE = 'crashed twice';
 
 	/**
 	 * Builds the pass.
@@ -103,7 +125,13 @@ final class SignaturePass {
 			return;
 		}
 
-		$this->set( $attachment_id, self::PENDING );
+		$attempts = $this->crashes( $attachment_id, $analysis );
+		if ( $attempts >= self::MAX_ATTEMPTS ) {
+			$this->give_up( $attachment_id, $analysis );
+			return;
+		}
+
+		$this->set( $attachment_id, self::PENDING, $attempts, $analysis );
 		// A second request for the same attachment within ten minutes is merged by WordPress: the state is what counts.
 		wp_schedule_single_event( ( $this->clock )(), self::HOOK, array( $attachment_id ) );
 	}
@@ -111,7 +139,8 @@ final class SignaturePass {
 	/**
 	 * Runs the pass now on the file at $path, which $analysis read, and
 	 * stores the Signature state unless another Analysis replaced $analysis
-	 * meanwhile. Returns the Analysis as stored.
+	 * meanwhile. After MAX_ATTEMPTS that crashed, the pass fails without
+	 * running. Returns the Analysis as stored.
 	 *
 	 * @param int      $attachment_id Attachment ID.
 	 * @param Analysis $analysis      The stored Analysis to verify.
@@ -129,7 +158,13 @@ final class SignaturePass {
 			return $analysis;
 		}
 
-		$this->set( $attachment_id, self::RUNNING );
+		$attempts = $this->crashes( $attachment_id, $analysis );
+		if ( $attempts >= self::MAX_ATTEMPTS ) {
+			$this->give_up( $attachment_id, $analysis );
+			return $analysis;
+		}
+
+		$this->set( $attachment_id, self::RUNNING, $attempts + 1, $analysis );
 		$check = $verifier->verify( $path );
 
 		// Another Analysis stored meanwhile has its own pass, whose state stays; this check is about an older file.
@@ -160,6 +195,19 @@ final class SignaturePass {
 	}
 
 	/**
+	 * Forgets the attempts that crashed, because a person asks for the check
+	 * again. The pass is left pending, so it is not lost if the Analysis that
+	 * follows crashes.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function forget_attempts( int $attachment_id ): void {
+		if ( ( $this->state( $attachment_id )['attempts'] ?? 0 ) > 0 ) {
+			$this->set( $attachment_id, self::PENDING );
+		}
+	}
+
+	/**
 	 * Forgets the pass state.
 	 *
 	 * @param int $attachment_id Attachment ID.
@@ -187,12 +235,34 @@ final class SignaturePass {
 	}
 
 	/**
+	 * Whether the pass was given up because every attempt crashed.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public static function crashed_twice( int $attachment_id ): bool {
+		$state = self::read( $attachment_id );
+
+		return null !== $state && self::FAILED === $state['state'] && self::CRASHED_TWICE === $state['reason'];
+	}
+
+	/**
 	 * The stored pass state and when it was set, or null when none is.
 	 *
 	 * @param int $attachment_id Attachment ID.
-	 * @return array{state: string, at: int}|null
+	 * @return array{state: string, at: int, attempts: int, subject: string|null, reason: string|null}|null
 	 */
 	public function state( int $attachment_id ): ?array {
+		return self::read( $attachment_id );
+	}
+
+	/**
+	 * Reads the pass state. One stored before attempts were counted has one
+	 * attempt while running, otherwise none, and no subject.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return array{state: string, at: int, attempts: int, subject: string|null, reason: string|null}|null
+	 */
+	private static function read( int $attachment_id ): ?array {
 		$value = get_post_meta( $attachment_id, self::META, true );
 		$data  = is_string( $value ) ? json_decode( $value, true, 2 ) : null;
 		$known = array( self::PENDING, self::RUNNING, self::DONE, self::FAILED, self::SKIPPED );
@@ -201,18 +271,69 @@ final class SignaturePass {
 		}
 
 		return array(
-			'state' => $data['state'],
-			'at'    => $data['at'],
+			'state'    => $data['state'],
+			'at'       => $data['at'],
+			'attempts' => is_int( $data['attempts'] ?? null ) ? max( 0, $data['attempts'] ) : ( self::RUNNING === $data['state'] ? 1 : 0 ),
+			'subject'  => is_string( $data['subject'] ?? null ) ? $data['subject'] : null,
+			'reason'   => is_string( $data['reason'] ?? null ) ? $data['reason'] : null,
 		);
+	}
+
+	/**
+	 * Attempts on $analysis that crashed: they started and never ended. One
+	 * that ended, whatever it said, one that may still be under way in
+	 * another request, and those on another file or Rules version do not
+	 * count.
+	 *
+	 * @param int      $attachment_id Attachment ID.
+	 * @param Analysis $analysis      Analysis about to be verified.
+	 */
+	private function crashes( int $attachment_id, Analysis $analysis ): int {
+		$state = $this->state( $attachment_id );
+		if ( null === $state || ( null !== $state['subject'] && self::subject( $analysis ) !== $state['subject'] ) ) {
+			return 0;
+		}
+
+		if ( self::RUNNING === $state['state'] && ( $this->clock )() - $state['at'] <= self::OVERLAP_TTL ) {
+			return max( 0, $state['attempts'] - 1 );
+		}
+
+		$open = in_array( $state['state'], array( self::PENDING, self::RUNNING ), true ) || self::CRASHED_TWICE === $state['reason'];
+
+		return $open ? $state['attempts'] : 0;
+	}
+
+	/**
+	 * What attempts are counted on: the file's content and the Rules version
+	 * it was read with. Not the time of the Analysis, since the scan that
+	 * retries a pass first analyses the image again.
+	 *
+	 * @param Analysis $analysis Analysis.
+	 */
+	private static function subject( Analysis $analysis ): string {
+		return ( $analysis->fingerprint->hash ?? '' ) . '|' . ( $analysis->result->rules_version ?? '' );
+	}
+
+	/**
+	 * Fails the pass because every attempt crashed.
+	 *
+	 * @param int      $attachment_id Attachment ID.
+	 * @param Analysis $analysis      Analysis left unverified.
+	 */
+	private function give_up( int $attachment_id, Analysis $analysis ): void {
+		$this->set( $attachment_id, self::FAILED, self::MAX_ATTEMPTS, $analysis, self::CRASHED_TWICE );
 	}
 
 	/**
 	 * Stores the pass state with the current time.
 	 *
-	 * @param int    $attachment_id Attachment ID.
-	 * @param string $state         One of the state constants.
+	 * @param int           $attachment_id Attachment ID.
+	 * @param string        $state         One of the state constants.
+	 * @param int           $attempts      Attempts started and not ended.
+	 * @param Analysis|null $analysis      What they were made on; needed with $attempts.
+	 * @param string|null   $reason        Why the pass failed, when it is worth telling.
 	 */
-	private function set( int $attachment_id, string $state ): void {
+	private function set( int $attachment_id, string $state, int $attempts = 0, ?Analysis $analysis = null, ?string $reason = null ): void {
 		if ( $attachment_id < 1 ) {
 			return;
 		}
@@ -225,6 +346,11 @@ final class SignaturePass {
 					'state' => $state,
 					'at'    => ( $this->clock )(),
 				)
+				+ ( $attempts > 0 && null !== $analysis ? array(
+					'attempts' => $attempts,
+					'subject'  => self::subject( $analysis ),
+				) : array() )
+				+ ( null === $reason ? array() : array( 'reason' => $reason ) )
 			)
 		);
 	}

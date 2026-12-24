@@ -396,6 +396,19 @@ final class Analyzer {
 	}
 
 	/**
+	 * Analyses an attachment again because a person asked for that image:
+	 * unlike a scan, it also restarts a Signature verifier pass given up
+	 * after its attempts crashed (ADR 0006).
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function analyse_again( int $attachment_id ): Analysis {
+		$this->signatures?->forget_attempts( $attachment_id );
+
+		return $this->analyse( $attachment_id, verify: true );
+	}
+
+	/**
 	 * Whether the Signature verifier pass was asked for and has not run: the
 	 * Library scan picks such an attachment up (ADR 0006).
 	 *

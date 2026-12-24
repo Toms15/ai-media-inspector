@@ -2,6 +2,8 @@
 
 Amended by ADR 0017 (plugin 1.1.0): a scan scope for Earlier-rules analyses and more CSV columns. The text below includes both.
 
+Amended by ADR 0006 (#186): the job is saved before each Analysis with the image in progress, and an image that crashed the scan is passed over on resume. A batch therefore ends at a pause or a cancel instead of running to its end, and its counters are saved up to there.
+
 #9 adds Media > AI analysis and the Library scan; #10 drives the same scan from WP-CLI. The browser runs it one REST batch at a time, so the scan must survive the page closing, two tabs (or a tab and WP-CLI) must not run it at once, and a holder that vanishes must not block it for good.
 
 **One job, stored as one option.** `aimi_scan_job` (not autoloaded) holds the only current or last job: a random job ID, the scope, the state (`running`, `paused`, `cancelled`, `completed`), the ID cursor, the total in scope at the start, and the counters (examined, analysed, skipped as up to date, could not be processed, analysed per Effective status). `ScanJob` is an immutable value object in `src/Domain` with the state rules (pause only a running job, resume or cancel only an active one, the cursor never goes back), so they are unit tested; `LibraryScanner` in `src/Scan` is the service that the REST controller and WP-CLI use. A new scan is refused while one is active: it must be resumed or cancelled first. Per-image results are not stored in the job, which would grow with the library; the post meta already holds them.

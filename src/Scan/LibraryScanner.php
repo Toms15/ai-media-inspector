@@ -17,6 +17,7 @@ use AiMediaInspector\Domain\ScanState;
 use AiMediaInspector\Domain\Status;
 use AiMediaInspector\Storage\AnalysisCodec;
 use AiMediaInspector\Storage\AnalysisRepository;
+use AiMediaInspector\Storage\OneOffRunStore;
 use AiMediaInspector\Storage\ScanJobStore;
 use AiMediaInspector\Storage\ScanLock;
 use Closure;
@@ -31,7 +32,11 @@ defined( 'ABSPATH' ) || exit;
  * `run_batch()` until the job is no longer running. Images are paged by an
  * ID cursor, never by offset, so images added or removed during the scan
  * never shift the pages. One image that fails never stops the scan
- * (ADR 0013).
+ * (ADR 0013), nor does one that kills the process: it is stored as in
+ * progress before its Analysis, and a scan that finds it there later
+ * passes it over (ADR 0006).
+ *
+ * @phpstan-type Tally array{cursor: int, examined: int, analysed: int, skipped: int, failed: int, counts: array<string, int>}
  */
 final class LibraryScanner {
 
@@ -60,6 +65,18 @@ final class LibraryScanner {
 	public const POST_STATUSES = array( 'inherit', 'private' );
 
 	/**
+	 * Nothing examined yet.
+	 */
+	private const NOTHING = array(
+		'cursor'   => 0,
+		'examined' => 0,
+		'analysed' => 0,
+		'skipped'  => 0,
+		'failed'   => 0,
+		'counts'   => array(),
+	);
+
+	/**
 	 * Stored Rules versions not lower than the current one, once read.
 	 *
 	 * @var non-empty-list<string>|null
@@ -74,6 +91,7 @@ final class LibraryScanner {
 	 * @param ScanJobStore       $jobs       Where the job is kept.
 	 * @param ScanLock           $lock       Lock against two scans at once.
 	 * @param Closure            $clock      Current Unix time.
+	 * @param OneOffRunStore     $runs       Images that crashed a one-off run.
 	 *
 	 * @phpstan-param Closure(): int $clock
 	 */
@@ -83,6 +101,7 @@ final class LibraryScanner {
 		private readonly ScanJobStore $jobs,
 		private readonly ScanLock $lock,
 		private readonly Closure $clock,
+		private readonly OneOffRunStore $runs = new OneOffRunStore(),
 	) {}
 
 	/**
@@ -162,7 +181,9 @@ final class LibraryScanner {
 
 	/**
 	 * Resumes a paused scan, or takes over a running one whose holder went
-	 * away (its lock expired), from where its cursor stands.
+	 * away (its lock expired), from where its cursor stands. An image still
+	 * in progress crashed the scan: it counts as failed and is passed over
+	 * (ADR 0006).
 	 *
 	 * @param string $token New holder token.
 	 *
@@ -224,14 +245,18 @@ final class LibraryScanner {
 	/**
 	 * Examines the next images after the cursor and analyses those in
 	 * scope, until $limit images or the time budget. An image that throws
-	 * is counted as failed and passed over. The job is read again before it
-	 * is saved: a scan cancelled meanwhile stays cancelled, a paused one
-	 * keeps the batch's work and stays paused.
+	 * is counted as failed and passed over. Before each Analysis the job is
+	 * saved with that image in progress and the work done so far, so an
+	 * image that kills the process is known afterwards (ADR 0006). The job
+	 * is read again before it is saved: a scan cancelled meanwhile stays
+	 * cancelled, a paused one keeps the work done and stays paused; both end
+	 * the batch.
 	 *
 	 * @param string $token Holder token.
 	 * @param int    $limit Images to examine at most (1 to MAX_BATCH).
 	 *
 	 * @throws ScanConflict When the scan is not running, or another holder has the lock.
+	 * @throws Throwable When the job cannot be changed after the lock was taken; the lock is released first.
 	 */
 	public function run_batch( string $token, int $limit = self::BATCH_SIZE ): ScanJob {
 		$job = $this->active();
@@ -243,48 +268,119 @@ final class LibraryScanner {
 			throw ScanConflict::locked();
 		}
 
+		if ( $this->is_abandoned( $job ) ) {
+			$now = ( $this->clock )();
+			try {
+				$job = $this->change( fn( ScanJob $current ): ScanJob => $this->is_abandoned( $current ) ? $current->pass_over( $now ) : $current );
+				if ( ScanState::Running !== $job->state ) {
+					throw ScanConflict::state();
+				}
+			} catch ( Throwable $error ) {
+				// Paused or cancelled meanwhile: do not keep the next holder out for LOCK_TTL.
+				$this->lock->release( $token );
+				throw $error;
+			}
+		}
+
 		$limit = max( 1, min( self::MAX_BATCH, $limit ) );
 		$ids   = $this->ids_after( $job->scope, $job->cursor, $limit );
+		$tally = $this->examine(
+			$job->scope,
+			$ids,
+			self::TIME_BUDGET,
+			function ( int $id, array $tally ) use ( &$job, $token ): bool {
+				[ $job, $goes_on ] = $this->record( $job, $tally, $token, $id );
 
-		[ $cursor, $examined, $analysed, $skipped, $failed, $counts ] = $this->examine( $job->scope, $ids, self::TIME_BUDGET );
+				return $goes_on;
+			}
+		);
 
-		$cursor = max( $job->cursor, $cursor );
+		if ( null === $tally ) {
+			return $job;
+		}
 
-		$found = count( $ids );
-		$done  = $found === $examined && $found < $limit;
-		// Save only over the job this batch started from: the same token may
-		// run two batches at once (a reloaded or duplicated tab), and an
-		// expired lock may have changed hands. A batch whose starting point
-		// moved is dropped; the Analyses it stored stay, they are idempotent.
+		$finished = array() === $ids || end( $ids ) === $tally['cursor'];
+
+		return $this->record( $job, $tally, $token, null, $finished && count( $ids ) < $limit )[0];
+	}
+
+	/**
+	 * Whether the image in progress was left by a batch that died, seen from
+	 * a batch that nobody resumed: a younger one may be under way in a second
+	 * request with the same token (a reloaded or duplicated tab).
+	 *
+	 * @param ScanJob $job Stored job.
+	 */
+	private function is_abandoned( ScanJob $job ): bool {
+		return $job->in_progress > 0 && ( $this->clock )() - $job->in_progress_since > self::LOCK_TTL;
+	}
+
+	/**
+	 * Saves what a batch did since it last saved, and the image it analyses
+	 * next. Only over the job as this batch left it: the same token may run
+	 * two batches at once (a reloaded or duplicated tab), and an expired lock
+	 * may have changed hands. When the cursor moved, the batch is dropped;
+	 * the Analyses it stored stay, they are idempotent.
+	 *
+	 * @param ScanJob  $job   Job as this batch last read or saved it.
+	 * @param array    $tally What it did since.
+	 * @param string   $token Holder token.
+	 * @param int|null $next  Image about to be analysed, or null at the end of the batch.
+	 * @param bool     $done  Whether no image is left.
+	 *
+	 * @phpstan-param Tally $tally
+	 * @return array{ScanJob, bool} The job as stored now, and whether the batch goes on.
+	 */
+	private function record( ScanJob $job, array $tally, string $token, ?int $next, bool $done = false ): array {
 		for ( $attempt = 0; $attempt < 3; $attempt++ ) {
 			$fresh = $this->jobs->get();
 			if ( null === $fresh || $fresh->id !== $job->id || ! $fresh->is_active() ) {
 				$this->lock->release( $token );
 
-				return $fresh ?? $job;
+				return array( $fresh ?? $job, false );
 			}
 
 			if ( $fresh->cursor !== $job->cursor || $this->lock->held_by_other( $token ) ) {
-				return $fresh;
+				return array( $fresh, false );
 			}
 
+			$now = ( $this->clock )();
 			try {
-				$next = $fresh->with_batch( $cursor, $examined, $analysed, $skipped, $failed, $counts, $done, ( $this->clock )() );
+				$saved = self::add( $fresh, $tally, $done, $now );
 			} catch ( DomainException ) {
-				return $fresh;
+				return array( $fresh, false );
+			}
+
+			$running = ScanState::Running === $saved->state;
+			if ( null !== $next && $running ) {
+				$saved = $saved->working_on( $next, $fresh->in_progress === $next ? $fresh->in_progress_since : $now );
 			}
 
 			// A pause or another write in between: read again and retry.
-			if ( $this->jobs->replace( $fresh, $next ) ) {
-				if ( ScanState::Running !== $next->state ) {
+			if ( $this->jobs->replace( $fresh, $saved ) ) {
+				if ( ! $running ) {
 					$this->lock->release( $token );
 				}
 
-				return $next;
+				return array( $saved, $running );
 			}
 		}
 
-		return $this->jobs->get() ?? $job;
+		return array( $this->jobs->get() ?? $job, false );
+	}
+
+	/**
+	 * $job with $tally added.
+	 *
+	 * @param ScanJob $job   Job.
+	 * @param array   $tally What was done since it was saved.
+	 * @param bool    $done  Whether no image is left.
+	 * @param int     $now   Unix time.
+	 *
+	 * @phpstan-param Tally $tally
+	 */
+	private static function add( ScanJob $job, array $tally, bool $done, int $now ): ScanJob {
+		return $job->with_batch( max( $job->cursor, $tally['cursor'] ), $tally['examined'], $tally['analysed'], $tally['skipped'], $tally['failed'], $tally['counts'], $done, $now );
 	}
 
 	/**
@@ -293,7 +389,8 @@ final class LibraryScanner {
 	 * report alone. It holds the lock under $token like any scan, refreshes
 	 * it every batch and always releases it. IDs that are not image
 	 * attachments in $scope are left out; one image that fails never stops
-	 * the run (ADR 0013).
+	 * the run (ADR 0013). An image that killed an earlier one-off run is
+	 * counted as failed and not analysed, until a run ends (ADR 0006).
 	 *
 	 * @param int[]         $ids      Attachment IDs.
 	 * @param ScanScope     $scope    Which of them to analyse.
@@ -307,6 +404,7 @@ final class LibraryScanner {
 	 * @phpstan-param callable(ScanJob): void|null $progress
 	 *
 	 * @throws ScanConflict When a scan is active, or another holder has the lock.
+	 * @throws Throwable When something outside any one image fails; the lock is released first.
 	 */
 	public function run_ids( array $ids, ScanScope $scope, string $token, ?callable $progress = null, int $batch = self::BATCH_SIZE ): ScanJob {
 		if ( true === $this->current()?->is_active() ) {
@@ -324,25 +422,78 @@ final class LibraryScanner {
 			}
 
 			$targets = $this->ids_in( $scope, $ids );
-			$job     = ScanJob::start( self::token(), $scope, count( $targets ), ( $this->clock )() );
+			$passed  = $this->runs->crashed();
+			$crashed = count( array_intersect( $targets, $passed ) );
+			$job     = ScanJob::start( self::token(), $scope, count( $targets ), ( $this->clock )() )
+				->with_batch( 0, $crashed, 0, 0, $crashed, array(), false, ( $this->clock )() );
 
-			foreach ( array_chunk( $targets, max( 1, min( self::MAX_BATCH, $batch ) ) ) as $chunk ) {
-				if ( ! $this->lock->acquire( $token, self::LOCK_TTL ) ) {
-					throw ScanConflict::locked();
+			try {
+				$job = $this->run_chunks( $job, array_values( array_diff( $targets, $passed ) ), $passed, $token, $progress, max( 1, min( self::MAX_BATCH, $batch ) ) );
+			} catch ( Throwable $error ) {
+				// Stopped, not crashed: no image is in progress. Another holder's record is left alone.
+				if ( ! $this->lock->held_by_other( $token ) ) {
+					$this->runs->save( 0, $passed );
 				}
+				throw $error;
+			}
 
-				[ $cursor, $examined, $analysed, $skipped, $failed, $counts ] = $this->examine( $scope, $chunk, INF );
-
-				$job = $job->with_batch( $cursor, $examined, $analysed, $skipped, $failed, $counts, false, ( $this->clock )() );
-				if ( null !== $progress ) {
-					$progress( $job );
-				}
+			if ( ! $this->lock->held_by_other( $token ) ) {
+				$this->runs->clear();
 			}
 
 			return $job->with_batch( $job->cursor, 0, 0, 0, 0, array(), true, ( $this->clock )() );
 		} finally {
 			$this->lock->release( $token );
 		}
+	}
+
+	/**
+	 * Analyses the images of a one-off run, chunk by chunk. Each is stored
+	 * as in progress first, and the lock refreshed with it.
+	 *
+	 * @param ScanJob       $job      The run's counters so far.
+	 * @param int[]         $targets  Attachment IDs, ascending.
+	 * @param int[]         $passed   Images that crashed earlier runs.
+	 * @param string        $token    Holder token.
+	 * @param callable|null $progress Called with the tally after each chunk.
+	 * @param int           $size     Images per chunk.
+	 *
+	 * @phpstan-param list<int> $targets
+	 * @phpstan-param list<int> $passed
+	 * @phpstan-param callable(ScanJob): void|null $progress
+	 * @phpstan-param int<1, max> $size
+	 *
+	 * @throws ScanConflict When another holder took the lock.
+	 */
+	private function run_chunks( ScanJob $job, array $targets, array $passed, string $token, ?callable $progress, int $size ): ScanJob {
+		foreach ( array_chunk( $targets, $size ) as $chunk ) {
+			if ( ! $this->lock->acquire( $token, self::LOCK_TTL ) ) {
+				throw ScanConflict::locked();
+			}
+
+			$tally = $this->examine(
+				$job->scope,
+				$chunk,
+				INF,
+				function ( int $id, array $tally ) use ( &$job, $passed, $token ): bool {
+					if ( ! $this->lock->acquire( $token, self::LOCK_TTL ) ) {
+						throw ScanConflict::locked();
+					}
+					$job = self::add( $job, $tally, false, ( $this->clock )() );
+					$this->runs->save( $id, $passed );
+
+					return true;
+				}
+			);
+
+			// Only now: the calls above have moved the job.
+			$job = self::add( $job, $tally ?? self::NOTHING, false, ( $this->clock )() );
+			if ( null !== $progress ) {
+				$progress( $job );
+			}
+		}
+
+		return $job;
 	}
 
 	/**
@@ -465,42 +616,48 @@ final class LibraryScanner {
 	 * @param ScanScope $scope  Scope.
 	 * @param int[]     $ids    Attachment IDs, ascending.
 	 * @param float     $budget Seconds after which it stops early.
+	 * @param Closure   $before Called before each Analysis with the image and what was done since the last call, to save both; false ends the loop.
 	 *
 	 * @phpstan-param list<int> $ids
-	 * @return array{int, int, int, int, int, array<string, int>} Last ID examined, examined, analysed, skipped, failed, analysed per Effective status.
+	 * @phpstan-param Closure(int, Tally): bool $before
+	 * @phpstan-return Tally|null
+	 * @return array|null What was done since $before was last called, or null when it ended the loop.
 	 */
-	private function examine( ScanScope $scope, array $ids, float $budget ): array {
-		$started  = microtime( true );
-		$cursor   = 0;
-		$examined = 0;
-		$analysed = 0;
-		$skipped  = 0;
-		$failed   = 0;
-		$counts   = array();
+	private function examine( ScanScope $scope, array $ids, float $budget, Closure $before ): ?array {
+		$started = microtime( true );
+		$tally   = self::NOTHING;
 
 		foreach ( $ids as $id ) {
-			$cursor = $id;
-			++$examined;
-
 			try {
-				if ( ScanScope::Pending === $scope && ! $this->needs_analysis( $id ) ) {
-					++$skipped;
-				} else {
-					$this->analyzer->analyse( $id, verify: true );
-					++$analysed;
-					$status            = $this->repository->effective_status( $id )->value;
-					$counts[ $status ] = ( $counts[ $status ] ?? 0 ) + 1;
-				}
+				$outcome = ScanScope::Pending !== $scope || $this->needs_analysis( $id ) ? 'analysed' : 'skipped';
 			} catch ( Throwable ) {
-				++$failed;
+				$outcome = 'failed';
 			}
+
+			if ( 'analysed' === $outcome ) {
+				if ( ! $before( $id, $tally ) ) {
+					return null;
+				}
+				$tally = self::NOTHING;
+
+				try {
+					$this->analyzer->analyse( $id, verify: true );
+					$tally['counts'][ $this->repository->effective_status( $id )->value ] = 1;
+				} catch ( Throwable ) {
+					$outcome = 'failed';
+				}
+			}
+
+			$tally['cursor'] = $id;
+			++$tally['examined'];
+			++$tally[ $outcome ];
 
 			if ( microtime( true ) - $started > $budget ) {
 				break;
 			}
 		}
 
-		return array( $cursor, $examined, $analysed, $skipped, $failed, $counts );
+		return $tally;
 	}
 
 	/**
