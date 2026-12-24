@@ -43,7 +43,8 @@ final class Cbor {
 	public const MAX_DEPTH = 16;
 
 	/**
-	 * Most items decoded from one document, chunks of strings included.
+	 * Most items decoded from one document, chunks of strings included. Also
+	 * the most in a C2PA JSON box, counted by JsonItems.
 	 */
 	public const MAX_ITEMS = 65536;
 
