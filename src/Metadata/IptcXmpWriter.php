@@ -11,8 +11,14 @@ namespace AiMediaInspector\Metadata;
 
 use AiMediaInspector\Detection\BoundedReader;
 use AiMediaInspector\Detection\FormatSniffer;
+use AiMediaInspector\Detection\GenerationParameters;
 use AiMediaInspector\Detection\ImageFormat;
+use AiMediaInspector\Detection\InflateBudget;
 use AiMediaInspector\Detection\Inflater;
+use AiMediaInspector\Detection\Latin1Fallback;
+use AiMediaInspector\Detection\PngProperties;
+use AiMediaInspector\Detection\PngReader;
+use AiMediaInspector\Detection\RawProfile;
 use AiMediaInspector\Detection\UnreadableFile;
 use AiMediaInspector\Detection\WebpReader;
 use AiMediaInspector\Detection\XmpParser;
@@ -62,6 +68,30 @@ final class IptcXmpWriter {
 	private const XMP_EXT_ID = "http://ns.adobe.com/xmp/extension/\0";
 	private const PNG_XMP    = "XML:com.adobe.xmp\0";
 	private const PNG_HEADER = "\x89PNG\r\n\x1A\n";
+
+	/**
+	 * ImageMagick's profile of XMP, which the Detector reads as a packet.
+	 */
+	private const PNG_PROFILE = 'Raw profile type xmp';
+
+	/**
+	 * Most `DigitalSourceType` and `AISystemUsed` property chunks read in a
+	 * PNG: as many text chunks as the Detector reads. ImageMagick writes one
+	 * of each.
+	 */
+	private const MAX_PROPERTY_CHUNKS = 32;
+
+	/**
+	 * Largest property chunk read: enough to inflate its text cap from data
+	 * that barely compresses.
+	 */
+	private const MAX_PROPERTY_LENGTH = 2 * GenerationParameters::MAX_TEXT_LENGTH + PngReader::KEYWORD_PROBE;
+
+	/**
+	 * The IPTC properties written, by local name.
+	 */
+	private const SOURCE_TYPE = 'DigitalSourceType';
+	private const AI_SYSTEM   = 'AISystemUsed';
 
 	/**
 	 * Flags in the first byte of a WebP `VP8X` chunk.
@@ -281,7 +311,9 @@ final class IptcXmpWriter {
 
 	/**
 	 * Walks the PNG chunks up to IEND, then writes the XMP `iTXt` chunk in
-	 * place of the old one, or before the first IDAT when there was none.
+	 * place of the old one, or before the first IDAT when there was none. The
+	 * other places where the Detector reads a Digital Source Type or an AI
+	 * System Used are checked too, and stay as they are.
 	 *
 	 * @param resource    $input     Image.
 	 * @param resource    $output    Result.
@@ -296,6 +328,8 @@ final class IptcXmpWriter {
 		$offset = 8;
 		$xmp    = null;
 		$idat   = null;
+		$others = array(); // Where the other packets are, by keyword.
+		$chunks = array(); // Where the property chunks are, and the property of each.
 
 		while ( true ) {
 			$header = self::read( $input, $offset, 8, $format );
@@ -308,11 +342,24 @@ final class IptcXmpWriter {
 			if ( 'caBX' === $type ) {
 				throw new WriteRefused( Refusal::C2pa, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
-			if ( 'iTXt' === $type && $length >= strlen( self::PNG_XMP ) && self::PNG_XMP === self::read( $input, $offset + 8, strlen( self::PNG_XMP ), $format ) ) {
+			$keyword = in_array( $type, array( 'tEXt', 'zTXt', 'iTXt' ), true )
+				? strstr( self::read( $input, $offset + 8, min( PngReader::KEYWORD_PROBE, $length ), $format ), "\0", true )
+				: false;
+			if ( 'iTXt' === $type && rtrim( self::PNG_XMP, "\0" ) === $keyword ) {
 				if ( null !== $xmp ) {
 					throw new WriteRefused( Refusal::MultiplePackets, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 				}
 				$xmp = array( $offset, $end );
+			} elseif ( rtrim( self::PNG_XMP, "\0" ) === $keyword || self::PNG_PROFILE === $keyword ) {
+				if ( isset( $others[ $keyword ] ) ) {
+					throw new WriteRefused( Refusal::MultiplePackets, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+				}
+				$others[ $keyword ] = array( $offset, $type, $length );
+			} elseif ( false !== $keyword && in_array( PngProperties::field( $keyword ), array( self::SOURCE_TYPE, self::AI_SYSTEM ), true ) ) {
+				if ( count( $chunks ) >= self::MAX_PROPERTY_CHUNKS ) {
+					throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+				}
+				$chunks[] = array( $offset, $type, $length, (string) PngProperties::field( $keyword ) );
 			}
 			if ( 'IDAT' === $type ) {
 				$idat ??= $offset;
@@ -336,7 +383,25 @@ final class IptcXmpWriter {
 			$xml = self::itxt_text( self::read( $input, $at + 8, $end - $at - 12, $format ), $format );
 		}
 
-		$packet = $this->packet( $xml, $origin, $ai_system, $format );
+		$declared = array(
+			self::SOURCE_TYPE => array(),
+			self::AI_SYSTEM   => array(),
+		);
+		foreach ( $others as $keyword => [ $offset, $type, $length ] ) {
+			$xpath = self::xpath( self::other_packet( $input, $offset, $type, $length, self::PNG_PROFILE === $keyword, $format ), $format );
+			foreach ( array_keys( $declared ) as $property ) {
+				array_push( $declared[ $property ], ...self::values( $xpath, $property ) );
+			}
+			unset( $xpath ); // One packet in memory at a time.
+		}
+		foreach ( $chunks as [ $offset, $type, $length, $property ] ) {
+			$value = self::property_text( $input, $offset, $type, $length, $format );
+			if ( '' !== $value ) {
+				$declared[ $property ][] = $value;
+			}
+		}
+
+		$packet = $this->packet( $xml, $origin, $ai_system, $format, $declared );
 		if ( null === $packet ) {
 			return false;
 		}
@@ -570,32 +635,119 @@ final class IptcXmpWriter {
 	}
 
 	/**
+	 * The body of a PNG text chunk that may declare a value, and whether it is
+	 * zlib data. What a damaged one declares cannot be known, so it is refused,
+	 * a bad CRC included.
+	 *
+	 * @param resource $input  Image.
+	 * @param int      $offset Chunk start.
+	 * @param string   $type   Chunk type.
+	 * @param int      $length Chunk data length, already checked against the file.
+	 * @param int      $max    Largest length accepted.
+	 * @param string   $format Format name.
+	 * @return array{string, bool}
+	 *
+	 * @throws WriteRefused When the chunk is damaged or over $max.
+	 */
+	private static function text_chunk( $input, int $offset, string $type, int $length, int $max, string $format ): array {
+		if ( $length > $max ) {
+			throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+		$data = self::read( $input, $offset + 8, $length, $format );
+		if ( hash( 'crc32b', $type . $data, true ) !== self::read( $input, $offset + 8 + $length, 4, $format ) ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		try {
+			return PngReader::text_body( $type, $data );
+		} catch ( UnreadableFile ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+	}
+
+	/**
+	 * An XMP packet of a PNG that is read but never written: the one in
+	 * ImageMagick's profile, or one under the XMP keyword outside `iTXt`.
+	 *
+	 * @param resource $input   Image.
+	 * @param int      $offset  Chunk start.
+	 * @param string   $type    Chunk type.
+	 * @param int      $length  Chunk data length.
+	 * @param bool     $profile Whether it is a raw profile.
+	 * @param string   $format  Format name.
+	 *
+	 * @throws WriteRefused When it is damaged or over MAX_PACKET.
+	 */
+	private static function other_packet( $input, int $offset, string $type, int $length, bool $profile, string $format ): string {
+		[ $text, $compressed ] = self::text_chunk( $input, $offset, $type, $length, RawProfile::max_text( self::MAX_PACKET ) + PngReader::KEYWORD_PROBE, $format );
+
+		try {
+			$header = $profile ? RawProfile::from_head( $compressed ? Inflater::inflate( $text, RawProfile::MAX_HEADER )[0] : $text ) : null;
+			$size   = null === $header ? self::MAX_PACKET : $header->length;
+			if ( $size > self::MAX_PACKET ) {
+				throw new WriteRefused( Refusal::TooLarge, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+			if ( $compressed ) {
+				// One byte over is enough for the text to be refused.
+				[ $text ] = ( new InflateBudget() )->inflate( $text, 1 + ( null === $header ? $size : $header->text_limit() ) );
+			}
+
+			return null === $header ? $text : $header->decode( $text );
+		} catch ( UnreadableFile ) {
+			throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+	}
+
+	/**
+	 * The value of a PNG property chunk, trimmed and decoded as the Detector
+	 * does it (ADR 0016).
+	 *
+	 * @param resource $input  Image.
+	 * @param int      $offset Chunk start.
+	 * @param string   $type   Chunk type.
+	 * @param int      $length Chunk data length.
+	 * @param string   $format Format name.
+	 *
+	 * @throws WriteRefused When the chunk is damaged or its text over the cap.
+	 */
+	private static function property_text( $input, int $offset, string $type, int $length, string $format ): string {
+		[ $text, $compressed ] = self::text_chunk( $input, $offset, $type, $length, self::MAX_PROPERTY_LENGTH, $format );
+		$cut                   = strlen( $text ) > GenerationParameters::MAX_TEXT_LENGTH;
+		$ended                 = true;
+		if ( $compressed ) {
+			try {
+				[ $text, $cut, $ended ] = Inflater::inflate( $text, GenerationParameters::MAX_TEXT_LENGTH );
+			} catch ( UnreadableFile ) {
+				throw new WriteRefused( Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+			}
+		}
+		if ( $cut || ! $ended ) {
+			throw new WriteRefused( $cut ? Refusal::TooLarge : Refusal::Malformed, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		return Latin1Fallback::decode_start( trim( $text ), WriteRefused::MAX_EXISTING_BYTES );
+	}
+
+	/**
 	 * The XMP packet with the values added, wrapped in `xpacket`; null when
-	 * the packet already carries them. Every other property stays.
+	 * the file already carries them. Every other property stays.
 	 *
 	 * @param string      $xml       Existing packet (untrusted), '' for none.
 	 * @param IptcOrigin  $origin    Digital Source Type.
 	 * @param string|null $ai_system AI system name.
 	 * @param string      $format    Format name.
+	 * @param array       $elsewhere Values the file declares outside this packet, by property.
 	 *
-	 * @throws WriteRefused When the packet is unsafe, ambiguous or says something else.
+	 * @phpstan-param array{DigitalSourceType?: list<string>, AISystemUsed?: list<string>} $elsewhere
+	 *
+	 * @throws WriteRefused When the packet is unsafe or ambiguous, or the file says something else.
 	 */
-	private function packet( string $xml, IptcOrigin $origin, ?string $ai_system, string $format ): ?string {
-		$document = self::document( $xml, $format );
-		$xpath    = new DOMXPath( $document );
-		$xpath->registerNamespace( 'rdf', self::RDF );
-		$xpath->registerNamespace( 'iptc', self::IPTC );
-		$xpath->registerNamespace( 'xmpNote', self::XMP_NOTE );
-
-		if ( self::count( $xpath, '//@xmpNote:HasExtendedXMP | //xmpNote:HasExtendedXMP' ) > 0 ) {
-			throw new WriteRefused( Refusal::ExtendedXmp, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
-		}
-		if ( '' !== trim( $xml, " \t\r\n\0" ) && self::has_remote_reference( $xml ) ) {
-			throw new WriteRefused( Refusal::C2pa, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
-		}
+	private function packet( string $xml, IptcOrigin $origin, ?string $ai_system, string $format, array $elsewhere = array() ): ?string {
+		$xpath    = self::xpath( $xml, $format );
+		$document = $xpath->document;
 
 		$has_type = false;
-		foreach ( self::values( $xpath, 'DigitalSourceType' ) as $value ) {
+		foreach ( array_merge( self::values( $xpath, self::SOURCE_TYPE ), $elsewhere[ self::SOURCE_TYPE ] ?? array() ) as $value ) {
 			if ( self::code( $value ) !== strtolower( $origin->code() ) ) {
 				throw new WriteRefused( Refusal::DifferentSourceType, $format, self::shown( $value ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
@@ -603,7 +755,7 @@ final class IptcXmpWriter {
 		}
 
 		$has_name = null === $ai_system;
-		foreach ( null === $ai_system ? array() : self::values( $xpath, 'AISystemUsed' ) as $value ) {
+		foreach ( null === $ai_system ? array() : array_merge( self::values( $xpath, self::AI_SYSTEM ), $elsewhere[ self::AI_SYSTEM ] ?? array() ) as $value ) {
 			if ( $value !== $ai_system ) {
 				throw new WriteRefused( Refusal::DifferentAiSystem, $format, self::shown( $value ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
@@ -630,6 +782,31 @@ final class IptcXmpWriter {
 		}
 
 		return $packet;
+	}
+
+	/**
+	 * The packet ready to be queried, once it is known that the file can be
+	 * written beside it.
+	 *
+	 * @param string $xml    Existing packet (untrusted), '' for none.
+	 * @param string $format Format name.
+	 *
+	 * @throws WriteRefused When the packet is unsafe, continues elsewhere or refers to a C2PA manifest.
+	 */
+	private static function xpath( string $xml, string $format ): DOMXPath {
+		$xpath = new DOMXPath( self::document( $xml, $format ) );
+		$xpath->registerNamespace( 'rdf', self::RDF );
+		$xpath->registerNamespace( 'iptc', self::IPTC );
+		$xpath->registerNamespace( 'xmpNote', self::XMP_NOTE );
+
+		if ( self::count( $xpath, '//@xmpNote:HasExtendedXMP | //xmpNote:HasExtendedXMP' ) > 0 ) {
+			throw new WriteRefused( Refusal::ExtendedXmp, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+		if ( '' !== trim( $xml, " \t\r\n\0" ) && self::has_remote_reference( $xml ) ) {
+			throw new WriteRefused( Refusal::C2pa, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
+		}
+
+		return $xpath;
 	}
 
 	/**

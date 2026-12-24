@@ -191,6 +191,89 @@ final class IptcXmpWriterTest extends TestCase {
 	}
 
 	/**
+	 * What a PNG written by ImageMagick declares outside the `iTXt` packet
+	 * (#170): the chunks, the reason and the value shown.
+	 *
+	 * @return array<string, array{string, Refusal, string|null}>
+	 */
+	public static function imagemagick_conflicts(): array {
+		$capture = F::DST_URI . 'digitalCapture';
+		$empty   = F::itxt( 'XML:com.adobe.xmp', F::xmp( null ), false );
+		$named   = F::xmp_packet( self::IPTC, '<Iptc4xmpExt:AISystemUsed>Stable Diffusion</Iptc4xmpExt:AISystemUsed>' );
+		$profile = F::raw_profile( 'xmp', F::xmp( null ) );
+		$chunk   = F::text( 'Iptc4xmpExt:DigitalSourceType', F::DST_URI . 'trainedAlgorithmicMedia' );
+
+		return array(
+			'profile with digitalCapture'      => array( F::raw_profile( 'xmp', F::xmp( 'digitalCapture' ) ), Refusal::DifferentSourceType, $capture ),
+			'the same beside an iTXt packet'   => array( $empty . F::raw_profile( 'xmp', F::xmp( 'digitalCapture' ) ), Refusal::DifferentSourceType, $capture ),
+			'profile naming another AI system' => array( F::raw_profile( 'xmp', $named ), Refusal::DifferentAiSystem, 'Stable Diffusion' ),
+			'chunk with digitalCapture'        => array( F::text( 'Iptc4xmpExt:DigitalSourceType', $capture ), Refusal::DifferentSourceType, $capture ),
+			'the second chunk differs'         => array( $chunk . F::ztxt( 'Iptc4xmpExt:DigitalSourceType', $capture ), Refusal::DifferentSourceType, $capture ),
+			'chunk naming another AI system'   => array( F::itxt( 'Iptc4xmpExt:AISystemUsed', 'Génie', true ), Refusal::DifferentAiSystem, 'Génie' ),
+			'Latin-1 name in a chunk'          => array( F::text( 'Iptc4xmpExt:AISystemUsed', "G\xE9nie" ), Refusal::DifferentAiSystem, 'Génie' ),
+			'XMP keyword in a zTXt chunk'      => array( F::ztxt( 'XML:com.adobe.xmp', F::xmp( 'digitalCapture' ) ), Refusal::DifferentSourceType, $capture ),
+			'profile with a remote manifest'   => array( F::raw_profile( 'xmp', F::xmp_packet( 'xmlns:dcterms="http://purl.org/dc/terms/" dcterms:provenance="https://example.com/m.c2pa"', '' ) ), Refusal::C2pa, null ),
+			'two profiles'                     => array( $profile . $profile, Refusal::MultiplePackets, null ),
+			'profile with a bad CRC'           => array( substr( $profile, 0, -1 ) . chr( ord( $profile[-1] ) ^ 1 ), Refusal::Malformed, null ),
+			'profile with corrupt zlib'        => array( F::chunk( 'zTXt', "Raw profile type xmp\0\0not zlib at all" ), Refusal::Malformed, null ),
+			'profile with invalid hex'         => array( F::text( 'Raw profile type xmp', "\nxmp\n       2\n3cZZ\n" ), Refusal::Malformed, null ),
+			'chunk with a bad CRC'             => array( substr( $chunk, 0, -1 ) . chr( ord( $chunk[-1] ) ^ 1 ), Refusal::Malformed, null ),
+			'chunk with corrupt zlib'          => array( F::chunk( 'zTXt', "Iptc4xmpExt:AISystemUsed\0\0not zlib at all" ), Refusal::Malformed, null ),
+			'chunk with a truncated stream'    => array( F::chunk( 'zTXt', "Iptc4xmpExt:AISystemUsed\0\0" . substr( (string) gzcompress( 'Tool' ), 0, -5 ) ), Refusal::Malformed, null ),
+		);
+	}
+
+	/**
+	 * The adding-only rule holds in every place the Detector reads in a PNG.
+	 *
+	 * @dataProvider imagemagick_conflicts
+	 *
+	 * @param string      $chunks   Chunks of the PNG.
+	 * @param Refusal     $reason   Expected reason.
+	 * @param string|null $existing Expected value shown.
+	 */
+	public function test_png_values_outside_the_packet_are_refused( string $chunks, Refusal $reason, ?string $existing ): void {
+		$refusal = self::refusal( F::png( $chunks ), IptcOrigin::Generated, 'Tool' );
+		$this->assertSame( array( $reason, $existing ), array( $refusal->reason, $refusal->existing ) );
+	}
+
+	public function test_png_values_outside_the_packet_are_not_written_twice(): void {
+		$type    = F::text( 'Iptc4xmpExt:DigitalSourceType', F::DST_URI . 'trainedAlgorithmicMedia' );
+		$name    = F::text( 'Iptc4xmpExt:AISystemUsed', 'Tool' );
+		$profile = F::raw_profile( 'xmp', F::xmp( 'trainedAlgorithmicMedia' ) );
+
+		$this->assertFalse( self::mark( F::png( $type, $name ), IptcOrigin::Generated, 'Tool' ) );
+		$this->assertFalse( self::mark( F::png( $profile ), IptcOrigin::Generated, null ) );
+
+		// Only the missing value is added, and every chunk stays.
+		$out = (string) self::mark( F::png( $profile ), IptcOrigin::Generated, 'Tool' );
+		$this->assertStringContainsString( $profile, $out );
+		$this->assertStringContainsString( 'AISystemUsed="Tool"', $out );
+		$this->assertStringNotContainsString( 'DigitalSourceType=', $out );
+
+		// Blank values, other properties and other damaged chunks are no obstacle.
+		$damaged = substr( F::text( 'Comment', 'x' ), 0, -1 ) . '?';
+		$chunks  = F::text( 'Iptc4xmpExt:DigitalSourceType', ' ' ) . F::text( 'xmp:CreatorTool', 'GIMP' ) . $damaged;
+		$this->assertStringContainsString( $chunks, (string) self::mark( F::png( $chunks ), IptcOrigin::Generated, 'Tool' ) );
+	}
+
+	public function test_png_limits_outside_the_packet(): void {
+		$chunks = static fn( int $count ): string => F::png( str_repeat( F::text( 'Iptc4xmpExt:AISystemUsed', 'Tool' ), $count ) );
+		$this->assertIsString( self::mark( $chunks( 32 ), IptcOrigin::Generated, 'Tool' ) );
+		$this->assertSame( Refusal::TooLarge, self::refusal( $chunks( 33 ), IptcOrigin::Generated, 'Tool' )->reason );
+
+		$name = static fn( int $length, bool $compressed ): string => F::png( F::itxt( 'Iptc4xmpExt:AISystemUsed', str_pad( 'Tool', $length ), $compressed ) );
+		foreach ( array( false, true ) as $compressed ) {
+			$this->assertIsString( self::mark( $name( 65536, $compressed ), IptcOrigin::Generated, 'Tool' ) );
+			$this->assertSame( Refusal::TooLarge, self::refusal( $name( 65537, $compressed ), IptcOrigin::Generated, 'Tool' )->reason );
+		}
+
+		$profile = static fn( int $length ): string => F::png( F::raw_profile( 'xmp', str_pad( F::xmp( null ), $length ) ) );
+		$this->assertIsString( self::mark( $profile( IptcXmpWriter::MAX_PACKET ), IptcOrigin::Generated, null ) );
+		$this->assertSame( Refusal::TooLarge, self::refusal( $profile( IptcXmpWriter::MAX_PACKET + 1 ), IptcOrigin::Generated, null )->reason );
+	}
+
+	/**
 	 * Hostile or ambiguous files: refused, never a warning.
 	 *
 	 * @return array<string, array{string, Refusal}>
