@@ -1101,6 +1101,7 @@ final class CorpusCases {
 			'png/property-count-cap.png'       => array( 'Property chunks count towards the 32 PNG text chunks read in a file, blank ones and free text included: the 32nd is read, the 33rd is skipped and noted.', F::png( str_repeat( F::text( 'Title', ' ' ), 15 ), str_repeat( F::text( 'photoshop:Credit', ' ' ), 16 ), F::text( 'xmp:CreatorTool', 'Midjourney' ), F::text( $dst, self::GENERATED ) ), self::with_tools( self::expect( 'review', array( self::generator( 'Midjourney', 'png_property' ) ), 'Midjourney' ), 'Midjourney' ) + $skipped( 'DigitalSourceType' ) ),
 		);
 	}
+
 	/**
 	 * IPTC 2025.1 AI fields in XMP: only which fields are filled in is kept,
 	 * never their text.
