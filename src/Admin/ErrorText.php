@@ -50,6 +50,7 @@ final class ErrorText {
 			'A C2PA CBOR item is larger than the analysis limit.' => __( 'A C2PA CBOR item is larger than the analysis limit.', 'ai-media-inspector' ),
 			'A C2PA CBOR item is malformed.' => __( 'A C2PA CBOR item is malformed.', 'ai-media-inspector' ),
 			'A C2PA JSON assertion is malformed.' => __( 'A C2PA JSON assertion is malformed.', 'ai-media-inspector' ),
+			'A C2PA JSON box is larger than the analysis limit.' => __( 'A C2PA JSON box is larger than the analysis limit.', 'ai-media-inspector' ),
 			'A JPEG segment has a false length.' => __( 'A JPEG segment has a false length.', 'ai-media-inspector' ),
 			'A JUMBF box has a false length or is truncated.' => __( 'A JUMBF box has a false length or is truncated.', 'ai-media-inspector' ),
 			'A JUMBF superbox has more boxes than the analysis limit.' => __( 'A JUMBF superbox has more boxes than the analysis limit.', 'ai-media-inspector' ),
