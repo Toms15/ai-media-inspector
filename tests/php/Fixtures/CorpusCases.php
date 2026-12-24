@@ -1098,6 +1098,18 @@ final class CorpusCases {
 			'png/property-other-names.png'     => array( 'Property keywords are matched exactly: another letter case, no prefix, another prefix and a property that is not listed are ignored.', F::png( F::text( 'iptc4xmpExt:DigitalSourceType', self::GENERATED ), F::text( 'Iptc4xmpExt:digitalSourceType', self::GENERATED ), F::text( 'DigitalSourceType', self::GENERATED ), F::text( 'xap:CreatorTool', 'Midjourney' ), F::text( 'dc:description', 'AI generated' ) ), self::expect( 'no_marker' ) ),
 			'png/property-no-value.png'        => array( 'Blank property chunks declare nothing; a Digital Source Type of no known code is kept for the details, as in XMP, and is no Marker.', F::png( F::text( $dst, ' ' ), F::text( 'Iptc4xmpExt:AISystemUsed', " \n" ), F::text( 'tiff:Software', ' ' ), F::text( $dst, $unknown ) ), self::expect( 'no_marker', array( self::property_dst( $unknown ) ) ) ),
 			'png/property-text-cap.png'        => array( 'Property chunks are read up to 64 KiB: a mention ending on byte 65536 counts, one ending a byte later is not read, and it is no error.', F::png( F::ztxt( 'photoshop:Headline', str_repeat( ' ', 65536 - 10 ) . 'Midjourney' ), F::ztxt( 'photoshop:Credit', str_repeat( ' ', 65537 - 10 ) . 'Midjourney' ) ), self::with_tools( self::expect( 'review', array( $mention( 'Midjourney', 'Headline' ) ) ), 'Midjourney' ) ),
+			'png/property-text-budget.png'     => array(
+				'32 property chunks of 64 KiB use up the 2 MiB of text searched in one file: the credit in the XMP after them is skipped and noted.',
+				F::png( str_repeat( F::ztxt( 'photoshop:Credit', str_repeat( 'a', 65536 ) ), 32 ), F::itxt( 'XML:com.adobe.xmp', F::xmp_packet( 'xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" photoshop:Credit="Midjourney"', '' ), false ) ),
+				self::expect( 'no_marker' ) + array(
+					'skipped_text' => array(
+						array(
+							'container' => 'xmp',
+							'field'     => 'Credit',
+						),
+					),
+				),
+			),
 			'png/property-count-cap.png'       => array( 'Property chunks count towards the 32 PNG text chunks read in a file, blank ones and free text included: the 32nd is read, the 33rd is skipped and noted.', F::png( str_repeat( F::text( 'Title', ' ' ), 15 ), str_repeat( F::text( 'photoshop:Credit', ' ' ), 16 ), F::text( 'xmp:CreatorTool', 'Midjourney' ), F::text( $dst, self::GENERATED ) ), self::with_tools( self::expect( 'review', array( self::generator( 'Midjourney', 'png_property' ) ), 'Midjourney' ), 'Midjourney' ) + $skipped( 'DigitalSourceType' ) ),
 		);
 	}
