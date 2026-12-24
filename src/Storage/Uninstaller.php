@@ -34,6 +34,7 @@ final class Uninstaller {
 		SettingsStore::OPTION,
 		ScanJobStore::OPTION,
 		ScanLock::OPTION,
+		OneOffRunStore::OPTION,
 	);
 
 	/**

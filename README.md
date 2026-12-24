@@ -398,6 +398,7 @@ Runs the same Library scan as the admin page, under the same lock.
 
 - `--scope`: `pending` (default: not analysed yet or changed since), `errors`, `earlier-rules` (analysed under a lower Rules version, or none recorded), or `all`.
 - `--ids`: only these image attachments, comma-separated; `--scope` still applies. It runs once, outside the page's scan job (which it leaves as it is), still under the lock.
+- An image that crashes PHP stops the command. Without `--ids`, resume the scan in Media > AI analysis: it counts that image as failed and goes on (or cancel it there). With `--ids`, run the same command again after two minutes, when the lock has expired.
 - `--dry-run`: lists what would be analysed; analyses and saves nothing, and takes no lock.
 
 On a network, pick the site with `--url`:
@@ -427,7 +428,7 @@ Tested with **c2patool v0.29.1**; any version is accepted and recorded with each
 
 The signature is judged on the file's own (active) manifest: "Valid", "Valid, issuer not verified" (no trust list is configured, so this is the usual result) or "Invalid". An invalid signature stops the C2PA signals from deciding the status. A failure only in an ingredient's manifest is shown as an ingredient failure, and signals from ingredients then give "Needs review" at most.
 
-**WP-Cron.** The upload is never slowed down: the PHP analysis runs during the upload, and the signature check runs right after it in a single WP-Cron event. WP-Cron runs on page loads, and not at all with `DISABLE_WP_CRON` unless a system cron calls `wp-cron.php`. A check that WP-Cron never ran, or that died while running, is picked up by the next library scan ("not analysed yet or changed"), which runs the check inline, as does "Analyse again". A check that ran and failed (the binary exited with an error, timed out or printed an unusable report) is not retried by the scan: its signature stays "Not verified" until the image is analysed again ("Analyse again", or a scan of all images). The signature of a file changed after the upload is not checked until the file is replaced (see Limits). After configuring the constant on a site with existing images, run a scan of all images to check their signatures.
+**WP-Cron.** The upload is never slowed down: the PHP analysis runs during the upload, and the signature check runs right after it in a single WP-Cron event. WP-Cron runs on page loads, and not at all with `DISABLE_WP_CRON` unless a system cron calls `wp-cron.php`. A check that WP-Cron never ran, or that died while running, is picked up by the next library scan ("not analysed yet or changed"), which runs the check inline, as does "Analyse again". A check that dies twice on the same file is not started again until the file or the Rules version changes: the technical details say so, and the signature stays "Not verified". A check that ran and failed (the binary exited with an error, timed out or printed an unusable report) is not retried by the scan: its signature stays "Not verified" until the image is analysed again ("Analyse again", or a scan of all images). The signature of a file changed after the upload is not checked until the file is replaced (see Limits). After configuring the constant on a site with existing images, run a scan of all images to check their signatures.
 
 ## Multisite
 
@@ -437,7 +438,7 @@ Everything is per site: analyses, manual choices, the Library scan, the settings
 
 Deleting the plugin (Plugins > Delete) runs `uninstall.php`:
 
-- On a site where **"Delete this site's data when the plugin is deleted"** is on, it removes every `_aimi_*` post meta (analyses, manual choices and their author and date, internal marks) and the `aimi_settings`, `aimi_scan_job` and `aimi_scan_lock` options.
+- On a site where **"Delete this site's data when the plugin is deleted"** is on, it removes every `_aimi_*` post meta (analyses, manual choices and their author and date, internal marks) and the `aimi_settings`, `aimi_scan_job`, `aimi_scan_lock` and `aimi_scan_one_off` options.
 - Where it is off (the default), the data stays, so a reinstall finds it.
 - On a network it walks every site and follows each site's own choice.
 - On every site it unschedules pending `aimi_verify_signature` events, whose handler goes with the plugin. A kept analysis then records its check as never run, and a later scan picks it up if the plugin comes back.

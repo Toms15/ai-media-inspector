@@ -102,6 +102,7 @@ final class UninstallTest extends WP_UnitTestCase {
 		update_option( SettingsStore::OPTION, array( 'delete_data' => $delete_data ) );
 		update_option( 'aimi_scan_job', array( 'state' => 'paused' ), false );
 		update_option( 'aimi_scan_lock', 'token|0', false );
+		update_option( 'aimi_scan_one_off', array( 'in_progress' => $id ), false );
 		wp_schedule_single_event( time(), SignaturePass::HOOK, array( $id ) );
 
 		return $id;

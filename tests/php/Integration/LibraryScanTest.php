@@ -16,6 +16,7 @@ use AiMediaInspector\Scan\LibraryScanner;
 use AiMediaInspector\Scan\ScanConflict;
 use AiMediaInspector\Storage\AnalysisCodec;
 use AiMediaInspector\Storage\AnalysisRepository;
+use AiMediaInspector\Storage\OneOffRunStore;
 use AiMediaInspector\Storage\ScanJobStore;
 use AiMediaInspector\Storage\ScanLock;
 use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
@@ -46,6 +47,7 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		delete_option( ScanJobStore::OPTION );
+		delete_option( OneOffRunStore::OPTION );
 		( new ScanLock( fn(): int => $this->now ) )->clear();
 	}
 
@@ -362,6 +364,70 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$this->assertSame( Status::NoMarker, ( new AnalysisRepository() )->detected_status( $after ) );
 	}
 
+	public function test_an_image_that_crashed_a_batch_is_failed_and_passed_over_in_every_scope(): void {
+		foreach ( ScanScope::cases() as $scope ) {
+			$ids = array( $this->upload( 'one.jpg' ), $this->upload( 'two.jpg' ), $this->upload( 'three.jpg' ) );
+			foreach ( $ids as $id ) {
+				update_post_meta( $id, AnalysisCodec::RULES_VERSION, '1.0' );
+				if ( ScanScope::Errors === $scope ) {
+					update_post_meta( $id, AnalysisCodec::STATUS, Status::Error->value );
+				} elseif ( ScanScope::Pending === $scope ) {
+					delete_post_meta( max( 1, $id ), AnalysisCodec::STATUS );
+				}
+			}
+
+			$this->scanner()->start( $scope, 'tab' );
+			$this->crash_on( $ids[1] );
+			$left = $this->scanner()->current();
+			$this->assertSame( array( $ids[0], $ids[1], 1 ), array( $left?->cursor, $left?->in_progress, $left?->analysed ), 'The work before the crash is saved.' );
+
+			$this->scanner()->resume( 'tab' );
+			$job = $this->scanner()->run_batch( 'tab' );
+			$this->assertSame(
+				array( ScanState::Completed, 3, 2, 1, $ids[2] ),
+				array( $job->state, $job->examined, $job->analysed, $job->failed, $job->cursor ),
+				$scope->value
+			);
+			foreach ( $ids as $id ) {
+				wp_delete_attachment( $id, true );
+			}
+		}
+	}
+
+	public function test_a_batch_nobody_resumed_passes_the_image_over_once_the_lock_would_have_expired(): void {
+		$ids = array( $this->upload( 'one.jpg' ), $this->upload( 'two.jpg' ) );
+		$this->scanner()->start( ScanScope::All, 'tab' );
+		$this->crash_on( $ids[0] );
+
+		// Until then it may be under way in a duplicated tab.
+		$this->now += LibraryScanner::LOCK_TTL + 1;
+		$job        = $this->scanner()->run_batch( 'tab' );
+		$this->assertSame( array( ScanState::Completed, 2, 1, 1 ), array( $job->state, $job->examined, $job->analysed, $job->failed ) );
+	}
+
+	public function test_a_one_off_run_passes_over_every_image_that_crashed_the_runs_before_it(): void {
+		$ids   = array( $this->upload( 'one.jpg' ), $this->upload( 'two.jpg' ), $this->upload( 'three.jpg' ) );
+		$store = new OneOffRunStore();
+
+		// The first run died on one image, the second on another.
+		$store->save( $ids[1], array( $ids[0] ) );
+		$job = $this->scanner()->run_ids( $ids, ScanScope::All, 'cli' );
+		$this->assertSame( array( ScanState::Completed, 3, 1, 2 ), array( $job->state, $job->examined, $job->analysed, $job->failed ) );
+		$this->assertSame( array(), $store->crashed(), 'A run that ends forgets them.' );
+
+		// Each image is stored as in progress while it is analysed.
+		$seen  = array();
+		$watch = static function ( $file, $id ) use ( $store, &$seen ) {
+			$seen[ $id ] = $store->crashed();
+			return $file;
+		};
+		add_filter( 'get_attached_file', $watch, 10, 2 );
+		$job = $this->scanner()->run_ids( $ids, ScanScope::All, 'cli' );
+		remove_filter( 'get_attached_file', $watch );
+		$this->assertSame( array( 3, 0 ), array( $job->analysed, $job->failed ) );
+		$this->assertSame( array_map( static fn( int $id ): array => array( $id ), $ids ), array_values( $seen ) );
+	}
+
 	public function test_counts_link_to_the_filtered_library_and_read_the_effective_status(): void {
 		$declared = $this->upload( 'declared.jpg' );
 		$plain    = $this->upload( 'plain.jpg' );
@@ -547,6 +613,30 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		}
 
 		$this->fail( 'No conflict. ' . $message );
+	}
+
+	/**
+	 * Leaves the job as a batch that dies while it analyses $id leaves it:
+	 * the job is copied during that Analysis and put back after the batch.
+	 *
+	 * @param int $id Attachment ID.
+	 */
+	private function crash_on( int $id ): void {
+		$left = null;
+		$copy = static function ( $file, $asked ) use ( $id, &$left ) {
+			$job = ( new ScanJobStore() )->get();
+			if ( $id === $asked && $id === $job?->in_progress ) {
+				$left = $job;
+			}
+			return $file;
+		};
+		add_filter( 'get_attached_file', $copy, 10, 2 );
+		$this->scanner()->run_batch( 'tab', 2 );
+		remove_filter( 'get_attached_file', $copy, 10 );
+
+		$this->assertInstanceOf( ScanJob::class, $left, 'The image was in progress while it was analysed.' );
+		( new ScanJobStore() )->save( $left );
+		( new ScanLock( fn(): int => $this->now ) )->acquire( 'tab', LibraryScanner::LOCK_TTL );
 	}
 
 	/**
