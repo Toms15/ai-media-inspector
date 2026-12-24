@@ -1,0 +1,16 @@
+{
+    "file": "children-over-cap.heic",
+    "description": "Five meta boxes of empty child boxes, 4097 in all, one more than are walked, and no AI Signal elsewhere: an error, never no marker. 33 KB.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}

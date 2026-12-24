@@ -241,6 +241,15 @@ final class PhpDetectorTest extends TestCase {
 	}
 
 	/**
+	 * The corpus holds the kind of error, not its message.
+	 */
+	public function test_too_many_isobmff_metadata_boxes_say_why(): void {
+		$result = self::detector()->detect( __DIR__ . '/../../../corpus/heic/children-over-cap.heic' );
+
+		$this->assertSame( 'The ISOBMFF metadata boxes have too many child boxes.', $result->error );
+	}
+
+	/**
 	 * Too large for the corpus, whose README describes it: the cap is on the
 	 * decoded bytes, so the chunk is twice as long.
 	 */
