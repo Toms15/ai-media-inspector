@@ -201,8 +201,8 @@ final class C2patoolVerifierTest extends TestCase {
 		$real['manifests'] = array_fill_keys( array( 'urn:c2pa:active', 'urn:c2pa:one', 'urn:c2pa:two' ), $manifest );
 
 		return array(
-			'at the item cap'        => array( $padded( 262144 ), SignatureState::Invalid ),
-			'one item over'          => array( $padded( 262145 ), null ),
+			'at the item cap'        => array( $padded( 65536 ), SignatureState::Invalid ),
+			'one item over'          => array( $padded( 65537 ), null ),
 			'shaped like a real one' => array( (string) json_encode( $real, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ), SignatureState::Untrusted ),
 		);
 	}

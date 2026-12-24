@@ -39,9 +39,10 @@ final class C2patoolReport {
 	/**
 	 * Most items in a report, counted by JsonItems before json_decode(): a
 	 * larger report is refused, since a list takes two bytes in it and about
-	 * 200 in PHP. The largest real report measured has 2,027 (ADR 0015).
+	 * 200 in PHP, and a map about 376. A report at the cap still peaks at
+	 * about 42 MiB; the largest real one measured has 2,027 items (ADR 0015).
 	 */
-	public const MAX_ITEMS = 262144;
+	public const MAX_ITEMS = 65536;
 
 	/**
 	 * Status entries per list at most; a longer list makes the report
