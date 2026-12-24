@@ -1,0 +1,16 @@
+{
+    "file": "xmp-instruction-name-over-cap.png",
+    "description": "A processing instruction name of 50,001 bytes but 25,001 characters, beside a valid Digital Source Type: damage, since the limit of libxml counts UTF-8 bytes.",
+    "status": "error",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": "failed"
+}
