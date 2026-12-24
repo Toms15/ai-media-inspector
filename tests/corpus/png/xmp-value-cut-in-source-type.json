@@ -1,0 +1,24 @@
+{
+    "file": "xmp-value-cut-in-source-type.png",
+    "description": "A Digital Source Type after white space, followed by a 3-byte character whose first byte is the 4096th of the value: the value is cut before that character, not inside it, then trimmed, and the URI is found.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "xmp",
+            "confidence": "high",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

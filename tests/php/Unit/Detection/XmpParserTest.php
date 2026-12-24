@@ -67,6 +67,59 @@ final class XmpParserTest extends TestCase {
 		$this->assertSame( '0123456789ABCDEF0123456789ABCDEF', $facts->extended_guid );
 	}
 
+	/**
+	 * Each case: a character, and how many of its bytes are within the 4096 a
+	 * value is cut to.
+	 *
+	 * @return array<string, array{string, int}>
+	 */
+	public static function characters_at_the_limit(): array {
+		$cases = array();
+		foreach ( array( 'é', '€', '🎨' ) as $character ) {
+			foreach ( range( 1, strlen( $character ) ) as $within ) {
+				$cases[ strlen( $character ) . ' bytes, ' . $within . ' within' ] = array( $character, $within );
+			}
+		}
+
+		return $cases;
+	}
+
+	/**
+	 * A long value is cut before the character that crosses the limit, however
+	 * it is written, and one that ends at the limit is kept.
+	 *
+	 * @dataProvider characters_at_the_limit
+	 *
+	 * @param string $character Character at the limit.
+	 * @param int    $within    Its bytes within the limit.
+	 */
+	public function test_a_long_value_is_cut_between_characters( string $character, int $within ): void {
+		$start = str_pad( 'Editor', 4096 - $within, ' ', STR_PAD_LEFT );
+		$text  = $start . $character . 'z';
+		$xml   = FixtureFactory::xmp_packet(
+			'xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:CreatorTool="' . $text . '"',
+			'<xmp:CreatorTool>' . $text . '</xmp:CreatorTool>'
+			. '<xmp:CreatorTool rdf:resource="' . $text . '"/>'
+			. '<xmp:CreatorTool><rdf:Seq><rdf:li>' . $text . '</rdf:li></rdf:Seq></xmp:CreatorTool>'
+			. '<xmp:CreatorTool><![CDATA[' . $text . ']]></xmp:CreatorTool>'
+			. '<xmp:CreatorTool>' . $start . $character . '<!-- -->z</xmp:CreatorTool>'
+		);
+
+		$kept = strlen( $character ) === $within ? 'Editor' . $character : 'Editor';
+		$this->assertSame( array_fill( 0, 6, $kept ), XmpParser::parse( $xml )->software );
+	}
+
+	/**
+	 * A character that crosses the limit still fills in an AI field; one after
+	 * the limit does not.
+	 */
+	public function test_a_character_across_the_limit_fills_in_an_ai_field(): void {
+		$field = static fn( int $spaces ): array => XmpParser::parse( FixtureFactory::xmp_packet( 'xmlns:ext="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"', '<ext:AIPromptInformation>' . str_repeat( ' ', $spaces ) . '€</ext:AIPromptInformation>' ) )->iptc_ai_fields;
+
+		$this->assertSame( array( 'AIPromptInformation' ), $field( 4095 ) );
+		$this->assertSame( array(), $field( 4096 ) );
+	}
+
 	public function test_an_error_left_by_other_code_is_not_the_packets(): void {
 		$xml      = FixtureFactory::xmp_packet( 'xmlns:ext="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"', '<ext:DigitalSourceType>' . self::AI . '</ext:DigitalSourceType>' );
 		$previous = libxml_use_internal_errors( true );
