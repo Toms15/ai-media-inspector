@@ -216,7 +216,7 @@ final class AnalysisCodecTest extends TestCase {
 	}
 
 	/**
-	 * Signal lists over the cap, each with what decides placed last.
+	 * Signal lists, most of them over the cap, each with what decides placed last.
 	 *
 	 * @return array<string, array{list<Signal>}>
 	 */
@@ -240,6 +240,7 @@ final class AnalysisCodecTest extends TestCase {
 			'outside C2PA after a full manifest'        => array( array( ...$manifest, ...$ingredients, $parameter ) ),
 			'ingredient source type under parameters'   => array( array( ...$parameters, $type( $ai, Container::C2pa, Scope::ParentOf ) ) ),
 			'property source type under the ingredient' => array( array( ...$ingredients, $type( $ai, Container::C2pa ), $type( $mixed, Container::PngProperty ), $type( $ai, Container::PngProperty ) ) ),
+			'two ingredients, the stronger one last'    => array( array( $type( $mixed, Container::C2pa, Scope::ComponentOf ), $type( $ai, Container::C2pa, Scope::ParentOf ) ) ),
 			'disclosure and watermark after AI Signals' => array( array( ...$parameters, new Signal( SignalKind::AiDisclosure, 'modelType: diffusion', Container::C2pa, Confidence::Low ), new Signal( SignalKind::DeclaredWatermark, 'com.example', Container::C2pa, Confidence::Low ) ) ),
 		);
 	}
@@ -249,15 +250,21 @@ final class AnalysisCodecTest extends TestCase {
 	 *
 	 * @dataProvider long_lists
 	 *
-	 * @param Signal[] $signals More Signals than are stored.
+	 * @param Signal[] $signals Signals in reading order.
 	 */
 	public function test_the_stored_signals_give_the_same_answers_as_the_full_list( array $signals ): void {
 		$full = new Analysis( new DetectionResult( StatusDerivation::derive( $signals, SignatureState::NotVerified )->status, $signals, null, null, C2paPresence::Embedded, SignatureState::NotVerified, '1.1.0' ), 'a.png', null, new DateTimeImmutable() );
 		$cut  = self::stored( $full->result );
-		$this->assertCount( AnalysisCodec::MAX_SIGNALS, $cut->result->signals );
+		$this->assertCount( min( count( $signals ), AnalysisCodec::MAX_SIGNALS ), $cut->result->signals );
 
-		foreach ( array( SignatureState::NotVerified, SignatureState::Valid, SignatureState::Invalid ) as $state ) {
-			$this->assertEquals( self::answers( $full, $state ), self::answers( $cut, $state ), $state->value );
+		$checks = array(
+			'not verified'       => null,
+			'valid'              => new SignatureCheck( SignatureState::Valid ),
+			'ingredient failure' => new SignatureCheck( SignatureState::Valid, true ),
+			'invalid'            => new SignatureCheck( SignatureState::Invalid ),
+		);
+		foreach ( $checks as $name => $check ) {
+			$this->assertEquals( self::answers( $full, $check ), self::answers( $cut, $check ), $name );
 		}
 	}
 
@@ -273,14 +280,14 @@ final class AnalysisCodecTest extends TestCase {
 	}
 
 	/**
-	 * Everything drawn from the Signals of $analysis with $state, set by a verifier or, when not verified, by none.
+	 * Everything drawn from the Signals of $analysis after $check.
 	 *
-	 * @param Analysis       $analysis Analysis.
-	 * @param SignatureState $state    Signature state.
+	 * @param Analysis            $analysis Analysis.
+	 * @param SignatureCheck|null $check    What a verifier concluded, or null when none ran.
 	 * @return array<string, mixed>
 	 */
-	private static function answers( Analysis $analysis, SignatureState $state ): array {
-		$result   = SignatureCheck::is_verified( $state ) ? $analysis->result->verified( new SignatureCheck( $state ) ) : $analysis->result;
+	private static function answers( Analysis $analysis, ?SignatureCheck $check ): array {
+		$result   = null === $check ? $analysis->result : $analysis->result->verified( $check );
 		$verified = new Analysis( $result, $analysis->file, null, $analysis->analysed_at );
 		$groups   = SignalGroups::of( $result );
 

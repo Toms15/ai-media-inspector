@@ -51,11 +51,14 @@ final class StatusDerivation {
 			);
 		}
 
-		$best = null;
+		// Ranked as by_precedence() does, apart from an ingredient failure: it changes what an ingredient gives, not which one decides.
+		$best      = null;
+		$best_rank = self::rank( null );
 		foreach ( $signals as $signal ) {
-			$candidate = self::indication( $signal, $ingredient_failure );
-			if ( null !== $candidate && self::rank( $candidate ) > self::rank( $best ) ) { // Ties keep the earlier Signal.
-				$best = $candidate;
+			$rank = self::rank( self::indication( $signal, false ) );
+			if ( $rank > $best_rank ) { // Ties keep the earlier Signal.
+				$best      = self::indication( $signal, $ingredient_failure );
+				$best_rank = $rank;
 			}
 		}
 
