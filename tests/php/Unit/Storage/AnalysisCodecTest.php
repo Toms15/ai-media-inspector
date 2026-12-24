@@ -5,19 +5,26 @@ declare(strict_types=1);
 namespace AiMediaInspector\Tests\Unit\Storage;
 
 use AiMediaInspector\Domain\Analysis;
+use AiMediaInspector\Detection\KnownGenerators;
+use AiMediaInspector\Detection\PhpDetector;
 use AiMediaInspector\Domain\C2paPresence;
 use AiMediaInspector\Domain\Confidence;
 use AiMediaInspector\Domain\Container;
 use AiMediaInspector\Domain\DetectionResult;
 use AiMediaInspector\Domain\FileFingerprint;
+use AiMediaInspector\Domain\ProvenanceDeclaration;
 use AiMediaInspector\Domain\Scope;
 use AiMediaInspector\Domain\Signal;
+use AiMediaInspector\Domain\SignalGroups;
 use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureCheck;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Domain\StatusDerivation;
 use AiMediaInspector\Storage\AnalysisCodec;
+use AiMediaInspector\Tests\Fixtures\C2paFixtures;
+use AiMediaInspector\Tests\Fixtures\FixtureFactory;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
@@ -27,6 +34,10 @@ use PHPUnit\Framework\TestCase;
 final class AnalysisCodecTest extends TestCase {
 
 	private const URI = 'https://cai-manifests.adobe.com/manifests/adobe-urn-uuid-0001';
+
+	protected function tearDown(): void {
+		FixtureFactory::remove_files();
+	}
 
 	/**
 	 * Detection results covering each C2PA presence.
@@ -169,8 +180,139 @@ final class AnalysisCodecTest extends TestCase {
 		$this->assertSame( array(), preg_grep( '/manual/', AnalysisCodec::KEYS ) );
 		$this->assertSame( '', $meta[ AnalysisCodec::FILE ], 'A path over the cap is not stored.' );
 		$this->assertSame( '', $meta[ AnalysisCodec::FILE_HASH ] );
-		$this->assertCount( AnalysisCodec::MAX_SIGNALS, AnalysisCodec::from_meta( $meta )->result->signals ?? array() );
+		$this->assertCount( 32, AnalysisCodec::from_meta( $meta )->result->signals ?? array() );
 		$this->assertLessThan( 16384, strlen( $meta[ AnalysisCodec::SIGNALS ] ) );
+	}
+
+	/**
+	 * Signature states a verifier can set.
+	 *
+	 * @return array<string, array{SignatureState}>
+	 */
+	public static function verified_states(): array {
+		return array(
+			'valid'   => array( SignatureState::Valid ),
+			'invalid' => array( SignatureState::Invalid ),
+		);
+	}
+
+	/**
+	 * The crafted file of #172: 32 Digital Source Types of no known code before
+	 * the generation parameters that decide.
+	 *
+	 * @dataProvider verified_states
+	 *
+	 * @param SignatureState $state State the verifier sets.
+	 */
+	public function test_a_file_full_of_other_signals_keeps_its_status_after_the_signature_check( SignatureState $state ): void {
+		$chunks = array_map( static fn( int $i ): string => FixtureFactory::text( 'Iptc4xmpExt:DigitalSourceType', "unknown{$i}" ), range( 1, AnalysisCodec::MAX_SIGNALS ) );
+		$store  = C2paFixtures::store_with( 'http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture' );
+		$path   = FixtureFactory::file( FixtureFactory::png( FixtureFactory::chunk( 'caBX', $store ), FixtureFactory::text( 'parameters', 'a cat' ), ...$chunks ) );
+		$result = ( new PhpDetector( new KnownGenerators( KnownGenerators::DEFAULTS ), '1.1.0' ) )->detect( $path );
+		$this->assertSame( Status::Generated, $result->status );
+		$this->assertGreaterThan( AnalysisCodec::MAX_SIGNALS, count( $result->signals ) );
+
+		$this->assertSame( Status::Generated, self::stored( $result )->result->verified( new SignatureCheck( $state ) )->status );
+	}
+
+	/**
+	 * Signal lists, most of them over the cap, each with what decides placed last.
+	 *
+	 * @return array<string, array{list<Signal>}>
+	 */
+	public static function long_lists(): array {
+		$type  = static fn( string $value, Container $container, Scope $scope = Scope::Active ): Signal => new Signal( SignalKind::DigitalSourceType, $value, $container, Confidence::High, $scope );
+		$many  = static fn( Signal $signal ): array => array_fill( 0, AnalysisCodec::MAX_SIGNALS, $signal );
+		$ai    = 'trainedAlgorithmicMedia';
+		$mixed = 'compositeWithTrainedAlgorithmicMedia';
+
+		$parameter   = new Signal( SignalKind::GenerationParameters, 'parameters', Container::PngText, Confidence::Medium );
+		$unknown     = $many( $type( 'unknown', Container::PngProperty ) );
+		$generators  = $many( new Signal( SignalKind::KnownGenerator, 'Midjourney', Container::PngText, Confidence::Low ) );
+		$parameters  = $many( $parameter );
+		$manifest    = $many( $type( $mixed, Container::C2pa ) );
+		$ingredients = $many( $type( $mixed, Container::C2pa, Scope::ParentOf ) );
+
+		return array(
+			'nothing indicates AI'                      => array( array( ...$unknown, $type( 'digitalCapture', Container::C2pa ) ) ),
+			'parameters after unknown source types'     => array( array( ...$unknown, $parameter ) ),
+			'manifest and XMP after a full list'        => array( array( ...$unknown, ...$generators, $type( $mixed, Container::Xmp ), $type( $ai, Container::C2pa ) ) ),
+			'outside C2PA after a full manifest'        => array( array( ...$manifest, ...$ingredients, $parameter ) ),
+			'ingredient source type under parameters'   => array( array( ...$parameters, $type( $ai, Container::C2pa, Scope::ParentOf ) ) ),
+			'property source type under the ingredient' => array( array( ...$ingredients, $type( $ai, Container::C2pa ), $type( $mixed, Container::PngProperty ), $type( $ai, Container::PngProperty ) ) ),
+			'strongest of one source last'              => array( array( ...$manifest, $type( $ai, Container::C2pa ) ) ),
+			'two ingredients, the stronger one last'    => array( array( $type( $mixed, Container::C2pa, Scope::ComponentOf ), $type( $ai, Container::C2pa, Scope::ParentOf ) ) ),
+			'disclosure and watermark after AI Signals' => array( array( ...$parameters, new Signal( SignalKind::AiDisclosure, 'modelType: diffusion', Container::C2pa, Confidence::Low ), new Signal( SignalKind::DeclaredWatermark, 'com.example', Container::C2pa, Confidence::Low ) ) ),
+		);
+	}
+
+	/**
+	 * What is drawn again from the stored Signals is what the full list gives.
+	 *
+	 * @dataProvider long_lists
+	 *
+	 * @param Signal[] $signals Signals in reading order.
+	 */
+	public function test_the_stored_signals_give_the_same_answers_as_the_full_list( array $signals ): void {
+		$full = new Analysis( new DetectionResult( StatusDerivation::derive( $signals, SignatureState::NotVerified )->status, $signals, null, null, C2paPresence::Embedded, SignatureState::NotVerified, '1.1.0' ), 'a.png', null, new DateTimeImmutable() );
+		$cut  = self::stored( $full->result );
+		$this->assertCount( min( count( $signals ), AnalysisCodec::MAX_SIGNALS ), $cut->result->signals );
+
+		$checks = array(
+			'not verified'       => null,
+			'valid'              => new SignatureCheck( SignatureState::Valid ),
+			'ingredient failure' => new SignatureCheck( SignatureState::Valid, true ),
+			'invalid'            => new SignatureCheck( SignatureState::Invalid ),
+		);
+		foreach ( $checks as $name => $check ) {
+			$this->assertEquals( self::answers( $full, $check ), self::answers( $cut, $check ), $name );
+		}
+	}
+
+	public function test_signals_are_stored_in_precedence_order_and_equal_ones_in_reading_order(): void {
+		$capture = new Signal( SignalKind::DigitalSourceType, 'digitalCapture', Container::Xmp, Confidence::High );
+		$mention = new Signal( SignalKind::AiMention, 'AI generated', Container::Xmp, Confidence::Low, field: 'title' );
+		$first   = new Signal( SignalKind::GenerationParameters, 'parameters', Container::PngText, Confidence::Medium );
+		$second  = new Signal( SignalKind::GenerationParameters, 'UserComment', Container::Exif, Confidence::Medium );
+		$edited  = new Signal( SignalKind::DigitalSourceType, 'compositeWithTrainedAlgorithmicMedia', Container::Xmp, Confidence::High );
+		$result  = new DetectionResult( Status::Edited, array( $capture, $mention, $first, $second, $edited ), null, null, C2paPresence::None, SignatureState::Unsigned, '1.1.0' );
+
+		$this->assertEquals( array( $edited, $first, $second, $mention, $capture ), self::stored( $result )->result->signals );
+	}
+
+	/**
+	 * Everything drawn from the Signals of $analysis after $check.
+	 *
+	 * @param Analysis            $analysis Analysis.
+	 * @param SignatureCheck|null $check    What a verifier concluded, or null when none ran.
+	 * @return array<string, mixed>
+	 */
+	private static function answers( Analysis $analysis, ?SignatureCheck $check ): array {
+		$result   = null === $check ? $analysis->result : $analysis->result->verified( $check );
+		$verified = new Analysis( $result, $analysis->file, null, $analysis->analysed_at );
+		$groups   = SignalGroups::of( $result );
+
+		return array(
+			'status'    => $result->status,
+			'verdict'   => $result->verdict(),
+			'iptc'      => ProvenanceDeclaration::iptc( $verified ),
+			'c2pa'      => ProvenanceDeclaration::c2pa( $verified ),
+			'deciding'  => $groups->deciding,
+			'confirmed' => $groups->confirmed,
+			'watermark' => in_array( SignalKind::DeclaredWatermark, array_column( $result->signals, 'kind' ), true ),
+		);
+	}
+
+	/**
+	 * The Analysis of $result, saved and read back.
+	 *
+	 * @param DetectionResult $result Result to store.
+	 */
+	private static function stored( DetectionResult $result ): Analysis {
+		$read = AnalysisCodec::from_meta( AnalysisCodec::to_meta( new Analysis( $result, 'a.png', null, new DateTimeImmutable() ) ) );
+		self::assertNotNull( $read );
+
+		return $read;
 	}
 
 	/**

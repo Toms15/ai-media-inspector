@@ -21,6 +21,7 @@ use AiMediaInspector\Domain\SignalKind;
 use AiMediaInspector\Domain\SignatureState;
 use AiMediaInspector\Domain\SkippedText;
 use AiMediaInspector\Domain\Status;
+use AiMediaInspector\Domain\StatusDerivation;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
@@ -97,7 +98,7 @@ final class AnalysisCodec {
 	);
 
 	/**
-	 * Most Signals kept per Analysis; the rest are dropped.
+	 * Most Signals kept per Analysis; the weakest are dropped (see kept()).
 	 */
 	public const MAX_SIGNALS = 32;
 
@@ -146,7 +147,7 @@ final class AnalysisCodec {
 	 */
 	public static function result_meta( DetectionResult $result ): array {
 		$signals = array();
-		foreach ( array_slice( $result->signals, 0, self::MAX_SIGNALS ) as $signal ) {
+		foreach ( self::kept( $result->signals ) as $signal ) {
 			$signals[] = array(
 				'kind'       => $signal->kind->value,
 				'value'      => $signal->value,
@@ -183,6 +184,44 @@ final class AnalysisCodec {
 			self::RULES_VERSION       => $result->rules_version ?? '',
 			self::ERROR               => $result->error ?? '',
 		);
+	}
+
+	/**
+	 * The Signals to store, at most MAX_SIGNALS, in precedence order. What is
+	 * drawn again from the stored ones (the status after a signature check,
+	 * the Verdict, the IPTC and C2PA rows, whether the other AI traces are
+	 * Confirmations, the line on a Declared watermark) must be what the full
+	 * list gives, so the first of each group those read has its place
+	 * reserved. Which traces are listed is not covered: the weakest of the
+	 * others are dropped (ADR 0007).
+	 *
+	 * @param Signal[] $signals Every Signal found.
+	 * @return list<Signal>
+	 */
+	private static function kept( array $signals ): array {
+		$ranked = StatusDerivation::by_precedence( $signals );
+		$type   = static fn( Signal $s ): bool => SignalKind::DigitalSourceType === $s->kind;
+		$groups = array(
+			static fn(): bool => true,
+			static fn( Signal $s ): bool => Container::C2pa !== $s->container,
+			static fn( Signal $s ): bool => $type( $s ) && in_array( $s->container, Container::IPTC_SOURCES, true ),
+			static fn( Signal $s ): bool => $type( $s ) && Container::C2pa === $s->container,
+			static fn( Signal $s ): bool => SignalKind::AiDisclosure === $s->kind,
+			static fn( Signal $s ): bool => SignalKind::DeclaredWatermark === $s->kind,
+		);
+
+		$places = array();
+		foreach ( $groups as $group ) {
+			$first = array_key_first( array_filter( $ranked, $group ) );
+			if ( null !== $first ) {
+				$places[ $first ] = true;
+			}
+		}
+
+		// The reserved places first, then the others in order.
+		$places = array_slice( $places + array_fill_keys( array_keys( $ranked ), true ), 0, self::MAX_SIGNALS, true );
+
+		return array_values( array_intersect_key( $ranked, $places ) );
 	}
 
 	/**
