@@ -1005,7 +1005,7 @@ msgid "The file carries neither standard. This does not mean the image is not AI
 msgstr ""
 
 #: src/Admin/HowItWorksPage.php:334
-msgid "IPTC counts when the file’s XMP, or the PNG text chunk ImageMagick copies it to, carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC."
+msgid "IPTC counts when the file carries a Digital Source Type in its XMP, or in the PNG text chunk ImageMagick copies it to, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC."
 msgstr ""
 
 #: src/Admin/HowItWorksPage.php:335
