@@ -255,7 +255,7 @@ final class IptcXmpWriterTest extends TestCase {
 		$this->assertStringNotContainsString( 'DigitalSourceType=', $out );
 
 		// Blank values, other properties and other damaged chunks are no obstacle.
-		$damaged = substr( F::text( 'Comment', 'x' ), 0, -1 ) . '?';
+		$damaged = substr( F::text( 'Comment', 'x' ), 0, -1 ) . '?' . substr( F::text( 'xmp:CreatorTool', 'x' ), 0, -1 ) . '?';
 		$chunks  = F::text( 'Iptc4xmpExt:DigitalSourceType', ' ' ) . F::text( 'xmp:CreatorTool', 'GIMP' ) . $damaged;
 		$this->assertStringContainsString( $chunks, (string) self::mark( F::png( $chunks ), IptcOrigin::Generated, 'Tool' ) );
 	}
@@ -271,9 +271,22 @@ final class IptcXmpWriterTest extends TestCase {
 			$this->assertSame( Refusal::TooLarge, self::refusal( $name( 65537, $compressed ), IptcOrigin::Generated, 'Tool' )->reason );
 		}
 
-		$profile = static fn( int $length ): string => F::png( F::raw_profile( 'xmp', str_pad( F::xmp( null ), $length ) ) );
-		$this->assertIsString( self::mark( $profile( IptcXmpWriter::MAX_PACKET ), IptcOrigin::Generated, null ) );
-		$this->assertSame( Refusal::TooLarge, self::refusal( $profile( IptcXmpWriter::MAX_PACKET + 1 ), IptcOrigin::Generated, null )->reason );
+		// The chunk itself, with bytes after the end of its stream.
+		$chunk = static fn( int $length ): string => F::png( F::chunk( 'zTXt', str_pad( "Iptc4xmpExt:AISystemUsed\0\0" . gzcompress( 'Tool' ), $length, "\0" ) ) );
+		$this->assertIsString( self::mark( $chunk( 2 * 65536 + 80 ), IptcOrigin::Generated, 'Tool' ) );
+		$this->assertSame( Refusal::TooLarge, self::refusal( $chunk( 2 * 65536 + 81 ), IptcOrigin::Generated, 'Tool' )->reason );
+
+		$packet  = static fn( int $length ): string => str_pad( F::xmp( null ), $length );
+		$packets = array(
+			'profile'          => static fn( int $length ): string => F::raw_profile( 'xmp', $packet( $length ) ),
+			'plain profile'    => static fn( int $length ): string => F::text( 'Raw profile type xmp', F::raw_profile_text( 'xmp', $packet( $length ), null, 32 ) ),
+			'zTXt XMP keyword' => static fn( int $length ): string => F::ztxt( 'XML:com.adobe.xmp', $packet( $length ) ),
+			'tEXt XMP keyword' => static fn( int $length ): string => F::text( 'XML:com.adobe.xmp', $packet( $length ) ),
+		);
+		foreach ( $packets as $name => $build ) {
+			$this->assertIsString( self::mark( F::png( $build( IptcXmpWriter::MAX_PACKET ) ), IptcOrigin::Generated, null ), $name );
+			$this->assertSame( Refusal::TooLarge, self::refusal( F::png( $build( IptcXmpWriter::MAX_PACKET + 1 ) ), IptcOrigin::Generated, null )->reason, $name );
+		}
 	}
 
 	public function test_nested_values_do_not_fill_the_memory(): void {
