@@ -189,10 +189,11 @@ final class AnalysisCodec {
 	/**
 	 * The Signals to store, at most MAX_SIGNALS, in precedence order. What is
 	 * drawn again from the stored ones (the status after a signature check,
-	 * the Verdict, the IPTC and C2PA rows, the Confirmations, the line on a
-	 * Declared watermark) must be what the full list gives, so the first of
-	 * each group those read has its place reserved; the weakest of the others
-	 * are dropped (ADR 0007).
+	 * the Verdict, the IPTC and C2PA rows, whether the other AI traces are
+	 * Confirmations, the line on a Declared watermark) must be what the full
+	 * list gives, so the first of each group those read has its place
+	 * reserved. Which traces are listed is not covered: the weakest of the
+	 * others are dropped (ADR 0007).
 	 *
 	 * @param Signal[] $signals Every Signal found.
 	 * @return list<Signal>
