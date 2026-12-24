@@ -358,7 +358,7 @@ final class C2paParser {
 			return null;
 		}
 
-		$map = self::decode( $claim[0], $claim[1] );
+		$map = self::decode( $claim[0], 'json' === $claim[0] ? self::mark_json_maps( $claim[1] ) : $claim[1] );
 		if ( is_string( $map['claim_generator'] ?? null ) && '' !== trim( $map['claim_generator'] ) ) {
 			return trim( $map['claim_generator'] );
 		}
@@ -443,13 +443,31 @@ final class C2paParser {
 	}
 
 	/**
-	 * The maps in a decoded list, skipping anything else.
+	 * The maps in a decoded list, or among the values of a map whatever its
+	 * keys (a deliberate exception, ADR 0009), skipping anything else.
 	 *
 	 * @param mixed $value Decoded value.
 	 * @return list<array<mixed>>
 	 */
 	private static function maps( mixed $value ): array {
 		return is_array( $value ) ? array_values( array_filter( $value, 'is_array' ) ) : array();
+	}
+
+	/**
+	 * The JSON with Cbor::MAP_MARK added to every object whose first key is
+	 * "0", the only ones json_decode() can turn into what PHP takes for a list.
+	 * Inside a string the quotes are escaped, so valid JSON has this pattern
+	 * only at the start of an object; malformed JSON stays malformed.
+	 *
+	 * Only for the claim, whose maps are read by named keys alone: the mark is
+	 * none of them, and the order of the keys does not count. An object that
+	 * already has that key keeps its own value, moved to the front, and is no
+	 * list either way. Not for actions and templates, where the order counts.
+	 *
+	 * @param string $json JSON bytes (untrusted).
+	 */
+	private static function mark_json_maps( string $json ): string {
+		return preg_replace( '/\{(?=\s*+"(?:0|\\\\u0030)"\s*+:)/', '{"' . Cbor::MAP_MARK . '":null,', $json ) ?? $json;
 	}
 
 	/**

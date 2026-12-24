@@ -32,6 +32,40 @@ final class CborTest extends TestCase {
 	}
 
 	/**
+	 * Each case: CBOR, and whether PHP must take the decoded value for a list.
+	 *
+	 * @return array<string, array{string, bool}>
+	 */
+	public static function lists_and_maps(): array {
+		$entries = C::cbor( '0' ) . C::cbor( 'a' ) . C::cbor( '1' ) . C::cbor( 'b' );
+
+		return array(
+			'list'                      => array( C::head( 4, 4 ) . $entries, true ),
+			'indefinite list'           => array( "\x9F" . $entries . "\xFF", true ),
+			'empty list'                => array( "\x80", true ),
+			'map with keys 0, 1'        => array( C::head( 5, 2 ) . $entries, false ),
+			'indefinite map, keys 0, 1' => array( "\xBF" . $entries . "\xFF", false ),
+			'empty map, as before'      => array( "\xA0", true ),
+		);
+	}
+
+	/**
+	 * A map is never taken for a list, whatever its keys; only an empty one
+	 * cannot be told from an empty list.
+	 *
+	 * @dataProvider lists_and_maps
+	 *
+	 * @param string $bytes   CBOR bytes.
+	 * @param bool   $is_list Whether it is read as a list.
+	 */
+	public function test_tells_a_map_from_a_list( string $bytes, bool $is_list ): void {
+		$value = Cbor::decode( $bytes );
+
+		$this->assertIsArray( $value );
+		$this->assertSame( $is_list, array_is_list( $value ) );
+	}
+
+	/**
 	 * Each case: hostile CBOR.
 	 *
 	 * @return array<string, array{string}>

@@ -16,7 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * into plain PHP values: integers, strings (text and byte strings alike),
  * lists, and maps keyed by their text keys only. Tags are unwrapped; simple
  * values and floats become bool or null, since nothing read from C2PA needs a
- * number with a fraction.
+ * number with a fraction. array_is_list() is false for every map but an empty
+ * one, which PHP cannot tell from an empty list.
  *
  * C2PA requires deterministic encoding, but real files hold strings, lists and
  * maps of indefinite length (ADR 0009), so those are read. Non-shortest
@@ -45,6 +46,12 @@ final class Cbor {
 	 * Most items decoded from one document, chunks of strings included.
 	 */
 	public const MAX_ITEMS = 65536;
+
+	/**
+	 * Key added, with a null value, to a map that PHP would take for a list.
+	 * C2paParser adds it to the maps of a JSON claim too.
+	 */
+	public const MAP_MARK = 'aimi:map';
 
 	/**
 	 * Position of the next byte to decode.
@@ -155,7 +162,9 @@ final class Cbor {
 
 	/**
 	 * The entries of a map that have a text key; the first of a duplicate wins.
-	 * A break code in place of a value is refused by item().
+	 * A break code in place of a value is refused by item(). PHP turns the text
+	 * keys "0", "1"... into integers, so a map holding just those, in order, is
+	 * given one more key: it must not pass for a list.
 	 *
 	 * @param int|null $count Number of entries, or null when a break code ends them.
 	 * @param int      $depth Nesting depth of the map.
@@ -172,6 +181,11 @@ final class Cbor {
 			if ( $text && is_string( $key ) && ! array_key_exists( $key, $map ) ) {
 				$map[ $key ] = $value;
 			}
+		}
+
+		// @phpstan-ignore function.impossibleType (PHPStan does not know that PHP turns the key "0" into an integer)
+		if ( array() !== $map && array_is_list( $map ) ) {
+			$map[ self::MAP_MARK ] = null;
 		}
 
 		return $map;

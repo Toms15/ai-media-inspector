@@ -1,0 +1,16 @@
+{
+    "file": "c2pa-claim-generator-map-key-0.png",
+    "description": "A claim_generator_info that is a map with the text key \"0\" is not a list: the name inside it is not read.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null
+}

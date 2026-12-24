@@ -1,0 +1,16 @@
+{
+    "file": "c2pa-claim-generator-json-map-key-escaped.png",
+    "description": "The same map in a JSON claim, its key \"0\" written as an escape: not a list either.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "embedded",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "not_verified",
+    "ingredient_failure": false,
+    "error": null
+}
