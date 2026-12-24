@@ -240,6 +240,7 @@ final class AnalysisCodecTest extends TestCase {
 			'outside C2PA after a full manifest'        => array( array( ...$manifest, ...$ingredients, $parameter ) ),
 			'ingredient source type under parameters'   => array( array( ...$parameters, $type( $ai, Container::C2pa, Scope::ParentOf ) ) ),
 			'property source type under the ingredient' => array( array( ...$ingredients, $type( $ai, Container::C2pa ), $type( $mixed, Container::PngProperty ), $type( $ai, Container::PngProperty ) ) ),
+			'strongest of one source last'              => array( array( ...$manifest, $type( $ai, Container::C2pa ) ) ),
 			'two ingredients, the stronger one last'    => array( array( $type( $mixed, Container::C2pa, Scope::ComponentOf ), $type( $ai, Container::C2pa, Scope::ParentOf ) ) ),
 			'disclosure and watermark after AI Signals' => array( array( ...$parameters, new Signal( SignalKind::AiDisclosure, 'modelType: diffusion', Container::C2pa, Confidence::Low ), new Signal( SignalKind::DeclaredWatermark, 'com.example', Container::C2pa, Confidence::Low ) ) ),
 		);
