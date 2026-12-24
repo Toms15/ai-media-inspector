@@ -24,7 +24,7 @@ use PHPUnit\Framework\TestCase;
 final class ProvenanceDeclarationTest extends TestCase {
 
 	/**
-	 * Each case: Digital Source Type in XMP, if any, and what IPTC says.
+	 * Each case: Digital Source Type in XMP or in a PNG property chunk, if any, and what IPTC says.
 	 *
 	 * @return array<string, array{?string, Declaration}>
 	 */
@@ -43,16 +43,18 @@ final class ProvenanceDeclarationTest extends TestCase {
 	 *
 	 * @dataProvider iptc
 	 *
-	 * @param string|null $code     Digital Source Type in XMP.
+	 * @param string|null $code     Digital Source Type in XMP or in a PNG property chunk.
 	 * @param Declaration $expected What IPTC says.
 	 */
 	public function test_iptc( ?string $code, Declaration $expected ): void {
-		$signals = array( self::source( 'trainedAlgorithmicMedia', Container::C2pa ) );
-		if ( null !== $code ) {
-			$signals[] = self::source( $code, Container::Xmp );
-		}
+		foreach ( array( Container::Xmp, Container::PngProperty ) as $container ) {
+			$signals = array( self::source( 'trainedAlgorithmicMedia', Container::C2pa ) );
+			if ( null !== $code ) {
+				$signals[] = self::source( $code, $container );
+			}
 
-		$this->assertSame( $expected, Declaration::iptc( self::analysis( $signals, SignatureState::Valid ) ) );
+			$this->assertSame( $expected, Declaration::iptc( self::analysis( $signals, SignatureState::Valid ) ), $container->value );
+		}
 	}
 
 	/**

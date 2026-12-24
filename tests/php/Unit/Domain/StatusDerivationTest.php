@@ -39,6 +39,7 @@ final class StatusDerivationTest extends TestCase {
 			'xmp generated'                     => array( array( self::xmp( self::GENERATED ) ), $unsigned, Status::Generated, Confidence::High ),
 			'xmp edited'                        => array( array( self::xmp( self::EDITED ) ), $unsigned, Status::Edited, Confidence::High ),
 			'iptc generated'                    => array( array( self::dst( self::GENERATED, Container::Iptc ) ), $unsigned, Status::Generated, Confidence::High ),
+			'png property, medium at most'      => array( array( self::dst( self::GENERATED, Container::PngProperty ) ), $unsigned, Status::Generated, Confidence::Medium ),
 			'xmp non-AI value'                  => array( array( self::xmp( self::CAMERA ) ), $unsigned, Status::NoMarker, null ),
 			'xmp unreadable value'              => array( array( self::xmp( 'garbage' ) ), $unsigned, Status::NoMarker, null ),
 			'png parameters, medium at most'    => array( array( self::png_parameters() ), $unsigned, Status::Generated, Confidence::Medium ),

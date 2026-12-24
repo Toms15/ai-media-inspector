@@ -1,0 +1,24 @@
+{
+    "file": "property-no-value.png",
+    "description": "Blank property chunks declare nothing; a Digital Source Type of no known code is kept for the details, as in XMP, and is no Marker.",
+    "status": "no_marker",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/unknownCode",
+            "container": "png_property",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

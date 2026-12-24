@@ -1,0 +1,28 @@
+{
+    "file": "property-text-cap.png",
+    "description": "Property chunks are read up to 64 KiB: a mention ending on byte 65536 counts, one ending a byte later is not read, and it is no error.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "ai_mention",
+            "value": "Midjourney",
+            "container": "png_property",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Headline"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "Midjourney"
+    ]
+}

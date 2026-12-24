@@ -1,0 +1,82 @@
+{
+    "file": "property-fields.png",
+    "description": "A PNG ImageMagick wrote without the XMP profile, with a chunk for each other property read, the credit in iTXt: each follows the rule of its XMP property, and the prompt, the names and the text around a mention are not kept.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "iptc_ai_field",
+            "value": "AISystemUsed",
+            "container": "png_property",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "iptc_ai_field",
+            "value": "AIPromptInformation",
+            "container": "png_property",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "iptc_ai_information",
+            "value": "AISystemVersionUsed",
+            "container": "png_property",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "iptc_ai_information",
+            "value": "AIPromptWriterName",
+            "container": "png_property",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "known_generator",
+            "value": "Midjourney v6",
+            "container": "png_property",
+            "confidence": "low",
+            "scope": "active"
+        },
+        {
+            "kind": "ai_mention",
+            "value": "AI generated",
+            "container": "png_property",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Headline"
+        },
+        {
+            "kind": "ai_mention",
+            "value": "ComfyUI",
+            "container": "png_property",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Instructions"
+        },
+        {
+            "kind": "ai_mention",
+            "value": "DALL·E",
+            "container": "png_property",
+            "confidence": "low",
+            "scope": "active",
+            "field": "Credit"
+        }
+    ],
+    "tool": "Test Tool",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "Midjourney",
+        "ChatGPT",
+        "ComfyUI",
+        "DALL-E"
+    ]
+}

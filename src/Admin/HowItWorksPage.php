@@ -185,14 +185,14 @@ final class HowItWorksPage {
 	 */
 	private static function where( SignalKind $kind ): string {
 		return match ( $kind ) {
-			SignalKind::DigitalSourceType    => __( 'The IPTC Digital Source Type in the file’s XMP, and the Digital Source Type of the actions in a C2PA manifest: the active manifest, which describes the file itself, and its ingredients, the files it was made from.', 'ai-media-inspector' ),
+			SignalKind::DigitalSourceType    => __( 'The IPTC Digital Source Type in the file’s XMP or in a PNG text chunk of its own, as ImageMagick writes it, and the Digital Source Type of the actions in a C2PA manifest: the active manifest, which describes the file itself, and its ingredients, the files it was made from.', 'ai-media-inspector' ),
 			SignalKind::AigcLabel            => __( 'The machine-readable label that Chinese providers write under the standard GB 45438-2025: the AIGC property in the file’s XMP, the EXIF user comment when it holds the label, and the PNG text chunk named AIGC, up to 64 KiB each. It is separate from IPTC and C2PA, and it is not the label this plugin can show on the site.', 'ai-media-inspector' ),
 			SignalKind::GenerationParameters => __( 'Settings that image generators write: PNG text chunks with their own keywords (those of Stable Diffusion web UIs, ComfyUI and InvokeAI), NovelAI’s settings in a Comment chunk next to its Software name, and EXIF fields only when their content has a recognisable structure (the user comment of Stable Diffusion web UIs and NovelAI, and the fields where ComfyUI writes its workflow).', 'ai-media-inspector' ),
-			SignalKind::IptcAiField          => __( 'The IPTC fields AI System Used and AI Prompt Information in the file’s XMP, when one of them is filled in.', 'ai-media-inspector' ),
+			SignalKind::IptcAiField          => __( 'The IPTC fields AI System Used and AI Prompt Information in the file’s XMP, or in the PNG text chunks ImageMagick copies them to, when one of them is filled in.', 'ai-media-inspector' ),
 			/* translators: %s: names of AI image generators, separated by commas. */
-			SignalKind::KnownGenerator       => sprintf( __( 'Fields that state the software used: Creator Tool and Software in XMP, Software in EXIF and in PNG text, Originating Program in IPTC, and, in the active C2PA manifest, the claim generator and the software agent of its actions. When one field names both a company and its product, such as “Azure OpenAI DALL-E”, only the product counts as the AI tool. The built-in list of names is: %s. It can be changed with the aimi_known_generators filter.', 'ai-media-inspector' ), implode( ', ', KnownGenerators::DEFAULTS ) ),
+			SignalKind::KnownGenerator       => sprintf( __( 'Fields that state the software used: Creator Tool and Software in XMP or in the PNG text chunks ImageMagick copies them to, Software in EXIF and in PNG text, Originating Program in IPTC, and, in the active C2PA manifest, the claim generator and the software agent of its actions. When one field names both a company and its product, such as “Azure OpenAI DALL-E”, only the product counts as the AI tool. The built-in list of names is: %s. It can be changed with the aimi_known_generators filter.', 'ai-media-inspector' ), implode( ', ', KnownGenerators::DEFAULTS ) ),
 			SignalKind::AiMention            => __( 'Free text that a person may have typed: descriptions, titles, headlines, credits, instructions and comments in XMP, IPTC, EXIF, PNG text and JPEG comments, up to 64 KiB each. The plugin looks for names of AI tools that are not ordinary words, such as Midjourney or Stable Diffusion, and for phrases in English and Italian such as “AI generated”. The lists can be changed with the aimi_ai_mention_names and aimi_ai_mention_phrases filters.', 'ai-media-inspector' ),
-			SignalKind::IptcAiInformation    => __( 'The IPTC fields AI Prompt Writer Name and AI System Version Used in the file’s XMP.', 'ai-media-inspector' ),
+			SignalKind::IptcAiInformation    => __( 'The IPTC fields AI Prompt Writer Name and AI System Version Used in the file’s XMP, or in the PNG text chunks ImageMagick copies them to.', 'ai-media-inspector' ),
 			SignalKind::AiDisclosure         => __( 'An AI disclosure assertion in a C2PA manifest.', 'ai-media-inspector' ),
 			SignalKind::DeclaredWatermark    => __( 'The active C2PA manifest only, never its ingredients: an action that says an invisible watermark was inserted, or a soft binding whose algorithm, such as Adobe TrustMark, is a watermark in the C2PA list of algorithms.', 'ai-media-inspector' ),
 		};
@@ -299,6 +299,7 @@ final class HowItWorksPage {
 		return match ( $step ) {
 			Precedence::C2paActiveSourceType => __( 'A Digital Source Type in the C2PA active manifest.', 'ai-media-inspector' ),
 			Precedence::XmpSourceType        => __( 'A Digital Source Type in XMP.', 'ai-media-inspector' ),
+			Precedence::PngPropertySourceType => __( 'A Digital Source Type in a PNG text chunk of its own, as ImageMagick writes it.', 'ai-media-inspector' ),
 			Precedence::AigcLabel            => __( 'An AIGC label that states generated content.', 'ai-media-inspector' ),
 			Precedence::GenerationParameters => __( 'Generation parameters, in PNG text or EXIF.', 'ai-media-inspector' ),
 			Precedence::C2paIngredient       => __( 'A Marker in a C2PA ingredient: the ingredient’s status when the file is an edit of it, Edited with AI when a generated or edited ingredient was placed into the file, otherwise Needs review.', 'ai-media-inspector' ),
@@ -325,12 +326,12 @@ final class HowItWorksPage {
 		);
 
 		$cells  = $cell( __( 'IPTC and C2PA', 'ai-media-inspector' ), __( 'The file carries both standards.', 'ai-media-inspector' ) )
-			. $cell( __( 'IPTC only', 'ai-media-inspector' ), __( 'The file carries a Digital Source Type in its XMP and no C2PA.', 'ai-media-inspector' ) );
-		$second = $cell( __( 'C2PA only', 'ai-media-inspector' ), __( 'The file carries C2PA and no Digital Source Type in its XMP.', 'ai-media-inspector' ) )
+			. $cell( __( 'IPTC only', 'ai-media-inspector' ), __( 'The file carries a Digital Source Type in its XMP, or in the PNG text chunk ImageMagick copies it to, and no C2PA.', 'ai-media-inspector' ) );
+		$second = $cell( __( 'C2PA only', 'ai-media-inspector' ), __( 'The file carries C2PA and no Digital Source Type in its XMP or in a PNG text chunk.', 'ai-media-inspector' ) )
 			. $cell( __( 'Neither', 'ai-media-inspector' ), __( 'The file carries neither standard. This does not mean the image is not AI.', 'ai-media-inspector' ), 'neither' );
 		$counts = self::items(
 			array(
-				__( 'IPTC counts when the file’s XMP carries a Digital Source Type, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC.', 'ai-media-inspector' ),
+				__( 'IPTC counts when the file carries a Digital Source Type in its XMP, or in the PNG text chunk ImageMagick copies it to, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC.', 'ai-media-inspector' ),
 				__( 'C2PA counts when a manifest store is embedded in the file, readable or not, or when the file carries only a Remote manifest reference, an address of a manifest stored elsewhere, which is never retrieved.', 'ai-media-inspector' ),
 				__( 'The AI analysis section of an image says, for each standard, whether it declares AI, is present without declaring it, or was not found. A value that only asks for a review is not a declaration of AI. When one of the two already gives Generated with AI or Edited with AI, the other Markers that agree are listed as Confirmations, otherwise as Other AI traces.', 'ai-media-inspector' ),
 			)

@@ -1,6 +1,6 @@
 {
     "file": "raw-profile-xmp.png",
-    "description": "A PNG ImageMagick wrote from one with XMP: the packet is in a zTXt raw profile, in hex.",
+    "description": "A PNG ImageMagick wrote from one with XMP: the packet is in a zTXt raw profile, in hex, and its Digital Source Type in a property chunk too. Both are read, each a Signal of its own container.",
     "status": "generated",
     "signals": [
         {
@@ -8,6 +8,13 @@
             "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
             "container": "xmp",
             "confidence": "high",
+            "scope": "active"
+        },
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia",
+            "container": "png_property",
+            "confidence": "medium",
             "scope": "active"
         }
     ],

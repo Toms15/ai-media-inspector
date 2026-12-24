@@ -29,7 +29,7 @@ final class RuleCatalogue {
 	public static function rule( SignalKind $kind ): Rule {
 		return match ( $kind ) {
 			SignalKind::DigitalSourceType    => new Rule(
-				array( Container::Xmp, Container::C2pa ),
+				array( Container::Xmp, Container::PngProperty, Container::C2pa ),
 				array( Status::Generated, Status::Edited, Status::Review ),
 				Confidence::High,
 				StoredValue::SourceType
@@ -47,24 +47,24 @@ final class RuleCatalogue {
 				StoredValue::FieldName
 			),
 			SignalKind::IptcAiField          => new Rule(
-				array( Container::Xmp ),
+				array( Container::Xmp, Container::PngProperty ),
 				array( Status::Review ),
 				Confidence::Low,
 				StoredValue::FieldNameAndTool
 			),
 			SignalKind::KnownGenerator       => new Rule(
-				array( Container::Xmp, Container::Exif, Container::Iptc, Container::PngText, Container::C2pa ),
+				array( Container::Xmp, Container::Exif, Container::Iptc, Container::PngText, Container::PngProperty, Container::C2pa ),
 				array( Status::Review ),
 				Confidence::Low,
 				StoredValue::Software
 			),
 			SignalKind::AiMention            => new Rule(
-				array( Container::Xmp, Container::Exif, Container::Iptc, Container::PngText, Container::JpegComment ),
+				array( Container::Xmp, Container::Exif, Container::Iptc, Container::PngText, Container::PngProperty, Container::JpegComment ),
 				array( Status::Review ),
 				Confidence::Low,
 				StoredValue::Mention
 			),
-			SignalKind::IptcAiInformation    => new Rule( array( Container::Xmp ), array(), null, StoredValue::FieldName ),
+			SignalKind::IptcAiInformation    => new Rule( array( Container::Xmp, Container::PngProperty ), array(), null, StoredValue::FieldName ),
 			SignalKind::AiDisclosure         => new Rule( array( Container::C2pa ), array(), null, StoredValue::DisclosureSummary ),
 			SignalKind::DeclaredWatermark    => new Rule( array( Container::C2pa ), array(), null, StoredValue::WatermarkAlgorithm ),
 		};

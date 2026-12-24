@@ -22,7 +22,8 @@ defined( 'ABSPATH' ) || exit;
  * head and at most 32 compressed ones (more are damage), the `AIGC` label up
  * to 64 KiB, and the free text of `Title`, `Description` and `Comment` up to
  * 64 KiB, to look for an AI mention and to tell NovelAI's settings in `Comment`
- * by their shape (ADR 0016). ImageMagick's raw profiles of XMP, EXIF and IPTC
+ * by their shape (ADR 0016). The XMP properties ImageMagick writes in chunks of
+ * their own (PngProperties) are read as free text is. Its raw profiles of XMP, EXIF and IPTC
  * are decoded. `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every
  * other chunk, image data included, is skipped by its length without being
  * read. Damage inside a chunk spoils only what it holds and is reported once
@@ -102,7 +103,7 @@ final class PngReader implements ContainerReader {
 	private const PIECE = 1024 * 1024;
 
 	/**
-	 * Raw bytes read from a free-text or `AIGC` chunk: enough to inflate the text cap
+	 * Raw bytes read from a free-text, property or `AIGC` chunk: enough to inflate the text cap
 	 * from data that barely compresses.
 	 */
 	private const FREE_TEXT_PROBE = 2 * GenerationParameters::MAX_TEXT_LENGTH + self::KEYWORD_PROBE;
@@ -313,6 +314,14 @@ final class PngReader implements ContainerReader {
 			return;
 		}
 
+		$property = PngProperties::field( $keyword );
+		if ( null !== $property ) {
+			if ( $payloads->admit_text( Container::PngProperty, $property ) ) {
+				$this->property( $file, $offset, $type, $length, $payloads, $keyword, $property );
+			}
+			return;
+		}
+
 		if ( isset( self::RAW_PROFILES[ $keyword ] ) ) {
 			$this->raw_profile( $file, $offset, $type, $length, $payloads, $keyword );
 			return;
@@ -468,6 +477,30 @@ final class PngReader implements ContainerReader {
 			$payloads->skipped_text[] = new SkippedText( Container::PngText, $field );
 		} else {
 			$payloads->free_text[] = array( Container::PngText, $field, $text );
+		}
+	}
+
+	/**
+	 * Files one XMP property in a chunk of its own, read as free text is: up
+	 * to the cap, and skipped and noted when it is damaged, never an error.
+	 *
+	 * @param BoundedReader    $file     File.
+	 * @param int              $offset   Chunk start.
+	 * @param string           $type     Chunk type.
+	 * @param int              $length   Chunk data length.
+	 * @param MetadataPayloads $payloads Where to put it.
+	 * @param string           $keyword  One of PngProperties.
+	 * @param string           $field    Name of the property, kept when it is skipped.
+	 *
+	 * @throws UnreadableFile When the file cannot be read.
+	 */
+	private function property( BoundedReader $file, int $offset, string $type, int $length, MetadataPayloads $payloads, string $keyword, string $field ): void {
+		[ $text, , $truncated ] = $this->capped_text( $file, $offset, $type, $length );
+
+		if ( null === $text || $truncated ) {
+			$payloads->skipped_text[] = new SkippedText( Container::PngProperty, $field );
+		} else {
+			$payloads->png_properties[] = array( $keyword, $text );
 		}
 	}
 

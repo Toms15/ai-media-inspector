@@ -1,0 +1,22 @@
+{
+    "file": "property-text-budget.png",
+    "description": "32 property chunks of 64 KiB use up the 2 MiB of text searched in one file: the credit in the XMP after them is skipped and noted.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "skipped_text": [
+        {
+            "container": "xmp",
+            "field": "Credit"
+        }
+    ]
+}

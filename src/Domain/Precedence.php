@@ -30,6 +30,11 @@ enum Precedence: string {
 	case XmpSourceType = 'xmp_source_type';
 
 	/**
+	 * A Digital Source Type in a PNG property chunk.
+	 */
+	case PngPropertySourceType = 'png_property_source_type';
+
+	/**
 	 * An AIGC label that states generated content with certainty.
 	 */
 	case AigcLabel = 'aigc_label';
@@ -68,6 +73,7 @@ enum Precedence: string {
 		return match ( $this ) {
 			self::C2paActiveSourceType,
 			self::XmpSourceType,
+			self::PngPropertySourceType,
 			self::C2paIngredient       => SignalKind::DigitalSourceType,
 			self::AigcLabel            => SignalKind::AigcLabel,
 			self::GenerationParameters => SignalKind::GenerationParameters,

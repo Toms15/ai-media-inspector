@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * in #1). Pure: it never drops or changes a Signal.
  *
  * Sources, from the highest: Digital Source Type in the C2PA active manifest,
- * Digital Source Type in XMP/IPTC, a certain AIGC label, generation parameters
+ * Digital Source Type in XMP/IPTC, then in a PNG property chunk, a certain AIGC label, generation parameters
  * (PNG or EXIF), C2PA ingredients, IPTC AI fields and an uncertain AIGC label, known generator, AI mention in free text (ADR 0016). Only Signals that indicate AI take part; the highest source
  * among them decides, and within one source the strongest status wins
  * (generated > edited > review). A C2PA manifest with no AI Signal changes
@@ -24,8 +24,9 @@ defined( 'ABSPATH' ) || exit;
  */
 final class StatusDerivation {
 
-	private const SOURCE_C2PA_ACTIVE = 8;
-	private const SOURCE_METADATA    = 7;
+	private const SOURCE_C2PA_ACTIVE = 9;
+	private const SOURCE_METADATA    = 8;
+	private const SOURCE_PROPERTY    = 7;
 	private const SOURCE_AIGC        = 6;
 	private const SOURCE_PARAMETERS  = 5;
 	private const SOURCE_INGREDIENT  = 4;
@@ -112,8 +113,12 @@ final class StatusDerivation {
 
 		[ $source, $cap ] = match ( $signal->kind ) {
 			SignalKind::DigitalSourceType    => array(
-				Container::C2pa === $signal->container ? self::SOURCE_C2PA_ACTIVE : self::SOURCE_METADATA,
-				Confidence::High,
+				match ( $signal->container ) {
+					Container::C2pa        => self::SOURCE_C2PA_ACTIVE,
+					Container::PngProperty => self::SOURCE_PROPERTY,
+					default                => self::SOURCE_METADATA,
+				},
+				Container::PngProperty === $signal->container ? Confidence::Medium : Confidence::High,
 			),
 			// Uncertain, it ranks low so that its review cannot hide generation parameters.
 			SignalKind::AigcLabel            => array(

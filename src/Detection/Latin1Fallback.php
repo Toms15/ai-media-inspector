@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Reads text whose encoding the file does not reliably state: free text, and
- * PNG `Software` (ADR 0016).
+ * PNG `Software` and property chunks (ADR 0016).
  */
 final class Latin1Fallback {
 
@@ -40,5 +40,22 @@ final class Latin1Fallback {
 			},
 			$text
 		);
+	}
+
+	/**
+	 * Untrusted text of which only the first $length bytes, once decoded, are
+	 * used: the rest is left as it is, since decoding megabytes of text that is
+	 * not UTF-8 would take seconds.
+	 *
+	 * @param string $text   Whole text.
+	 * @param int    $length Bytes used.
+	 */
+	public static function decode_start( string $text, int $length ): string {
+		// Decoding never shortens text. A character of 4 bytes with 2 of them within the length used ends 2 bytes
+		// past it, and must not be split: its first byte would be read as a letter, joined to a name before it.
+		// With 1 byte within, that letter takes 2 bytes and falls outside too.
+		$start = $length + 2;
+
+		return self::decode( substr( $text, 0, $start ) ) . substr( $text, $start );
 	}
 }

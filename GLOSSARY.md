@@ -9,11 +9,11 @@ Something in an image file's metadata that says the image was generated or edite
 _Avoid_: Watermark, tag, flag
 
 **Signal**:
-One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk, JPEG comment), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, a C2PA `c2pa.ai-disclosure` assertion, a Declared watermark, and an IPTC AI Prompt Writer Name or AI System Version Used may be kept as a Signal for the technical details; they never decide the status.
+One Marker found in one file, with the container it came from (XMP, EXIF, IPTC, C2PA manifest, PNG text chunk, PNG property chunk, JPEG comment), its Confidence, and its Scope: the file itself (`active`), or a C2PA ingredient that is `parentOf` the file, a `componentOf` it, or whose relationship cannot be told. A Digital Source Type value that is not a Marker, a C2PA `c2pa.ai-disclosure` assertion, a Declared watermark, and an IPTC AI Prompt Writer Name or AI System Version Used may be kept as a Signal for the technical details; they never decide the status.
 _Avoid_: Hit, match, finding
 
 **Known generator**:
-An AI image tool, or the model or company behind one (`gpt-image`, `OpenAI`), whose name is found in a field that states the software used: XMP Creator Tool and Software, EXIF and PNG `Software`, IPTC Originating Program, and the claim generator and the actions' `softwareAgent` of the active C2PA manifest. It asks for a Review and never confirms AI (ADR 0016).
+An AI image tool, or the model or company behind one (`gpt-image`, `OpenAI`), whose name is found in a field that states the software used: XMP Creator Tool and Software, also in a PNG property chunk, EXIF and PNG `Software`, IPTC Originating Program, and the claim generator and the actions' `softwareAgent` of the active C2PA manifest. It asks for a Review and never confirms AI (ADR 0016).
 _Avoid_: AI software, detected tool
 
 **AI tool**:
@@ -40,6 +40,10 @@ _Avoid_: Proof
 The structure inside the file a Signal was read from: JPEG APP1/APP11/APP13 segments and comments, PNG chunks, WebP chunks, ISOBMFF boxes and items.
 _Avoid_: Block, section
 
+**PNG property chunk**:
+A PNG text chunk that holds one XMP property under its prefixed name, such as `Iptc4xmpExt:DigitalSourceType`. ImageMagick writes them beside the XMP, and they can outlive it. Each property on a closed list follows the rule it has in XMP; a Digital Source Type found there ranks just below one in XMP (ADR 0016).
+_Avoid_: PNG text chunk (alone: those have keywords of their own), raw profile (that one holds a whole XMP, EXIF or IPTC block)
+
 **Digital Source Type**:
 The IPTC controlled-vocabulary value describing how an image was made. `trainedAlgorithmicMedia` means generated, `compositeWithTrainedAlgorithmicMedia` means edited with AI; `algorithmicMedia` alone does not mean generative AI.
 _Avoid_: Source, origin
@@ -53,7 +57,7 @@ An invisible watermark that a file's active C2PA manifest says was inserted, by 
 _Avoid_: Watermark (alone), watermark found, detected watermark
 
 **Provenance combination**:
-Which of the two standards a file carries: IPTC and C2PA, IPTC only, C2PA only, or neither. IPTC counts with any Digital Source Type in the file's XMP (one only inside a C2PA manifest counts as C2PA), and C2PA counts embedded or as a Remote manifest reference. It says the metadata is there, **not** that it declares AI (ADR 0017).
+Which of the two standards a file carries: IPTC and C2PA, IPTC only, C2PA only, or neither. IPTC counts with any Digital Source Type in the file's XMP or in a PNG property chunk (one only inside a C2PA manifest counts as C2PA), and C2PA counts embedded or as a Remote manifest reference. It says the metadata is there, **not** that it declares AI (ADR 0017).
 _Avoid_: Marking, AI metadata
 
 **Remote manifest reference**:
@@ -118,7 +122,7 @@ An optional component that checks the signature of a file's C2PA manifest and se
 _Avoid_: Validator (alone), c2patool detector
 
 **Detection result**:
-The immutable output of a Detector, with the Signature state a Signature verifier may set: Detected status, Signals, tool, AI tools, creation date, whether the XMP carries a Digital Source Type, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state and ingredient failure, detector version (or the Signature verifier's version beside it), Rules version, free-text fields that could not be read and were skipped (information only, ADR 0016), error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
+The immutable output of a Detector, with the Signature state a Signature verifier may set: Detected status, Signals, tool, AI tools, creation date, whether the XMP or a PNG property chunk carries a Digital Source Type, C2PA presence (`embedded`, `remote_reference` or `none`; whether an embedded store was readable; the Remote manifest reference's URI), Signature state and ingredient failure, detector version (or the Signature verifier's version beside it), Rules version, free-text fields that could not be read and were skipped (information only, ADR 0016), error. The error comes with `error`, or with `generated`, `edited` or `review` after a **partial read**: one container was damaged, but an intact one gave an AI Signal (ADR 0008).
 
 **Rules version**:
 The version of the detection rules, carried by the shared fixture corpus: image files with the Detection result each must give. A Detector states the Rules version whose corpus it passes, and a Detection result reports it beside the detector version. Two Detectors on the same Rules version must give the same Detection result for the same file (ADR 0014).

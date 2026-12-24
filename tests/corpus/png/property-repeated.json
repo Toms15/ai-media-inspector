@@ -1,0 +1,31 @@
+{
+    "file": "property-repeated.png",
+    "description": "A Digital Source Type repeated in property chunks gives one Signal, so it cannot push others out of the technical details.",
+    "status": "generated",
+    "signals": [
+        {
+            "kind": "digital_source_type",
+            "value": "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+            "container": "png_property",
+            "confidence": "medium",
+            "scope": "active"
+        },
+        {
+            "kind": "generation_parameters",
+            "value": "parameters",
+            "container": "png_text",
+            "confidence": "medium",
+            "scope": "active"
+        }
+    ],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null
+}

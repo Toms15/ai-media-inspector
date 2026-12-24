@@ -1,0 +1,27 @@
+{
+    "file": "property-software-latin1.png",
+    "description": "An exif:Software property chunk in zTXt that is not UTF-8 is read as Latin-1, as PNG Software: the known generator gives review.",
+    "status": "review",
+    "signals": [
+        {
+            "kind": "known_generator",
+            "value": "DALL·E",
+            "container": "png_property",
+            "confidence": "low",
+            "scope": "active"
+        }
+    ],
+    "tool": "DALL·E",
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "ai_tools": [
+        "DALL-E"
+    ]
+}
