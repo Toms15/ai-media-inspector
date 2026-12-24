@@ -358,7 +358,7 @@ final class C2paParser {
 			return null;
 		}
 
-		$map = self::decode( $claim[0], $claim[1] );
+		$map = self::decode( $claim[0], 'json' === $claim[0] ? self::mark_json_maps( $claim[1] ) : $claim[1] );
 		if ( is_string( $map['claim_generator'] ?? null ) && '' !== trim( $map['claim_generator'] ) ) {
 			return trim( $map['claim_generator'] );
 		}
@@ -459,6 +459,11 @@ final class C2paParser {
 	 * Inside a string the quotes are escaped, so valid JSON has this pattern
 	 * only at the start of an object; malformed JSON stays malformed.
 	 *
+	 * Only for the claim, whose maps are read by named keys alone: the mark is
+	 * none of them, and the order of the keys does not count. An object that
+	 * already has that key keeps its own value, moved to the front, and is no
+	 * list either way. Not for actions and templates, where the order counts.
+	 *
 	 * @param string $json JSON bytes (untrusted).
 	 */
 	private static function mark_json_maps( string $json ): string {
@@ -478,7 +483,7 @@ final class C2paParser {
 		if ( 'cbor' === $type ) {
 			$value = Cbor::decode( $bytes );
 		} else {
-			$value = json_decode( self::mark_json_maps( $bytes ), true, self::MAX_JSON_DEPTH );
+			$value = json_decode( $bytes, true, self::MAX_JSON_DEPTH );
 			if ( JSON_ERROR_NONE !== json_last_error() ) {
 				throw new UnreadableFile( 'A C2PA JSON assertion is malformed.' );
 			}
