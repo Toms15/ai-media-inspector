@@ -28,7 +28,6 @@ use AiMediaInspector\Domain\IptcOrigin;
 use AiMediaInspector\Domain\WriteRecord;
 use DOMDocument;
 use DOMElement;
-use DOMNode;
 use DOMXPath;
 use InvalidArgumentException;
 
@@ -811,7 +810,7 @@ final class IptcXmpWriter {
 		$xpath->registerNamespace( 'iptc', self::IPTC );
 		$xpath->registerNamespace( 'xmpNote', self::XMP_NOTE );
 
-		if ( self::count( $xpath, '//@xmpNote:HasExtendedXMP | //xmpNote:HasExtendedXMP' ) > 0 ) {
+		if ( self::count( $xpath, '//xmpNote:HasExtendedXMP' ) + self::count( $xpath, '//@xmpNote:HasExtendedXMP' ) > 0 ) {
 			throw new WriteRefused( Refusal::ExtendedXmp, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
 		if ( '' !== trim( $xml, " \t\r\n\0" ) && self::has_remote_reference( $xml ) ) {
@@ -899,17 +898,24 @@ final class IptcXmpWriter {
 	 */
 	private static function values( DOMXPath $xpath, string $property ): array {
 		$values = array();
-		$nodes  = $xpath->query( '//@iptc:' . $property . ' | //iptc:' . $property );
-		foreach ( false === $nodes ? array() : $nodes as $node ) {
-			if ( ! $node instanceof DOMNode ) {
+		// Not a union of elements and attributes: libxml merges one in quadratic time.
+		$elements = $xpath->query( sprintf( '//*[self::iptc:%1$s or @iptc:%1$s]', $property ) );
+		foreach ( false === $elements ? array() : $elements as $element ) {
+			if ( ! $element instanceof DOMElement ) {
 				continue;
 			}
-			$value = $node instanceof DOMElement && $node->hasAttributeNS( self::RDF, 'resource' )
-				? $node->getAttributeNS( self::RDF, 'resource' )
-				: (string) $node->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
-			$value = trim( $value );
-			if ( '' !== $value ) {
-				$values[] = substr( $value, 0, self::MAX_VALUE );
+			$found = array(); // In document order: an element comes before its attributes.
+			if ( $property === $element->localName && self::IPTC === $element->namespaceURI ) { // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
+				$found[] = $element->hasAttributeNS( self::RDF, 'resource' )
+					? $element->getAttributeNS( self::RDF, 'resource' )
+					: (string) $element->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
+			}
+			$found[] = $element->getAttributeNS( self::IPTC, $property );
+			foreach ( $found as $value ) {
+				$value = trim( $value );
+				if ( '' !== $value ) {
+					$values[] = substr( $value, 0, self::MAX_VALUE );
+				}
 			}
 		}
 

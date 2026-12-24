@@ -209,6 +209,7 @@ final class IptcXmpWriterTest extends TestCase {
 			'same value, then more text'       => array( F::raw_profile( 'xmp', F::xmp_packet( self::IPTC, '<Iptc4xmpExt:DigitalSourceType>' . $long . '</Iptc4xmpExt:DigitalSourceType>' ) ), Refusal::DifferentSourceType, substr( $long, 0, 255 ) ),
 			'the same beside an iTXt packet'   => array( $empty . F::raw_profile( 'xmp', F::xmp( 'digitalCapture' ) ), Refusal::DifferentSourceType, $capture ),
 			'profile naming another AI system' => array( F::raw_profile( 'xmp', $named ), Refusal::DifferentAiSystem, 'Stable Diffusion' ),
+			'the first of two names is shown'  => array( F::raw_profile( 'xmp', F::xmp_packet( self::IPTC, '<Iptc4xmpExt:AISystemUsed>First</Iptc4xmpExt:AISystemUsed><a Iptc4xmpExt:AISystemUsed="Second"/>' ) ), Refusal::DifferentAiSystem, 'First' ),
 			'chunk with digitalCapture'        => array( F::text( 'Iptc4xmpExt:DigitalSourceType', $capture ), Refusal::DifferentSourceType, $capture ),
 			'the second chunk differs'         => array( $chunk . F::ztxt( 'Iptc4xmpExt:DigitalSourceType', $capture ), Refusal::DifferentSourceType, $capture ),
 			'chunk naming another AI system'   => array( F::itxt( 'Iptc4xmpExt:AISystemUsed', 'Génie', true ), Refusal::DifferentAiSystem, 'Génie' ),
