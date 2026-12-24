@@ -1,6 +1,6 @@
 # The plugin may add a Digital Source Type, only when a person asks and only by adding
 
-Status: accepted (grilling of 2026-12-21), implemented in #66 and released in 1.0.1; WebP added in #151 (owner's decisions of 2026-12-23).
+Status: accepted (grilling of 2026-12-21), implemented in #66 and released in 1.0.1; WebP added in #151 (owner's decisions of 2026-12-23); the other places of a PNG added in #170 (owner's decisions of 2026-12-24).
 
 Before this decision the plugin only read files. An editor who knows that an image was generated or edited with AI, when the file says nothing, needs to record that in the file itself, so that other tools and other sites can read it. **Marker writing** adds the IPTC Digital Source Type, and optionally the AI system used, to a JPEG, PNG or WebP on a person's request. It never removes, replaces or "cleans" anything.
 
@@ -11,6 +11,14 @@ Before this decision the plugin only read files. An editor who knows that an ima
 **What is written.** Only `generated` (`http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia`) and `edited` (`.../compositeWithTrainedAlgorithmicMedia`), as full URIs in XMP `Iptc4xmpExt:DigitalSourceType`. There is no choice for "no AI" or "unknown": IPTC has no value for them, `digitalCapture` would claim more than anyone knows, and only a Manual choice can say `not_ai` (GLOSSARY). Writing never changes the Manual choice.
 
 **Adding only.** If the file already carries the same Digital Source Type, nothing is written and the editor is told so; a different one (`digitalCapture`, or `generated` against `edited`) is a refusal that shows the existing value. The optional AI system name goes to `Iptc4xmpExt:AISystemUsed` only when it is supplied and the field is empty; a different existing name is a refusal that shows it and prefills the field with it, so the file and the Label never disagree.
+
+**Every place in a PNG (#170).** ImageMagick keeps XMP in a `Raw profile type xmp` text chunk and copies simple properties into chunks of their own (ADR 0016), so the `iTXt` packet alone does not say what the file declares. In a PNG the writer checks every place where the Detector reads a Digital Source Type or an AI System Used:
+
+- **Places.** The `iTXt` packet, the raw profile, the property chunks `Iptc4xmpExt:DigitalSourceType` and `Iptc4xmpExt:AISystemUsed` (`tEXt`, `zTXt` or `iTXt`, exact keyword), and a packet under the XMP keyword in `tEXt` or `zTXt`, which the Detector reads too.
+- **One rule for all.** The places count together: a value found in any of them is present, so it is not written again, and a different one in any of them is a refusal that shows it. A value missing from all of them is added to the `iTXt` packet, the only place written. No other chunk is changed or removed.
+- **The packets follow the XMP rules.** A Remote manifest reference, Extended XMP, a DTD, XMP that does not parse, more than 1 MiB, or two packets under the same keyword are refusals, as in the `iTXt` packet.
+- **Damage.** A raw profile, a packet outside `iTXt` or one of the two property chunks with a bad CRC, a corrupt or truncated zlib stream or invalid hex is a refusal: what it declares cannot be known. The Detector only skips or notes some of these, because reading has nothing to contradict. Any other damaged chunk is still ignored.
+- **Caps.** A property over 64 KiB, or more than 32 chunks of the two properties, is a refusal.
 
 **Refusals.** A file with an embedded C2PA manifest store or a Remote manifest reference is never written: added bytes would break its hard binding and turn a valid signature into `invalid`. AVIF and HEIC are refused with a message that names the format. Every refusal leaves every file as it was.
 
