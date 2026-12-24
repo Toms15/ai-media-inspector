@@ -264,20 +264,23 @@ final class LibraryScanTest extends WP_UnitTestCase {
 
 		// Pause is pressed in another request while the batch analyses its image.
 		$paused = null;
-		$pause  = function ( $file ) use ( &$paused ) {
+		$read   = array();
+		$pause  = function ( $file, $id ) use ( &$paused, &$read ) {
+			$read[ $id ] = $id;
 			if ( null === $paused ) {
 				$paused = false;
 				$paused = $this->scanner()->pause( 'tab' );
 			}
 			return $file;
 		};
-		add_filter( 'get_attached_file', $pause );
-		$job = $this->scanner()->run_batch( 'tab', 1 );
+		add_filter( 'get_attached_file', $pause, 10, 2 );
+		$job = $this->scanner()->run_batch( 'tab', 2 );
 		remove_filter( 'get_attached_file', $pause );
 
 		$this->assertInstanceOf( ScanJob::class, $paused );
 		$this->assertSame( array( ScanState::Paused, 0 ), array( $paused->state, $paused->cursor ) );
 		$this->assertSame( array( ScanState::Paused, $ids[0], 1, 1 ), array( $job->state, $job->cursor, $job->examined, $job->analysed ), 'The batch is saved once, and the scan stays paused.' );
+		$this->assertSame( array( $ids[0] ), array_values( $read ), 'The pause ends the batch: the second image is not examined.' );
 		$this->assertEquals( $job, $this->scanner()->current() );
 
 		// A batch saves just before the pause writes: the pause, read before
@@ -403,6 +406,32 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$this->now += LibraryScanner::LOCK_TTL + 1;
 		$job        = $this->scanner()->run_batch( 'tab' );
 		$this->assertSame( array( ScanState::Completed, 2, 1, 1 ), array( $job->state, $job->examined, $job->analysed, $job->failed ) );
+	}
+
+	public function test_a_pause_or_cancel_while_a_batch_takes_the_lock_leaves_it_free(): void {
+		$id = $this->upload( 'one.jpg' );
+		foreach ( array( 'pause', 'cancel' ) as $change ) {
+			$this->scanner()->start( ScanScope::All, 'tab' );
+			$this->crash_on( $id );
+			$this->now += LibraryScanner::LOCK_TTL + 1;
+
+			$meanwhile = function ( $sql ) use ( $change ) {
+				if ( str_starts_with( (string) $sql, 'INSERT IGNORE' ) && str_contains( (string) $sql, ScanLock::OPTION ) ) {
+					$job = ( new ScanJobStore() )->get();
+					$this->assertNotNull( $job );
+					( new ScanJobStore() )->save( 'pause' === $change ? $job->pause( $this->now ) : $job->cancel( $this->now ) );
+				}
+				return $sql;
+			};
+			add_filter( 'query', $meanwhile );
+			$this->assertConflict( ScanConflict::STATE, fn() => $this->scanner()->run_batch( 'tab' ), $change );
+			remove_filter( 'query', $meanwhile );
+
+			$this->assertFalse( $this->scanner()->held_by_other( 'other' ), $change );
+			if ( 'pause' === $change ) {
+				$this->scanner()->cancel();
+			}
+		}
 	}
 
 	public function test_a_one_off_run_passes_over_every_image_that_crashed_the_runs_before_it(): void {

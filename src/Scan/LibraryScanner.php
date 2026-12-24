@@ -256,6 +256,7 @@ final class LibraryScanner {
 	 * @param int    $limit Images to examine at most (1 to MAX_BATCH).
 	 *
 	 * @throws ScanConflict When the scan is not running, or another holder has the lock.
+	 * @throws Throwable When the job cannot be changed after the lock was taken; the lock is released first.
 	 */
 	public function run_batch( string $token, int $limit = self::BATCH_SIZE ): ScanJob {
 		$job = $this->active();
@@ -269,9 +270,15 @@ final class LibraryScanner {
 
 		if ( $this->is_abandoned( $job ) ) {
 			$now = ( $this->clock )();
-			$job = $this->change( fn( ScanJob $current ): ScanJob => $this->is_abandoned( $current ) ? $current->pass_over( $now ) : $current );
-			if ( ScanState::Running !== $job->state ) {
-				throw ScanConflict::state();
+			try {
+				$job = $this->change( fn( ScanJob $current ): ScanJob => $this->is_abandoned( $current ) ? $current->pass_over( $now ) : $current );
+				if ( ScanState::Running !== $job->state ) {
+					throw ScanConflict::state();
+				}
+			} catch ( Throwable $error ) {
+				// Paused or cancelled meanwhile: do not keep the next holder out for LOCK_TTL.
+				$this->lock->release( $token );
+				throw $error;
 			}
 		}
 
