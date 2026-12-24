@@ -94,6 +94,14 @@ final class IptcXmpWriter {
 	private const AI_SYSTEM   = 'AISystemUsed';
 
 	/**
+	 * Bytes kept of a value in a packet: what a refusal shows, and the end of
+	 * a character that starts within it. No value written is that long, so a
+	 * cut one always differs. Values can be nested, each holding a copy of the
+	 * text inside it, so whole ones would take hundreds of MiB.
+	 */
+	private const MAX_VALUE = WriteRefused::MAX_EXISTING_BYTES + 3;
+
+	/**
 	 * Flags in the first byte of a WebP `VP8X` chunk.
 	 */
 	private const WEBP_ALPHA     = 0x10;
@@ -752,7 +760,7 @@ final class IptcXmpWriter {
 
 		$has_type = false;
 		foreach ( array_merge( self::values( $xpath, self::SOURCE_TYPE ), $elsewhere[ self::SOURCE_TYPE ] ?? array() ) as $value ) {
-			if ( self::code( $value ) !== strtolower( $origin->code() ) ) {
+			if ( strlen( $value ) > WriteRefused::MAX_EXISTING_BYTES || self::code( $value ) !== strtolower( $origin->code() ) ) { // A cut value is never the same.
 				throw new WriteRefused( Refusal::DifferentSourceType, $format, self::shown( $value ) ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 			}
 			$has_type = true;
@@ -882,7 +890,8 @@ final class IptcXmpWriter {
 
 	/**
 	 * Every value of an IPTC Extension property, as an attribute or an
-	 * element (text or `rdf:resource`), trimmed, empty ones left out.
+	 * element (text or `rdf:resource`), trimmed and cut to MAX_VALUE, empty
+	 * ones left out.
 	 *
 	 * @param DOMXPath $xpath    Packet.
 	 * @param string   $property Local name.
@@ -900,7 +909,7 @@ final class IptcXmpWriter {
 				: (string) $node->textContent; // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM API.
 			$value = trim( $value );
 			if ( '' !== $value ) {
-				$values[] = $value;
+				$values[] = substr( $value, 0, self::MAX_VALUE );
 			}
 		}
 

@@ -202,9 +202,11 @@ final class IptcXmpWriterTest extends TestCase {
 		$named   = F::xmp_packet( self::IPTC, '<Iptc4xmpExt:AISystemUsed>Stable Diffusion</Iptc4xmpExt:AISystemUsed>' );
 		$profile = F::raw_profile( 'xmp', F::xmp( null ) );
 		$chunk   = F::text( 'Iptc4xmpExt:DigitalSourceType', F::DST_URI . 'trainedAlgorithmicMedia' );
+		$long    = str_pad( F::DST_URI . 'trainedAlgorithmicMedia', 5000 ) . 'x';
 
 		return array(
 			'profile with digitalCapture'      => array( F::raw_profile( 'xmp', F::xmp( 'digitalCapture' ) ), Refusal::DifferentSourceType, $capture ),
+			'same value, then more text'       => array( F::raw_profile( 'xmp', F::xmp_packet( self::IPTC, '<Iptc4xmpExt:DigitalSourceType>' . $long . '</Iptc4xmpExt:DigitalSourceType>' ) ), Refusal::DifferentSourceType, substr( $long, 0, 255 ) ),
 			'the same beside an iTXt packet'   => array( $empty . F::raw_profile( 'xmp', F::xmp( 'digitalCapture' ) ), Refusal::DifferentSourceType, $capture ),
 			'profile naming another AI system' => array( F::raw_profile( 'xmp', $named ), Refusal::DifferentAiSystem, 'Stable Diffusion' ),
 			'chunk with digitalCapture'        => array( F::text( 'Iptc4xmpExt:DigitalSourceType', $capture ), Refusal::DifferentSourceType, $capture ),
@@ -272,6 +274,20 @@ final class IptcXmpWriterTest extends TestCase {
 		$profile = static fn( int $length ): string => F::png( F::raw_profile( 'xmp', str_pad( F::xmp( null ), $length ) ) );
 		$this->assertIsString( self::mark( $profile( IptcXmpWriter::MAX_PACKET ), IptcOrigin::Generated, null ) );
 		$this->assertSame( Refusal::TooLarge, self::refusal( $profile( IptcXmpWriter::MAX_PACKET + 1 ), IptcOrigin::Generated, null )->reason );
+	}
+
+	public function test_nested_values_do_not_fill_the_memory(): void {
+		// Each level's value holds the text of every level inside it: 20,000 values of 4 KB in 1 MiB.
+		$chain  = str_repeat( '<i:AISystemUsed>', 240 ) . str_repeat( 'T', 4096 ) . str_repeat( '</i:AISystemUsed>', 240 );
+		$packet = F::xmp_packet( 'xmlns:i="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"', str_repeat( $chain, 85 ) );
+		$png    = F::png( F::itxt( 'XML:com.adobe.xmp', $packet, true ), F::raw_profile( 'xmp', $packet ), F::ztxt( 'XML:com.adobe.xmp', $packet ) );
+		unset( $chain, $packet );
+
+		memory_reset_peak_usage();
+		$before  = memory_get_usage();
+		$refusal = self::refusal( $png, IptcOrigin::Generated, 'Tool' );
+		$this->assertSame( Refusal::DifferentAiSystem, $refusal->reason );
+		$this->assertLessThan( 64 * 1024 * 1024, memory_get_peak_usage() - $before );
 	}
 
 	/**
