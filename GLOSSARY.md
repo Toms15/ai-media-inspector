@@ -1,6 +1,6 @@
-# AI Media Inspector
+# Imprinta – AI Image Provenance
 
-A WordPress plugin that looks for AI-generation markers in image metadata, records what it found, and lets people declare what the file cannot tell.
+A WordPress plugin (formerly AI Media Inspector, see ADR 0021) that looks for AI-generation markers in image metadata, records what it found, and lets people declare what the file cannot tell.
 
 ## Language
 
