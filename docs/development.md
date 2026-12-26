@@ -31,7 +31,7 @@ npx playwright install chromium
 | `npm run test:wp` | wp-env | Plugin Check, both integration runs, Playwright |
 | `npm test` | wp-env | `composer check` and `npm run test:wp`; not `test:unit:wp-env` |
 
-Plugin Check fails on any error or warning, except the `PrefixAllGlobals` codes: it expects a prefix derived from the slug, while the plugin uses `imprinta` (set by the spec), which PHPCS already enforces (`bin/plugin-check.mjs`).
+Plugin Check fails on any error or warning (`bin/plugin-check.mjs`).
 
 wp-env runs a single WordPress environment. The integration suite shares its database with its own table prefix (`tests/php/wp-tests-config.php`), so it never touches the site the browser tests use, and only one environment starts.
 
