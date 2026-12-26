@@ -22,4 +22,3 @@ Sub-agents do not read this file, so every implementer and reviewer prompt state
 - **Worktree:** the full path of the agent's own worktree; it works only there.
 - **Lifetime:** stay available for fixes and re-review until the PR is merged.
 - **Limits against hostile input:** answer the four questions in `CODING_STANDARDS.md`, "Reading image files", in the PR.
-- **Backports to `release/1.0`** (only in those prompts): branch from `release/1.0` and open the PR against it, not `main`; adapt the fix by hand. The Rules version stays 1.0, the owner's exception to the bump in `CODING_STANDARDS.md`. No 1.1 feature comes along.
