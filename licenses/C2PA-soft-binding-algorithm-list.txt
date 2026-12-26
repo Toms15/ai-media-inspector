@@ -1,0 +1,10 @@
+C2PA soft binding algorithm list, by the Coalition for Content Provenance and Authenticity (C2PA) (algorithm names copied into src/Detection/DeclaredWatermarks.php)
+Source: https://sbal.c2pa.org, commit f789761 of https://github.com/c2pa-org/specifications (2026-12-14)
+Source: https://github.com/c2pa-org/specifications/blob/f7897617d9a7e68ac77a0d8dadd90b28d85352ed/supplemental-ui/softbinding-alg-list/softbinding-algorithm-list.json
+
+Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+
+Changed: only the names of the 20 fingerprint algorithms and of the 35
+watermark algorithms for images are included.
+
+Provided as is, without warranties. C2PA does not endorse this plugin.

@@ -44,7 +44,9 @@ final class DeclaredWatermarks {
 
 	/**
 	 * Algorithms for images of type `watermark` in the C2PA soft binding
-	 * algorithm list (https://sbal.c2pa.org, 2026-12-14).
+	 * algorithm list (https://sbal.c2pa.org, 2026-12-14), by the Coalition for
+	 * Content Provenance and Authenticity (CC BY 4.0, see
+	 * licenses/C2PA-soft-binding-algorithm-list.txt).
 	 */
 	private const WATERMARKS = array(
 		'ai.contentlens.image.basewmk',
