@@ -2,19 +2,19 @@
 /**
  * Adds the effective AI status indicator to Media Library grid thumbnails.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Admin;
+namespace Imprinta\Admin;
 
-use AiMediaInspector\Domain\EffectiveStatus;
-use AiMediaInspector\Storage\AnalysisRepository;
+use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Storage\AnalysisRepository;
 use WP_Post;
 
-use const AiMediaInspector\PLUGIN_FILE;
-use const AiMediaInspector\VERSION;
+use const Imprinta\PLUGIN_FILE;
+use const Imprinta\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -26,7 +26,7 @@ final class MediaGrid {
 	/**
 	 * Script and style handles.
 	 */
-	public const HANDLE = 'aimi-media-grid';
+	public const HANDLE = 'imprinta-media-grid';
 
 	/**
 	 * Builds the grid integration.
@@ -45,7 +45,7 @@ final class MediaGrid {
 
 	/**
 	 * Adds the Effective status to the authenticated admin media response.
-	 * For an image the user may upload, `aimiStatus` and `aimiStatusLabel`
+	 * For an image the user may upload, `imprintaStatus` and `imprintaStatusLabel`
 	 * are always present, and empty unless the status is "Generated with AI"
 	 * or "Edited with AI", so a refreshed model drops a badge that no longer
 	 * applies.
@@ -68,8 +68,8 @@ final class MediaGrid {
 		$status    = $this->repository->effective_status( $attachment->ID );
 		$ai_status = EffectiveStatus::is_labelled( $status );
 
-		$response['aimiStatus']      = $ai_status ? $status->value : '';
-		$response['aimiStatusLabel'] = $ai_status ? Wording::effective( $status ) : '';
+		$response['imprintaStatus']      = $ai_status ? $status->value : '';
+		$response['imprintaStatusLabel'] = $ai_status ? Wording::effective( $status ) : '';
 
 		return $response;
 	}

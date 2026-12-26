@@ -2,12 +2,12 @@
 /**
  * Analysis value object.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Domain;
+namespace Imprinta\Domain;
 
 use DateTimeImmutable;
 

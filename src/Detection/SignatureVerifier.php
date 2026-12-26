@@ -2,14 +2,14 @@
 /**
  * Signature verifier seam.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\SignatureCheck;
+use Imprinta\Domain\SignatureCheck;
 
 defined( 'ABSPATH' ) || exit;
 

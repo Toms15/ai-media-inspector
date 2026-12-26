@@ -2,19 +2,19 @@
 /**
  * The frontend Label of an image.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Frontend;
+namespace Imprinta\Frontend;
 
-use AiMediaInspector\Domain\EffectiveStatus;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\SettingsStore;
+use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\SettingsStore;
 
-use const AiMediaInspector\PLUGIN_FILE;
-use const AiMediaInspector\VERSION;
+use const Imprinta\PLUGIN_FILE;
+use const Imprinta\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -22,14 +22,14 @@ defined( 'ABSPATH' ) || exit;
  * The notice shown for an image whose Effective status is `generated` or
  * `edited` (GLOSSARY.md). Never for `review`, never for `provisional`, never
  * for an automatic status that found nothing: only a person can say an image
- * is not AI. Behind `aimi_get_label()` and `aimi_render_label()`.
+ * is not AI. Behind `imprinta_get_label()` and `imprinta_render_label()`.
  */
 final class Label {
 
 	/**
 	 * Style handle of the minimal stylesheet.
 	 */
-	public const STYLE = 'aimi-label';
+	public const STYLE = 'imprinta-label';
 
 	/**
 	 * Builds the Label.
@@ -80,7 +80,7 @@ final class Label {
 		}
 
 		$html = sprintf(
-			'<span%1$s class="aimi-label aimi-label--%2$s">%3$s</span>',
+			'<span%1$s class="imprinta-label imprinta-label--%2$s">%3$s</span>',
 			'' === $element_id ? '' : ' id="' . esc_attr( $element_id ) . '"',
 			esc_attr( $status->value ),
 			esc_html( $text )
@@ -100,7 +100,7 @@ final class Label {
 		 * @param string $status        Effective status: `generated` or `edited`.
 		 * @param string $text          The Label text, unescaped.
 		 */
-		$html = apply_filters( 'aimi_label_html', $html, $attachment_id, $status->value, $text );
+		$html = apply_filters( 'imprinta_label_html', $html, $attachment_id, $status->value, $text );
 		$html = is_string( $html ) ? $html : '';
 
 		if ( '' !== $html && $this->settings->get()->minimal_css ) {
@@ -128,9 +128,9 @@ final class Label {
 		if ( null !== $record && $record->names_system && null !== $record->ai_system ) {
 			return EffectiveStatus::Generated === $status
 				/* translators: %s: name of the AI system, such as an image generator. */
-				? sprintf( __( 'Generated with %s', 'ai-media-inspector' ), $record->ai_system )
+				? sprintf( __( 'Generated with %s', 'imprinta-ai-image-provenance' ), $record->ai_system )
 				/* translators: %s: name of the AI system, such as an image editor. */
-				: sprintf( __( 'Edited with %s', 'ai-media-inspector' ), $record->ai_system );
+				: sprintf( __( 'Edited with %s', 'imprinta-ai-image-provenance' ), $record->ai_system );
 		}
 
 		$settings = $this->settings->get();
@@ -140,7 +140,7 @@ final class Label {
 		}
 
 		return EffectiveStatus::Generated === $status
-			? __( 'Generated with AI', 'ai-media-inspector' )
-			: __( 'Edited with AI', 'ai-media-inspector' );
+			? __( 'Generated with AI', 'imprinta-ai-image-provenance' )
+			: __( 'Edited with AI', 'imprinta-ai-image-provenance' );
 	}
 }

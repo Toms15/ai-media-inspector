@@ -2,18 +2,18 @@
 /**
  * Counts images by the AI tools their metadata names.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Storage;
+namespace Imprinta\Storage;
 
-use AiMediaInspector\Detection\AiTools;
-use AiMediaInspector\Detection\KnownGenerators;
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignalKind;
+use Imprinta\Detection\AiTools;
+use Imprinta\Detection\KnownGenerators;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignalKind;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -78,13 +78,13 @@ final class AiToolsQuery {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No core query groups meta values; the counts must be the current ones.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT aimi_t.meta_value AS tools, aimi_v.meta_value AS rules, aimi_r.meta_value AS rewritten, COUNT(*) AS images
-				FROM {$wpdb->postmeta} aimi_t
-				INNER JOIN {$wpdb->posts} aimi_p ON aimi_p.ID = aimi_t.post_id AND aimi_p.post_type = 'attachment' AND aimi_p.post_mime_type LIKE %s AND aimi_p.post_status IN ('inherit', 'private')
-				LEFT JOIN {$wpdb->postmeta} aimi_v ON aimi_v.post_id = aimi_t.post_id AND aimi_v.meta_key = %s
-				LEFT JOIN {$wpdb->postmeta} aimi_r ON aimi_r.post_id = aimi_t.post_id AND aimi_r.meta_key = %s
-				WHERE aimi_t.meta_key = %s
-				GROUP BY aimi_t.meta_value, aimi_v.meta_value, aimi_r.meta_value",
+				"SELECT imprinta_t.meta_value AS tools, imprinta_v.meta_value AS rules, imprinta_r.meta_value AS rewritten, COUNT(*) AS images
+				FROM {$wpdb->postmeta} imprinta_t
+				INNER JOIN {$wpdb->posts} imprinta_p ON imprinta_p.ID = imprinta_t.post_id AND imprinta_p.post_type = 'attachment' AND imprinta_p.post_mime_type LIKE %s AND imprinta_p.post_status IN ('inherit', 'private')
+				LEFT JOIN {$wpdb->postmeta} imprinta_v ON imprinta_v.post_id = imprinta_t.post_id AND imprinta_v.meta_key = %s
+				LEFT JOIN {$wpdb->postmeta} imprinta_r ON imprinta_r.post_id = imprinta_t.post_id AND imprinta_r.meta_key = %s
+				WHERE imprinta_t.meta_key = %s
+				GROUP BY imprinta_t.meta_value, imprinta_v.meta_value, imprinta_r.meta_value",
 				'image/%',
 				AnalysisCodec::RULES_VERSION,
 				AnalysisCodec::REWRITTEN,
@@ -116,13 +116,13 @@ final class AiToolsQuery {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- No core query groups meta values; the counts must be the current ones.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT aimi_s.meta_value AS signals, COUNT(*) AS images
-				FROM {$wpdb->postmeta} aimi_t
-				INNER JOIN {$wpdb->posts} aimi_p ON aimi_p.ID = aimi_t.post_id AND aimi_p.post_type = 'attachment' AND aimi_p.post_mime_type LIKE %s AND aimi_p.post_status IN ('inherit', 'private')
-				INNER JOIN {$wpdb->postmeta} aimi_s ON aimi_s.post_id = aimi_t.post_id AND aimi_s.meta_key = %s AND aimi_s.meta_value LIKE %s
-				LEFT JOIN {$wpdb->postmeta} aimi_n ON aimi_n.post_id = aimi_t.post_id AND aimi_n.meta_key = %s
-				WHERE aimi_t.meta_key = %s AND aimi_t.meta_value = '1' AND aimi_n.meta_id IS NULL
-				GROUP BY aimi_s.meta_value",
+				"SELECT imprinta_s.meta_value AS signals, COUNT(*) AS images
+				FROM {$wpdb->postmeta} imprinta_t
+				INNER JOIN {$wpdb->posts} imprinta_p ON imprinta_p.ID = imprinta_t.post_id AND imprinta_p.post_type = 'attachment' AND imprinta_p.post_mime_type LIKE %s AND imprinta_p.post_status IN ('inherit', 'private')
+				INNER JOIN {$wpdb->postmeta} imprinta_s ON imprinta_s.post_id = imprinta_t.post_id AND imprinta_s.meta_key = %s AND imprinta_s.meta_value LIKE %s
+				LEFT JOIN {$wpdb->postmeta} imprinta_n ON imprinta_n.post_id = imprinta_t.post_id AND imprinta_n.meta_key = %s
+				WHERE imprinta_t.meta_key = %s AND imprinta_t.meta_value = '1' AND imprinta_n.meta_id IS NULL
+				GROUP BY imprinta_s.meta_value",
 				'image/%',
 				AnalysisCodec::SIGNALS,
 				'%' . $wpdb->esc_like( '"kind":"' . SignalKind::KnownGenerator->value . '"' ) . '%',

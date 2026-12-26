@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\Cbor;
-use AiMediaInspector\Detection\UnreadableFile;
-use AiMediaInspector\Tests\Fixtures\C2paFixtures as C;
+use Imprinta\Detection\Cbor;
+use Imprinta\Detection\UnreadableFile;
+use Imprinta\Tests\Fixtures\C2paFixtures as C;
 use PHPUnit\Framework\TestCase;
 
 /**

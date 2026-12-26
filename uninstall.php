@@ -4,7 +4,7 @@
  * that site turned on "Delete this site's data" in Media > AI analysis >
  * Settings; on a network every site is checked (see Storage\Uninstaller).
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
@@ -13,8 +13,8 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 // The main plugin file is not loaded on uninstall; Composer's autoloader may
 // already know the namespace on Bedrock.
-if ( ! class_exists( AiMediaInspector\Storage\Uninstaller::class ) ) {
+if ( ! class_exists( Imprinta\Storage\Uninstaller::class ) ) {
 	require_once __DIR__ . '/src/autoload.php';
 }
 
-AiMediaInspector\Storage\Uninstaller::run();
+Imprinta\Storage\Uninstaller::run();

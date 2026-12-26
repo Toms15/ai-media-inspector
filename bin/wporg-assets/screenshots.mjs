@@ -36,7 +36,7 @@ const VIEWPORT = { width: 1280, height: 800 };
 const TOOL = [ Buffer.from( 'Test Tool' ), Buffer.from( 'Fernquill' ) ];
 
 // Site options the script changes, put back at the end.
-const OPTIONS = [ 'WPLANG', 'blogname', 'show_avatars', 'aimi_settings' ];
+const OPTIONS = [ 'WPLANG', 'blogname', 'show_avatars', 'imprinta_settings' ];
 
 // Images, in upload order (the grid shows the newest first). Each has a name,
 // a corpus case (or several of the same format) for its metadata and a scene for its pixels.
@@ -349,7 +349,7 @@ async function shoot( page, number, clip = null, fullPage = false ) {
 async function openModal( page, id ) {
 	await page.goto( '/wp-admin/upload.php?mode=grid' );
 	await page.locator( `.attachment[data-id="${ id }"]` ).click();
-	const section = page.locator( '.media-modal [data-aimi-analysis]' );
+	const section = page.locator( '.media-modal [data-imprinta-analysis]' );
 	await section.waitFor();
 	return section;
 }
@@ -371,7 +371,7 @@ try {
 	wp( 'option', 'update', 'blogname', 'Example Site' );
 	wp( 'option', 'update', 'show_avatars', '0' );
 	wp( 'user', 'meta', 'update', 'admin', 'locale', '' );
-	wp( 'option', 'update', 'aimi_settings', '{"auto_label":true}', '--format=json' );
+	wp( 'option', 'update', 'imprinta_settings', '{"auto_label":true}', '--format=json' );
 	wp( 'theme', 'activate', 'twentytwentyfive' );
 	for ( const type of [ 'attachment', 'post' ] ) {
 		const ids = wp( 'post', 'list', `--post_type=${ type }`, '--post_status=any', '--format=ids' );
@@ -391,7 +391,7 @@ try {
 	const page = await context.newPage();
 	const nonce = await ( await api.get( '/wp-admin/admin-ajax.php?action=rest-nonce' ) ).text();
 	const headers = { 'X-WP-Nonce': nonce };
-	await api.post( '/?rest_route=/aimi/v1/scan/cancel', { headers } );
+	await api.post( '/?rest_route=/imprinta/v1/scan/cancel', { headers } );
 
 	// Draw and upload the images.
 	await page.goto( '/wp-admin/' );
@@ -417,13 +417,13 @@ try {
 
 	// 1. The grid, with the status icons.
 	await page.goto( '/wp-admin/upload.php?mode=grid' );
-	await page.locator( '[data-aimi-grid-status]' ).first().waitFor();
+	await page.locator( '[data-imprinta-grid-status]' ).first().waitFor();
 	await shoot( page, 1 );
 
 	// 2. The AI analysis section of an image that declares AI in both IPTC and C2PA.
 	let section = await openModal( page, ids[ 'harbour-lights.jpg' ] );
-	await section.locator( '[data-aimi-technical] summary' ).click();
-	await section.locator( '[data-aimi-summary]' ).evaluate( ( summary ) => summary.scrollIntoView() );
+	await section.locator( '[data-imprinta-technical] summary' ).click();
+	await section.locator( '[data-imprinta-summary]' ).evaluate( ( summary ) => summary.scrollIntoView() );
 	await shoot( page, 2 );
 
 	// 3. A manual choice saved for an image with no marker.
@@ -431,7 +431,7 @@ try {
 	await section.getByLabel( 'Manual choice' ).selectOption( 'edited' );
 	await section.getByRole( 'button', { name: 'Save choice' } ).click();
 	await section.getByRole( 'status' ).filter( { hasText: 'Manual choice saved' } ).waitFor();
-	await section.locator( '[data-aimi-summary]' ).scrollIntoViewIfNeeded();
+	await section.locator( '[data-imprinta-summary]' ).scrollIntoViewIfNeeded();
 	await shoot( page, 3 );
 
 	// 4. The list view, with the status column and the status and provenance filters.
@@ -439,8 +439,8 @@ try {
 	await shoot( page, 4 );
 
 	// 5. Media > AI analysis: what needs attention, counts and a finished Library scan.
-	await page.goto( '/wp-admin/upload.php?page=aimi-scan' );
-	const scan = page.locator( '[data-aimi-scan]' );
+	await page.goto( '/wp-admin/upload.php?page=imprinta-scan' );
+	const scan = page.locator( '[data-imprinta-scan]' );
 	await scan.getByLabel( 'All images, including those already analysed' ).check();
 	await scan.getByRole( 'button', { name: 'Start scan' } ).click();
 	await scan.getByRole( 'status' ).filter( { hasText: 'Scan complete.' } ).waitFor();
@@ -462,8 +462,8 @@ try {
 	await shoot( page, 6, { x: 0, y: Math.max( 0, area.top - 48 ), width: VIEWPORT.width, height: area.height + 96 }, true );
 
 	// 7. The How it works tab, from its top.
-	await page.goto( '/wp-admin/upload.php?page=aimi-scan&tab=how-it-works' );
-	await page.locator( '#aimi-how-markers' ).waitFor();
+	await page.goto( '/wp-admin/upload.php?page=imprinta-scan&tab=how-it-works' );
+	await page.locator( '#imprinta-how-markers' ).waitFor();
 	await shoot( page, 7 );
 } finally {
 	await browser?.close();

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Metadata;
+namespace Imprinta\Tests\Unit\Metadata;
 
-use AiMediaInspector\Metadata\FileSwap;
-use AiMediaInspector\Metadata\Refusal;
-use AiMediaInspector\Metadata\WriteRefused;
+use Imprinta\Metadata\FileSwap;
+use Imprinta\Metadata\Refusal;
+use Imprinta\Metadata\WriteRefused;
 use PHPUnit\Framework\TestCase;
 
 // phpcs:disable WordPress.WP.AlternativeFunctions -- Test fixtures in a private temporary directory, no WordPress.
@@ -24,7 +24,7 @@ final class FileSwapTest extends TestCase {
 	private string $dir;
 
 	protected function setUp(): void {
-		$this->dir = sys_get_temp_dir() . '/aimi-swap-' . bin2hex( random_bytes( 4 ) );
+		$this->dir = sys_get_temp_dir() . '/imprinta-swap-' . bin2hex( random_bytes( 4 ) );
 		mkdir( $this->dir );
 	}
 

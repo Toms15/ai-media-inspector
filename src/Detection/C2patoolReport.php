@@ -2,15 +2,15 @@
 /**
  * Reads the signature result out of c2patool's JSON report.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\SignatureCheck;
-use AiMediaInspector\Domain\SignatureState;
+use Imprinta\Domain\SignatureCheck;
+use Imprinta\Domain\SignatureState;
 
 defined( 'ABSPATH' ) || exit;
 

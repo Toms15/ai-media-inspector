@@ -2,18 +2,18 @@
 /**
  * The Signature verifier pass of one attachment.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Analysis;
+namespace Imprinta\Analysis;
 
-use AiMediaInspector\Detection\SignatureVerifier;
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Storage\AnalysisRepository;
+use Imprinta\Detection\SignatureVerifier;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Storage\AnalysisRepository;
 use Closure;
 
 defined( 'ABSPATH' ) || exit;
@@ -33,7 +33,7 @@ final class SignaturePass {
 	/**
 	 * The WP-Cron event that asks for one attachment's pass.
 	 */
-	public const HOOK = 'aimi_verify_signature';
+	public const HOOK = 'imprinta_verify_signature';
 
 	/**
 	 * Post meta holding the pass state, as JSON `{"state": ..., "at": ...}`,
@@ -91,7 +91,7 @@ final class SignaturePass {
 	) {}
 
 	/**
-	 * The pass with the verifier configured by `AIMI_C2PATOOL_PATH`.
+	 * The pass with the verifier configured by `IMPRINTA_C2PATOOL_PATH`.
 	 *
 	 * @param AnalysisRepository $repository Stored Analyses.
 	 */

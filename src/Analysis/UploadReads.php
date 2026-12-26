@@ -2,12 +2,12 @@
 /**
  * Follows the files uploaded in this request to their attachments.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Analysis;
+namespace Imprinta\Analysis;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -2,14 +2,14 @@
 /**
  * Analyses images when they are uploaded, replaced or finalized.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Analysis;
+namespace Imprinta\Analysis;
 
-use AiMediaInspector\Storage\AnalysisRepository;
+use Imprinta\Storage\AnalysisRepository;
 use Throwable;
 use WP_HTTP_Response;
 use WP_Post;

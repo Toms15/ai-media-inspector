@@ -2,14 +2,14 @@
 /**
  * A WP-CLI output that records, for integration tests.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Cli\Output;
+use Imprinta\Cli\Output;
 
 /**
  * Records what a WP-CLI command writes, so tests call the command class

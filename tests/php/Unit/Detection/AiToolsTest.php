@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\AiMentions;
-use AiMediaInspector\Detection\AiTools;
-use AiMediaInspector\Detection\KnownGenerators;
-use AiMediaInspector\Domain\DetectionResult;
+use Imprinta\Detection\AiMentions;
+use Imprinta\Detection\AiTools;
+use Imprinta\Detection\KnownGenerators;
+use Imprinta\Domain\DetectionResult;
 use PHPUnit\Framework\TestCase;
 
 /**

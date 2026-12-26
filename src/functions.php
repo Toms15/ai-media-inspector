@@ -2,18 +2,18 @@
 /**
  * Public PHP API for themes.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-use AiMediaInspector\Frontend\Label;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\SettingsStore;
+use Imprinta\Frontend\Label;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\SettingsStore;
 
 defined( 'ABSPATH' ) || exit;
 
-if ( ! function_exists( 'aimi_get_status' ) ) {
+if ( ! function_exists( 'imprinta_get_status' ) ) {
 	/**
 	 * The Effective status code of an image: `generated`, `edited`, `review`,
 	 * `no_marker`, `provisional`, `unsupported`, `error`, `not_scanned` or
@@ -22,31 +22,31 @@ if ( ! function_exists( 'aimi_get_status' ) ) {
 	 *
 	 * @param int $id Attachment ID.
 	 */
-	function aimi_get_status( int $id ): string {
+	function imprinta_get_status( int $id ): string {
 		return ( new Label( new AnalysisRepository(), new SettingsStore() ) )->status( $id )->value;
 	}
 }
 
-if ( ! function_exists( 'aimi_get_label' ) ) {
+if ( ! function_exists( 'imprinta_get_label' ) ) {
 	/**
 	 * The Label text of an image, plain and unescaped; null unless its
 	 * Effective status is `generated` or `edited`. Escape it on output.
 	 *
 	 * @param int $id Attachment ID.
 	 */
-	function aimi_get_label( int $id ): ?string {
+	function imprinta_get_label( int $id ): ?string {
 		return ( new Label( new AnalysisRepository(), new SettingsStore() ) )->text( $id );
 	}
 }
 
-if ( ! function_exists( 'aimi_render_label' ) ) {
+if ( ! function_exists( 'imprinta_render_label' ) ) {
 	/**
-	 * The Label's HTML (filtered by `aimi_label_html`), '' when the image
+	 * The Label's HTML (filtered by `imprinta_label_html`), '' when the image
 	 * gets none.
 	 *
 	 * @param int $id Attachment ID.
 	 */
-	function aimi_render_label( int $id ): string {
+	function imprinta_render_label( int $id ): string {
 		return ( new Label( new AnalysisRepository(), new SettingsStore() ) )->html( $id );
 	}
 }

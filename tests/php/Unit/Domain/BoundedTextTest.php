@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Domain;
+namespace Imprinta\Tests\Unit\Domain;
 
-use AiMediaInspector\Domain\BoundedText;
+use Imprinta\Domain\BoundedText;
 use PHPUnit\Framework\TestCase;
 
 /**

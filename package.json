@@ -1,8 +1,8 @@
 {
-	"name": "ai-media-inspector",
+	"name": "imprinta-ai-image-provenance",
 	"version": "1.1.0",
 	"private": true,
-	"description": "Development tooling for the AI Media Inspector WordPress plugin.",
+	"description": "Development tooling for the Imprinta – AI Image Provenance WordPress plugin.",
 	"license": "GPL-2.0-or-later",
 	"type": "module",
 	"engines": {
@@ -17,9 +17,9 @@
 		"zip": "bash bin/build.sh --zip",
 		"check": "composer check",
 		"plugin-check": "node bin/plugin-check.mjs",
-		"test:unit:wp-env": "wp-env run wordpress --env-cwd=wp-content/plugins/ai-media-inspector vendor/bin/phpunit --testsuite unit",
-		"test:integration": "wp-env run cli --env-cwd=wp-content/plugins/ai-media-inspector env AIMI_TESTSUITE=integration vendor/bin/phpunit --testsuite integration",
-		"test:multisite": "wp-env run cli --env-cwd=wp-content/plugins/ai-media-inspector env AIMI_TESTSUITE=integration WP_MULTISITE=1 vendor/bin/phpunit --testsuite integration",
+		"test:unit:wp-env": "wp-env run wordpress --env-cwd=wp-content/plugins/imprinta-ai-image-provenance vendor/bin/phpunit --testsuite unit",
+		"test:integration": "wp-env run cli --env-cwd=wp-content/plugins/imprinta-ai-image-provenance env IMPRINTA_TESTSUITE=integration vendor/bin/phpunit --testsuite integration",
+		"test:multisite": "wp-env run cli --env-cwd=wp-content/plugins/imprinta-ai-image-provenance env IMPRINTA_TESTSUITE=integration WP_MULTISITE=1 vendor/bin/phpunit --testsuite integration",
 		"test:e2e": "playwright test",
 		"test:wp": "npm run plugin-check && npm run test:integration && npm run test:multisite && npm run test:e2e",
 		"test": "npm run check && npm run test:wp",

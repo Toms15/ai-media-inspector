@@ -8,7 +8,7 @@
 		"https://downloads.wordpress.org/plugin/plugin-check.latest-stable.zip"
 	],
 	"mappings": {
-		"wp-content/plugins/ai-media-inspector": "."
+		"wp-content/plugins/imprinta-ai-image-provenance": "."
 	},
 	"config": {
 		"WP_DEBUG": true,
@@ -16,6 +16,6 @@
 		"WP_DEBUG_LOG": true
 	},
 	"lifecycleScripts": {
-		"afterStart": "wp-env run cli wp plugin activate ai-media-inspector"
+		"afterStart": "wp-env run cli wp plugin activate imprinta-ai-image-provenance"
 	}
 }

@@ -1,4 +1,4 @@
-=== AI Media Inspector ===
+=== Imprinta – AI Image Provenance ===
 Contributors: toms15
 Tags: ai, media, metadata, c2pa, iptc
 Requires at least: 6.6
@@ -12,7 +12,7 @@ Finds AI-generation markers in image metadata, shows them in the Media Library a
 
 == Description ==
 
-AI Media Inspector looks for AI-generation markers in image metadata, stores the result, shows it in the Media Library and can display a label on the frontend.
+Imprinta – AI Image Provenance looks for AI-generation markers in image metadata, stores the result, shows it in the Media Library and can display a label on the frontend.
 
 **"No marker found" does not mean "not AI".** Metadata can be missing, stripped or never written. Only a person can declare an image not AI.
 
@@ -41,9 +41,9 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 * A status column in the Media Library list view and, in both the list and the grid view, a filter by status and one by provenance metadata: IPTC and C2PA, IPTC only, C2PA only, neither, or to analyse again.
 * Media > AI analysis: what needs attention first (images to review, errors, never analysed, analysed with earlier detection rules), counts per status and per provenance metadata, the ten AI tools mentioned most in the metadata (a name does not prove the tool was used), and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export with the provenance metadata, AI tools and deciding signal of each image.
 * Media > AI analysis > How it works, for everyone who can upload media: what is read, what each marker leads to and what the plugin cannot tell.
-* `wp aimi scan` for WP-CLI, with `--scope` (`pending`, `errors`, `earlier-rules` or `all`), `--ids`, `--dry-run` and `--url` on a network.
-* A frontend label for images generated or edited with AI, never for those that only need review: added to images in content (Image blocks and classic-editor images) and to featured images, with a setting for each, both off by default, or printed by the theme with `aimi_render_label()`. A label the plugin adds is tied to its image for screen readers.
-* Filters for developers: `aimi_known_generators`, `aimi_ai_mention_names` and `aimi_ai_mention_phrases` change the names and phrases looked for, `aimi_label_html` the label.
+* `wp imprinta scan` for WP-CLI, with `--scope` (`pending`, `errors`, `earlier-rules` or `all`), `--ids`, `--dry-run` and `--url` on a network.
+* A frontend label for images generated or edited with AI, never for those that only need review: added to images in content (Image blocks and classic-editor images) and to featured images, with a setting for each, both off by default, or printed by the theme with `imprinta_render_label()`. A label the plugin adds is tied to its image for screen readers.
+* Filters for developers: `imprinta_known_generators`, `imprinta_ai_mention_names` and `imprinta_ai_mention_phrases` change the names and phrases looked for, `imprinta_label_html` the label.
 * Configurable, translatable label texts. Translations come from translate.wordpress.org.
 * Single site and multisite, with settings per site.
 
@@ -51,7 +51,7 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 
 Without it, every C2PA signature is shown as "Not verified". The optional verifier runs the official `c2patool` program on the server to check signatures.
 
-* It is **off by default**. It runs only when the site owner installs `c2patool` themselves and defines `AIMI_C2PATOOL_PATH` in `wp-config.php` with the binary's absolute path.
+* It is **off by default**. It runs only when the site owner installs `c2patool` themselves and defines `IMPRINTA_C2PATOOL_PATH` in `wp-config.php` with the binary's absolute path.
 * The plugin **neither bundles nor downloads** the binary.
 * It starts the binary with PHP's `proc_open()`: with an argument array and **no shell**, a cleaned environment, a 10 second time limit and an 8 MiB output cap.
 * It uses the plugin's own settings file, which turns off network hosts, remote manifest fetching, OCSP fetching and identity decoding: it is **configured not to use the network**.
@@ -70,7 +70,7 @@ The plugin sends nothing to any external service and never downloads files. Prom
 * A C2PA manifest stored outside the file (a remote reference or a sidecar file) is never read.
 * Metadata removed before the upload, or before this plugin was installed, cannot be recovered unless the original file is still on the server. Another plugin may still run first on upload.
 * A different image written over an AI image outside WordPress (by FTP, say) keeps the old AI status until a person changes it.
-* CSS backgrounds, `[gallery]` shortcodes, blocks other than Image and Post Featured Image, and images a theme or plugin prints in its own way must be labelled by the theme, with `aimi_render_label()`.
+* CSS backgrounds, `[gallery]` shortcodes, blocks other than Image and Post Featured Image, and images a theme or plugin prints in its own way must be labelled by the theme, with `imprinta_render_label()`.
 * WPML is not integrated yet: each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
 * Files kept only on remote storage (such as S3) are not downloaded: they get an analysis error.
 * Marker writing works on JPEG, PNG and WebP only, not on AVIF or HEIC. Written into the image's own files, it cannot be undone. Extra files made by other plugins (WebP copies, CDN variants) are not written.
@@ -79,11 +79,11 @@ The plugin sends nothing to any external service and never downloads files. Prom
 == Installation ==
 
 1. Upload the plugin through Plugins > Add New > Upload Plugin, or into `wp-content/plugins/`, and activate it.
-2. New uploads are analysed from then on. To analyse existing images, go to Media > AI analysis and start a scan, or run `wp aimi scan`.
+2. New uploads are analysed from then on. To analyse existing images, go to Media > AI analysis and start a scan, or run `wp imprinta scan`.
 3. Optional: in Media > AI analysis > Settings, turn on the label for images in content, for featured images or for both, and adjust its texts.
-4. Optional: install `c2patool` on the server and define `AIMI_C2PATOOL_PATH` to check C2PA signatures.
+4. Optional: install `c2patool` on the server and define `IMPRINTA_C2PATOOL_PATH` to check C2PA signatures.
 
-On Bedrock, the plugin can be installed with Composer as `toms15/ai-media-inspector` from its GitHub repository; that copy also carries an Italian translation, which WordPress 6.8 and later load (7.2 and later when network-activated).
+On Bedrock, the plugin can be installed with Composer as `toms15/imprinta-ai-image-provenance` from its GitHub repository; that copy also carries an Italian translation, which WordPress 6.8 and later load (7.2 and later when network-activated).
 
 == Frequently Asked Questions ==
 
@@ -98,7 +98,7 @@ Yes, if you want the new detection rules to apply to images you already have. Th
 1. Go to Media > AI analysis. "What needs attention" says how many images were analysed with earlier detection rules, and its link selects them.
 2. Under "Images to analyse", check that "Only images analysed with earlier detection rules" is selected, and press Start scan.
 
-With WP-CLI: `wp aimi scan --scope=earlier-rules`, adding `--url` for each site of a network. A manual choice is never changed. Some images may go from "No marker found" to "Generated with AI" or "Needs review"; where the site shows labels, those now "Generated with AI" get one.
+With WP-CLI: `wp imprinta scan --scope=earlier-rules`, adding `--url` for each site of a network. A manual choice is never changed. Some images may go from "No marker found" to "Generated with AI" or "Needs review"; where the site shows labels, those now "Generated with AI" get one.
 
 = An image "Needs review". What should I do? =
 
@@ -114,7 +114,7 @@ C2PA records provenance, and cameras and editing tools sign images too. An AI Di
 
 = How do I show the label in my theme? =
 
-Use `aimi_render_label( $attachment_id )`, which returns escaped HTML or an empty string. `aimi_get_label()` returns the plain text and `aimi_get_status()` the status code. The `aimi_label_html` filter changes the HTML. To tie the label to its image for screen readers, wrap it in an element with a unique `id` and add that `id` to the image's `aria-describedby`, or to the link's when the image is inside one.
+Use `imprinta_render_label( $attachment_id )`, which returns escaped HTML or an empty string. `imprinta_get_label()` returns the plain text and `imprinta_get_status()` the status code. The `imprinta_label_html` filter changes the HTML. To tie the label to its image for screen readers, wrap it in an element with a unique `id` and add that `id` to the image's `aria-describedby`, or to the link's when the image is inside one.
 
 = What happens to the data when I delete the plugin? =
 
@@ -133,7 +133,7 @@ It stays, unless "Delete this site's data when the plugin is deleted" is on in M
 == Changelog ==
 
 = 1.1.0 =
-* New detection rules (Rules version 1.1): the plugin now recognises more images whose file declares AI outside the IPTC Digital Source Type and C2PA. **Updating from 1.0.x:** images already analysed keep their status until you scan them again, and nothing is scanned automatically. Go to Media > AI analysis, choose "Only images analysed with earlier detection rules" and press Start scan, or run `wp aimi scan --scope=earlier-rules`. Manual choices are not changed.
+* New detection rules (Rules version 1.1): the plugin now recognises more images whose file declares AI outside the IPTC Digital Source Type and C2PA. **Updating from 1.0.x:** images already analysed keep their status until you scan them again, and nothing is scanned automatically. Go to Media > AI analysis, choose "Only images analysed with earlier detection rules" and press Start scan, or run `wp imprinta scan --scope=earlier-rules`. Manual choices are not changed.
 * Generation parameters are also read in EXIF (Stable Diffusion web UIs, ComfyUI, NovelAI) and in the PNG text of InvokeAI and NovelAI: "Generated with AI". The prompt is never stored.
 * The AIGC label that Chinese providers write (GB 45438-2025) is read: "Generated with AI" when it says so with certainty, otherwise "Needs review".
 * The IPTC fields AI System Used and AI Prompt Information, when filled in, give "Needs review".
@@ -153,12 +153,12 @@ It stays, unless "Delete this site's data when the plugin is deleted" is on in M
 * Marker writing also covers WebP, animated images included.
 * The label can be added to more images. The setting for Image blocks now covers images in content, so it also labels images added with the classic editor: sites that already have it on will see those labels after the update. A new setting, off by default, labels featured images, on classic and block themes. As on Image blocks, the label is tied to its image for screen readers.
 * The admin JavaScript always loads from the domain of the page, also on a multisite whose sites have their own domains.
-* For developers: new filters `aimi_ai_mention_names` and `aimi_ai_mention_phrases`. In the list passed to `aimi_known_generators`, `Firefly` replaces `Adobe Firefly` and still matches it: a site that removes `Adobe Firefly` from the list must now remove `Firefly`.
+* For developers: new filters `imprinta_ai_mention_names` and `imprinta_ai_mention_phrases`. In the list passed to `imprinta_known_generators`, `Firefly` replaces `Adobe Firefly` and still matches it: a site that removes `Adobe Firefly` from the list must now remove `Firefly`.
 
 = 1.0.1 =
 * Marker writing, on request: when you know an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. It makes a marked copy by default; writing into the image's own files is an opt-in setting, with no backup and no undo.
 * A status icon over Media Library grid thumbnails shows which images were generated or edited with AI, also to screen readers.
-* The frontend label on Image blocks is now tied to its image, so screen readers announce it with the image. Themes can do the same with `aimi_render_label()`.
+* The frontend label on Image blocks is now tied to its image, so screen readers announce it with the image. Themes can do the same with `imprinta_render_label()`.
 * AI markers in images that other plugins convert, resize or compress on upload are now read from the original file, before those plugins can strip them.
 * When an optimizer later rewrites a file without its metadata, the AI status found before stays, and the technical details say the file changed. If the image now points to another file with no marker (after a conversion, say), it is set to "Needs review", and the technical details show the earlier result. A real replacement is still analysed as a new image.
 

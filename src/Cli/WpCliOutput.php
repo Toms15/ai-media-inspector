@@ -2,12 +2,12 @@
 /**
  * Output through WP-CLI.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Cli;
+namespace Imprinta\Cli;
 
 use WP_CLI;
 use WP_CLI\Utils;

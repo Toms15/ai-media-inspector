@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Domain;
+namespace Imprinta\Tests\Unit\Domain;
 
-use AiMediaInspector\Domain\CsvLine;
+use Imprinta\Domain\CsvLine;
 use PHPUnit\Framework\TestCase;
 
 /**

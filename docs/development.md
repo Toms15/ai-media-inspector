@@ -1,6 +1,6 @@
 # Development
 
-How to set up, test and release AI Media Inspector. For what the plugin does, see the [README](../README.md); domain terms are defined in [`GLOSSARY.md`](../GLOSSARY.md), test rules in [`CODING_STANDARDS.md`](../CODING_STANDARDS.md#test-budget).
+How to set up, test and release Imprinta – AI Image Provenance. For what the plugin does, see the [README](../README.md); domain terms are defined in [`GLOSSARY.md`](../GLOSSARY.md), test rules in [`CODING_STANDARDS.md`](../CODING_STANDARDS.md#test-budget).
 
 ## Requirements
 
@@ -23,7 +23,7 @@ npx playwright install chromium
 | `composer check` | PHP only | PHPCS (WordPress Coding Standards adapted to PSR-4), PHPStan (level 8), PHPUnit `unit` |
 | `composer lint:fix` | PHP only | Fixes what PHPCS can |
 | `npm run env:start` / `env:stop` | Docker | Starts/stops WordPress at <http://localhost:8890> (`admin` / `password`) |
-| `npm run plugin-check` | wp-env | Builds `build/ai-media-inspector` and runs Plugin Check on it |
+| `npm run plugin-check` | wp-env | Builds `build/imprinta-ai-image-provenance` and runs Plugin Check on it |
 | `npm run test:unit:wp-env` | wp-env | PHPUnit `unit`, corpus included, in the `wordpress` container, which has libxml 2.9 (`cli` has a newer one) |
 | `npm run test:integration` | wp-env | PHPUnit `integration` on a single site |
 | `npm run test:multisite` | wp-env | The same on a network |
@@ -31,7 +31,7 @@ npx playwright install chromium
 | `npm run test:wp` | wp-env | Plugin Check, both integration runs, Playwright |
 | `npm test` | wp-env | `composer check` and `npm run test:wp`; not `test:unit:wp-env` |
 
-Plugin Check fails on any error or warning, except the `PrefixAllGlobals` codes: it expects a prefix derived from the slug, while the plugin uses `aimi` (set by the spec), which PHPCS already enforces (`bin/plugin-check.mjs`).
+Plugin Check fails on any error or warning, except the `PrefixAllGlobals` codes: it expects a prefix derived from the slug, while the plugin uses `imprinta` (set by the spec), which PHPCS already enforces (`bin/plugin-check.mjs`).
 
 wp-env runs a single WordPress environment. The integration suite shares its database with its own table prefix (`tests/php/wp-tests-config.php`), so it never touches the site the browser tests use, and only one environment starts.
 
@@ -60,8 +60,8 @@ Plugin Check floats on purpose (`plugin-check.latest-stable.zip` in `.wp-env.jso
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Copies the distributable plugin to `build/ai-media-inspector`: git-tracked files minus `.distignore` |
-| `npm run zip` | The same, plus `build/ai-media-inspector.zip` |
+| `npm run build` | Copies the distributable plugin to `build/imprinta-ai-image-provenance`: git-tracked files minus `.distignore` |
+| `npm run zip` | The same, plus `build/imprinta-ai-image-provenance.zip` |
 
 The distributed plugin has no `vendor/`: `src/autoload.php` loads the classes. On Bedrock, `composer require` uses Composer's autoloader instead.
 
@@ -82,7 +82,7 @@ The icon, banners and screenshots in `.wordpress-org/` are made by two scripts i
 
 ## Releasing to WordPress.org
 
-`.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/ai-media-inspector`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/`, when it exists, goes to `assets/` (a mirror: a file removed here is removed there; without the folder `assets/` is not touched). Nothing else triggers a deploy; the workflow has no `pull_request` trigger.
+`.github/workflows/deploy.yml` publishes a release to the plugin's SVN repository (`https://plugins.svn.wordpress.org/imprinta-ai-image-provenance`) when a version tag is pushed: the zip built by `npm run zip` goes to `trunk/` and `tags/<version>/`, and `.wordpress-org/`, when it exists, goes to `assets/` (a mirror: a file removed here is removed there; without the folder `assets/` is not touched). Nothing else triggers a deploy; the workflow has no `pull_request` trigger.
 
 ### The wizard
 
@@ -128,7 +128,7 @@ A tag push runs in that environment; a dry run doesn't. Only the commit step rec
 
 ### To release
 
-1. Bump the version in `ai-media-inspector.php` (the `Version` header and the `VERSION` constant) and the `Stable tag` in `readme.txt`, and add the version to the readme's Changelog and Upgrade Notice.
+1. Bump the version in `imprinta-ai-image-provenance.php` (the `Version` header and the `VERSION` constant) and the `Stable tag` in `readme.txt`, and add the version to the readme's Changelog and Upgrade Notice.
 2. Merge that to `main`, or to a `release/*` branch for fixes to a release already out (`release/1.0`, say), and wait for CI to pass.
 3. Tag that commit with the bare version (no `v`) and push the tag:
 
@@ -151,7 +151,7 @@ node bin/release-check.mjs 1.0.1
 npm run zip
 svnadmin create /tmp/wporg-repo
 svn mkdir --quiet -m 'Empty plugin repository' file:///tmp/wporg-repo/trunk file:///tmp/wporg-repo/tags file:///tmp/wporg-repo/assets
-bash bin/wporg-svn.sh prepare build/ai-media-inspector.zip file:///tmp/wporg-repo 1.0.1 /tmp/wporg-svn
+bash bin/wporg-svn.sh prepare build/imprinta-ai-image-provenance.zip file:///tmp/wporg-repo 1.0.1 /tmp/wporg-svn
 ```
 
 The workflow and these scripts have no tests in CI (see "No meta-tests" in `CODING_STANDARDS.md`): the dry run is how to check them.

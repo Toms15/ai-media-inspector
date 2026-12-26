@@ -2,21 +2,21 @@
 /**
  * Marker writing on an attachment.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Metadata;
+namespace Imprinta\Metadata;
 
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Analysis\DetectorFactory;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\IptcOrigin;
-use AiMediaInspector\Domain\WriteMode;
-use AiMediaInspector\Domain\WriteRecord;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\SettingsStore;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Analysis\DetectorFactory;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\IptcOrigin;
+use Imprinta\Domain\WriteMode;
+use Imprinta\Domain\WriteRecord;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\SettingsStore;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;

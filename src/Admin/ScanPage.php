@@ -2,31 +2,31 @@
 /**
  * The Scan tab of Media > AI analysis: what needs attention, the counts and the Library scan.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Admin;
+namespace Imprinta\Admin;
 
-use AiMediaInspector\Analysis\DetectorFactory;
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\CsvLine;
-use AiMediaInspector\Domain\EffectiveStatus;
-use AiMediaInspector\Domain\ProvenanceFilter;
-use AiMediaInspector\Domain\ScanJob;
-use AiMediaInspector\Domain\ScanScope;
-use AiMediaInspector\Domain\ScanState;
-use AiMediaInspector\Rest\ScanController;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Storage\AiToolsQuery;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\ProvenanceQuery;
+use Imprinta\Analysis\DetectorFactory;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\CsvLine;
+use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Domain\ProvenanceFilter;
+use Imprinta\Domain\ScanJob;
+use Imprinta\Domain\ScanScope;
+use Imprinta\Domain\ScanState;
+use Imprinta\Rest\ScanController;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Storage\AiToolsQuery;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\ProvenanceQuery;
 use WP_Query;
 
-use const AiMediaInspector\PLUGIN_FILE;
-use const AiMediaInspector\VERSION;
+use const Imprinta\PLUGIN_FILE;
+use const Imprinta\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -45,23 +45,23 @@ final class ScanPage {
 	/**
 	 * Script module ID and style handle.
 	 */
-	public const HANDLE = 'aimi-library-scan';
+	public const HANDLE = 'imprinta-library-scan';
 
 	/**
 	 * `admin-post.php` action and nonce action of the CSV export.
 	 */
-	public const REPORT_ACTION = 'aimi_scan_report';
+	public const REPORT_ACTION = 'imprinta_scan_report';
 
 	/**
 	 * Query argument that opens the page with a scan scope selected; it
 	 * starts nothing.
 	 */
-	public const SCOPE = 'aimi_scope';
+	public const SCOPE = 'imprinta_scope';
 
 	/**
 	 * HTML id of the Library scan's heading, where links to a scope land.
 	 */
-	private const SCAN_ID = 'aimi-library-scan';
+	private const SCAN_ID = 'imprinta-library-scan';
 
 	/**
 	 * AI tools listed.
@@ -114,7 +114,7 @@ final class ScanPage {
 		$scopes   = '';
 		foreach ( ScanScope::cases() as $scope ) {
 			$scopes .= sprintf(
-				'<p><label><input type="radio" name="aimi-scope" value="%s"%s> %s</label></p>',
+				'<p><label><input type="radio" name="imprinta-scope" value="%s"%s> %s</label></p>',
 				esc_attr( $scope->value ),
 				checked( $selected->value, $scope->value, false ),
 				esc_html( Wording::scan_scope( $scope ) )
@@ -133,29 +133,29 @@ final class ScanPage {
 			$urls[ $action ] = esc_url_raw( AnalysisPanel::rest_url( ScanController::NAMESPACE . '/scan' . $path ) );
 		}
 		$strings = array(
-			'failed'     => __( 'The request failed. The scan has stopped in this window; press Resume to go on.', 'ai-media-inspector' ),
-			'notStarted' => __( 'The request failed: the server could not be reached or did not answer as expected. Press Start scan to try again.', 'ai-media-inspector' ),
-			'pausing'    => __( 'Pausing after the current batch…', 'ai-media-inspector' ),
-			'cancelling' => __( 'Cancelling after the current batch…', 'ai-media-inspector' ),
-			'starting'   => __( 'Starting the scan…', 'ai-media-inspector' ),
+			'failed'     => __( 'The request failed. The scan has stopped in this window; press Resume to go on.', 'imprinta-ai-image-provenance' ),
+			'notStarted' => __( 'The request failed: the server could not be reached or did not answer as expected. Press Start scan to try again.', 'imprinta-ai-image-provenance' ),
+			'pausing'    => __( 'Pausing after the current batch…', 'imprinta-ai-image-provenance' ),
+			'cancelling' => __( 'Cancelling after the current batch…', 'imprinta-ai-image-provenance' ),
+			'starting'   => __( 'Starting the scan…', 'imprinta-ai-image-provenance' ),
 		);
 
 		printf(
-			'<div class="aimi-scan" data-aimi-scan data-aimi-urls="%1$s" data-aimi-nonce="%2$s" data-aimi-state="%3$s" data-aimi-strings="%4$s">'
-				. '<div data-aimi-summary>%5$s</div>'
+			'<div class="imprinta-scan" data-imprinta-scan data-imprinta-urls="%1$s" data-imprinta-nonce="%2$s" data-imprinta-state="%3$s" data-imprinta-strings="%4$s">'
+				. '<div data-imprinta-summary>%5$s</div>'
 				. '<h2 id="%6$s" tabindex="-1">%7$s</h2>'
 				. '<p>%8$s</p>'
-				. '<div data-aimi-start-form%9$s>'
-				. '<fieldset><legend class="aimi-scan__legend">%10$s</legend>%11$s</fieldset>'
-				. '<p><button type="button" class="button button-primary" data-aimi-start>%12$s</button></p>'
+				. '<div data-imprinta-start-form%9$s>'
+				. '<fieldset><legend class="imprinta-scan__legend">%10$s</legend>%11$s</fieldset>'
+				. '<p><button type="button" class="button button-primary" data-imprinta-start>%12$s</button></p>'
 				. '</div>'
-				. '<div data-aimi-job>%13$s</div>'
-				. '<p class="aimi-scan__controls">'
-				. '<button type="button" class="button" data-aimi-pause hidden>%14$s</button> '
-				. '<button type="button" class="button button-primary" data-aimi-resume%15$s>%16$s</button> '
-				. '<button type="button" class="button" data-aimi-cancel%15$s>%17$s</button>'
+				. '<div data-imprinta-job>%13$s</div>'
+				. '<p class="imprinta-scan__controls">'
+				. '<button type="button" class="button" data-imprinta-pause hidden>%14$s</button> '
+				. '<button type="button" class="button button-primary" data-imprinta-resume%15$s>%16$s</button> '
+				. '<button type="button" class="button" data-imprinta-cancel%15$s>%17$s</button>'
 				. '</p>'
-				. '<p class="aimi-scan__message" role="status" aria-live="polite" aria-atomic="true" data-aimi-message></p>'
+				. '<p class="imprinta-scan__message" role="status" aria-live="polite" aria-atomic="true" data-imprinta-message></p>'
 				. '<h2>%18$s</h2>'
 				. '<p>%19$s</p>'
 				. '<p><a class="button" href="%20$s">%21$s</a></p>'
@@ -166,21 +166,21 @@ final class ScanPage {
 			esc_attr( self::json_attribute( $strings ) ),
 			$state['summary'] ?? $this->summary(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in summary().
 			esc_attr( self::SCAN_ID ),
-			esc_html__( 'Library scan', 'ai-media-inspector' ),
-			esc_html__( 'The scan analyses images in small batches while this page is open. You can pause it, close the page and resume it later. A manual choice is never changed by a scan.', 'ai-media-inspector' ),
+			esc_html__( 'Library scan', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'The scan analyses images in small batches while this page is open. You can pause it, close the page and resume it later. A manual choice is never changed by a scan.', 'imprinta-ai-image-provenance' ),
 			$active ? ' hidden' : '',
-			esc_html__( 'Images to analyse', 'ai-media-inspector' ),
+			esc_html__( 'Images to analyse', 'imprinta-ai-image-provenance' ),
 			$scopes, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
-			esc_html__( 'Start scan', 'ai-media-inspector' ),
+			esc_html__( 'Start scan', 'imprinta-ai-image-provenance' ),
 			$this->job_html( $job ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in job_html().
-			esc_html__( 'Pause', 'ai-media-inspector' ),
+			esc_html__( 'Pause', 'imprinta-ai-image-provenance' ),
 			$active ? '' : ' hidden',
-			esc_html__( 'Resume', 'ai-media-inspector' ),
-			esc_html__( 'Cancel scan', 'ai-media-inspector' ),
-			esc_html__( 'Report', 'ai-media-inspector' ),
-			esc_html__( 'One row per image with its current status, manual choice, analysis date, provenance metadata and AI tools named. It never contains prompts, other text from the file or addresses of remote manifests.', 'ai-media-inspector' ),
+			esc_html__( 'Resume', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'Cancel scan', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'Report', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'One row per image with its current status, manual choice, analysis date, provenance metadata and AI tools named. It never contains prompts, other text from the file or addresses of remote manifests.', 'imprinta-ai-image-provenance' ),
 			esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=' . self::REPORT_ACTION ), self::REPORT_ACTION ) ),
-			esc_html__( 'Download the report (CSV)', 'ai-media-inspector' )
+			esc_html__( 'Download the report (CSV)', 'imprinta-ai-image-provenance' )
 		);
 	}
 
@@ -270,10 +270,10 @@ final class ScanPage {
 		$earlier    = $provenance[ ProvenanceFilter::EarlierRules->value ];
 
 		return self::attention( $counts, $earlier ) . sprintf(
-			'<h2>%s</h2><table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>%s',
-			esc_html__( 'Images by status', 'ai-media-inspector' ),
-			esc_html__( 'Status', 'ai-media-inspector' ),
-			esc_html__( 'Images', 'ai-media-inspector' ),
+			'<h2>%s</h2><table class="widefat striped imprinta-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>%s',
+			esc_html__( 'Images by status', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'Status', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'Images', 'imprinta-ai-image-provenance' ),
 			$rows,
 			0 === $earlier ? '' : '<p>' . esc_html(
 				sprintf(
@@ -282,7 +282,7 @@ final class ScanPage {
 						'Analysed with earlier detection rules: %s image. Its status stays as it is until a scan analyses it again; nothing is scanned automatically.',
 						'Analysed with earlier detection rules: %s images. Their status stays as it is until a scan analyses them again; nothing is scanned automatically.',
 						$earlier,
-						'ai-media-inspector'
+						'imprinta-ai-image-provenance'
 					),
 					number_format_i18n( $earlier )
 				)
@@ -307,25 +307,25 @@ final class ScanPage {
 			array(
 				$review,
 				/* translators: %s: number of images. */
-				_n( '%s image to review', '%s images to review', $review, 'ai-media-inspector' ),
+				_n( '%s image to review', '%s images to review', $review, 'imprinta-ai-image-provenance' ),
 				self::list_url( MediaList::FILTER, EffectiveStatus::Review->value ),
 			),
 			array(
 				$errors,
 				/* translators: %s: number of images. */
-				_n( '%s image whose analysis ended with an error', '%s images whose analysis ended with an error', $errors, 'ai-media-inspector' ),
+				_n( '%s image whose analysis ended with an error', '%s images whose analysis ended with an error', $errors, 'imprinta-ai-image-provenance' ),
 				self::list_url( MediaList::FILTER, EffectiveStatus::Error->value ),
 			),
 			array(
 				$never,
 				/* translators: %s: number of images. */
-				_n( '%s image never analysed', '%s images never analysed', $never, 'ai-media-inspector' ),
+				_n( '%s image never analysed', '%s images never analysed', $never, 'imprinta-ai-image-provenance' ),
 				self::list_url( MediaList::FILTER, EffectiveStatus::NotScanned->value ),
 			),
 			array(
 				$earlier,
 				/* translators: %s: number of images. The link leads to the scan form, with these images selected; it does not start the scan. */
-				_n( '%s image analysed with earlier detection rules: go to the library scan', '%s images analysed with earlier detection rules: go to the library scan', $earlier, 'ai-media-inspector' ),
+				_n( '%s image analysed with earlier detection rules: go to the library scan', '%s images analysed with earlier detection rules: go to the library scan', $earlier, 'imprinta-ai-image-provenance' ),
 				add_query_arg( self::SCOPE, ScanScope::EarlierRules->value, AdminPage::url( AdminPage::TAB_SCAN ) ) . '#' . self::SCAN_ID,
 			),
 		);
@@ -338,9 +338,9 @@ final class ScanPage {
 		}
 
 		return sprintf(
-			'<div class="aimi-scan__attention" data-aimi-attention><h2 tabindex="-1">%s</h2>%s</div>',
-			esc_html__( 'What needs attention', 'ai-media-inspector' ),
-			'' === $items ? '<p>' . esc_html__( 'No image waiting for review', 'ai-media-inspector' ) . '</p>' : '<ul>' . $items . '</ul>'
+			'<div class="imprinta-scan__attention" data-imprinta-attention><h2 tabindex="-1">%s</h2>%s</div>',
+			esc_html__( 'What needs attention', 'imprinta-ai-image-provenance' ),
+			'' === $items ? '<p>' . esc_html__( 'No image waiting for review', 'imprinta-ai-image-provenance' ) . '</p>' : '<ul>' . $items . '</ul>'
 		);
 	}
 
@@ -359,14 +359,14 @@ final class ScanPage {
 
 		return sprintf(
 			'<h2>%s</h2><p>%s</p>%s%s',
-			esc_html__( 'AI tools mentioned in the metadata', 'ai-media-inspector' ),
-			esc_html__( 'The ten names found in most images, among the AI tools the plugin knows. A name does not prove that the tool was used. An image counts once for each tool it names; for an image changed by another plugin after it was read, the names are those found before the change.', 'ai-media-inspector' ),
+			esc_html__( 'AI tools mentioned in the metadata', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'The ten names found in most images, among the AI tools the plugin knows. A name does not prove that the tool was used. An image counts once for each tool it names; for an image changed by another plugin after it was read, the names are those found before the change.', 'imprinta-ai-image-provenance' ),
 			'' === $rows
-				? '<p>' . esc_html__( 'No AI tool name was found in the images analysed with the current detection rules. This does not mean that no AI was used.', 'ai-media-inspector' ) . '</p>'
+				? '<p>' . esc_html__( 'No AI tool name was found in the images analysed with the current detection rules. This does not mean that no AI was used.', 'imprinta-ai-image-provenance' ) . '</p>'
 				: sprintf(
-					'<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>',
-					esc_html__( 'AI tool', 'ai-media-inspector' ),
-					esc_html__( 'Images', 'ai-media-inspector' ),
+					'<table class="widefat striped imprinta-scan__summary"><thead><tr><th scope="col">%s</th><th scope="col">%s</th></tr></thead><tbody>%s</tbody></table>',
+					esc_html__( 'AI tool', 'imprinta-ai-image-provenance' ),
+					esc_html__( 'Images', 'imprinta-ai-image-provenance' ),
 					$rows
 				),
 			0 === $earlier ? '' : sprintf(
@@ -374,7 +374,7 @@ final class ScanPage {
 				esc_url( self::list_url( MediaList::PROVENANCE_FILTER, ProvenanceFilter::EarlierRules->value ) ),
 				esc_html( Wording::provenance( ProvenanceFilter::EarlierRules ) ),
 				esc_html( number_format_i18n( $earlier ) ),
-				esc_html__( 'Analysed with earlier detection rules, which did not record the AI tools as these do: they are not counted here.', 'ai-media-inspector' )
+				esc_html__( 'Analysed with earlier detection rules, which did not record the AI tools as these do: they are not counted here.', 'imprinta-ai-image-provenance' )
 			)
 		);
 	}
@@ -395,19 +395,19 @@ final class ScanPage {
 
 		return sprintf(
 			'<h2>%1$s</h2><p>%2$s %11$s</p>'
-				. '<table class="widefat striped aimi-scan__summary"><thead><tr><th scope="col">%3$s</th><th scope="col">%4$s</th></tr></thead><tbody>%5$s</tbody></table>'
+				. '<table class="widefat striped imprinta-scan__summary"><thead><tr><th scope="col">%3$s</th><th scope="col">%4$s</th></tr></thead><tbody>%5$s</tbody></table>'
 				. '<p><a href="%6$s">%7$s</a>: %8$s. %9$s</p><p>%10$s</p>',
-			esc_html__( 'Images by provenance metadata', 'ai-media-inspector' ),
-			esc_html__( 'It says the metadata is there, not that it declares AI: cameras and editing software write it too.', 'ai-media-inspector' ),
-			esc_html__( 'Provenance metadata', 'ai-media-inspector' ),
-			esc_html__( 'Images', 'ai-media-inspector' ),
+			esc_html__( 'Images by provenance metadata', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'It says the metadata is there, not that it declares AI: cameras and editing software write it too.', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'Provenance metadata', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'Images', 'imprinta-ai-image-provenance' ),
 			$rows,
 			esc_url( self::list_url( MediaList::PROVENANCE_FILTER, $online->value ) ),
 			esc_html( Wording::provenance( $online ) ),
 			esc_html( number_format_i18n( $counts[ $online->value ] ) ),
-			esc_html__( 'The file only points to a manifest stored elsewhere. These images are already counted above.', 'ai-media-inspector' ),
-			esc_html__( '“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read or read only in a processed version are not counted there.', 'ai-media-inspector' ),
-			esc_html__( 'For an image changed by another plugin after it was read, the counts show what was found before the change.', 'ai-media-inspector' )
+			esc_html__( 'The file only points to a manifest stored elsewhere. These images are already counted above.', 'imprinta-ai-image-provenance' ),
+			esc_html__( '“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read or read only in a processed version are not counted there.', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'For an image changed by another plugin after it was read, the counts show what was found before the change.', 'imprinta-ai-image-provenance' )
 		);
 	}
 
@@ -453,16 +453,16 @@ final class ScanPage {
 	 */
 	public function job_html( ?ScanJob $job ): string {
 		if ( null === $job ) {
-			return '<p>' . esc_html__( 'No scan has run yet.', 'ai-media-inspector' ) . '</p>';
+			return '<p>' . esc_html__( 'No scan has run yet.', 'imprinta-ai-image-provenance' ) . '</p>';
 		}
 
 		$final = ! $job->is_active();
 		$rows  = array(
-			__( 'State', 'ai-media-inspector' )    => Wording::scan_state( $job->state ),
-			__( 'Images to analyse', 'ai-media-inspector' ) => Wording::scan_scope( $job->scope ),
-			__( 'Analysed', 'ai-media-inspector' ) => number_format_i18n( $job->analysed ),
-			__( 'Skipped, already up to date', 'ai-media-inspector' ) => number_format_i18n( $job->skipped ),
-			__( 'Could not be processed', 'ai-media-inspector' ) => number_format_i18n( $job->failed ),
+			__( 'State', 'imprinta-ai-image-provenance' ) => Wording::scan_state( $job->state ),
+			__( 'Images to analyse', 'imprinta-ai-image-provenance' ) => Wording::scan_scope( $job->scope ),
+			__( 'Analysed', 'imprinta-ai-image-provenance' ) => number_format_i18n( $job->analysed ),
+			__( 'Skipped, already up to date', 'imprinta-ai-image-provenance' ) => number_format_i18n( $job->skipped ),
+			__( 'Could not be processed', 'imprinta-ai-image-provenance' ) => number_format_i18n( $job->failed ),
 		);
 
 		$fields = '';
@@ -480,14 +480,14 @@ final class ScanPage {
 
 		return sprintf(
 			'<h3>%1$s</h3>'
-				. '<p><label for="aimi-scan-progress">%2$s</label> <progress id="aimi-scan-progress" max="100" value="%3$d" data-aimi-progress>%3$d%%</progress></p>'
-				. '<dl class="aimi-scan__fields">%4$s</dl>'
+				. '<p><label for="imprinta-scan-progress">%2$s</label> <progress id="imprinta-scan-progress" max="100" value="%3$d" data-imprinta-progress>%3$d%%</progress></p>'
+				. '<dl class="imprinta-scan__fields">%4$s</dl>'
 				. '%5$s',
-			esc_html( $final ? __( 'Final report', 'ai-media-inspector' ) : __( 'Progress', 'ai-media-inspector' ) ),
+			esc_html( $final ? __( 'Final report', 'imprinta-ai-image-provenance' ) : __( 'Progress', 'imprinta-ai-image-provenance' ) ),
 			esc_html( self::examined_line( $job ) ),
 			$job->progress(),
 			$fields,
-			'' === $statuses ? '' : '<p>' . esc_html__( 'Analysed images by status:', 'ai-media-inspector' ) . '</p><ul class="aimi-scan__statuses">' . $statuses . '</ul>'
+			'' === $statuses ? '' : '<p>' . esc_html__( 'Analysed images by status:', 'imprinta-ai-image-provenance' ) . '</p><ul class="imprinta-scan__statuses">' . $statuses . '</ul>'
 		);
 	}
 
@@ -497,14 +497,14 @@ final class ScanPage {
 	 */
 	public function export(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'Sorry, you are not allowed to export the AI analysis report.', 'ai-media-inspector' ), 403 );
+			wp_die( esc_html__( 'Sorry, you are not allowed to export the AI analysis report.', 'imprinta-ai-image-provenance' ), 403 );
 		}
 
 		check_admin_referer( self::REPORT_ACTION );
 
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
-		header( 'Content-Disposition: attachment; filename="ai-media-inspector-' . gmdate( 'Y-m-d' ) . '.csv"' );
+		header( 'Content-Disposition: attachment; filename="imprinta-ai-image-provenance-' . gmdate( 'Y-m-d' ) . '.csv"' );
 
 		$out = fopen( 'php://output', 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Streams the download.
 		if ( false !== $out ) {
@@ -529,21 +529,21 @@ final class ScanPage {
 			$out,
 			CsvLine::of(
 				array(
-					__( 'ID', 'ai-media-inspector' ),
-					__( 'File', 'ai-media-inspector' ),
-					__( 'Status', 'ai-media-inspector' ),
-					__( 'Status code', 'ai-media-inspector' ),
-					__( 'Manual choice', 'ai-media-inspector' ),
-					__( 'Detected status', 'ai-media-inspector' ),
-					__( 'Analysed at (UTC)', 'ai-media-inspector' ),
-					__( 'Error', 'ai-media-inspector' ),
-					__( 'IPTC', 'ai-media-inspector' ),
-					__( 'C2PA', 'ai-media-inspector' ),
-					__( 'Signature', 'ai-media-inspector' ),
-					__( 'AI tool', 'ai-media-inspector' ),
-					__( 'Deciding signal', 'ai-media-inspector' ),
-					__( 'Confidence', 'ai-media-inspector' ),
-					__( 'Rules version', 'ai-media-inspector' ),
+					__( 'ID', 'imprinta-ai-image-provenance' ),
+					__( 'File', 'imprinta-ai-image-provenance' ),
+					__( 'Status', 'imprinta-ai-image-provenance' ),
+					__( 'Status code', 'imprinta-ai-image-provenance' ),
+					__( 'Manual choice', 'imprinta-ai-image-provenance' ),
+					__( 'Detected status', 'imprinta-ai-image-provenance' ),
+					__( 'Analysed at (UTC)', 'imprinta-ai-image-provenance' ),
+					__( 'Error', 'imprinta-ai-image-provenance' ),
+					__( 'IPTC', 'imprinta-ai-image-provenance' ),
+					__( 'C2PA', 'imprinta-ai-image-provenance' ),
+					__( 'Signature', 'imprinta-ai-image-provenance' ),
+					__( 'AI tool', 'imprinta-ai-image-provenance' ),
+					__( 'Deciding signal', 'imprinta-ai-image-provenance' ),
+					__( 'Confidence', 'imprinta-ai-image-provenance' ),
+					__( 'Rules version', 'imprinta-ai-image-provenance' ),
 				)
 			)
 		);
@@ -599,20 +599,20 @@ final class ScanPage {
 		$verdict = $result->verdict();
 		$full    = $analysis->read_in_full();
 		$again   = AnalysisRepository::is_earlier_rules( $analysis ) ? Wording::provenance( ProvenanceFilter::EarlierRules ) : null;
-		$unknown = __( 'Not known', 'ai-media-inspector' );
-		$absent  = $full ? __( 'None found', 'ai-media-inspector' ) : $unknown;
+		$unknown = __( 'Not known', 'imprinta-ai-image-provenance' );
+		$absent  = $full ? __( 'None found', 'imprinta-ai-image-provenance' ) : $unknown;
 		$c2pa    = $full || C2paPresence::None !== $result->c2pa_presence;
 		$looked  = $full && array() === $result->skipped_text && $result->c2pa_readable && AnalysisRepository::is_current_rules( $result->rules_version ?? '' );
 		$names   = implode( ', ', $tools->of( $analysis ) );
 
 		return array(
-			$again ?? ( $result->iptc_present ? __( 'Present', 'ai-media-inspector' ) : $absent ),
+			$again ?? ( $result->iptc_present ? __( 'Present', 'imprinta-ai-image-provenance' ) : $absent ),
 			$c2pa ? Wording::c2pa( $result ) : $unknown,
 			$c2pa ? Wording::signature( $result->signature_state ) : $unknown,
 			$again ?? ( '' !== $names ? $names : ( $looked ? $absent : $unknown ) ),
 			null === $verdict?->signal ? '' : Wording::signal_source( $verdict->signal ),
 			null === $verdict?->confidence ? '' : Wording::confidence( $verdict->confidence ),
-			$result->rules_version ?? __( 'Unknown', 'ai-media-inspector' ),
+			$result->rules_version ?? __( 'Unknown', 'imprinta-ai-image-provenance' ),
 		);
 	}
 
@@ -624,7 +624,7 @@ final class ScanPage {
 	private static function examined_line( ScanJob $job ): string {
 		return sprintf(
 			/* translators: 1: images examined, 2: images in scope, 3: percentage. */
-			__( 'Examined %1$s of %2$s images (%3$d%%).', 'ai-media-inspector' ),
+			__( 'Examined %1$s of %2$s images (%3$d%%).', 'imprinta-ai-image-provenance' ),
 			number_format_i18n( $job->examined ),
 			number_format_i18n( max( $job->total, $job->examined ) ),
 			$job->progress()
@@ -640,14 +640,14 @@ final class ScanPage {
 	public static function progress_line( ScanJob $job ): string {
 		$state = match ( $job->state ) {
 			ScanState::Running   => '',
-			ScanState::Paused    => __( 'Scan paused.', 'ai-media-inspector' ),
-			ScanState::Cancelled => __( 'Scan cancelled.', 'ai-media-inspector' ),
-			ScanState::Completed => __( 'Scan complete.', 'ai-media-inspector' ),
+			ScanState::Paused    => __( 'Scan paused.', 'imprinta-ai-image-provenance' ),
+			ScanState::Cancelled => __( 'Scan cancelled.', 'imprinta-ai-image-provenance' ),
+			ScanState::Completed => __( 'Scan complete.', 'imprinta-ai-image-provenance' ),
 		};
 
 		$counts = sprintf(
 			/* translators: 1: images analysed, 2: images skipped as up to date, 3: images that could not be processed. */
-			__( 'Analysed %1$s, up to date %2$s, could not be processed %3$s.', 'ai-media-inspector' ),
+			__( 'Analysed %1$s, up to date %2$s, could not be processed %3$s.', 'imprinta-ai-image-provenance' ),
 			number_format_i18n( $job->analysed ),
 			number_format_i18n( $job->skipped ),
 			number_format_i18n( $job->failed )

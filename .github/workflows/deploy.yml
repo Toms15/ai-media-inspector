@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to dry-run (default: the Version header of ai-media-inspector.php)'
+        description: 'Version to dry-run (default: the Version header of imprinta-ai-image-provenance.php)'
         required: false
         type: string
 
@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 15
     environment: ${{ github.event_name == 'push' && 'wordpress-org' || '' }}
     env:
-      SVN_URL: https://plugins.svn.wordpress.org/ai-media-inspector
+      SVN_URL: https://plugins.svn.wordpress.org/imprinta-ai-image-provenance
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,7 +75,7 @@ jobs:
           elif [ -n "$INPUT_VERSION" ]; then
             version="$INPUT_VERSION"
           else
-            version="$(sed -n 's/^[ *]*Version:[[:space:]]*//p' ai-media-inspector.php | head -n 1 | tr -d '[:space:]')"
+            version="$(sed -n 's/^[ *]*Version:[[:space:]]*//p' imprinta-ai-image-provenance.php | head -n 1 | tr -d '[:space:]')"
           fi
           echo "Version: $version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
@@ -93,7 +93,7 @@ jobs:
       - name: Check the version and prepare the SVN working copy
         env:
           VERSION: ${{ steps.version.outputs.version }}
-        run: bash bin/wporg-svn.sh prepare build/ai-media-inspector.zip "$SVN_URL" "$VERSION" "$RUNNER_TEMP/wporg-svn"
+        run: bash bin/wporg-svn.sh prepare build/imprinta-ai-image-provenance.zip "$SVN_URL" "$VERSION" "$RUNNER_TEMP/wporg-svn"
       - name: Commit to WordPress.org
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         env:

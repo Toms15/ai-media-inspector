@@ -2,24 +2,24 @@
 /**
  * Runs Library scans in batches.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Scan;
+namespace Imprinta\Scan;
 
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\ScanJob;
-use AiMediaInspector\Domain\ScanScope;
-use AiMediaInspector\Domain\ScanState;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Storage\AnalysisCodec;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\OneOffRunStore;
-use AiMediaInspector\Storage\ScanJobStore;
-use AiMediaInspector\Storage\ScanLock;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\ScanJob;
+use Imprinta\Domain\ScanScope;
+use Imprinta\Domain\ScanState;
+use Imprinta\Domain\Status;
+use Imprinta\Storage\AnalysisCodec;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\OneOffRunStore;
+use Imprinta\Storage\ScanJobStore;
+use Imprinta\Storage\ScanLock;
 use Closure;
 use DomainException;
 use Throwable;
@@ -385,7 +385,7 @@ final class LibraryScanner {
 
 	/**
 	 * Analyses the listed images in $scope once, outside the stored job: a
-	 * one-off run (`wp aimi scan --ids`) that leaves the page's job and its
+	 * one-off run (`wp imprinta scan --ids`) that leaves the page's job and its
 	 * report alone. It holds the lock under $token like any scan, refreshes
 	 * it every batch and always releases it. IDs that are not image
 	 * attachments in $scope are left out; one image that fails never stops

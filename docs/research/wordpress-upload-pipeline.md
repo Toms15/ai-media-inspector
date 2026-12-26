@@ -1,6 +1,6 @@
 # WordPress upload pipeline: where the original image is, and when
 
-Research for issue #1 (AI Media Inspector). Goal: read the **original uploaded image's** metadata as early as possible, before scaling or optimizer plugins strip it.
+Research for issue #1 (Imprinta – AI Image Provenance). Goal: read the **original uploaded image's** metadata as early as possible, before scaling or optimizer plugins strip it.
 
 - **Baseline:** WordPress **7.2** is the latest stable release. The `api.wordpress.org/core/version-check/1.7/` offer is `"current":"7.2"`, and the newest `wordpress-develop` tag is `7.2.0` (commit `790d8baf`). Every core `file:line` below is at tag [`7.2.0`](https://github.com/WordPress/wordpress-develop/tree/7.2.0).
 - **Block-editor JS:** WordPress 7.2 pins Gutenberg commit `616b106293ce00eda335743991c001e58e8f3db3` ([package.json L9-L11](https://github.com/WordPress/wordpress-develop/blob/7.2.0/package.json#L9-L11)). The `upload-media` citations use that commit.

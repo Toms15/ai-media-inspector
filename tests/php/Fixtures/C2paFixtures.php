@@ -2,12 +2,12 @@
 /**
  * Builds C2PA manifest stores in code.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Fixtures;
+namespace Imprinta\Tests\Fixtures;
 
 /**
  * Byte-level builders for CBOR, JUMBF boxes, C2PA manifest stores and the

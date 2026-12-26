@@ -2,14 +2,14 @@
 /**
  * What a C2PA manifest store says.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\Signal;
+use Imprinta\Domain\Signal;
 
 defined( 'ABSPATH' ) || exit;
 

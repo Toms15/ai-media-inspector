@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Domain;
+namespace Imprinta\Tests\Unit\Domain;
 
-use AiMediaInspector\Domain\ScanJob;
-use AiMediaInspector\Domain\ScanScope;
-use AiMediaInspector\Domain\ScanState;
+use Imprinta\Domain\ScanJob;
+use Imprinta\Domain\ScanScope;
+use Imprinta\Domain\ScanState;
 use DomainException;
 use PHPUnit\Framework\TestCase;
 

@@ -1,5 +1,5 @@
 {
-	"name": "toms15/ai-media-inspector",
+	"name": "toms15/imprinta-ai-image-provenance",
 	"description": "Detect AI-generation markers (IPTC DigitalSourceType, C2PA) in WordPress image metadata.",
 	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
@@ -19,12 +19,12 @@
 	},
 	"autoload": {
 		"psr-4": {
-			"AiMediaInspector\\": "src/"
+			"Imprinta\\": "src/"
 		}
 	},
 	"autoload-dev": {
 		"psr-4": {
-			"AiMediaInspector\\Tests\\": "tests/php/"
+			"Imprinta\\Tests\\": "tests/php/"
 		}
 	},
 	"config": {

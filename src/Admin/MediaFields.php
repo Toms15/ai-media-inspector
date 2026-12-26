@@ -2,17 +2,17 @@
 /**
  * Puts the "AI analysis" section in the media modal and edit screen.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Admin;
+namespace Imprinta\Admin;
 
 use WP_Post;
 
-use const AiMediaInspector\PLUGIN_FILE;
-use const AiMediaInspector\VERSION;
+use const Imprinta\PLUGIN_FILE;
+use const Imprinta\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -27,7 +27,7 @@ final class MediaFields {
 	/**
 	 * Script module ID and style handle.
 	 */
-	public const HANDLE = 'aimi-media-analysis';
+	public const HANDLE = 'imprinta-media-analysis';
 
 	/**
 	 * Builds the fields.
@@ -63,8 +63,8 @@ final class MediaFields {
 			return $fields;
 		}
 
-		$fields['aimi_analysis'] = array(
-			'label'         => __( 'AI analysis', 'ai-media-inspector' ),
+		$fields['imprinta_analysis'] = array(
+			'label'         => __( 'AI analysis', 'imprinta-ai-image-provenance' ),
 			'input'         => 'html',
 			'html'          => $this->panel->render( $attachment->ID ),
 			'show_in_edit'  => true,

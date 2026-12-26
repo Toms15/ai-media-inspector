@@ -2,7 +2,7 @@
  * Status badge over Media Library grid thumbnails. Top left, away from
  * core's selection check (top right) and the filename (bottom).
  */
-.attachment .aimi-status-icon {
+.attachment .imprinta-status-icon {
 	position: absolute;
 	top: 6px;
 	left: 6px;
@@ -20,7 +20,7 @@
 	pointer-events: none;
 }
 
-.attachment .aimi-status-icon svg {
+.attachment .imprinta-status-icon svg {
 	display: block;
 	width: 14px;
 	height: 14px;

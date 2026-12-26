@@ -2,12 +2,12 @@
 /**
  * Puts the Label over an image.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Frontend;
+namespace Imprinta\Frontend;
 
 use WP_HTML_Tag_Processor;
 
@@ -23,7 +23,7 @@ final class LabelWrap {
 	/**
 	 * Class of the wrapper around the image and its Label.
 	 */
-	public const WRAPPER = 'aimi-label-wrap';
+	public const WRAPPER = 'imprinta-label-wrap';
 
 	/**
 	 * Alignment classes WordPress puts on an image. The wrapper takes them
@@ -98,7 +98,7 @@ final class LabelWrap {
 	 */
 	private function parts( string $content, int $attachment_id ): ?array {
 		// Unique per render: the same attachment can appear more than once on a page.
-		$element_id = wp_unique_id( 'aimi-label-' );
+		$element_id = wp_unique_id( 'imprinta-label-' );
 		$label      = $this->label->html( $attachment_id, $element_id );
 		if ( '' === $label ) {
 			return null;
@@ -122,7 +122,7 @@ final class LabelWrap {
 		$in_link = false;
 		while ( $html->next_tag( array( 'tag_closers' => 'visit' ) ) ) {
 			if ( 'A' === $html->get_tag() ) {
-				$in_link = ! $html->is_tag_closer() && $html->set_bookmark( 'aimi-link' );
+				$in_link = ! $html->is_tag_closer() && $html->set_bookmark( 'imprinta-link' );
 				continue;
 			}
 
@@ -131,7 +131,7 @@ final class LabelWrap {
 			}
 
 			// A link that holds the image gets the description; the image does not, so it is not read twice.
-			if ( $in_link && ! $html->seek( 'aimi-link' ) ) {
+			if ( $in_link && ! $html->seek( 'imprinta-link' ) ) {
 				return null;
 			}
 
@@ -151,7 +151,7 @@ final class LabelWrap {
 	}
 
 	/**
-	 * Whether an element in $label carries $element_id. An `aimi_label_html`
+	 * Whether an element in $label carries $element_id. An `imprinta_label_html`
 	 * callback may drop it; then nothing refers to it, so no reference points
 	 * nowhere.
 	 *

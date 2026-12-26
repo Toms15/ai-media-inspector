@@ -2,18 +2,18 @@
 /**
  * The search for AI mentions in one file.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\Confidence;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignalKind;
-use AiMediaInspector\Domain\SkippedText;
+use Imprinta\Domain\Confidence;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignalKind;
+use Imprinta\Domain\SkippedText;
 
 defined( 'ABSPATH' ) || exit;
 

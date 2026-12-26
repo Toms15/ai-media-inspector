@@ -2,18 +2,18 @@
 /**
  * Finds images by the provenance metadata their Analysis recorded.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Storage;
+namespace Imprinta\Storage;
 
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\ProvenanceFilter;
-use AiMediaInspector\Domain\SignalKind;
-use AiMediaInspector\Domain\Status;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\ProvenanceFilter;
+use Imprinta\Domain\SignalKind;
+use Imprinta\Domain\Status;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -57,7 +57,7 @@ final class ProvenanceQuery {
 
 		$exists = array();
 		foreach ( $this->facts() as $name => $test ) {
-			$exists[ $name ] = "EXISTS (SELECT 1 FROM {$wpdb->postmeta} aimi_m WHERE aimi_m.post_id = {$wpdb->posts}.ID AND {$test})";
+			$exists[ $name ] = "EXISTS (SELECT 1 FROM {$wpdb->postmeta} imprinta_m WHERE imprinta_m.post_id = {$wpdb->posts}.ID AND {$test})";
 		}
 
 		return self::rule( $filter, $exists );
@@ -76,7 +76,7 @@ final class ProvenanceQuery {
 		$columns = array();
 		foreach ( $this->facts() as $name => $test ) {
 			$facts[]          = "MAX(CASE WHEN {$test} THEN 1 ELSE 0 END) AS {$name}";
-			$columns[ $name ] = "aimi_f.{$name}";
+			$columns[ $name ] = "imprinta_f.{$name}";
 		}
 
 		$sums = array();
@@ -88,7 +88,7 @@ final class ProvenanceQuery {
 		$inner  = implode( ', ', $facts );
 		$keys   = "'" . implode( "', '", self::KEYS ) . "'";
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- The values are prepared in fact(), the rest are literals and constants; the counts must be the current ones.
-		$row = $wpdb->get_row( "SELECT {$select} FROM (SELECT {$inner} FROM {$wpdb->posts} aimi_p INNER JOIN {$wpdb->postmeta} aimi_m ON aimi_m.post_id = aimi_p.ID AND aimi_m.meta_key IN ({$keys}) WHERE aimi_p.post_type = 'attachment' AND aimi_p.post_mime_type LIKE 'image/%' AND aimi_p.post_status IN ('inherit', 'private') GROUP BY aimi_p.ID) aimi_f", ARRAY_A );
+		$row = $wpdb->get_row( "SELECT {$select} FROM (SELECT {$inner} FROM {$wpdb->posts} imprinta_p INNER JOIN {$wpdb->postmeta} imprinta_m ON imprinta_m.post_id = imprinta_p.ID AND imprinta_m.meta_key IN ({$keys}) WHERE imprinta_p.post_type = 'attachment' AND imprinta_p.post_mime_type LIKE 'image/%' AND imprinta_p.post_status IN ('inherit', 'private') GROUP BY imprinta_p.ID) imprinta_f", ARRAY_A );
 
 		$counts = array();
 		foreach ( ProvenanceFilter::cases() as $filter ) {
@@ -129,7 +129,7 @@ final class ProvenanceQuery {
 
 	/**
 	 * What the rules ask of an image: by name, the SQL test that one of its
-	 * meta rows, aliased aimi_m, passes when the fact is true. Every key read
+	 * meta rows, aliased imprinta_m, passes when the fact is true. Every key read
 	 * here is in KEYS.
 	 *
 	 * @return array<string, string>
@@ -164,6 +164,6 @@ final class ProvenanceQuery {
 		global $wpdb;
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $test is a literal of this class; its values go through the placeholders.
-		return (string) $wpdb->prepare( "aimi_m.meta_key = %s AND aimi_m.meta_value {$test}", $key, ...$values );
+		return (string) $wpdb->prepare( "imprinta_m.meta_key = %s AND imprinta_m.meta_value {$test}", $key, ...$values );
 	}
 }

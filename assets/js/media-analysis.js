@@ -6,7 +6,7 @@
  * swaps it in.
  */
 
-const SECTION = '[data-aimi-analysis]';
+const SECTION = '[data-imprinta-analysis]';
 
 /**
  * Sends a request to one of the section's endpoints.
@@ -24,16 +24,16 @@ export async function send( section, url, body = {} ) {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			'X-WP-Nonce': section.dataset.aimiNonce,
+			'X-WP-Nonce': section.dataset.imprintaNonce,
 		},
 		body: JSON.stringify( body ),
 	} ).catch( () => {
 		// Never reached the server: the browser's own text is not translated.
-		throw new Error( section.dataset.aimiFailed );
+		throw new Error( section.dataset.imprintaFailed );
 	} );
 	const data = await response.json().catch( () => null );
 	if ( ! response.ok || ! data || 'string' !== typeof data.message ) {
-		const error = new Error( data?.message || section.dataset.aimiFailed );
+		const error = new Error( data?.message || section.dataset.imprintaFailed );
 		error.data = data?.data ?? null;
 		throw error;
 	}
@@ -48,9 +48,9 @@ export async function send( section, url, body = {} ) {
  * @param {HTMLElement} section Section element.
  */
 export function syncSave( section ) {
-	const select = section.querySelector( '[data-aimi-choice]' );
-	const save = section.querySelector( '[data-aimi-save]' );
-	if ( select.value === select.dataset.aimiSaved ) {
+	const select = section.querySelector( '[data-imprinta-choice]' );
+	const save = section.querySelector( '[data-imprinta-save]' );
+	if ( select.value === select.dataset.imprintaSaved ) {
 		save.setAttribute( 'aria-disabled', 'true' );
 	} else {
 		save.removeAttribute( 'aria-disabled' );
@@ -67,20 +67,20 @@ export function syncSave( section ) {
  * @return {boolean} Whether an unsaved choice is still pending.
  */
 export function update( section, data ) {
-	const summary = section.querySelector( '[data-aimi-summary]' );
-	const open = summary.querySelector( '[data-aimi-technical]' )?.open ?? false;
+	const summary = section.querySelector( '[data-imprinta-summary]' );
+	const open = summary.querySelector( '[data-imprinta-technical]' )?.open ?? false;
 	summary.innerHTML = data.html;
-	const technical = summary.querySelector( '[data-aimi-technical]' );
+	const technical = summary.querySelector( '[data-imprinta-technical]' );
 	if ( technical ) {
 		technical.open = open;
 	}
 
-	const select = section.querySelector( '[data-aimi-choice]' );
-	const pending = select.value !== select.dataset.aimiSaved ? select.value : null;
-	select.dataset.aimiSaved = data.manual_choice.choice;
+	const select = section.querySelector( '[data-imprinta-choice]' );
+	const pending = select.value !== select.dataset.imprintaSaved ? select.value : null;
+	select.dataset.imprintaSaved = data.manual_choice.choice;
 	select.value = pending ?? data.manual_choice.choice;
 
-	return select.value !== select.dataset.aimiSaved;
+	return select.value !== select.dataset.imprintaSaved;
 }
 
 /**
@@ -100,8 +100,8 @@ export function syncModel( data, wp = window.wp ) {
 
 	const ai = [ 'generated', 'edited' ].includes( data.status );
 	model.set( {
-		aimiStatus: ai ? data.status : '',
-		aimiStatusLabel: ai ? data.status_label : '',
+		imprintaStatus: ai ? data.status : '',
+		imprintaStatusLabel: ai ? data.status_label : '',
 	} );
 }
 
@@ -118,23 +118,23 @@ export async function run( section, url, body ) {
 		return;
 	}
 
-	const message = section.querySelector( '[data-aimi-message]' );
+	const message = section.querySelector( '[data-imprinta-message]' );
 	const buttons = section.querySelectorAll( 'button' );
 	section.setAttribute( 'aria-busy', 'true' );
 	buttons.forEach( ( button ) => button.setAttribute( 'aria-disabled', 'true' ) );
-	message.textContent = section.dataset.aimiBusy;
+	message.textContent = section.dataset.imprintaBusy;
 
 	try {
 		const data = await send( section, url, body );
 		const pending = update( section, data );
 		syncModel( data );
 		if ( false === data.writable ) {
-			section.querySelector( '[data-aimi-write]' )?.remove();
+			section.querySelector( '[data-imprinta-write]' )?.remove();
 		}
-		const unsaved = section.querySelector( '[data-aimi-choice]' ).dataset.aimiUnsaved;
+		const unsaved = section.querySelector( '[data-imprinta-choice]' ).dataset.imprintaUnsaved;
 		message.textContent = pending ? `${ data.message } ${ unsaved }`.trim() : data.message;
 	} catch ( error ) {
-		message.textContent = error.message || section.dataset.aimiFailed;
+		message.textContent = error.message || section.dataset.imprintaFailed;
 	} finally {
 		section.removeAttribute( 'aria-busy' );
 		buttons.forEach( ( button ) => button.removeAttribute( 'aria-disabled' ) );
@@ -152,33 +152,33 @@ export async function run( section, url, body ) {
  * @param {Function}    [confirm] Asks the person to confirm.
  */
 export async function write( section, confirm = window.confirm.bind( window ) ) {
-	const form = section.querySelector( '[data-aimi-write]' );
+	const form = section.querySelector( '[data-imprinta-write]' );
 	if ( ! form || 'true' === section.getAttribute( 'aria-busy' ) ) {
 		return;
 	}
 
-	const message = section.querySelector( '[data-aimi-message]' );
-	const origin = form.querySelector( '[data-aimi-origin]' );
-	const name = form.querySelector( '[data-aimi-ai-system]' );
+	const message = section.querySelector( '[data-imprinta-message]' );
+	const origin = form.querySelector( '[data-imprinta-origin]' );
+	const name = form.querySelector( '[data-imprinta-ai-system]' );
 	if ( ! origin.value ) {
-		message.textContent = form.dataset.aimiMissing;
+		message.textContent = form.dataset.imprintaMissing;
 		origin.focus();
 		return;
 	}
-	if ( form.dataset.aimiConfirm && ! confirm( form.dataset.aimiConfirm ) ) {
+	if ( form.dataset.imprintaConfirm && ! confirm( form.dataset.imprintaConfirm ) ) {
 		return;
 	}
 
 	const buttons = section.querySelectorAll( 'button' );
 	section.setAttribute( 'aria-busy', 'true' );
 	buttons.forEach( ( button ) => button.setAttribute( 'aria-disabled', 'true' ) );
-	message.textContent = section.dataset.aimiBusy;
+	message.textContent = section.dataset.imprintaBusy;
 
 	try {
-		const data = await send( section, form.dataset.aimiWriteUrl, {
+		const data = await send( section, form.dataset.imprintaWriteUrl, {
 			origin: origin.value,
 			ai_system: name.value,
-			names_system: form.querySelector( '[data-aimi-names-system]' ).checked,
+			names_system: form.querySelector( '[data-imprinta-names-system]' ).checked,
 		} );
 		if ( 'string' === typeof data.html ) {
 			update( section, data );
@@ -196,7 +196,7 @@ export async function write( section, confirm = window.confirm.bind( window ) ) 
 			message.append( ' ', link );
 		}
 	} catch ( error ) {
-		message.textContent = error.message || section.dataset.aimiFailed;
+		message.textContent = error.message || section.dataset.imprintaFailed;
 		if ( 'string' === typeof error.data?.existing_ai_system ) {
 			name.value = error.data.existing_ai_system;
 		}
@@ -214,7 +214,7 @@ export async function write( section, confirm = window.confirm.bind( window ) ) 
  */
 export function init( doc = document ) {
 	doc.addEventListener( 'click', ( event ) => {
-		const button = event.target.closest?.( '[data-aimi-rescan], [data-aimi-save], [data-aimi-write-button]' );
+		const button = event.target.closest?.( '[data-imprinta-rescan], [data-imprinta-save], [data-imprinta-write-button]' );
 		const section = button?.closest( SECTION );
 		if ( ! section ) {
 			return;
@@ -224,13 +224,13 @@ export function init( doc = document ) {
 		if ( 'true' === button.getAttribute( 'aria-disabled' ) ) {
 			return;
 		}
-		if ( button.hasAttribute( 'data-aimi-write-button' ) ) {
+		if ( button.hasAttribute( 'data-imprinta-write-button' ) ) {
 			write( section );
-		} else if ( button.hasAttribute( 'data-aimi-rescan' ) ) {
-			run( section, section.dataset.aimiRescanUrl );
+		} else if ( button.hasAttribute( 'data-imprinta-rescan' ) ) {
+			run( section, section.dataset.imprintaRescanUrl );
 		} else {
-			const choice = section.querySelector( '[data-aimi-choice]' ).value;
-			run( section, section.dataset.aimiChoiceUrl, { choice } );
+			const choice = section.querySelector( '[data-imprinta-choice]' ).value;
+			run( section, section.dataset.imprintaChoiceUrl, { choice } );
 		}
 	} );
 
@@ -247,10 +247,10 @@ export function init( doc = document ) {
 			}
 
 			event.stopPropagation();
-			const select = event.target.closest( '[data-aimi-choice]' );
+			const select = event.target.closest( '[data-imprinta-choice]' );
 			if ( select ) {
-				section.querySelector( '[data-aimi-message]' ).textContent =
-					select.value === select.dataset.aimiSaved ? '' : select.dataset.aimiUnsaved;
+				section.querySelector( '[data-imprinta-message]' ).textContent =
+					select.value === select.dataset.imprintaSaved ? '' : select.dataset.imprintaUnsaved;
 				syncSave( section );
 			}
 		},

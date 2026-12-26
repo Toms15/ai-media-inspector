@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Domain;
+namespace Imprinta\Tests\Unit\Domain;
 
-use AiMediaInspector\Domain\EffectiveStatus;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\Status;
+use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\Status;
 use PHPUnit\Framework\TestCase;
 
 /**

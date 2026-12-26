@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Domain;
+namespace Imprinta\Tests\Unit\Domain;
 
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\FileFingerprint;
-use AiMediaInspector\Domain\FileRelation;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\StandingResult;
-use AiMediaInspector\Domain\Status;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\FileFingerprint;
+use Imprinta\Domain\FileRelation;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\StandingResult;
+use Imprinta\Domain\Status;
 use DateTimeImmutable;
 use LogicException;
 use PHPUnit\Framework\TestCase;

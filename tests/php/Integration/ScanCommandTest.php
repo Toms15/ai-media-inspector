@@ -2,25 +2,25 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Cli\ScanCommand;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\ScanScope;
-use AiMediaInspector\Domain\ScanState;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Plugin;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Storage\AnalysisCodec;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\ScanJobStore;
-use AiMediaInspector\Storage\ScanLock;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Cli\ScanCommand;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\ScanScope;
+use Imprinta\Domain\ScanState;
+use Imprinta\Domain\Status;
+use Imprinta\Plugin;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Storage\AnalysisCodec;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\ScanJobStore;
+use Imprinta\Storage\ScanLock;
 use RuntimeException;
 use WP_UnitTestCase;
 
 /**
- * `wp aimi scan`, called as a class: scopes, `--ids`, `--dry-run`, the
+ * `wp imprinta scan`, called as a class: scopes, `--ids`, `--dry-run`, the
  * lock, and one site of a network (#10, ADR 0013).
  */
 final class ScanCommandTest extends WP_UnitTestCase {
@@ -71,8 +71,8 @@ final class ScanCommandTest extends WP_UnitTestCase {
 		};
 
 		Plugin::register_commands( true, $add, $this->scanner(), new AnalysisRepository() );
-		$this->assertSame( array( 'aimi scan' ), array_keys( $add->added ) );
-		$this->assertInstanceOf( ScanCommand::class, $add->added['aimi scan'] );
+		$this->assertSame( array( 'imprinta scan' ), array_keys( $add->added ) );
+		$this->assertInstanceOf( ScanCommand::class, $add->added['imprinta scan'] );
 	}
 
 	public function test_a_run_drives_the_stored_job_and_reports_per_status(): void {

@@ -36,8 +36,8 @@ export const GLYPHS = {
  */
 export function badge( doc, status, label, id ) {
 	const marker = doc.createElement( 'span' );
-	marker.className = `aimi-status-icon aimi-status-icon--${ status }`;
-	marker.dataset.aimiGridStatus = status;
+	marker.className = `imprinta-status-icon imprinta-status-icon--${ status }`;
+	marker.dataset.imprintaGridStatus = status;
 
 	const svg = doc.createElementNS( SVG_NS, 'svg' );
 	svg.setAttribute( 'viewBox', '0 0 256 256' );
@@ -67,12 +67,12 @@ export function badge( doc, status, label, id ) {
  */
 export function decorate( view ) {
 	const el = view.el;
-	const id = `aimi-grid-status-${ view.cid }`;
-	const status = view.model.get( 'aimiStatus' );
-	const label = view.model.get( 'aimiStatusLabel' );
+	const id = `imprinta-grid-status-${ view.cid }`;
+	const status = view.model.get( 'imprintaStatus' );
+	const label = view.model.get( 'imprintaStatusLabel' );
 	const preview = el.querySelector( '.attachment-preview' );
 
-	el.querySelector( '[data-aimi-grid-status]' )?.remove();
+	el.querySelector( '[data-imprinta-grid-status]' )?.remove();
 	const described = ( el.getAttribute( 'aria-describedby' ) || '' ).split( /\s+/ ).filter( ( token ) => token && token !== id );
 
 	if ( preview && label && Object.hasOwn( GLYPHS, status ) ) {
@@ -97,7 +97,7 @@ export function decorate( view ) {
  */
 export function install( media = window.wp?.media ) {
 	const Library = media?.view?.Attachment?.Library;
-	if ( ! Library || Object.hasOwn( Library.prototype, 'aimiDecorated' ) ) {
+	if ( ! Library || Object.hasOwn( Library.prototype, 'imprintaDecorated' ) ) {
 		return;
 	}
 
@@ -107,7 +107,7 @@ export function install( media = window.wp?.media ) {
 		decorate( this );
 		return result;
 	};
-	Library.prototype.aimiDecorated = true;
+	Library.prototype.imprintaDecorated = true;
 }
 
 /**
@@ -140,8 +140,8 @@ function filterView( media, control ) {
  */
 export function installFilters( media = window.wp?.media ) {
 	const Browser = media?.view?.AttachmentsBrowser;
-	const controls = media?.view?.settings?.aimiFilters;
-	if ( ! Browser || ! Array.isArray( controls ) || Object.hasOwn( Browser.prototype, 'aimiFiltered' ) ) {
+	const controls = media?.view?.settings?.imprintaFilters;
+	if ( ! Browser || ! Array.isArray( controls ) || Object.hasOwn( Browser.prototype, 'imprintaFiltered' ) ) {
 		return;
 	}
 
@@ -161,7 +161,7 @@ export function installFilters( media = window.wp?.media ) {
 			this.toolbar.set( control.id, select.render() );
 		} );
 	};
-	Browser.prototype.aimiFiltered = true;
+	Browser.prototype.imprintaFiltered = true;
 }
 
 /**

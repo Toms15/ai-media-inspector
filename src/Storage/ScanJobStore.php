@@ -2,14 +2,14 @@
 /**
  * Stores the Library scan job.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Storage;
+namespace Imprinta\Storage;
 
-use AiMediaInspector\Domain\ScanJob;
+use Imprinta\Domain\ScanJob;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ScanJobStore {
 
-	public const OPTION = 'aimi_scan_job';
+	public const OPTION = 'imprinta_scan_job';
 
 	/**
 	 * The stored job, read fresh (another request may have changed it), or

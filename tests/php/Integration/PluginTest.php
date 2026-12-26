@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\ErrorText;
-use AiMediaInspector\Admin\HowItWorksPage;
-use AiMediaInspector\Admin\ScanPage;
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Analysis\DetectorFactory;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Storage\AnalysisRepository;
+use Imprinta\Admin\ErrorText;
+use Imprinta\Admin\HowItWorksPage;
+use Imprinta\Admin\ScanPage;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Analysis\DetectorFactory;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Storage\AnalysisRepository;
 use WP_UnitTestCase;
 
 /**
@@ -20,12 +20,12 @@ use WP_UnitTestCase;
 final class PluginTest extends WP_UnitTestCase {
 
 	public function test_plugin_has_loaded(): void {
-		$this->assertSame( 1, did_action( 'aimi_loaded' ) );
+		$this->assertSame( 1, did_action( 'imprinta_loaded' ) );
 	}
 
 	public function test_a_language_pack_translates_the_plugin(): void {
 		[ $generated, $no_marker ] = $this->in_italian(
-			static fn(): array => array( __( 'Generated with AI', 'ai-media-inspector' ), __( 'No marker found', 'ai-media-inspector' ) )
+			static fn(): array => array( __( 'Generated with AI', 'imprinta-ai-image-provenance' ), __( 'No marker found', 'imprinta-ai-image-provenance' ) )
 		);
 
 		$this->assertSame( 'Generata con IA', $generated );
@@ -86,20 +86,20 @@ final class PluginTest extends WP_UnitTestCase {
 	 */
 	private function in_italian( callable $callback ): array {
 		$packs  = WP_LANG_DIR . '/plugins/';
-		$pack   = $packs . 'ai-media-inspector-it_IT.mo';
+		$pack   = $packs . 'imprinta-ai-image-provenance-it_IT.mo';
 		$locale = static fn(): string => 'it_IT';
 		$this->assertFileDoesNotExist( $pack );
 		wp_mkdir_p( $packs );
-		$this->assertTrue( copy( dirname( __DIR__, 3 ) . '/languages/ai-media-inspector-it_IT.mo', $pack ) );
+		$this->assertTrue( copy( dirname( __DIR__, 3 ) . '/languages/imprinta-ai-image-provenance-it_IT.mo', $pack ) );
 		wp_cache_delete( md5( $packs ), 'translation_files' );
 		add_filter( 'locale', $locale );
-		unload_textdomain( 'ai-media-inspector', true );
+		unload_textdomain( 'imprinta-ai-image-provenance', true );
 
 		try {
 			return $callback();
 		} finally {
 			remove_filter( 'locale', $locale );
-			unload_textdomain( 'ai-media-inspector', true );
+			unload_textdomain( 'imprinta-ai-image-provenance', true );
 			wp_delete_file( $pack );
 			wp_cache_delete( md5( $packs ), 'translation_files' );
 		}

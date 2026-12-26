@@ -2,14 +2,14 @@
 /**
  * What a Marker writing did.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Metadata;
+namespace Imprinta\Metadata;
 
-use AiMediaInspector\Domain\WriteMode;
+use Imprinta\Domain\WriteMode;
 
 defined( 'ABSPATH' ) || exit;
 

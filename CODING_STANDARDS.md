@@ -26,7 +26,7 @@ Put each test at the cheapest seam that can see the behaviour:
 
 ## PHP
 
-- PHP 8.2+, `declare(strict_types=1);` in every PHP file, PSR-4 under `AiMediaInspector\` in `src/` (one class per file, file named after the class).
+- PHP 8.2+, `declare(strict_types=1);` in every PHP file, PSR-4 under `Imprinta\` in `src/` (one class per file, file named after the class).
 - Every shipped PHP file starts with `defined( 'ABSPATH' ) || exit;`.
 - `src/Domain` and `src/Detection` never call WordPress functions: they are tested by the unit suite, which does not load WordPress. Translatable labels and anything that needs WordPress live in the layers around them (`Admin`, `Rest`, `Frontend`, `Storage`).
 - Value objects are immutable (`readonly`), and enums back every fixed vocabulary (statuses, manual choices, confidence).
@@ -62,13 +62,13 @@ Before proposing or accepting a limit against hostile input, answer all four in 
 
 | What | Prefix | Example |
 | --- | --- | --- |
-| Namespace | `AiMediaInspector` | `AiMediaInspector\Detection\PhpDetector` |
-| Global functions | `aimi_` | `aimi_get_status()` |
-| Constants outside the namespace | `AIMI_` | `AIMI_C2PATOOL_PATH` |
-| Options, post meta | `aimi_` / `_aimi_` | `aimi_settings`, `_aimi_status` |
-| Hooks the plugin fires | `aimi_` | `aimi_known_generators` |
-| Script/style handles, REST namespace | `aimi` | `aimi-admin`, `aimi/v1` |
-| CSS classes, HTML ids | `aimi-` | `aimi-label` |
+| Namespace | `Imprinta` | `Imprinta\Detection\PhpDetector` |
+| Global functions | `imprinta_` | `imprinta_get_status()` |
+| Constants outside the namespace | `IMPRINTA_` | `IMPRINTA_C2PATOOL_PATH` |
+| Options, post meta | `imprinta_` / `_imprinta_` | `imprinta_settings`, `_imprinta_status` |
+| Hooks the plugin fires | `imprinta_` | `imprinta_known_generators` |
+| Script/style handles, REST namespace | `imprinta` | `imprinta-admin`, `imprinta/v1` |
+| CSS classes, HTML ids | `imprinta-` | `imprinta-label` |
 
 ## Security
 
@@ -85,7 +85,7 @@ Before proposing or accepting a limit against hostile input, answer all four in 
 
 ## Internationalization
 
-All user-facing strings go through the `ai-media-inspector` text domain, in English in the source; the Italian translation lives in `languages/`.
+All user-facing strings go through the `imprinta-ai-image-provenance` text domain, in English in the source; the Italian translation lives in `languages/`.
 
 ## Clean room
 

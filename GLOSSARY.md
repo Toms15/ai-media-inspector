@@ -1,6 +1,6 @@
 # Imprinta – AI Image Provenance
 
-A WordPress plugin (formerly AI Media Inspector, see ADR 0021) that looks for AI-generation markers in image metadata, records what it found, and lets people declare what the file cannot tell.
+A WordPress plugin that looks for AI-generation markers in image metadata, records what it found, and lets people declare what the file cannot tell.
 
 ## Language
 
@@ -87,7 +87,7 @@ _Avoid_: Override (in UI text)
 The Manual choice when it is not `auto`, otherwise the Detected status; a `no_marker` from a Provisional analysis is `provisional` instead, so it is never shown, filtered or counted as a final `no_marker` (ADR 0012). Labels and counts use it.
 
 **Analysis**:
-One run of a Detector on one attachment's file, stored as `_aimi_*` post meta with the path of the file it read, that file's size, mtime and hash (for a Rewritten file, those of the file now on disk), the detector version and the Rules version (ADR 0011). An Analysis stored before the Rules version was recorded shows it as unknown.
+One run of a Detector on one attachment's file, stored as `_imprinta_*` post meta with the path of the file it read, that file's size, mtime and hash (for a Rewritten file, those of the file now on disk), the detector version and the Rules version (ADR 0011). An Analysis stored before the Rules version was recorded shows it as unknown.
 _Avoid_: Check, inspection
 
 **Stale analysis**:

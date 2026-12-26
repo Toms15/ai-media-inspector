@@ -9,14 +9,6 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Plugin Check derives the expected prefix from the slug and does not know
-// `aimi`, the prefix the spec sets. PHPCS (phpcs.xml.dist) enforces the same
-// PrefixAllGlobals sniff with `aimi` / `AiMediaInspector`, so only these
-// codes are left to it.
-const prefixCodes = [ 'Hookname', 'Function', 'Constant', 'Variable', 'Class', 'Namespace' ]
-	.map( ( kind ) => `WordPress.NamingConventions.PrefixAllGlobals.NonPrefixed${ kind }Found` )
-	.join( ',' );
-
 const root = join( dirname( fileURLToPath( import.meta.url ) ), '..' );
 
 execFileSync( 'bash', [ join( root, 'bin/build.sh' ) ], { stdio: 'inherit' } );
@@ -30,10 +22,9 @@ const result = spawnSync(
 		'wp',
 		'plugin',
 		'check',
-		'/var/www/html/wp-content/plugins/ai-media-inspector/build/ai-media-inspector',
-		'--slug=ai-media-inspector',
+		'/var/www/html/wp-content/plugins/imprinta-ai-image-provenance/build/imprinta-ai-image-provenance',
+		'--slug=imprinta-ai-image-provenance',
 		'--format=table',
-		`--ignore-codes=${ prefixCodes }`,
 	],
 	{ cwd: root, encoding: 'utf8' }
 );

@@ -2,12 +2,12 @@
 /**
  * Builds minimal image files in code, so no binary fixture is committed.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Fixtures;
+namespace Imprinta\Tests\Fixtures;
 
 /**
  * Byte-level builders for JPEG, PNG, WebP and ISOBMFF files and the metadata
@@ -31,7 +31,7 @@ final class FixtureFactory {
 	 * @param string $bytes File content.
 	 */
 	public static function file( string $bytes ): string {
-		$path = (string) tempnam( sys_get_temp_dir(), 'aimi' );
+		$path = (string) tempnam( sys_get_temp_dir(), 'imprinta' );
 		file_put_contents( $path, $bytes ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture, no WordPress.
 
 		self::$files[] = $path;

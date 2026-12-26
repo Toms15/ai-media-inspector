@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\AiMentions;
-use AiMediaInspector\Detection\MentionSearch;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SkippedText;
+use Imprinta\Detection\AiMentions;
+use Imprinta\Detection\MentionSearch;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SkippedText;
 use PHPUnit\Framework\TestCase;
 
 /**

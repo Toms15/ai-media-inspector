@@ -2,14 +2,14 @@
 /**
  * Adds the Label to classic-editor images in post content.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Frontend;
+namespace Imprinta\Frontend;
 
-use AiMediaInspector\Storage\SettingsStore;
+use Imprinta\Storage\SettingsStore;
 use WP_HTML_Tag_Processor;
 
 defined( 'ABSPATH' ) || exit;
@@ -31,7 +31,7 @@ final class ContentImageLabel {
 	 * Attribute that carries the note from one filter to the next: CLASSIC,
 	 * BLOCK, or the attachment ID. It never reaches the page.
 	 */
-	private const NOTE = 'data-aimi-image';
+	private const NOTE = 'data-imprinta-image';
 
 	private const CLASSIC = 'classic';
 
@@ -41,7 +41,7 @@ final class ContentImageLabel {
 	 * An image noted with its attachment ID, with the `<picture>` another
 	 * plugin may have put around it and with a link that holds nothing else.
 	 */
-	private const IMAGE = '#(?<link><a\s[^<>]*>\s*)?(?<image>(?<picture><picture\b[^<>]*>\s*(?:<source\b[^<>]*>\s*)*)?<img\s[^>]*\bdata-aimi-image="(?<id>\d+)"[^>]*>(?(picture)\s*</picture>))(?(link)(?<end>\s*</a>)?)#i';
+	private const IMAGE = '#(?<link><a\s[^<>]*>\s*)?(?<image>(?<picture><picture\b[^<>]*>\s*(?:<source\b[^<>]*>\s*)*)?<img\s[^>]*\bdata-imprinta-image="(?<id>\d+)"[^>]*>(?(picture)\s*</picture>))(?(link)(?<end>\s*</a>)?)#i';
 
 	/**
 	 * Builds the filters.

@@ -2,29 +2,29 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\ScanPage;
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\ScanJob;
-use AiMediaInspector\Domain\ScanScope;
-use AiMediaInspector\Domain\ScanState;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Scan\ScanConflict;
-use AiMediaInspector\Storage\AnalysisCodec;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\OneOffRunStore;
-use AiMediaInspector\Storage\ScanJobStore;
-use AiMediaInspector\Storage\ScanLock;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Admin\ScanPage;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\ScanJob;
+use Imprinta\Domain\ScanScope;
+use Imprinta\Domain\ScanState;
+use Imprinta\Domain\Status;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Scan\ScanConflict;
+use Imprinta\Storage\AnalysisCodec;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\OneOffRunStore;
+use Imprinta\Storage\ScanJobStore;
+use Imprinta\Storage\ScanLock;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 use RuntimeException;
 use WP_REST_Request;
 use WP_UnitTestCase;
 
-use const AiMediaInspector\PLUGIN_FILE;
+use const Imprinta\PLUGIN_FILE;
 
 /**
  * The Library scan: ID cursor, lock expiry, resume, a bad file, the counts
@@ -475,7 +475,7 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		ob_start();
 		$this->page()->render();
 		$rendered = (string) ob_get_clean();
-		$this->assertSame( 1, preg_match( '/data-aimi-state="([^"]*)"/', $rendered, $match ) );
+		$this->assertSame( 1, preg_match( '/data-imprinta-state="([^"]*)"/', $rendered, $match ) );
 		$attribute = $match[1] ?? '';
 		$state     = json_decode( html_entity_decode( $attribute, ENT_QUOTES | ENT_HTML5 ), true );
 		$this->assertIsArray( $state );
@@ -483,13 +483,13 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		$this->assertSame( $this->page()->summary(), $state['summary'] );
 		remove_filter( 'ngettext', $quoted );
 
-		$this->assertMatchesRegularExpression( '#<a href="[^"]*upload\.php\?mode=list&\#038;post_mime_type=image&\#038;aimi_status=generated">Generated with AI</a></th><td>1</td>#', $html );
-		$this->assertMatchesRegularExpression( '#aimi_status=no_marker">No marker found</a></th><td>1</td>#', $html );
-		$this->assertMatchesRegularExpression( '#aimi_status=not_scanned">Not analysed yet</a></th><td>0</td>#', $html );
+		$this->assertMatchesRegularExpression( '#<a href="[^"]*upload\.php\?mode=list&\#038;post_mime_type=image&\#038;imprinta_status=generated">Generated with AI</a></th><td>1</td>#', $html );
+		$this->assertMatchesRegularExpression( '#imprinta_status=no_marker">No marker found</a></th><td>1</td>#', $html );
+		$this->assertMatchesRegularExpression( '#imprinta_status=not_scanned">Not analysed yet</a></th><td>0</td>#', $html );
 	}
 
 	public function test_the_page_opens_with_what_needs_attention(): void {
-		$list = 'upload.php?mode=list&#038;post_mime_type=image&#038;aimi_status=';
+		$list = 'upload.php?mode=list&#038;post_mime_type=image&#038;imprinta_status=';
 
 		// No marker found, or a person's choice: nothing waits, and nothing is called clear.
 		$ids = array();
@@ -499,7 +499,7 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		( new AnalysisRepository() )->save_manual_choice( $ids[5], ManualChoice::NotAi, 1 );
 		update_post_meta( $ids[5], AnalysisCodec::STATUS, Status::Review->value );
 		$this->assertStringStartsWith(
-			'<div class="aimi-scan__attention" data-aimi-attention><h2 tabindex="-1">What needs attention</h2><p>No image waiting for review</p></div><h2>Images by status</h2>',
+			'<div class="imprinta-scan__attention" data-imprinta-attention><h2 tabindex="-1">What needs attention</h2><p>No image waiting for review</p></div><h2>Images by status</h2>',
 			$this->page()->summary()
 		);
 
@@ -512,7 +512,7 @@ final class LibraryScanTest extends WP_UnitTestCase {
 		// max() only tells PHPStan that the ID is positive, as delete_post_meta() asks.
 		delete_post_meta( max( 1, $ids[3] ), AnalysisCodec::STATUS );
 		update_post_meta( $ids[4], AnalysisCodec::RULES_VERSION, '1.0' );
-		$scope = 'upload.php?page=aimi-scan&#038;aimi_scope=earlier-rules#aimi-library-scan';
+		$scope = 'upload.php?page=imprinta-scan&#038;imprinta_scope=earlier-rules#imprinta-library-scan';
 		$this->assertSame(
 			array(
 				$list . 'review'      => '2 images to review',
@@ -533,15 +533,15 @@ final class LibraryScanTest extends WP_UnitTestCase {
 			'earlier-rules' => 'earlier-rules',
 			'nonsense'      => 'pending',
 		) as $asked => $selected ) {
-			$_GET['aimi_scope'] = $asked;
+			$_GET['imprinta_scope'] = $asked;
 			ob_start();
 			$this->page()->render();
 			$html = (string) ob_get_clean();
-			unset( $_GET['aimi_scope'] );
+			unset( $_GET['imprinta_scope'] );
 
-			$this->assertSame( 1, preg_match_all( '#name="aimi-scope" value="([^"]+)" checked=#', $html, $checked ) );
+			$this->assertSame( 1, preg_match_all( '#name="imprinta-scope" value="([^"]+)" checked=#', $html, $checked ) );
 			$this->assertSame( array( $selected ), $checked[1] );
-			$this->assertStringContainsString( '<h2 id="aimi-library-scan" tabindex="-1">Library scan</h2>', $html );
+			$this->assertStringContainsString( '<h2 id="imprinta-library-scan" tabindex="-1">Library scan</h2>', $html );
 		}
 	}
 
@@ -704,7 +704,7 @@ final class LibraryScanTest extends WP_UnitTestCase {
 	 * @param array<string, mixed> $params Body parameters.
 	 */
 	private function rest( string $method, string $route, array $params = array() ): \WP_REST_Response {
-		$request = new WP_REST_Request( $method, '/aimi/v1' . $route );
+		$request = new WP_REST_Request( $method, '/imprinta/v1' . $route );
 		foreach ( $params as $key => $value ) {
 			$request->set_param( $key, $value );
 		}

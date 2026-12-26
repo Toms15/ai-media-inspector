@@ -2,12 +2,12 @@
 /**
  * Lock with expiry against two Library scans at once.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Storage;
+namespace Imprinta\Storage;
 
 use Closure;
 
@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class ScanLock {
 
-	public const OPTION = 'aimi_scan_lock';
+	public const OPTION = 'imprinta_scan_lock';
 
 	/**
 	 * Builds the lock.

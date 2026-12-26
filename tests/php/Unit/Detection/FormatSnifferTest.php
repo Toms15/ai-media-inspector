@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\BoundedReader;
-use AiMediaInspector\Detection\FormatSniffer;
-use AiMediaInspector\Detection\ImageFormat;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory;
+use Imprinta\Detection\BoundedReader;
+use Imprinta\Detection\FormatSniffer;
+use Imprinta\Detection\ImageFormat;
+use Imprinta\Tests\Fixtures\FixtureFactory;
 use PHPUnit\Framework\TestCase;
 
 /**

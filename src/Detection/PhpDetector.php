@@ -2,24 +2,24 @@
 /**
  * PHP detector.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\AigcLabel;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\Confidence;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignalKind;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\SkippedText;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Domain\StatusDerivation;
+use Imprinta\Domain\AigcLabel;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\Confidence;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignalKind;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\SkippedText;
+use Imprinta\Domain\Status;
+use Imprinta\Domain\StatusDerivation;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;

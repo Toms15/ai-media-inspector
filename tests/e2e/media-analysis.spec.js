@@ -19,7 +19,7 @@ test.beforeEach( async ( { request } ) => {
 		headers: {
 			'X-WP-Nonce': nonce,
 			'Content-Type': 'image/jpeg',
-			'Content-Disposition': 'attachment; filename="aimi-e2e.jpg"',
+			'Content-Disposition': 'attachment; filename="imprinta-e2e.jpg"',
 		},
 		data: JPEG,
 	} );
@@ -38,9 +38,9 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 	await page.locator( `.attachment[data-id="${ id }"]` ).focus();
 	await page.keyboard.press( 'Enter' );
 
-	const section = page.locator( '.media-modal [data-aimi-analysis]' );
+	const section = page.locator( '.media-modal [data-imprinta-analysis]' );
 	const message = section.getByRole( 'status' );
-	const summary = section.locator( '[data-aimi-summary]' );
+	const summary = section.locator( '[data-imprinta-summary]' );
 	const choice = section.getByLabel( 'Manual choice' );
 	const save = section.getByRole( 'button', { name: 'Save choice' } );
 	const rescan = section.getByRole( 'button', { name: 'Analyse again' } );
@@ -59,7 +59,7 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 	// records nothing.
 	await summary.locator( 'details' ).evaluate( ( details ) => {
 		details.open = true;
-		details.closest( '[data-aimi-summary]' ).querySelectorAll( 'dd, details > p' ).forEach( ( node ) => ( node.textContent = 'Old' ) );
+		details.closest( '[data-imprinta-summary]' ).querySelectorAll( 'dd, details > p' ).forEach( ( node ) => ( node.textContent = 'Old' ) );
 	} );
 	await page.keyboard.press( 'Tab' );
 	await page.keyboard.press( 'Tab' );
@@ -72,7 +72,7 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 	await expect( rescan ).toBeFocused();
 	await expect( choice ).toHaveValue( 'generated' );
 	await expect( save ).not.toHaveAttribute( 'aria-disabled' );
-	const stored = await request.get( `/?rest_route=/aimi/v1/attachments/${ id }/analysis`, { headers: { 'X-WP-Nonce': nonce } } );
+	const stored = await request.get( `/?rest_route=/imprinta/v1/attachments/${ id }/analysis`, { headers: { 'X-WP-Nonce': nonce } } );
 	expect( ( await stored.json() ).manual_choice.choice ).toBe( 'auto' );
 
 	await page.keyboard.press( 'Shift+Tab' );
@@ -91,7 +91,7 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 	await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
 
 	// The plugin's own message for a lost connection, the server's for a refusal.
-	const isRescan = ( url ) => decodeURIComponent( url.href ).includes( `aimi/v1/attachments/${ id }/rescan` );
+	const isRescan = ( url ) => decodeURIComponent( url.href ).includes( `imprinta/v1/attachments/${ id }/rescan` );
 	await page.route( isRescan, ( route ) => route.abort(), { times: 1 } );
 	await rescan.click();
 	await expect( message ).toHaveText( 'The request failed. Try again.' );
@@ -104,7 +104,7 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 // readers, the thumbnail still opens its details, and a saved choice
 // changes the badge without a reload.
 test( 'media grid: status badge follows the effective status', async ( { page, request } ) => {
-	const declared = await request.post( `/?rest_route=/aimi/v1/attachments/${ id }/manual-choice`, {
+	const declared = await request.post( `/?rest_route=/imprinta/v1/attachments/${ id }/manual-choice`, {
 		headers: { 'X-WP-Nonce': nonce },
 		data: { choice: 'generated' },
 	} );
@@ -112,18 +112,18 @@ test( 'media grid: status badge follows the effective status', async ( { page, r
 
 	await page.goto( '/wp-admin/upload.php?mode=grid' );
 	const thumbnail = page.locator( `.attachment[data-id="${ id }"]` );
-	const badge = thumbnail.locator( '[data-aimi-grid-status]' );
-	await expect( badge ).toHaveAttribute( 'data-aimi-grid-status', 'generated' );
+	const badge = thumbnail.locator( '[data-imprinta-grid-status]' );
+	await expect( badge ).toHaveAttribute( 'data-imprinta-grid-status', 'generated' );
 	await expect( thumbnail ).toHaveAccessibleDescription( 'Generated with AI' );
 
 	await thumbnail.click();
-	const section = page.locator( '.media-modal [data-aimi-analysis]' );
+	const section = page.locator( '.media-modal [data-imprinta-analysis]' );
 	await section.getByLabel( 'Manual choice' ).selectOption( 'edited' );
 	await section.getByRole( 'button', { name: 'Save choice' } ).click();
 	await expect( section.getByRole( 'status' ) ).toHaveText( 'Manual choice saved. Status: Edited with AI.' );
 	await page.keyboard.press( 'Escape' );
 
-	await expect( badge ).toHaveAttribute( 'data-aimi-grid-status', 'edited' );
+	await expect( badge ).toHaveAttribute( 'data-imprinta-grid-status', 'edited' );
 	await expect( thumbnail ).toHaveAccessibleDescription( 'Edited with AI' );
 
 	await thumbnail.click();
@@ -139,7 +139,7 @@ test( 'media grid: status badge follows the effective status', async ( { page, r
 // The grid filters, by keyboard: a status the image does not have empties the
 // grid of it, the one it has keeps it, and the two filters combine.
 test( 'media grid: the AI filters narrow the grid', async ( { page, request } ) => {
-	const declared = await request.post( `/?rest_route=/aimi/v1/attachments/${ id }/manual-choice`, {
+	const declared = await request.post( `/?rest_route=/imprinta/v1/attachments/${ id }/manual-choice`, {
 		headers: { 'X-WP-Nonce': nonce },
 		data: { choice: 'not_ai' },
 	} );
@@ -173,7 +173,7 @@ test( 'media modal: create a marked copy', async ( { page, request } ) => {
 	await page.locator( `.attachment[data-id="${ id }"]` ).focus();
 	await page.keyboard.press( 'Enter' );
 
-	const section = page.locator( '.media-modal [data-aimi-analysis]' );
+	const section = page.locator( '.media-modal [data-imprinta-analysis]' );
 	const form = section.getByRole( 'group', { name: 'Add an AI marker to the file' } );
 	const create = form.getByRole( 'button', { name: 'Create a marked copy' } );
 	await create.click();
@@ -191,7 +191,7 @@ test( 'media modal: create a marked copy', async ( { page, request } ) => {
 	const copy = Number( new URL( href ).searchParams.get( 'post' ) );
 	expect( copy ).toBeGreaterThan( id );
 
-	const analysis = await request.get( `/?rest_route=/aimi/v1/attachments/${ copy }/analysis`, { headers: { 'X-WP-Nonce': nonce } } );
+	const analysis = await request.get( `/?rest_route=/imprinta/v1/attachments/${ copy }/analysis`, { headers: { 'X-WP-Nonce': nonce } } );
 	expect( ( await analysis.json() ).detected_status ).toBe( 'edited' );
 	await request.delete( `/?rest_route=/wp/v2/media/${ copy }&force=true`, { headers: { 'X-WP-Nonce': nonce } } );
 } );

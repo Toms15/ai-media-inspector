@@ -2,14 +2,14 @@
 /**
  * UTF-8 from text that may be Latin-1.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\BoundedText;
+use Imprinta\Domain\BoundedText;
 
 defined( 'ABSPATH' ) || exit;
 

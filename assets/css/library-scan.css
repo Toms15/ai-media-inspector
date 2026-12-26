@@ -1,48 +1,48 @@
 /* Media > AI analysis. Every state and count is written out; nothing relies on colour. */
 
 /* The admin removes list markers, and with them the list role in some browsers. */
-.aimi-scan__attention ul {
+.imprinta-scan__attention ul {
 	margin: 0 0 1em;
 	margin-inline-start: 1.5em;
 	list-style: disc;
 }
 
-.aimi-scan__summary {
+.imprinta-scan__summary {
 	max-width: 40em;
 }
 
-.aimi-scan__legend {
+.imprinta-scan__legend {
 	font-weight: 600;
 }
 
-.aimi-scan progress {
+.imprinta-scan progress {
 	width: 100%;
 	max-width: 30em;
 	height: 1.25em;
 	vertical-align: middle;
 }
 
-.aimi-scan__fields {
+.imprinta-scan__fields {
 	display: grid;
 	grid-template-columns: max-content 1fr;
 	gap: 0.25em 1em;
 	margin: 0 0 1em;
 }
 
-.aimi-scan__fields dt {
+.imprinta-scan__fields dt {
 	font-weight: 600;
 }
 
-.aimi-scan__fields dd {
+.imprinta-scan__fields dd {
 	margin: 0;
 }
 
-.aimi-scan [aria-disabled="true"] {
+.imprinta-scan [aria-disabled="true"] {
 	cursor: not-allowed;
 	opacity: 0.7;
 }
 
 /* WordPress's .button sets display, which would override the hidden attribute. */
-.aimi-scan [hidden] {
+.imprinta-scan [hidden] {
 	display: none !important;
 }

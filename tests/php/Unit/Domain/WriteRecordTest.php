@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Domain;
+namespace Imprinta\Tests\Unit\Domain;
 
-use AiMediaInspector\Domain\IptcOrigin;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Domain\WriteMode;
-use AiMediaInspector\Domain\WriteRecord;
+use Imprinta\Domain\IptcOrigin;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\Status;
+use Imprinta\Domain\WriteMode;
+use Imprinta\Domain\WriteRecord;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 

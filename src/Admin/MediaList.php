@@ -2,20 +2,20 @@
 /**
  * Status column in the Media Library list view, and status and provenance filters in both views.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Admin;
+namespace Imprinta\Admin;
 
-use AiMediaInspector\Domain\EffectiveStatus;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\ProvenanceFilter;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Storage\AnalysisCodec;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\ProvenanceQuery;
+use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\ProvenanceFilter;
+use Imprinta\Domain\Status;
+use Imprinta\Storage\AnalysisCodec;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\ProvenanceQuery;
 use WP_Query;
 
 defined( 'ABSPATH' ) || exit;
@@ -30,17 +30,17 @@ defined( 'ABSPATH' ) || exit;
  */
 final class MediaList {
 
-	public const COLUMN = 'aimi_status';
+	public const COLUMN = 'imprinta_status';
 
 	/**
 	 * Query argument of the status filter.
 	 */
-	public const FILTER = 'aimi_status';
+	public const FILTER = 'imprinta_status';
 
 	/**
 	 * Query argument of the provenance filter.
 	 */
-	public const PROVENANCE_FILTER = 'aimi_provenance';
+	public const PROVENANCE_FILTER = 'imprinta_provenance';
 
 	/**
 	 * Builds the list integration.
@@ -69,7 +69,7 @@ final class MediaList {
 	 */
 	public function add_column( $columns ) {
 		if ( is_array( $columns ) ) {
-			$columns[ self::COLUMN ] = __( 'AI analysis', 'ai-media-inspector' );
+			$columns[ self::COLUMN ] = __( 'AI analysis', 'imprinta-ai-image-provenance' );
 		}
 
 		return $columns;
@@ -89,7 +89,7 @@ final class MediaList {
 		$attachment_id = (int) $attachment_id;
 		echo esc_html( Wording::effective( $this->repository->effective_status( $attachment_id ) ) );
 		if ( ManualChoice::Auto !== $this->repository->manual_choice( $attachment_id )->choice ) {
-			echo '<br><span class="aimi-manual">' . esc_html__( 'Manual choice', 'ai-media-inspector' ) . '</span>';
+			echo '<br><span class="imprinta-manual">' . esc_html__( 'Manual choice', 'imprinta-ai-image-provenance' ) . '</span>';
 		}
 	}
 
@@ -136,7 +136,7 @@ final class MediaList {
 	 */
 	public function add_grid_filters( $settings ) {
 		if ( is_array( $settings ) && is_admin() && 'upload.php' === ( $GLOBALS['pagenow'] ?? '' ) ) {
-			$settings['aimiFilters'] = self::controls();
+			$settings['imprintaFilters'] = self::controls();
 		}
 
 		return $settings;
@@ -316,9 +316,9 @@ final class MediaList {
 		return array(
 			array(
 				'name'    => self::FILTER,
-				'id'      => 'aimi-status-filter',
-				'label'   => __( 'Filter by AI analysis', 'ai-media-inspector' ),
-				'all'     => __( 'All AI analysis statuses', 'ai-media-inspector' ),
+				'id'      => 'imprinta-status-filter',
+				'label'   => __( 'Filter by AI analysis', 'imprinta-ai-image-provenance' ),
+				'all'     => __( 'All AI analysis statuses', 'imprinta-ai-image-provenance' ),
 				'options' => array_map(
 					static fn( EffectiveStatus $status ): array => array(
 						'value' => $status->value,
@@ -329,9 +329,9 @@ final class MediaList {
 			),
 			array(
 				'name'    => self::PROVENANCE_FILTER,
-				'id'      => 'aimi-provenance-filter',
-				'label'   => __( 'Filter by provenance metadata', 'ai-media-inspector' ),
-				'all'     => __( 'All provenance metadata', 'ai-media-inspector' ),
+				'id'      => 'imprinta-provenance-filter',
+				'label'   => __( 'Filter by provenance metadata', 'imprinta-ai-image-provenance' ),
+				'all'     => __( 'All provenance metadata', 'imprinta-ai-image-provenance' ),
 				'options' => array_map(
 					static fn( ProvenanceFilter $filter ): array => array(
 						'value' => $filter->value,

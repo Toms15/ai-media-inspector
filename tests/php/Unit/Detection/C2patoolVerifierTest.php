@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\C2patoolReport;
-use AiMediaInspector\Detection\C2patoolVerifier;
-use AiMediaInspector\Domain\SignatureState;
+use Imprinta\Detection\C2patoolReport;
+use Imprinta\Detection\C2patoolVerifier;
+use Imprinta\Domain\SignatureState;
 use PHPUnit\Framework\TestCase;
 
 // phpcs:disable WordPress.WP.AlternativeFunctions -- Test scaffolding outside WordPress: temporary files and a fake executable.
@@ -38,7 +38,7 @@ final class C2patoolVerifierTest extends TestCase {
 	private string $dir;
 
 	public static function setUpBeforeClass(): void {
-		self::$shared = sys_get_temp_dir() . '/aimi-c2patool-' . bin2hex( random_bytes( 6 ) );
+		self::$shared = sys_get_temp_dir() . '/imprinta-c2patool-' . bin2hex( random_bytes( 6 ) );
 		mkdir( self::$shared );
 		$binary = self::$shared . '/c2patool';
 		file_put_contents( $binary, "#!/bin/sh\nif [ \"\$1\" = \"--version\" ]; then cat \"" . self::$shared . "/version\"; exit 0; fi\n. \"" . self::$shared . "/body.sh\"\n" );

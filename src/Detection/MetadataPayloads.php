@@ -2,16 +2,16 @@
 /**
  * Raw metadata collected from a file.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\AigcLabel;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\SkippedText;
+use Imprinta\Domain\AigcLabel;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\SkippedText;
 
 defined( 'ABSPATH' ) || exit;
 

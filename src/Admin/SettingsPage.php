@@ -2,15 +2,15 @@
 /**
  * The Settings tab of Media > AI analysis.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Admin;
+namespace Imprinta\Admin;
 
-use AiMediaInspector\Domain\Settings;
-use AiMediaInspector\Storage\SettingsStore;
+use Imprinta\Domain\Settings;
+use Imprinta\Storage\SettingsStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -52,53 +52,53 @@ final class SettingsPage {
 		echo '<form method="post" action="options.php">';
 		settings_fields( SettingsStore::GROUP );
 
-		echo '<h2>' . esc_html__( 'Frontend label', 'ai-media-inspector' ) . '</h2>';
-		echo '<p>' . esc_html__( 'A label is shown only for images that are generated or edited with AI, according to the analysis or to a person’s choice. Images that need review never get one, and the absence of markers never means an image is not AI.', 'ai-media-inspector' ) . '</p>';
+		echo '<h2>' . esc_html__( 'Frontend label', 'imprinta-ai-image-provenance' ) . '</h2>';
+		echo '<p>' . esc_html__( 'A label is shown only for images that are generated or edited with AI, according to the analysis or to a person’s choice. Images that need review never get one, and the absence of markers never means an image is not AI.', 'imprinta-ai-image-provenance' ) . '</p>';
 		echo '<table class="form-table" role="presentation"><tbody>';
 
 		$this->checkbox(
 			$name( 'auto_label' ),
-			'aimi-auto-label',
+			'imprinta-auto-label',
 			$settings->auto_label,
-			__( 'Add the label to images in content', 'ai-media-inspector' ),
-			__( 'For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes, other blocks such as Cover or Media & Text, and images printed by the theme in its own way are up to the theme, with aimi_render_label().', 'ai-media-inspector' )
+			__( 'Add the label to images in content', 'imprinta-ai-image-provenance' ),
+			__( 'For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes, other blocks such as Cover or Media & Text, and images printed by the theme in its own way are up to the theme, with imprinta_render_label().', 'imprinta-ai-image-provenance' )
 		);
 		$this->checkbox(
 			$name( 'auto_label_featured' ),
-			'aimi-auto-label-featured',
+			'imprinta-auto-label-featured',
 			$settings->auto_label_featured,
-			__( 'Add the label to featured images', 'ai-media-inspector' ),
-			__( 'Themes often style featured images in their own way, and the element added around the image can change their layout: check your site after turning it on.', 'ai-media-inspector' )
+			__( 'Add the label to featured images', 'imprinta-ai-image-provenance' ),
+			__( 'Themes often style featured images in their own way, and the element added around the image can change their layout: check your site after turning it on.', 'imprinta-ai-image-provenance' )
 		);
-		$this->text( $name( 'generated_text' ), 'aimi-generated-text', $settings->generated_text, __( 'Text for generated images', 'ai-media-inspector' ), __( 'Generated with AI', 'ai-media-inspector' ) );
-		$this->text( $name( 'edited_text' ), 'aimi-edited-text', $settings->edited_text, __( 'Text for edited images', 'ai-media-inspector' ), __( 'Edited with AI', 'ai-media-inspector' ) );
+		$this->text( $name( 'generated_text' ), 'imprinta-generated-text', $settings->generated_text, __( 'Text for generated images', 'imprinta-ai-image-provenance' ), __( 'Generated with AI', 'imprinta-ai-image-provenance' ) );
+		$this->text( $name( 'edited_text' ), 'imprinta-edited-text', $settings->edited_text, __( 'Text for edited images', 'imprinta-ai-image-provenance' ), __( 'Edited with AI', 'imprinta-ai-image-provenance' ) );
 		$this->checkbox(
 			$name( 'minimal_css' ),
-			'aimi-minimal-css',
+			'imprinta-minimal-css',
 			$settings->minimal_css,
-			__( 'Load the minimal label style', 'ai-media-inspector' ),
-			__( 'Turn it off to style the label in the theme.', 'ai-media-inspector' )
+			__( 'Load the minimal label style', 'imprinta-ai-image-provenance' ),
+			__( 'Turn it off to style the label in the theme.', 'imprinta-ai-image-provenance' )
 		);
 		echo '</tbody></table>';
-		echo '<h2>' . esc_html__( 'Marker writing', 'ai-media-inspector' ) . '</h2>';
+		echo '<h2>' . esc_html__( 'Marker writing', 'imprinta-ai-image-provenance' ) . '</h2>';
 		echo '<table class="form-table" role="presentation"><tbody>';
 		$this->checkbox(
 			$name( 'write_in_place' ),
-			'aimi-write-in-place',
+			'imprinta-write-in-place',
 			$settings->write_in_place,
-			__( 'Write the AI marker into the image’s own files', 'ai-media-inspector' ),
-			__( 'Off: adding an AI marker creates a marked copy in the Media Library and never changes the image. On: it writes into the Original file, the -scaled file and every size. No backup is kept and it cannot be undone. Images with C2PA are never written.', 'ai-media-inspector' )
+			__( 'Write the AI marker into the image’s own files', 'imprinta-ai-image-provenance' ),
+			__( 'Off: adding an AI marker creates a marked copy in the Media Library and never changes the image. On: it writes into the Original file, the -scaled file and every size. No backup is kept and it cannot be undone. Images with C2PA are never written.', 'imprinta-ai-image-provenance' )
 		);
 		echo '</tbody></table>';
-		echo '<h2>' . esc_html__( 'Uninstall', 'ai-media-inspector' ) . '</h2>';
+		echo '<h2>' . esc_html__( 'Uninstall', 'imprinta-ai-image-provenance' ) . '</h2>';
 		echo '<table class="form-table" role="presentation"><tbody>';
 
 		$this->checkbox(
 			$name( 'delete_data' ),
-			'aimi-delete-data',
+			'imprinta-delete-data',
 			$settings->delete_data,
-			__( 'Delete this site’s data when the plugin is deleted', 'ai-media-inspector' ),
-			__( 'Analyses, manual choices and settings of this site are removed. Off by default: deleting the plugin otherwise keeps them.', 'ai-media-inspector' )
+			__( 'Delete this site’s data when the plugin is deleted', 'imprinta-ai-image-provenance' ),
+			__( 'Analyses, manual choices and settings of this site are removed. Off by default: deleting the plugin otherwise keeps them.', 'imprinta-ai-image-provenance' )
 		);
 
 		echo '</tbody></table>';
@@ -145,7 +145,7 @@ final class SettingsPage {
 			esc_attr( $fallback ),
 			absint( Settings::MAX_TEXT_BYTES ),
 			/* translators: %s: the default label text. */
-			esc_html( sprintf( __( 'Leave empty to use “%s”, translated into the site’s language.', 'ai-media-inspector' ), $fallback ) )
+			esc_html( sprintf( __( 'Leave empty to use “%s”, translated into the site’s language.', 'imprinta-ai-image-provenance' ), $fallback ) )
 		);
 	}
 }

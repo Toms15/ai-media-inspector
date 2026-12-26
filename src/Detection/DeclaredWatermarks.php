@@ -2,14 +2,14 @@
 /**
  * Watermarks declared in a C2PA manifest.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\BoundedText;
+use Imprinta\Domain\BoundedText;
 
 defined( 'ABSPATH' ) || exit;
 

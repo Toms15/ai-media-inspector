@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Domain;
+namespace Imprinta\Tests\Unit\Domain;
 
-use AiMediaInspector\Domain\FileFingerprint;
-use AiMediaInspector\Domain\StaleAnalysis;
+use Imprinta\Domain\FileFingerprint;
+use Imprinta\Domain\StaleAnalysis;
 use PHPUnit\Framework\TestCase;
 
 /**
