@@ -6,7 +6,7 @@
  * PHPUnit run never touches the tables the browser tests use, and only one
  * WordPress environment has to start.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);

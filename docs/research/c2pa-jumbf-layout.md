@@ -1,6 +1,6 @@
 # C2PA manifest stores in image files: JUMBF layout and embedding (JPEG, PNG, WebP, AVIF/HEIF)
 
-Research for the pure-PHP C2PA reader in AI Media Inspector. Normative baseline: **C2PA Technical Specification 2.5 (October 2026)**, the latest version listed on spec.c2pa.org at the access date ([C2PA 2.5, Appendix F][s-hist]). All sources accessed **2026-12-15**.
+Research for the pure-PHP C2PA reader in Imprinta – AI Image Provenance. Normative baseline: **C2PA Technical Specification 2.5 (October 2026)**, the latest version listed on spec.c2pa.org at the access date ([C2PA 2.5, Appendix F][s-hist]). All sources accessed **2026-12-15**.
 
 JUMBF itself (ISO/IEC 19566-5:2023) and the JPEG XT box format (ISO/IEC 18477-3) are paywalled and were **not** read. JUMBF facts below come from how the C2PA spec describes JUMBF. Where the spec only refers to ISO clauses, they come from the official Content Authenticity Initiative implementation `contentauth/c2pa-rs` (pinned commit `fa79ed0`). That repo was read **only to confirm byte layouts**. No code was copied, and any statement resting on it is marked **[c2pa-rs]**.
 

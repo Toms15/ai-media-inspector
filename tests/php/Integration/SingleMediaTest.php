@@ -2,26 +2,26 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\AnalysisPanel;
-use AiMediaInspector\Admin\MediaList;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\Confidence;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\EffectiveStatus;
-use AiMediaInspector\Domain\FileFingerprint;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignalKind;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\SkippedText;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Admin\AnalysisPanel;
+use Imprinta\Admin\MediaList;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\Confidence;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Domain\FileFingerprint;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignalKind;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\SkippedText;
+use Imprinta\Domain\Status;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 use DateTimeImmutable;
 use WP_Post;
 use WP_Query;
@@ -217,7 +217,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 		$marker = $this->attachment();
 		$this->store( $marker, self::result( Status::Generated ), true );
-		$this->assertStringContainsString( '<dd><strong class="aimi-analysis__status">Generated with AI</strong> (provisional: only a processed version of the upload was analysed)</dd>', ( new AnalysisPanel( $this->repository ) )->summary( $marker ), 'A provisional Marker keeps its status and says it is provisional in the summary.' );
+		$this->assertStringContainsString( '<dd><strong class="imprinta-analysis__status">Generated with AI</strong> (provisional: only a processed version of the upload was analysed)</dd>', ( new AnalysisPanel( $this->repository ) )->summary( $marker ), 'A provisional Marker keeps its status and says it is provisional in the summary.' );
 	}
 
 	public function test_remote_reference_and_unreadable_c2pa_are_never_shown_as_absent_or_read(): void {
@@ -228,7 +228,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 		$panel = new AnalysisPanel( $this->repository );
 		$html  = $panel->summary( $remote );
-		$this->assertStringContainsString( 'Content Credentials: reference to a remote manifest, not retrieved or verified <code class="aimi-analysis__uri">https://cai-manifests.example.com/manifests/abc?x=1</code>', $html );
+		$this->assertStringContainsString( 'Content Credentials: reference to a remote manifest, not retrieved or verified <code class="imprinta-analysis__uri">https://cai-manifests.example.com/manifests/abc?x=1</code>', $html );
 		$this->assertStringNotContainsString( '<a ', $html, 'The URI is plain text, never a link.' );
 		$this->assertStringContainsString( 'check them with the tool that exported the file before deciding', $html );
 		$this->assertSame( 'No marker found', $this->column( $remote ), 'Status unchanged by the reference.' );
@@ -260,8 +260,8 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 		// Signals are a list: type, then "container · confidence · scope", then the value on its own line.
 		$this->assertStringNotContainsString( '<table', $html );
-		$this->assertStringContainsString( '<p class="aimi-analysis__group" id="aimi-deciding-' . $id . '">Deciding signal</p><ul class="aimi-analysis__signals" role="list" aria-labelledby="aimi-deciding-' . $id . '"><li><strong class="aimi-analysis__signal-type">Digital Source Type</strong><span class="aimi-analysis__signal-meta">XMP · High · This file</span><code class="aimi-analysis__signal-value">http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</code></li>', $html );
-		$this->assertStringContainsString( '<span class="aimi-analysis__signal-meta">EXIF · Low · This file</span><code class="aimi-analysis__signal-value">&lt;img src=x onerror=alert(1)&gt;</code>', $html );
+		$this->assertStringContainsString( '<p class="imprinta-analysis__group" id="imprinta-deciding-' . $id . '">Deciding signal</p><ul class="imprinta-analysis__signals" role="list" aria-labelledby="imprinta-deciding-' . $id . '"><li><strong class="imprinta-analysis__signal-type">Digital Source Type</strong><span class="imprinta-analysis__signal-meta">XMP · High · This file</span><code class="imprinta-analysis__signal-value">http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</code></li>', $html );
+		$this->assertStringContainsString( '<span class="imprinta-analysis__signal-meta">EXIF · Low · This file</span><code class="imprinta-analysis__signal-value">&lt;img src=x onerror=alert(1)&gt;</code>', $html );
 
 		$this->assertStringContainsString( '>Confirmations</p>', $html );
 		$this->assertStringNotContainsString( 'Other AI traces', $html );
@@ -271,7 +271,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertSame( 1, substr_count( $html, 'photo.jpg' ) );
 		$this->assertStringContainsString( 'Analysed file: 2026/12/photo.jpg', $html );
 		$this->assertStringContainsString( 'Rules version: 1.0', $html );
-		$this->assertStringContainsString( 'SHA-256: <code class="aimi-analysis__hash" title="' . $hash . '">aaaaaaaa<span class="aimi-analysis__hash-middle">' . str_repeat( 'b', 48 ) . '</span>cccccccc</code>', $html );
+		$this->assertStringContainsString( 'SHA-256: <code class="imprinta-analysis__hash" title="' . $hash . '">aaaaaaaa<span class="imprinta-analysis__hash-middle">' . str_repeat( 'b', 48 ) . '</span>cccccccc</code>', $html );
 		$this->assertStringNotContainsString( '<a ', $html, 'The hash is never a link.' );
 	}
 
@@ -286,7 +286,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$store( Status::Generated, array( $parameter, $mention, $source( 'digitalCapture', Container::C2pa ) ), PhpDetector::RULES_VERSION );
 		$html = $panel->summary( $id );
 		$this->assertStringContainsString( '<dt>IPTC (Digital Source Type)</dt><dd>None found</dd><dt>C2PA</dt><dd>Present, does not declare AI</dd><dt>Signature</dt><dd>Not verified</dd>', $html );
-		$this->assertMatchesRegularExpression( '#>Deciding signal</p>.*Generation parameters.*>Other AI traces</p>.*AI mention.*>Other information</p>.*digitalCapture</code><span class="aimi-analysis__signal-reason">This value is not an AI marker</span>.*>About this analysis</p><ul class="aimi-analysis__about" role="list" aria-labelledby="aimi-about-' . $id . '">.*Rules version#s', $html );
+		$this->assertMatchesRegularExpression( '#>Deciding signal</p>.*Generation parameters.*>Other AI traces</p>.*AI mention.*>Other information</p>.*digitalCapture</code><span class="imprinta-analysis__signal-reason">This value is not an AI marker</span>.*>About this analysis</p><ul class="imprinta-analysis__about" role="list" aria-labelledby="imprinta-about-' . $id . '">.*Rules version#s', $html );
 		$this->assertStringNotContainsString( 'Confirmations', $html );
 
 		$store( Status::Review, array( $source( 'composite', Container::Xmp ) ), PhpDetector::RULES_VERSION );
@@ -302,7 +302,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$store( Status::NoMarker, array( new Signal( SignalKind::AiDisclosure, 'present', Container::C2pa, Confidence::Low ) ), PhpDetector::RULES_VERSION );
 		$html = $panel->summary( $id );
 		$this->assertStringContainsString( '<dt>C2PA</dt><dd>Present, with an AI disclosure (information only: the plugin does not use it to set the detected status)</dd>', $html );
-		$this->assertStringContainsString( '<strong class="aimi-analysis__status">No marker found</strong>', $html );
+		$this->assertStringContainsString( '<strong class="imprinta-analysis__status">No marker found</strong>', $html );
 
 		// Earlier rules: what was found is still said, and nothing is called absent.
 		$store( Status::Generated, array( $source( 'trainedAlgorithmicMedia', Container::Xmp ) ), '1.0' );
@@ -319,7 +319,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$html = ( new AnalysisPanel( $this->repository ) )->summary( $id );
 
 		$this->assertStringContainsString( '<dt>Signal type</dt><dd>AI mention in free text</dd>', $html );
-		$this->assertStringContainsString( '<span class="aimi-analysis__signal-meta">JPEG comment · Low · This file</span><code class="aimi-analysis__signal-value">Comment: AI generated</code>', $html );
+		$this->assertStringContainsString( '<span class="imprinta-analysis__signal-meta">JPEG comment · Low · This file</span><code class="imprinta-analysis__signal-value">Comment: AI generated</code>', $html );
 		$this->assertStringContainsString( 'Text that could not be read and was skipped: Description (PNG text chunk).', $html );
 		$this->assertStringNotContainsString( '<dt>Error</dt>', $html );
 	}
@@ -332,8 +332,8 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$html = ( new AnalysisPanel( $this->repository ) )->summary( $id );
 
 		$this->assertStringContainsString( '<dt>Signal type</dt><dd>AIGC label</dd>', $html );
-		$this->assertStringContainsString( '<code class="aimi-analysis__signal-value">States generated or synthesised content</code>', $html );
-		$this->assertStringContainsString( '<code class="aimi-analysis__signal-value">Does not state generated content with certainty, or cannot be read</code>', $html );
+		$this->assertStringContainsString( '<code class="imprinta-analysis__signal-value">States generated or synthesised content</code>', $html );
+		$this->assertStringContainsString( '<code class="imprinta-analysis__signal-value">Does not state generated content with certainty, or cannot be read</code>', $html );
 	}
 
 	public function test_a_declared_watermark_is_said_to_be_declared_not_seen_and_not_a_sign_of_ai(): void {
@@ -343,11 +343,11 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 		$html = ( new AnalysisPanel( $this->repository ) )->summary( $id );
 
-		$this->assertStringContainsString( '<strong class="aimi-analysis__status">No marker found</strong>', $html );
+		$this->assertStringContainsString( '<strong class="imprinta-analysis__status">No marker found</strong>', $html );
 		$this->assertStringNotContainsString( '<dt>Signal type</dt>', $html, 'It decides nothing.' );
-		$this->assertStringContainsString( '<strong class="aimi-analysis__signal-type">Watermark declared in the Content Credentials (information only)</strong>', $html );
-		$this->assertStringContainsString( '<code class="aimi-analysis__signal-value">com.adobe.trustmark.P</code>', $html );
-		$this->assertStringContainsString( '<code class="aimi-analysis__signal-value">Algorithm not named</code>', $html );
+		$this->assertStringContainsString( '<strong class="imprinta-analysis__signal-type">Watermark declared in the Content Credentials (information only)</strong>', $html );
+		$this->assertStringContainsString( '<code class="imprinta-analysis__signal-value">com.adobe.trustmark.P</code>', $html );
+		$this->assertStringContainsString( '<code class="imprinta-analysis__signal-value">Algorithm not named</code>', $html );
 		$this->assertStringContainsString( 'The plugin does not look for it in the pixels, and it does not mean the image is AI.', $html );
 	}
 
@@ -357,7 +357,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$panel = new AnalysisPanel( $this->repository );
 
 		$html = $panel->summary( $id );
-		$this->assertStringContainsString( '<dt>Status</dt><dd><strong class="aimi-analysis__status">Generated with AI</strong></dd>', $html );
+		$this->assertStringContainsString( '<dt>Status</dt><dd><strong class="imprinta-analysis__status">Generated with AI</strong></dd>', $html );
 		foreach ( array( 'Detected status', 'Tool', 'Creation date', 'Signal type', 'Confidence', '—' ) as $absent ) {
 			$this->assertStringNotContainsString( $absent, $html, $absent );
 		}
@@ -380,12 +380,12 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$html = $this->section( $image );
-		$this->assertStringContainsString( 'data-aimi-analysis', $html );
+		$this->assertStringContainsString( 'data-imprinta-analysis', $html );
 		$this->assertStringContainsString( 'aria-live="polite"', $html );
-		$this->assertMatchesRegularExpression( '/data-aimi-rescan-url="[^"]*_locale=user"/', $html, 'Answers come in the user’s language, like the screen.' );
+		$this->assertMatchesRegularExpression( '/data-imprinta-rescan-url="[^"]*_locale=user"/', $html, 'Answers come in the user’s language, like the screen.' );
 		$this->assertStringNotContainsString( ' name=', $html, 'No input the modal or the edit form would submit.' );
-		$this->assertStringContainsString( '<button type="button" class="button" data-aimi-save aria-disabled="true">', $html, 'The select shows the stored choice: nothing to save yet.' );
-		$this->assertStringContainsString( '<a href="' . esc_url( admin_url( 'upload.php?page=aimi-scan&tab=how-it-works' ) ) . '">How the analysis works</a>', $html, 'A link to the How it works tab.' );
+		$this->assertStringContainsString( '<button type="button" class="button" data-imprinta-save aria-disabled="true">', $html, 'The select shows the stored choice: nothing to save yet.' );
+		$this->assertStringContainsString( '<a href="' . esc_url( admin_url( 'upload.php?page=imprinta-scan&tab=how-it-works' ) ) . '">How the analysis works</a>', $html, 'A link to the How it works tab.' );
 		$this->assertSame( '', $this->section( $pdf ) );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
@@ -475,7 +475,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 			wp_set_current_user( $user );
 		}
 
-		$request = new WP_REST_Request( $method, '/aimi/v1/attachments/' . $id . '/' . $route );
+		$request = new WP_REST_Request( $method, '/imprinta/v1/attachments/' . $id . '/' . $route );
 		if ( array() !== $params ) {
 			$request->set_header( 'Content-Type', 'application/json' );
 			$request->set_body( (string) wp_json_encode( $params ) );
@@ -518,7 +518,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 	private function section( int $id ): string {
 		$post = get_post( $id );
 		$this->assertInstanceOf( WP_Post::class, $post );
-		$html = get_attachment_fields_to_edit( $post )['aimi_analysis']['html'] ?? '';
+		$html = get_attachment_fields_to_edit( $post )['imprinta_analysis']['html'] ?? '';
 
 		return is_string( $html ) ? $html : '';
 	}

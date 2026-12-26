@@ -2,14 +2,14 @@
 /**
  * Uploads generated images as attachments in integration tests.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 
 /**
  * Uploads tiny generated images as attachments, and removes their files

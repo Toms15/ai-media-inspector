@@ -2,53 +2,53 @@
 /**
  * Stores Analyses and Manual choices in post meta.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Storage;
+namespace Imprinta\Storage;
 
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\EffectiveStatus;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\ManualChoiceRecord;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Domain\WriteRecord;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\ManualChoiceRecord;
+use Imprinta\Domain\Status;
+use Imprinta\Domain\WriteRecord;
 use DateTimeImmutable;
 use DateTimeZone;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The attachment's `_aimi_*` post meta. An Analysis and the Manual choice
+ * The attachment's `_imprinta_*` post meta. An Analysis and the Manual choice
  * live under separate keys: saving an Analysis never touches the Manual
  * choice (ADR 0003). Every key starts with an underscore and is registered
  * with `show_in_rest` off, so none reaches the public REST API.
  */
 final class AnalysisRepository {
 
-	public const MANUAL_CHOICE    = '_aimi_manual_choice';
-	public const MANUAL_CHOICE_BY = '_aimi_manual_choice_by';
-	public const MANUAL_CHOICE_AT = '_aimi_manual_choice_at';
+	public const MANUAL_CHOICE    = '_imprinta_manual_choice';
+	public const MANUAL_CHOICE_BY = '_imprinta_manual_choice_by';
+	public const MANUAL_CHOICE_AT = '_imprinta_manual_choice_at';
 
 	/**
 	 * The Write record of an attachment whose file was marked (ADR 0018).
 	 */
-	public const WRITE_RECORD = '_aimi_write_record';
+	public const WRITE_RECORD = '_imprinta_write_record';
 
 	/**
 	 * Set on a HEIC-derived queue upload whose provisional Analysis waits
 	 * for `source_image`: `/finalize` alone does not make it final (ADR 0011).
 	 */
-	public const AWAITS_SOURCE_IMAGE = '_aimi_awaits_source_image';
+	public const AWAITS_SOURCE_IMAGE = '_imprinta_awaits_source_image';
 
 	/**
 	 * State of the Signature verifier pass (ADR 0006), kept by SignaturePass.
 	 */
-	public const SIGNATURE_PASS = '_aimi_signature_pass';
+	public const SIGNATURE_PASS = '_imprinta_signature_pass';
 
 	/**
 	 * Most attachments looked up on one file: far more than one per language.
@@ -56,7 +56,7 @@ final class AnalysisRepository {
 	private const MAX_SHARING = 100;
 
 	/**
-	 * Every `_aimi_*` key the plugin writes on an attachment: registered here
+	 * Every `_imprinta_*` key the plugin writes on an attachment: registered here
 	 * and removed on uninstall, so no key is left behind.
 	 */
 	public const META_KEYS = array(

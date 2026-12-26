@@ -1,6 +1,6 @@
 # Fixture corpus
 
-The shared fixture corpus of AI Media Inspector (ADR 0014): image files, each with the Detection result every Detector must give for it. The PHP detector in this plugin and any other implementation, such as the standalone tool's TypeScript port, pass the same corpus. Vocabulary follows `GLOSSARY.md` at the repository root.
+The shared fixture corpus of Imprinta – AI Image Provenance (ADR 0014): image files, each with the Detection result every Detector must give for it. The PHP detector in this plugin and any other implementation, such as the standalone tool's TypeScript port, pass the same corpus. Vocabulary follows `GLOSSARY.md` at the repository root.
 
 ## Rules version
 

@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\MediaFields;
-use AiMediaInspector\Admin\MediaGrid;
-use AiMediaInspector\Admin\ScanPage;
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Storage\AnalysisRepository;
+use Imprinta\Admin\MediaFields;
+use Imprinta\Admin\MediaGrid;
+use Imprinta\Admin\ScanPage;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Storage\AnalysisRepository;
 use WP_Script_Modules;
 use WP_UnitTestCase;
 
-use const AiMediaInspector\PLUGIN_FILE;
-use const AiMediaInspector\VERSION;
+use const Imprinta\PLUGIN_FILE;
+use const Imprinta\VERSION;
 
 /**
  * The script modules load from the domain of the page (#162).
@@ -67,7 +67,7 @@ final class ScriptModuleTest extends WP_UnitTestCase {
 		}
 
 		// Plugin URLs stay on the main site, here in a sub-directory.
-		add_filter( 'plugins_url', static fn( string $url, string $path ): string => 'https://main.example/network/wp-content/plugins/ai-media-inspector/' . $path, 10, 2 );
+		add_filter( 'plugins_url', static fn( string $url, string $path ): string => 'https://main.example/network/wp-content/plugins/imprinta-ai-image-provenance/' . $path, 10, 2 );
 		$site = self::factory()->blog->create( array( 'domain' => 'dedicated.example' ) );
 
 		switch_to_blog( $site );
@@ -76,7 +76,7 @@ final class ScriptModuleTest extends WP_UnitTestCase {
 		restore_current_blog();
 
 		$this->assertSame( 'dedicated.example', $host );
-		$this->assertEquals( $this->expected( '/network/wp-content/plugins/ai-media-inspector/assets/js/' ), $sources );
+		$this->assertEquals( $this->expected( '/network/wp-content/plugins/imprinta-ai-image-provenance/assets/js/' ), $sources );
 	}
 
 	/**

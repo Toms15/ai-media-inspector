@@ -2,12 +2,12 @@
 /**
  * Origins that Marker writing can add to a file.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Domain;
+namespace Imprinta\Domain;
 
 defined( 'ABSPATH' ) || exit;
 

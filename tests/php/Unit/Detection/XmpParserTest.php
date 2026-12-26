@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\UnreadableFile;
-use AiMediaInspector\Detection\XmpParser;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory;
+use Imprinta\Detection\UnreadableFile;
+use Imprinta\Detection\XmpParser;
+use Imprinta\Tests\Fixtures\FixtureFactory;
 use PHPUnit\Framework\TestCase;
 
 /**

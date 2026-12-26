@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\KnownGenerators;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignatureCheck;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\SkippedText;
+use Imprinta\Detection\KnownGenerators;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignatureCheck;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\SkippedText;
 use PHPUnit\Framework\TestCase;
 
 /**

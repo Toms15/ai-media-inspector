@@ -2,14 +2,14 @@
 /**
  * Known generator names.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\BoundedText;
+use Imprinta\Domain\BoundedText;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  * fields give context, so the list may hold names that are ordinary words
  * elsewhere (Firefly, Gemini, Runway; ADR 0016). The list is plain data so
  * the unit suite can drive it; WordPress passes it through the
- * `aimi_known_generators` filter (see DetectorFactory).
+ * `imprinta_known_generators` filter (see DetectorFactory).
  */
 final class KnownGenerators {
 

@@ -2,12 +2,12 @@
 /**
  * A refusal of Marker writing.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Metadata;
+namespace Imprinta\Metadata;
 
 use RuntimeException;
 

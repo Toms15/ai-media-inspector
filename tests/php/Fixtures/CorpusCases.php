@@ -2,17 +2,17 @@
 /**
  * The cases of the shared fixture corpus.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Fixtures;
+namespace Imprinta\Tests\Fixtures;
 
-use AiMediaInspector\Detection\C2paParser;
-use AiMediaInspector\Detection\JumbfStore;
-use AiMediaInspector\Tests\Fixtures\C2paFixtures as C;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Detection\C2paParser;
+use Imprinta\Detection\JumbfStore;
+use Imprinta\Tests\Fixtures\C2paFixtures as C;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 
 /**
  * Every case of the fixture corpus in `tests/corpus` (ADR 0014): the image
@@ -469,9 +469,9 @@ final class CorpusCases {
 			'jpeg/xmp-external-entity.jpg'            => array( 'XMP with a DTD and an external entity is never resolved.', F::jpeg( F::jpeg_xmp( '<!DOCTYPE x [<!ENTITY e SYSTEM "http://example.com/">]><x>&e;</x>' ) ), $failed ),
 			'jpeg/xmp-not-well-formed.jpg'            => array( 'XMP that is not well-formed, with mismatched tags after its Digital Source Type, is damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:RDF>', '', $xmp ) ) ), $failed ),
 			'jpeg/xmp-text-after-root.jpg'            => array( 'XMP with an invalid namespace URI and stray text after its root element is not well-formed: damage.', F::jpeg( F::jpeg_xmp( str_replace( array( ' xmlns:xmp=', '</x:xmpmeta>' ), array( ' xmlns:q="a b" xmlns:xmp=', '</x:xmpmeta>stray' ), $xmp ) ) ), $failed ),
-			'jpeg/xmp-forged-end-marker.jpg'          => array( 'XMP with an invalid namespace URI, then a processing instruction named like a parser\'s own end marker and stray text after the root element: damage.', F::jpeg( F::jpeg_xmp( str_replace( array( ' xmlns:xmp=', '<?xpacket end="w"?>' ), array( ' xmlns:q="a b" xmlns:xmp=', '<?aimi-end?>stray' ), $xmp ) ) ), $failed ),
+			'jpeg/xmp-forged-end-marker.jpg'          => array( 'XMP with an invalid namespace URI, then a processing instruction named like a parser\'s own end marker and stray text after the root element: damage.', F::jpeg( F::jpeg_xmp( str_replace( array( ' xmlns:xmp=', '<?xpacket end="w"?>' ), array( ' xmlns:q="a b" xmlns:xmp=', '<?imprinta-end?>stray' ), $xmp ) ) ), $failed ),
 			'jpeg/xmp-cut-in-root.jpg'                => array( 'XMP cut after a complete tag, before the end of its root element, which stays open: damage.', F::jpeg( F::jpeg_xmp( (string) strstr( $xmp, '</x:xmpmeta>', true ) ) ), $failed ),
-			'jpeg/xmp-cut-in-instruction.jpg'         => array( 'XMP cut inside a processing instruction after the root element: damage.', F::jpeg( F::jpeg_xmp( str_replace( '<?xpacket end="w"?>', '<?aimi-end x', $xmp ) ) ), $failed ),
+			'jpeg/xmp-cut-in-instruction.jpg'         => array( 'XMP cut inside a processing instruction after the root element: damage.', F::jpeg( F::jpeg_xmp( str_replace( '<?xpacket end="w"?>', '<?imprinta-end x', $xmp ) ) ), $failed ),
 			'jpeg/xmp-instruction-name-invalid.jpg'   => array( 'A processing instruction after the root element whose name is followed by "?" instead of a space or "?>", beside a valid Digital Source Type: damage.', F::jpeg( F::jpeg_xmp( str_replace( '<?xpacket end="w"?>', '<?x?acket end="w"?>', $xmp ) ) ), $failed ),
 			'jpeg/xmp-prefix-undeclared.jpg'          => array( 'An element with an undeclared prefix beside a valid Digital Source Type: XMP that is not namespace-well-formed is damage.', F::jpeg( F::jpeg_xmp( str_replace( '</rdf:Description>', '<q:b/></rdf:Description>', $xmp ) ) ), $failed ),
 			'jpeg/xmp-dst-prefix-undeclared.jpg'      => array( 'A Digital Source Type whose own prefix is undeclared: damage, never no_marker.', F::jpeg( F::jpeg_xmp( str_replace( ' xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"', '', $xmp ) ) ), $failed ),

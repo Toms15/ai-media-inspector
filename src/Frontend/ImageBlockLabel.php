@@ -2,14 +2,14 @@
 /**
  * Adds the Label to core Image blocks.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Frontend;
+namespace Imprinta\Frontend;
 
-use AiMediaInspector\Storage\SettingsStore;
+use Imprinta\Storage\SettingsStore;
 
 defined( 'ABSPATH' ) || exit;
 

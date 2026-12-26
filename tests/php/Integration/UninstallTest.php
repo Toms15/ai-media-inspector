@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Analysis\SignaturePass;
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\SettingsStore;
-use AiMediaInspector\Storage\Uninstaller;
+use Imprinta\Analysis\SignaturePass;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\Status;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\SettingsStore;
+use Imprinta\Storage\Uninstaller;
 use DateTimeImmutable;
 use WP_UnitTestCase;
 
@@ -28,24 +28,24 @@ final class UninstallTest extends WP_UnitTestCase {
 
 		$this->uninstall();
 
-		$this->assertSame( 'generated', get_post_meta( $id, '_aimi_held', true ) );
-		$this->assertSame( 'edited', get_post_meta( $id, '_aimi_manual_choice', true ) );
+		$this->assertSame( 'generated', get_post_meta( $id, '_imprinta_held', true ) );
+		$this->assertSame( 'edited', get_post_meta( $id, '_imprinta_manual_choice', true ) );
 		foreach ( Uninstaller::OPTIONS as $option ) {
 			$this->assertNotFalse( get_option( $option ), $option );
 		}
 		$this->assertFalse( wp_next_scheduled( SignaturePass::HOOK, array( $id ) ), 'Pending checks go in any case.' );
 	}
 
-	public function test_the_option_removes_every_aimi_key_and_option(): void {
+	public function test_the_option_removes_every_imprinta_key_and_option(): void {
 		$id = $this->site_with_data( true );
 		add_post_meta( $id, '_other_plugin', 'kept' );
-		$this->assertSame( '["Midjourney"]', get_post_meta( $id, '_aimi_ai_tools', true ) );
+		$this->assertSame( '["Midjourney"]', get_post_meta( $id, '_imprinta_ai_tools', true ) );
 
 		$this->uninstall();
 
 		$meta = get_post_meta( $id );
 		$this->assertIsArray( $meta );
-		$this->assertSame( array(), preg_grep( '/^_aimi_/', array_keys( $meta ) ), 'No key is left behind.' );
+		$this->assertSame( array(), preg_grep( '/^_imprinta_/', array_keys( $meta ) ), 'No key is left behind.' );
 		$this->assertSame( 'kept', get_post_meta( $id, '_other_plugin', true ) );
 		foreach ( Uninstaller::OPTIONS as $option ) {
 			wp_cache_delete( $option, 'options' );
@@ -68,11 +68,11 @@ final class UninstallTest extends WP_UnitTestCase {
 
 		$this->uninstall();
 
-		$this->assertSame( 'generated', get_post_meta( $kept, '_aimi_held', true ), 'The main site kept its data.' );
+		$this->assertSame( 'generated', get_post_meta( $kept, '_imprinta_held', true ), 'The main site kept its data.' );
 		$this->assertNotFalse( get_option( SettingsStore::OPTION ) );
 
 		switch_to_blog( $site );
-		$this->assertSame( '', get_post_meta( $removed, '_aimi_status', true ) );
+		$this->assertSame( '', get_post_meta( $removed, '_imprinta_status', true ) );
 		$this->assertFalse( get_option( SettingsStore::OPTION ) );
 		restore_current_blog();
 	}
@@ -100,9 +100,9 @@ final class UninstallTest extends WP_UnitTestCase {
 		update_post_meta( $id, AnalysisRepository::SIGNATURE_PASS, SignaturePass::PENDING );
 
 		update_option( SettingsStore::OPTION, array( 'delete_data' => $delete_data ) );
-		update_option( 'aimi_scan_job', array( 'state' => 'paused' ), false );
-		update_option( 'aimi_scan_lock', 'token|0', false );
-		update_option( 'aimi_scan_one_off', array( 'in_progress' => $id ), false );
+		update_option( 'imprinta_scan_job', array( 'state' => 'paused' ), false );
+		update_option( 'imprinta_scan_lock', 'token|0', false );
+		update_option( 'imprinta_scan_one_off', array( 'in_progress' => $id ), false );
 		wp_schedule_single_event( time(), SignaturePass::HOOK, array( $id ) );
 
 		return $id;
@@ -113,7 +113,7 @@ final class UninstallTest extends WP_UnitTestCase {
 	 */
 	private function uninstall(): void {
 		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
-			define( 'WP_UNINSTALL_PLUGIN', 'ai-media-inspector/ai-media-inspector.php' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress's own constant, set as uninstall_plugin() does.
+			define( 'WP_UNINSTALL_PLUGIN', 'imprinta-ai-image-provenance/imprinta-ai-image-provenance.php' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress's own constant, set as uninstall_plugin() does.
 		}
 
 		require dirname( __DIR__, 3 ) . '/uninstall.php';

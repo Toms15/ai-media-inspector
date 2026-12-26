@@ -2,31 +2,31 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\AnalysisPanel;
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\IptcOrigin;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\Settings;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Domain\WriteMode;
-use AiMediaInspector\Storage\AnalysisCodec;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\SettingsStore;
-use AiMediaInspector\Tests\Fixtures\C2paFixtures as C;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Admin\AnalysisPanel;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\IptcOrigin;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\Settings;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\Status;
+use Imprinta\Domain\WriteMode;
+use Imprinta\Storage\AnalysisCodec;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\SettingsStore;
+use Imprinta\Tests\Fixtures\C2paFixtures as C;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 use DateTimeImmutable;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
 
 /**
- * Marker writing through `aimi/v1/attachments/<id>/write-marker` (ADR 0018).
+ * Marker writing through `imprinta/v1/attachments/<id>/write-marker` (ADR 0018).
  */
 final class MarkerWritingTest extends WP_UnitTestCase {
 
@@ -123,7 +123,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 			$carries = str_contains( (string) file_get_contents( $file ), 'compositeWithTrainedAlgorithmicMedia' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reads a test image.
 			$this->assertTrue( $carries || str_contains( $message, wp_basename( $file ) ), wp_basename( $file ) );
 		}
-		$this->assertSame( array(), glob( dirname( $original ) . '/.*aimi*' ), 'No temporary or old file is left.' );
+		$this->assertSame( array(), glob( dirname( $original ) . '/.*imprinta*' ), 'No temporary or old file is left.' );
 
 		$technical = ( new AnalysisPanel( $this->repository ) )->summary( $copy );
 		$this->assertStringContainsString( 'Marker written: Edited with AI, on this marked copy, by', $technical );
@@ -154,10 +154,10 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$hashes = array_map( 'md5_file', $files );
 
 		$error = $this->error( $this->write( $id, array( 'origin' => 'generated' ) ) );
-		$this->assertSame( array( 'aimi_write_size_mismatch', 422 ), array( $error->get_error_code(), $error->get_error_data()['status'] ) );
+		$this->assertSame( array( 'imprinta_write_size_mismatch', 422 ), array( $error->get_error_code(), $error->get_error_data()['status'] ) );
 		$this->assertStringContainsString( 'File: ' . wp_basename( $last ) . '.', $error->get_error_message() );
 		$this->assertSame( $hashes, array_map( 'md5_file', $files ) );
-		$this->assertSame( array(), glob( dirname( $last ) . '/.*aimi*' ) );
+		$this->assertSame( array(), glob( dirname( $last ) . '/.*imprinta*' ) );
 		$this->assertNull( $this->repository->write_record( $id ) );
 	}
 
@@ -184,7 +184,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		update_option( SettingsStore::OPTION, array( 'write_in_place' => true ) + ( new Settings() )->to_option() );
 		$id = $this->upload( 'own.' . $type, self::image( $type ) );
 		$this->repository->save_manual_choice( $id, ManualChoice::Generated, 1 );
-		$this->assertStringContainsString( 'data-aimi-confirm=', ( new AnalysisPanel( $this->repository ) )->render( $id ), 'Writing in place is confirmed first.' );
+		$this->assertStringContainsString( 'data-imprinta-confirm=', ( new AnalysisPanel( $this->repository ) )->render( $id ), 'Writing in place is confirmed first.' );
 
 		$response = $this->write(
 			$id,
@@ -218,7 +218,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertStringContainsString( 'This JPEG has more than one XMP packet', $this->error( $response )->get_error_message() );
 		$this->assertSame( $hashes, array_map( 'md5_file', $files ) );
-		$this->assertSame( array(), glob( dirname( $last ) . '/.*aimi*' ) );
+		$this->assertSame( array(), glob( dirname( $last ) . '/.*imprinta*' ) );
 		$this->assertNull( $this->repository->write_record( $id ) );
 	}
 
@@ -258,7 +258,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 
 		$c2pa  = $this->upload( 'signed.jpg', F::jpeg( ...C::jpeg_segments( C::store_with( 'http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture' ) ) ) );
 		$error = $this->error( $this->write( $c2pa, array( 'origin' => 'edited' ) ) );
-		$this->assertSame( 'aimi_write_c2pa', $error->get_error_code() );
+		$this->assertSame( 'imprinta_write_c2pa', $error->get_error_code() );
 
 		$avif  = $this->upload( 'image.avif', F::heif( 'avif', array() ) );
 		$error = $this->error( $this->write( $avif, array( 'origin' => 'edited' ) ) );
@@ -267,7 +267,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 
 		$detected = $this->upload( 'detected.jpg', F::jpeg() );
 		$this->repository->save( $detected, new Analysis( new DetectionResult( Status::Edited, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' ), 'x.jpg', null, new DateTimeImmutable() ) );
-		$this->assertSame( 'aimi_write_already_marked', $this->error( $this->write( $detected, array( 'origin' => 'generated' ) ) )->get_error_code(), 'The route applies the rule of the form.' );
+		$this->assertSame( 'imprinta_write_already_marked', $this->error( $this->write( $detected, array( 'origin' => 'generated' ) ) )->get_error_code(), 'The route applies the rule of the form.' );
 
 		foreach ( array( 'not_ai', 'unknown', 'no_ai_declared' ) as $origin ) {
 			$this->assertSame( 400, $this->write( $capture, array( 'origin' => $origin ) )->get_status(), $origin );
@@ -337,12 +337,12 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->repository->save_manual_choice( $id, ManualChoice::Edited, 1 );
 		$html = ( new AnalysisPanel( $this->repository ) )->render( $id );
 		$this->assertStringContainsString( '<option value="edited" selected>Edited with AI</option>', $html, 'The Manual choice preselects the origin.' );
-		$this->assertStringNotContainsString( 'not_ai"', substr( $html, (int) strpos( $html, 'data-aimi-write ' ) ), 'No "no AI" or "unknown" origin.' );
-		$this->assertStringNotContainsString( 'data-aimi-confirm', $html, 'A Marked copy changes nothing: no confirmation.' );
+		$this->assertStringNotContainsString( 'not_ai"', substr( $html, (int) strpos( $html, 'data-imprinta-write ' ) ), 'No "no AI" or "unknown" origin.' );
+		$this->assertStringNotContainsString( 'data-imprinta-confirm', $html, 'A Marked copy changes nothing: no confirmation.' );
 		$this->assertStringNotContainsString( ' name=', $html );
 
 		$this->repository->save( $id, new Analysis( new DetectionResult( Status::Generated, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' ), 'x.jpg', null, new DateTimeImmutable() ) );
-		$this->assertStringNotContainsString( 'data-aimi-write', ( new AnalysisPanel( $this->repository ) )->render( $id ) );
+		$this->assertStringNotContainsString( 'data-imprinta-write', ( new AnalysisPanel( $this->repository ) )->render( $id ) );
 
 		// A fresh read after writing that fails still keeps the earlier result with an AI marker.
 		wp_delete_file( (string) get_attached_file( $id ) );
@@ -376,17 +376,17 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 			)
 		)->get_data()['id'];
 
-		$this->assertSame( 'Generated with Imagen', aimi_get_label( $named ), 'Tags are stripped from the name.' );
-		$this->assertStringContainsString( '>Generated with Imagen</span>', aimi_render_label( $named ) );
+		$this->assertSame( 'Generated with Imagen', imprinta_get_label( $named ), 'Tags are stripped from the name.' );
+		$this->assertStringContainsString( '>Generated with Imagen</span>', imprinta_render_label( $named ) );
 		$block = do_blocks( '<!-- wp:image {"id":' . $named . '} --><figure class="wp-block-image"><img src="x.jpg" alt="" class="wp-image-' . $named . '"/></figure><!-- /wp:image -->' );
 		$this->assertStringContainsString( '>Generated with Imagen</span>', $block );
-		$this->assertSame( 'Site text', aimi_get_label( $plain ) );
+		$this->assertSame( 'Site text', imprinta_get_label( $plain ) );
 
 		$this->repository->save_manual_choice( $named, ManualChoice::Edited, 1 );
-		$this->assertSame( 'Edited with Imagen', aimi_get_label( $named ) );
+		$this->assertSame( 'Edited with Imagen', imprinta_get_label( $named ) );
 		$this->repository->save_manual_choice( $named, ManualChoice::NotAi, 1 );
-		$this->assertNull( aimi_get_label( $named ), 'The name never makes a Label appear.' );
-		$this->assertSame( '', aimi_render_label( $named ) );
+		$this->assertNull( imprinta_get_label( $named ), 'The name never makes a Label appear.' );
+		$this->assertSame( '', imprinta_render_label( $named ) );
 	}
 
 	/**
@@ -396,7 +396,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 	 * @param array<string, mixed> $params Body.
 	 */
 	private function write( int $id, array $params ): WP_REST_Response {
-		$request = new WP_REST_Request( 'POST', '/aimi/v1/attachments/' . $id . '/write-marker' );
+		$request = new WP_REST_Request( 'POST', '/imprinta/v1/attachments/' . $id . '/write-marker' );
 		$request->set_header( 'Content-Type', 'application/json' );
 		$request->set_body( (string) wp_json_encode( $params ) );
 		$response = rest_get_server()->dispatch( $request );

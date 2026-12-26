@@ -2,30 +2,30 @@
 /**
  * Adds an IPTC Digital Source Type to the XMP of a JPEG, a PNG or a WebP.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Metadata;
+namespace Imprinta\Metadata;
 
-use AiMediaInspector\Detection\BoundedReader;
-use AiMediaInspector\Detection\FormatSniffer;
-use AiMediaInspector\Detection\GenerationParameters;
-use AiMediaInspector\Detection\ImageFormat;
-use AiMediaInspector\Detection\InflateBudget;
-use AiMediaInspector\Detection\Inflater;
-use AiMediaInspector\Detection\Latin1Fallback;
-use AiMediaInspector\Detection\PngProperties;
-use AiMediaInspector\Detection\PngReader;
-use AiMediaInspector\Detection\RawProfile;
-use AiMediaInspector\Detection\UnreadableFile;
-use AiMediaInspector\Detection\WebpReader;
-use AiMediaInspector\Detection\XmpParser;
-use AiMediaInspector\Domain\BoundedText;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\IptcOrigin;
-use AiMediaInspector\Domain\WriteRecord;
+use Imprinta\Detection\BoundedReader;
+use Imprinta\Detection\FormatSniffer;
+use Imprinta\Detection\GenerationParameters;
+use Imprinta\Detection\ImageFormat;
+use Imprinta\Detection\InflateBudget;
+use Imprinta\Detection\Inflater;
+use Imprinta\Detection\Latin1Fallback;
+use Imprinta\Detection\PngProperties;
+use Imprinta\Detection\PngReader;
+use Imprinta\Detection\RawProfile;
+use Imprinta\Detection\UnreadableFile;
+use Imprinta\Detection\WebpReader;
+use Imprinta\Detection\XmpParser;
+use Imprinta\Domain\BoundedText;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\IptcOrigin;
+use Imprinta\Domain\WriteRecord;
 use DOMDocument;
 use DOMElement;
 use DOMXPath;
@@ -140,7 +140,7 @@ final class IptcXmpWriter {
 		}
 
 		$input = fopen( $source, 'rb' );
-		$temp  = tempnam( $directory, '.aimi-' );
+		$temp  = tempnam( $directory, '.imprinta-' );
 		if ( false === $input || false === $temp ) {
 			if ( false !== $input ) {
 				fclose( $input );

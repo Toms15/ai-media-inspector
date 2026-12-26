@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Storage\AnalysisRepository;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\Status;
+use Imprinta\Storage\AnalysisRepository;
 use DateTimeImmutable;
 use WP_UnitTestCase;
 
@@ -63,8 +63,8 @@ final class MediaGridTest extends WP_UnitTestCase {
 
 			$data = wp_prepare_attachment_for_js( $id );
 			$this->assertIsArray( $data );
-			$this->assertSame( $status, $data['aimiStatus'] ?? null, $name );
-			$this->assertSame( $label, $data['aimiStatusLabel'] ?? null, $name );
+			$this->assertSame( $status, $data['imprintaStatus'] ?? null, $name );
+			$this->assertSame( $label, $data['imprintaStatusLabel'] ?? null, $name );
 		}
 	}
 
@@ -74,10 +74,10 @@ final class MediaGridTest extends WP_UnitTestCase {
 		$this->repository->save_manual_choice( $image, ManualChoice::Generated, 1 );
 		$this->repository->save_manual_choice( $pdf, ManualChoice::Generated, 1 );
 
-		$this->assertArrayNotHasKey( 'aimiStatus', (array) wp_prepare_attachment_for_js( $pdf ), 'Not an image.' );
+		$this->assertArrayNotHasKey( 'imprintaStatus', (array) wp_prepare_attachment_for_js( $pdf ), 'Not an image.' );
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
-		$this->assertArrayNotHasKey( 'aimiStatus', (array) wp_prepare_attachment_for_js( $image ), 'No upload_files.' );
+		$this->assertArrayNotHasKey( 'imprintaStatus', (array) wp_prepare_attachment_for_js( $image ), 'No upload_files.' );
 	}
 
 	/**

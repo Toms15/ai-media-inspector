@@ -198,7 +198,7 @@ finish() {
 # the whole file before the first prompt, so an edit mid-run can't break it.
 # ──────────────────────────────────────────────────────────────────────────
 
-# Walks the owner through publishing AI Media Inspector on WordPress.org, in
+# Walks the owner through publishing Imprinta – AI Image Provenance on WordPress.org, in
 # two phases, because the review takes weeks. Run it from an up-to-date main;
 # the branch to submit or release is an argument (default release/1.0):
 #
@@ -221,8 +221,8 @@ finish() {
 # Nothing is written to .env, and no secret is printed: the SVN password goes
 # only to the wordpress-org environment, never to a repository secret.
 
-REPO="Toms15/ai-media-inspector"
-SLUG="ai-media-inspector"
+REPO="Toms15/imprinta-ai-image-provenance"
+SLUG="imprinta-ai-image-provenance"
 DEFAULT_BRANCH="release/1.0"
 SVN_URL="https://plugins.svn.wordpress.org/$SLUG"
 ZIP="build/$SLUG.zip"
@@ -447,7 +447,7 @@ preflight() {
 
 submit_phase() {
 TOTAL_STAGES=3
-banner "AI Media Inspector · submit $BRANCH to WordPress.org"
+banner "Imprinta – AI Image Provenance · submit $BRANCH to WordPress.org"
 
 stage "Build the $VERSION zip"
 say "We build the distributable from origin/$BRANCH (${SHA:0:7}), the file WordPress.org reviews."
@@ -499,7 +499,7 @@ finish
 
 release_phase() {
 TOTAL_STAGES=7
-banner "AI Media Inspector · release $VERSION from $BRANCH on WordPress.org"
+banner "Imprinta – AI Image Provenance · release $VERSION from $BRANCH on WordPress.org"
 RERUN_HINT="Fix the cause, then re-run from main: bash bin/wporg-wizard.sh release $BRANCH"
 DEPLOY_HINT="Fix the cause (a rejected login? re-run 'bash bin/wporg-wizard.sh release $BRANCH' and replace the SVN secrets): the wizard then offers to re-run this deploy."
 

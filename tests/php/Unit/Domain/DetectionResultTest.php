@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Domain;
+namespace Imprinta\Tests\Unit\Domain;
 
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\Confidence;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignalKind;
-use AiMediaInspector\Domain\SignatureCheck;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\Status;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\Confidence;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignalKind;
+use Imprinta\Domain\SignatureCheck;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\Status;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;

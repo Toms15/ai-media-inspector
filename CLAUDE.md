@@ -4,7 +4,7 @@
 
 ### Issue tracker
 
-Issues live in GitHub Issues for `Toms15/ai-media-inspector` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+Issues live in GitHub Issues for `Toms15/imprinta-ai-image-provenance` (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

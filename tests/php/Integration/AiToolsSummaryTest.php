@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\ScanPage;
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Storage\AnalysisCodec;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Admin\ScanPage;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Storage\AnalysisCodec;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 use WP_UnitTestCase;
 
 /**
@@ -69,7 +69,7 @@ final class AiToolsSummaryTest extends WP_UnitTestCase {
 			),
 			self::rows( $html )
 		);
-		$this->assertMatchesRegularExpression( '#<a href="[^"]*aimi_provenance=earlier_rules">To analyse again</a>: 2\. #', $html );
+		$this->assertMatchesRegularExpression( '#<a href="[^"]*imprinta_provenance=earlier_rules">To analyse again</a>: 2\. #', $html );
 	}
 
 	public function test_lists_the_ten_most_frequent_and_says_so_when_there_are_none(): void {

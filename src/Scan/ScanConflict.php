@@ -2,12 +2,12 @@
 /**
  * A Library scan request that cannot be carried out now.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Scan;
+namespace Imprinta\Scan;
 
 use RuntimeException;
 

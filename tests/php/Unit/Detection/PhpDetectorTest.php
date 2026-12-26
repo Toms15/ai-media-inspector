@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\BoundedReader;
-use AiMediaInspector\Detection\KnownGenerators;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Detection\BoundedReader;
+use Imprinta\Detection\KnownGenerators;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\Status;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -36,7 +36,7 @@ final class PhpDetectorTest extends TestCase {
 	}
 
 	public function test_a_missing_file_is_an_error(): void {
-		$result = self::detector()->detect( sys_get_temp_dir() . '/aimi-missing-' . uniqid() . '.jpg' );
+		$result = self::detector()->detect( sys_get_temp_dir() . '/imprinta-missing-' . uniqid() . '.jpg' );
 
 		$this->assertSame( Status::Error, $result->status );
 		$this->assertNotNull( $result->error );

@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\SettingsPage;
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\IptcOrigin;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Domain\WriteMode;
-use AiMediaInspector\Domain\WriteRecord;
-use AiMediaInspector\Frontend\ImageBlockLabel;
-use AiMediaInspector\Frontend\Label;
-use AiMediaInspector\Frontend\LabelWrap;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\SettingsStore;
+use Imprinta\Admin\SettingsPage;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\IptcOrigin;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\Status;
+use Imprinta\Domain\WriteMode;
+use Imprinta\Domain\WriteRecord;
+use Imprinta\Frontend\ImageBlockLabel;
+use Imprinta\Frontend\Label;
+use Imprinta\Frontend\LabelWrap;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\SettingsStore;
 use DateTimeImmutable;
 use WP_Block;
 use WP_REST_Request;
@@ -29,12 +29,12 @@ use WP_UnitTestCase;
  */
 final class FrontendLabelTest extends WP_UnitTestCase {
 
-	private const LABEL = '<span class="aimi-label aimi-label--generated">Generated with AI</span>';
+	private const LABEL = '<span class="imprinta-label imprinta-label--generated">Generated with AI</span>';
 
 	/**
 	 * The Label an Image block adds: page text with an id that describes the image.
 	 */
-	private const BLOCK_LABEL = '<span id="(aimi-label-\d+)" class="aimi-label aimi-label--generated">Generated with AI</span>';
+	private const BLOCK_LABEL = '<span id="(imprinta-label-\d+)" class="imprinta-label imprinta-label--generated">Generated with AI</span>';
 
 	/**
 	 * Captures the Label's id ahead of the image, so the image's
@@ -76,12 +76,12 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		);
 		$this->repository->save_manual_choice( $document, ManualChoice::Generated, 1 );
 
-		$this->assertSame( 'generated', aimi_get_status( $generated ) );
-		$this->assertSame( 'Generated with AI', aimi_get_label( $generated ) );
-		$this->assertSame( self::LABEL, aimi_render_label( $generated ) );
+		$this->assertSame( 'generated', imprinta_get_status( $generated ) );
+		$this->assertSame( 'Generated with AI', imprinta_get_label( $generated ) );
+		$this->assertSame( self::LABEL, imprinta_render_label( $generated ) );
 
-		$this->assertSame( 'edited', aimi_get_status( $edited ), 'The Manual choice wins.' );
-		$this->assertSame( '<span class="aimi-label aimi-label--edited">Edited with AI</span>', aimi_render_label( $edited ) );
+		$this->assertSame( 'edited', imprinta_get_status( $edited ), 'The Manual choice wins.' );
+		$this->assertSame( '<span class="imprinta-label imprinta-label--edited">Edited with AI</span>', imprinta_render_label( $edited ) );
 
 		$none = array(
 			'review'      => $review,
@@ -90,11 +90,11 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 			'not_scanned' => $document,
 		);
 		foreach ( $none as $status => $id ) {
-			$this->assertSame( $status, aimi_get_status( $id ) );
-			$this->assertNull( aimi_get_label( $id ), $status );
-			$this->assertSame( '', aimi_render_label( $id ), $status );
+			$this->assertSame( $status, imprinta_get_status( $id ) );
+			$this->assertNull( imprinta_get_label( $id ), $status );
+			$this->assertSame( '', imprinta_render_label( $id ), $status );
 		}
-		$this->assertSame( 'not_scanned', aimi_get_status( PHP_INT_MAX ) );
+		$this->assertSame( 'not_scanned', imprinta_get_status( PHP_INT_MAX ) );
 	}
 
 	public function test_texts_are_configurable_per_status_escaped_and_filterable(): void {
@@ -108,34 +108,34 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 			)
 		);
 
-		$this->assertSame( 'Made by AI & co', aimi_get_label( $generated ) );
-		$this->assertSame( '<span class="aimi-label aimi-label--generated">Made by AI &amp; co</span>', aimi_render_label( $generated ) );
-		$this->assertSame( 'Retouched by AI', aimi_get_label( $edited ) );
+		$this->assertSame( 'Made by AI & co', imprinta_get_label( $generated ) );
+		$this->assertSame( '<span class="imprinta-label imprinta-label--generated">Made by AI &amp; co</span>', imprinta_render_label( $generated ) );
+		$this->assertSame( 'Retouched by AI', imprinta_get_label( $edited ) );
 
 		$filter = static fn( string $html, int $id, string $status, string $text ): string => "<em data-id=\"$id\" data-status=\"$status\">" . esc_html( $text ) . '</em>';
-		add_filter( 'aimi_label_html', $filter, 10, 4 );
-		$this->assertSame( "<em data-id=\"$edited\" data-status=\"edited\">Retouched by AI</em>", aimi_render_label( $edited ) );
-		remove_filter( 'aimi_label_html', $filter, 10 );
+		add_filter( 'imprinta_label_html', $filter, 10, 4 );
+		$this->assertSame( "<em data-id=\"$edited\" data-status=\"edited\">Retouched by AI</em>", imprinta_render_label( $edited ) );
+		remove_filter( 'imprinta_label_html', $filter, 10 );
 	}
 
 	public function test_the_minimal_stylesheet_loads_with_a_label_unless_turned_off(): void {
 		$generated = $this->image( Status::Generated );
-		aimi_render_label( $this->image( Status::Review ) );
+		imprinta_render_label( $this->image( Status::Review ) );
 		$this->assertFalse( wp_style_is( Label::STYLE ), 'No label, no stylesheet.' );
 
-		aimi_render_label( $generated );
+		imprinta_render_label( $generated );
 		$this->assertTrue( wp_style_is( Label::STYLE ) );
 
 		wp_dequeue_style( Label::STYLE );
 		update_option( SettingsStore::OPTION, array( 'minimal_css' => false ) );
-		aimi_render_label( $generated );
+		imprinta_render_label( $generated );
 		$this->assertFalse( wp_style_is( Label::STYLE ) );
 	}
 
 	public function test_the_image_block_label_is_off_by_default(): void {
 		$id = $this->image( Status::Generated );
 
-		$this->assertStringNotContainsString( 'aimi-label', do_blocks( $this->block( $id, true, true ) ) );
+		$this->assertStringNotContainsString( 'imprinta-label', do_blocks( $this->block( $id, true, true ) ) );
 	}
 
 	public function test_the_image_block_label_keeps_captions_and_links_is_added_once_and_describes_the_image(): void {
@@ -147,7 +147,7 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 			$case = ( $caption ? 'caption' : 'no caption' ) . ', ' . ( $link ? 'link' : 'no link' ) . ", alt '$alt'";
 			$html = do_blocks( $this->block( $id, $caption, $link, $alt ) );
 
-			$this->assertSame( 1, substr_count( $html, 'aimi-label-wrap' ), $case );
+			$this->assertSame( 1, substr_count( $html, 'imprinta-label-wrap' ), $case );
 			$this->assertSame( 1, substr_count( $html, 'Generated with AI' ), "$case: the text is in the page once, never in the alt." );
 			$this->assertSame( 1, substr_count( $html, 'aria-describedby' ), "$case: only one element is described." );
 
@@ -155,7 +155,7 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 			$image = '<img [^>]*alt="' . $alt . '"[^>]*>';
 			$image = $link ? '<a [^>]*aria-describedby="\1"[^>]*>' . $image . '</a>' : str_replace( '<img ', '<img [^>]*aria-describedby="\1"', $image );
 			$after = $caption ? '<figcaption class="wp-element-caption">A <strong>caption</strong></figcaption></figure>' : '</figure>';
-			$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap">' . self::LABEL_ID_AHEAD . $image . self::BLOCK_LABEL . '</div>' . preg_quote( $after, '#' ) . '#', $html, $case );
+			$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="imprinta-label-wrap">' . self::LABEL_ID_AHEAD . $image . self::BLOCK_LABEL . '</div>' . preg_quote( $after, '#' ) . '#', $html, $case );
 
 			$parsed = parse_blocks( $this->block( $id, $caption, $link, $alt ) )[0];
 			$this->assertSame( $html, $filter->render( $html, $parsed ), "$case: filtering the output again adds nothing." );
@@ -164,21 +164,21 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		// The same attachment twice on a page: one id each. An author's aria-describedby is kept, on the image and on a link.
 		$plain  = str_replace( 'alt=""', 'alt="" aria-describedby="credit"', $this->block( $id, false, false ) );
 		$linked = str_replace( '<a href', '<a aria-describedby="credit" href', $this->block( $id, false, true ) );
-		preg_match_all( '#aria-describedby="credit (aimi-label-\d+)".*?' . self::BLOCK_LABEL . '#', do_blocks( $plain . $linked ), $ids );
+		preg_match_all( '#aria-describedby="credit (imprinta-label-\d+)".*?' . self::BLOCK_LABEL . '#', do_blocks( $plain . $linked ), $ids );
 		$this->assertCount( 2, $ids[1] );
 		$this->assertSame( $ids[1], $ids[2], 'Each image names its own Label.' );
 		$this->assertNotSame( $ids[1][0], $ids[1][1] );
 
 		// The text that names the AI system (ADR 0018) is tied the same way.
 		$this->repository->save_write_record( $id, new WriteRecord( IptcOrigin::Generated, WriteMode::Original, 1, new DateTimeImmutable(), 'Imagen <3', true ) );
-		$this->assertMatchesRegularExpression( '#aria-describedby="(aimi-label-\d+)"[^>]*>' . str_replace( 'Generated with AI', 'Generated with Imagen &lt;3', self::BLOCK_LABEL ) . '#', do_blocks( $this->block( $id, false, false ) ) );
+		$this->assertMatchesRegularExpression( '#aria-describedby="(imprinta-label-\d+)"[^>]*>' . str_replace( 'Generated with AI', 'Generated with Imagen &lt;3', self::BLOCK_LABEL ) . '#', do_blocks( $this->block( $id, false, false ) ) );
 
 		// A filtered Label without the id, or no Label: nothing points to it.
 		foreach ( array( '<b>AI</b>', '' ) as $replacement ) {
 			$replace = static fn(): string => $replacement;
-			add_filter( 'aimi_label_html', $replace );
+			add_filter( 'imprinta_label_html', $replace );
 			$html    = do_blocks( $this->block( $id, false, true ) . $this->block( $id, false, false ) );
-			remove_filter( 'aimi_label_html', $replace );
+			remove_filter( 'imprinta_label_html', $replace );
 
 			$this->assertStringNotContainsString( 'aria-describedby', $html, "Filtered to '$replacement'." );
 		}
@@ -194,7 +194,7 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$html = do_blocks( $gallery );
 
 		$this->assertSame( 1, substr_count( $html, 'Generated with AI' ), 'Only the generated image, once.' );
-		$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="aimi-label-wrap">' . self::LABEL_ID_AHEAD . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</div><figcaption class="wp-element-caption">A <strong>caption</strong></figcaption></figure>#', $html );
+		$this->assertMatchesRegularExpression( '#<figure class="wp-block-image size-full"><div class="imprinta-label-wrap">' . self::LABEL_ID_AHEAD . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</div><figcaption class="wp-element-caption">A <strong>caption</strong></figcaption></figure>#', $html );
 	}
 
 	public function test_the_lightbox_button_stays_outside_the_wrapper(): void {
@@ -205,12 +205,12 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$html = do_blocks( $block );
 
 		$this->assertStringContainsString( 'wp-lightbox-container', $html );
-		$this->assertMatchesRegularExpression( '#<div class="aimi-label-wrap">' . self::LABEL_ID_AHEAD . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</div><button\s[^>]*class="lightbox-trigger"#', $html, 'Core places the button from the figure box.' );
+		$this->assertMatchesRegularExpression( '#<div class="imprinta-label-wrap">' . self::LABEL_ID_AHEAD . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</div><button\s[^>]*class="lightbox-trigger"#', $html, 'Core places the button from the figure box.' );
 	}
 
 	public function test_only_the_wrapper_class_counts_as_already_labelled(): void {
 		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
-		$block = str_replace( 'A <strong>caption</strong>', 'About aimi-label-wrap', $this->block( $this->image( Status::Generated ), true, false ) );
+		$block = str_replace( 'A <strong>caption</strong>', 'About imprinta-label-wrap', $this->block( $this->image( Status::Generated ), true, false ) );
 
 		$this->assertSame( 1, substr_count( do_blocks( $block ), 'Generated with AI' ), 'A caption that names the class is not a label.' );
 	}
@@ -219,8 +219,8 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		update_option( SettingsStore::OPTION, array( 'auto_label' => true ) );
 		$review = $this->block( $this->image( Status::Review ), true, true );
 
-		$this->assertStringNotContainsString( 'aimi-label', do_blocks( $review ) );
-		$this->assertStringNotContainsString( 'aimi-label', do_blocks( '<!-- wp:image --><figure class="wp-block-image"><img src="https://example.com/x.jpg" alt=""/></figure><!-- /wp:image -->' ) );
+		$this->assertStringNotContainsString( 'imprinta-label', do_blocks( $review ) );
+		$this->assertStringNotContainsString( 'imprinta-label', do_blocks( '<!-- wp:image --><figure class="wp-block-image"><img src="https://example.com/x.jpg" alt=""/></figure><!-- /wp:image -->' ) );
 	}
 
 	public function test_classic_images_in_content_get_the_label_with_and_without_a_link(): void {
@@ -231,21 +231,21 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 
 		// The alignment moves to the wrapper, which now stands in the text; the wrapper is a span, valid in a paragraph.
 		$html = $this->content( "Before $image after" );
-		$this->assertMatchesRegularExpression( '#<p>Before <span class="aimi-label-wrap alignright">' . self::LABEL_ID_AHEAD . $tied . self::BLOCK_LABEL . '</span> after</p>#', $html );
+		$this->assertMatchesRegularExpression( '#<p>Before <span class="imprinta-label-wrap alignright">' . self::LABEL_ID_AHEAD . $tied . self::BLOCK_LABEL . '</span> after</p>#', $html );
 		$this->assertStringContainsString( 'alt="A dog"', $html );
 		$this->assertStringContainsString( 'class="size-medium wp-image-' . $id . '"', $html );
 
 		// A link that holds only the image goes into the wrapper and gets the description; the caption stays outside.
 		$html = $this->content( '[caption id="attachment_1" width="300"]<a href="https://example.com/">' . $image . '</a> A caption[/caption]' );
-		$this->assertMatchesRegularExpression( '#<span class="aimi-label-wrap alignright">' . self::LABEL_ID_AHEAD . '<a [^>]*aria-describedby="\1"[^>]*><img [^>]*></a>' . self::BLOCK_LABEL . '</span><(p|figcaption) [^>]*>A caption#', $html );
-		$this->assertSame( 1, substr_count( $html, 'aria-describedby="aimi-label-' ) );
+		$this->assertMatchesRegularExpression( '#<span class="imprinta-label-wrap alignright">' . self::LABEL_ID_AHEAD . '<a [^>]*aria-describedby="\1"[^>]*><img [^>]*></a>' . self::BLOCK_LABEL . '</span><(p|figcaption) [^>]*>A caption#', $html );
+		$this->assertSame( 1, substr_count( $html, 'aria-describedby="imprinta-label-' ) );
 
 		// A link that holds more stays as it is.
 		$html = $this->content( '<a href="https://example.com/">' . $image . ' More</a>' );
-		$this->assertMatchesRegularExpression( '#<a href="https://example.com/"><span class="aimi-label-wrap alignright">' . self::LABEL_ID_AHEAD . $tied . self::BLOCK_LABEL . '</span> More</a>#', $html );
+		$this->assertMatchesRegularExpression( '#<a href="https://example.com/"><span class="imprinta-label-wrap alignright">' . self::LABEL_ID_AHEAD . $tied . self::BLOCK_LABEL . '</span> More</a>#', $html );
 
 		// The same tag twice: core filters it once, each still gets its own id.
-		preg_match_all( '#aria-describedby="(aimi-label-\d+)"[^>]*>' . self::BLOCK_LABEL . '#', $this->content( $image . $image ), $ids );
+		preg_match_all( '#aria-describedby="(imprinta-label-\d+)"[^>]*>' . self::BLOCK_LABEL . '#', $this->content( $image . $image ), $ids );
 		$this->assertCount( 2, $ids[1] );
 		$this->assertSame( $ids[1], $ids[2] );
 		$this->assertNotSame( $ids[1][0], $ids[1][1] );
@@ -255,7 +255,7 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		add_filter( 'wp_content_img_tag', $picture );
 		$html    = $this->content( $image );
 		remove_filter( 'wp_content_img_tag', $picture );
-		$this->assertMatchesRegularExpression( '#<span class="aimi-label-wrap alignright"><picture><source srcset="x.webp"><img [^>]*></picture><span id=#', $html );
+		$this->assertMatchesRegularExpression( '#<span class="imprinta-label-wrap alignright"><picture><source srcset="x.webp"><img [^>]*></picture><span id=#', $html );
 	}
 
 	public function test_content_images_never_get_two_labels_and_other_blocks_none(): void {
@@ -269,14 +269,14 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 			'an Image block beside a classic' => array( 2, $this->block( $id, false, false ) . "\n\n<p>$image</p>\n\n" ),
 			'a Classic block'                 => array( 1, "<!-- wp:freeform --><p>$image</p><!-- /wp:freeform -->" ),
 			'a Cover block'                   => array( 0, $cover ),
-			'a wrapper the theme printed'     => array( 0, '<div class="aimi-label-wrap"><a href="#">' . $image . '</a></div>' ),
+			'a wrapper the theme printed'     => array( 0, '<div class="imprinta-label-wrap"><a href="#">' . $image . '</a></div>' ),
 			'an image that needs review'      => array( 0, $this->classic( $this->image( Status::Review ) ) ),
 			'an image from a bare URL'        => array( 0, '<img src="https://example.com/x.jpg" alt=""/>' ),
 		);
 		foreach ( $cases as $case => [ $labels, $content ] ) {
 			$html = $this->content( $content );
 			$this->assertSame( $labels, substr_count( $html, 'Generated with AI' ), $case );
-			$this->assertStringNotContainsString( 'data-aimi-image', $html, "$case: no note is left." );
+			$this->assertStringNotContainsString( 'data-imprinta-image', $html, "$case: no note is left." );
 		}
 
 		// Another plugin renders blocks after the Labels were added, such as related posts.
@@ -286,11 +286,11 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		remove_filter( 'the_content', $related, 20 );
 		$this->assertSame( 1, substr_count( $html, 'Generated with AI' ) );
 		$this->assertStringContainsString( 'wp-block-cover', $html );
-		$this->assertStringNotContainsString( 'data-aimi-image', $html );
+		$this->assertStringNotContainsString( 'data-imprinta-image', $html );
 
 		// Filtered away: the image stays as it was.
-		add_filter( 'aimi_label_html', '__return_empty_string' );
-		$this->assertStringNotContainsString( 'aimi-', $this->content( $image ) );
+		add_filter( 'imprinta_label_html', '__return_empty_string' );
+		$this->assertStringNotContainsString( 'imprinta-', $this->content( $image ) );
 	}
 
 	public function test_featured_images_have_their_own_setting(): void {
@@ -299,24 +299,24 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		set_post_thumbnail( $post, $id );
 
 		$this->print_page( array( 'auto_label' => true ) );
-		$this->assertStringNotContainsString( 'aimi-', get_the_post_thumbnail( $post ), 'Off by default, also with images in content on.' );
+		$this->assertStringNotContainsString( 'imprinta-', get_the_post_thumbnail( $post ), 'Off by default, also with images in content on.' );
 
 		$this->print_page( array( 'auto_label_featured' => true ) );
-		$this->assertStringNotContainsString( 'aimi-', $this->content( $this->classic( $id ) ) );
+		$this->assertStringNotContainsString( 'imprinta-', $this->content( $this->classic( $id ) ) );
 
 		// A classic theme prints the_post_thumbnail().
-		$wrapped = '<span class="aimi-label-wrap">' . self::LABEL_ID_AHEAD . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</span>';
+		$wrapped = '<span class="imprinta-label-wrap">' . self::LABEL_ID_AHEAD . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</span>';
 		$this->assertMatchesRegularExpression( "#^$wrapped$#", get_the_post_thumbnail( $post ) );
 
 		// A block theme prints the Post Featured Image block: its link is described, as on the Image block.
-		$figure = '#^<figure [^>]*><div class="aimi-label-wrap">' . self::LABEL_ID_AHEAD;
+		$figure = '#^<figure [^>]*><div class="imprinta-label-wrap">' . self::LABEL_ID_AHEAD;
 		$this->assertMatchesRegularExpression( $figure . '<img [^>]*aria-describedby="\1"[^>]*>' . self::BLOCK_LABEL . '</div></figure>$#', $this->featured_block( $post, array() ) );
 		$linked = $this->featured_block( $post, array( 'isLink' => true ) );
 		$this->assertMatchesRegularExpression( $figure . '<a [^>]*aria-describedby="\1"[^>]*><img [^>]*></a>' . self::BLOCK_LABEL . '</div></figure>$#', $linked );
 		$this->assertSame( 1, substr_count( $linked, 'aria-describedby' ) );
 
 		// A Cover block prints it as a background.
-		$this->assertStringNotContainsString( 'aimi-', get_the_post_thumbnail( $post, 'full', array( 'class' => 'wp-block-cover__image-background' ) ) );
+		$this->assertStringNotContainsString( 'imprinta-', get_the_post_thumbnail( $post, 'full', array( 'class' => 'wp-block-cover__image-background' ) ) );
 	}
 
 	public function test_content_and_featured_labels_stay_out_of_rest_feeds_and_excerpts(): void {
@@ -338,16 +338,16 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		unset( $GLOBALS['wp_actions']['template_redirect'] );
 		$response = rest_do_request( new WP_REST_Request( 'GET', "/wp/v2/posts/$post" ) );
 		$this->assertStringContainsString( 'wp-image-' . $id, $response->get_data()['content']['rendered'] );
-		$this->assertStringNotContainsString( 'aimi-', $response->get_data()['content']['rendered'] );
-		$this->assertStringNotContainsString( 'aimi-', get_the_post_thumbnail( $post ) );
+		$this->assertStringNotContainsString( 'imprinta-', $response->get_data()['content']['rendered'] );
+		$this->assertStringNotContainsString( 'imprinta-', get_the_post_thumbnail( $post ) );
 
 		$this->print_page( $settings );
-		$this->assertStringContainsString( 'aimi-', $this->content( $this->classic( $id ) ), 'The same settings label a page.' );
+		$this->assertStringContainsString( 'imprinta-', $this->content( $this->classic( $id ) ), 'The same settings label a page.' );
 		$this->assertStringNotContainsString( 'Generated', get_the_excerpt( $post ) );
 
 		$this->go_to( '/?feed=rss2' );
 		$this->assertTrue( is_feed() );
-		$this->assertStringNotContainsString( 'aimi-', $this->content( $this->classic( $id ) ) . get_the_post_thumbnail( $post ) );
+		$this->assertStringNotContainsString( 'imprinta-', $this->content( $this->classic( $id ) ) . get_the_post_thumbnail( $post ) );
 	}
 
 	public function test_settings_are_sanitized_and_the_page_needs_manage_options(): void {
@@ -383,10 +383,10 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		ob_start();
 		$page->render();
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( 'name="aimi_settings[auto_label]" value="1" aria-describedby="aimi-auto-label-description" checked', $html );
-		$this->assertStringContainsString( 'name="aimi_settings[auto_label_featured]" value="1" aria-describedby="aimi-auto-label-featured-description">', $html, 'Featured images have their own box, unchecked.' );
-		$this->assertStringContainsString( 'name="aimi_settings[delete_data]" value="1" aria-describedby="aimi-delete-data-description">', $html, 'Unchecked.' );
-		$this->assertStringContainsString( 'name="aimi_settings[write_in_place]" value="1" aria-describedby="aimi-write-in-place-description">', $html, 'Writing into the image’s own files is off by default.' );
+		$this->assertStringContainsString( 'name="imprinta_settings[auto_label]" value="1" aria-describedby="imprinta-auto-label-description" checked', $html );
+		$this->assertStringContainsString( 'name="imprinta_settings[auto_label_featured]" value="1" aria-describedby="imprinta-auto-label-featured-description">', $html, 'Featured images have their own box, unchecked.' );
+		$this->assertStringContainsString( 'name="imprinta_settings[delete_data]" value="1" aria-describedby="imprinta-delete-data-description">', $html, 'Unchecked.' );
+		$this->assertStringContainsString( 'name="imprinta_settings[write_in_place]" value="1" aria-describedby="imprinta-write-in-place-description">', $html, 'Writing into the image’s own files is off by default.' );
 		$this->assertStringContainsString( '<h2>Marker writing</h2>', $html );
 		$this->assertStringNotContainsStringIgnoringCase( 'compliance', $html );
 	}

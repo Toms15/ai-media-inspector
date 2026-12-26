@@ -2,12 +2,12 @@
 /**
  * Where a WP-CLI command writes.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Cli;
+namespace Imprinta\Cli;
 
 defined( 'ABSPATH' ) || exit;
 

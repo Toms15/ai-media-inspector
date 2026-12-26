@@ -2,17 +2,17 @@
 /**
  * REST endpoints of the Library scan.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Rest;
+namespace Imprinta\Rest;
 
-use AiMediaInspector\Admin\ScanPage;
-use AiMediaInspector\Domain\ScanScope;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Scan\ScanConflict;
+use Imprinta\Admin\ScanPage;
+use Imprinta\Domain\ScanScope;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Scan\ScanConflict;
 use DomainException;
 use WP_Error;
 use WP_REST_Request;
@@ -22,7 +22,7 @@ use WP_REST_Server;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * `aimi/v1/scan` (read, start) and `/batch`, `/pause`, `/resume`,
+ * `imprinta/v1/scan` (read, start) and `/batch`, `/pause`, `/resume`,
  * `/cancel`. Every route needs `manage_options`; with cookie authentication
  * WordPress also requires the `wp_rest` nonce. The holder token comes back
  * from start and resume, and the batch and pause requests must send it.
@@ -132,8 +132,8 @@ final class ScanController {
 		}
 
 		return new WP_Error(
-			'aimi_rest_forbidden',
-			__( 'Sorry, you are not allowed to run the AI analysis library scan.', 'ai-media-inspector' ),
+			'imprinta_rest_forbidden',
+			__( 'Sorry, you are not allowed to run the AI analysis library scan.', 'imprinta-ai-image-provenance' ),
 			array( 'status' => rest_authorization_required_code() )
 		);
 	}
@@ -159,7 +159,7 @@ final class ScanController {
 		$scope = ScanScope::from( (string) $request->get_param( 'scope' ) );
 		$token = LibraryScanner::token();
 
-		return $this->attempt( fn() => $this->scanner->start( $scope, $token ), $token, __( 'Scan started.', 'ai-media-inspector' ) );
+		return $this->attempt( fn() => $this->scanner->start( $scope, $token ), $token, __( 'Scan started.', 'imprinta-ai-image-provenance' ) );
 	}
 
 	/**
@@ -204,7 +204,7 @@ final class ScanController {
 		$sent  = $request->get_param( 'token' );
 		$token = is_string( $sent ) && '' !== $sent ? $sent : LibraryScanner::token();
 
-		return $this->attempt( fn() => $this->scanner->resume( $token ), $token, __( 'Scan resumed.', 'ai-media-inspector' ) );
+		return $this->attempt( fn() => $this->scanner->resume( $token ), $token, __( 'Scan resumed.', 'imprinta-ai-image-provenance' ) );
 	}
 
 	/**
@@ -224,7 +224,7 @@ final class ScanController {
 	 * @param string      $message What to announce; the progress line when empty.
 	 * @return WP_REST_Response|WP_Error
 	 *
-	 * @phpstan-param callable(): \AiMediaInspector\Domain\ScanJob $call
+	 * @phpstan-param callable(): \Imprinta\Domain\ScanJob $call
 	 */
 	private function attempt( callable $call, ?string $token, string $message = '' ) {
 		try {
@@ -232,12 +232,12 @@ final class ScanController {
 		} catch ( ScanConflict | DomainException $conflict ) {
 			$reason = $conflict instanceof ScanConflict ? $conflict->reason : ScanConflict::STATE;
 			$text   = match ( $reason ) {
-				ScanConflict::ACTIVE => __( 'A scan is already in progress. Resume or cancel it first.', 'ai-media-inspector' ),
-				ScanConflict::LOCKED => __( 'The scan is being run from another window or by WP-CLI. Wait for it, or cancel it.', 'ai-media-inspector' ),
-				default              => __( 'The scan is not in a state that allows this. Reload the page.', 'ai-media-inspector' ),
+				ScanConflict::ACTIVE => __( 'A scan is already in progress. Resume or cancel it first.', 'imprinta-ai-image-provenance' ),
+				ScanConflict::LOCKED => __( 'The scan is being run from another window or by WP-CLI. Wait for it, or cancel it.', 'imprinta-ai-image-provenance' ),
+				default              => __( 'The scan is not in a state that allows this. Reload the page.', 'imprinta-ai-image-provenance' ),
 			};
 
-			return new WP_Error( 'aimi_scan_' . $reason, $text, array( 'status' => 409 ) + $this->page->data( $this->scanner->current(), $text, null ) );
+			return new WP_Error( 'imprinta_scan_' . $reason, $text, array( 'status' => 409 ) + $this->page->data( $this->scanner->current(), $text, null ) );
 		}
 
 		$data = $this->page->data( $job, '', $token );

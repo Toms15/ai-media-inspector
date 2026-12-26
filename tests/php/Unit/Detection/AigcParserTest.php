@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\AigcParser;
-use AiMediaInspector\Domain\AigcLabel;
+use Imprinta\Detection\AigcParser;
+use Imprinta\Domain\AigcLabel;
 use PHPUnit\Framework\TestCase;
 
 /**

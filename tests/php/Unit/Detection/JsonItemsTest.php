@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\JsonItems;
+use Imprinta\Detection\JsonItems;
 use PHPUnit\Framework\TestCase;
 
 /**

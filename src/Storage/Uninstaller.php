@@ -2,14 +2,14 @@
 /**
  * Removes the plugin's data when the plugin is deleted.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Storage;
+namespace Imprinta\Storage;
 
-use AiMediaInspector\Analysis\SignaturePass;
+use Imprinta\Analysis\SignaturePass;
 
 defined( 'ABSPATH' ) || exit;
 

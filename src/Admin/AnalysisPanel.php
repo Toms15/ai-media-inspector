@@ -2,32 +2,32 @@
 /**
  * The "AI analysis" section of a single media item.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Admin;
+namespace Imprinta\Admin;
 
-use AiMediaInspector\Analysis\SignaturePass;
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\IptcOrigin;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\ManualChoiceRecord;
-use AiMediaInspector\Domain\ProvenanceDeclaration;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignalGroups;
-use AiMediaInspector\Domain\SignalKind;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\SkippedText;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Domain\WriteMode;
-use AiMediaInspector\Domain\WriteRecord;
-use AiMediaInspector\Rest\AnalysisController;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\SettingsStore;
+use Imprinta\Analysis\SignaturePass;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\IptcOrigin;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\ManualChoiceRecord;
+use Imprinta\Domain\ProvenanceDeclaration;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignalGroups;
+use Imprinta\Domain\SignalKind;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\SkippedText;
+use Imprinta\Domain\Status;
+use Imprinta\Domain\WriteMode;
+use Imprinta\Domain\WriteRecord;
+use Imprinta\Rest\AnalysisController;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\SettingsStore;
 use DateTimeImmutable;
 
 defined( 'ABSPATH' ) || exit;
@@ -57,7 +57,7 @@ final class AnalysisPanel {
 	 * user's own language: the HTML and messages it returns replace parts of
 	 * an admin screen shown in that language, not in the site's.
 	 *
-	 * @param string $route Route, such as `aimi/v1/scan`.
+	 * @param string $route Route, such as `imprinta/v1/scan`.
 	 */
 	public static function rest_url( string $route ): string {
 		return add_query_arg( '_locale', 'user', rest_url( $route ) );
@@ -73,7 +73,7 @@ final class AnalysisPanel {
 	 */
 	public function render( int $attachment_id ): string {
 		$choice = $this->repository->manual_choice( $attachment_id )->choice;
-		$select = 'aimi-choice-' . $attachment_id;
+		$select = 'imprinta-choice-' . $attachment_id;
 		$base   = AnalysisController::NAMESPACE . '/attachments/' . $attachment_id;
 
 		$options = '';
@@ -87,34 +87,34 @@ final class AnalysisPanel {
 		}
 
 		return sprintf(
-			'<div class="aimi-analysis" data-aimi-analysis data-aimi-rescan-url="%1$s" data-aimi-choice-url="%2$s" data-aimi-nonce="%3$s" data-aimi-busy="%4$s" data-aimi-failed="%5$s">'
-				. '<div class="aimi-analysis__summary" data-aimi-summary>%6$s</div>'
-				. '<div class="aimi-analysis__actions">'
+			'<div class="imprinta-analysis" data-imprinta-analysis data-imprinta-rescan-url="%1$s" data-imprinta-choice-url="%2$s" data-imprinta-nonce="%3$s" data-imprinta-busy="%4$s" data-imprinta-failed="%5$s">'
+				. '<div class="imprinta-analysis__summary" data-imprinta-summary>%6$s</div>'
+				. '<div class="imprinta-analysis__actions">'
 				. '<label for="%7$s">%8$s</label> '
-				. '<select id="%7$s" data-aimi-choice data-aimi-saved="%12$s" data-aimi-unsaved="%13$s">%9$s</select> '
-				. '<button type="button" class="button" data-aimi-save aria-disabled="true">%10$s</button> '
-				. '<button type="button" class="button" data-aimi-rescan>%11$s</button>'
+				. '<select id="%7$s" data-imprinta-choice data-imprinta-saved="%12$s" data-imprinta-unsaved="%13$s">%9$s</select> '
+				. '<button type="button" class="button" data-imprinta-save aria-disabled="true">%10$s</button> '
+				. '<button type="button" class="button" data-imprinta-rescan>%11$s</button>'
 				. '</div>'
 				. '%14$s'
-				. '<p class="aimi-analysis__message" role="status" aria-live="polite" data-aimi-message></p>'
-				. '<p class="aimi-analysis__help"><a href="%15$s">%16$s</a></p>'
+				. '<p class="imprinta-analysis__message" role="status" aria-live="polite" data-imprinta-message></p>'
+				. '<p class="imprinta-analysis__help"><a href="%15$s">%16$s</a></p>'
 				. '</div>',
 			esc_url( self::rest_url( $base . '/rescan' ) ),
 			esc_url( self::rest_url( $base . '/manual-choice' ) ),
 			esc_attr( wp_create_nonce( 'wp_rest' ) ),
-			esc_attr__( 'Working…', 'ai-media-inspector' ),
-			esc_attr__( 'The request failed. Try again.', 'ai-media-inspector' ),
+			esc_attr__( 'Working…', 'imprinta-ai-image-provenance' ),
+			esc_attr__( 'The request failed. Try again.', 'imprinta-ai-image-provenance' ),
 			$this->summary( $attachment_id ),
 			esc_attr( $select ),
-			esc_html__( 'Manual choice', 'ai-media-inspector' ),
+			esc_html__( 'Manual choice', 'imprinta-ai-image-provenance' ),
 			$options,
-			esc_html__( 'Save choice', 'ai-media-inspector' ),
-			esc_html__( 'Analyse again', 'ai-media-inspector' ),
+			esc_html__( 'Save choice', 'imprinta-ai-image-provenance' ),
+			esc_html__( 'Analyse again', 'imprinta-ai-image-provenance' ),
 			esc_attr( $choice->value ),
-			esc_attr__( 'Not saved yet: press Save choice.', 'ai-media-inspector' ),
+			esc_attr__( 'Not saved yet: press Save choice.', 'imprinta-ai-image-provenance' ),
 			$this->writing( $attachment_id, $choice, $base ),
 			esc_url( AdminPage::url( AdminPage::TAB_HOW_IT_WORKS ) ),
-			esc_html__( 'How the analysis works', 'ai-media-inspector' )
+			esc_html__( 'How the analysis works', 'imprinta-ai-image-provenance' )
 		);
 	}
 
@@ -135,45 +135,45 @@ final class AnalysisPanel {
 
 		$in_place = $this->settings->get()->write_in_place;
 		$selected = IptcOrigin::preselected( $choice );
-		$options  = sprintf( '<option value=""%s disabled>%s</option>', null === $selected ? ' selected' : '', esc_html__( 'Choose an origin', 'ai-media-inspector' ) );
+		$options  = sprintf( '<option value=""%s disabled>%s</option>', null === $selected ? ' selected' : '', esc_html__( 'Choose an origin', 'imprinta-ai-image-provenance' ) );
 		foreach ( IptcOrigin::cases() as $origin ) {
 			$options .= sprintf(
 				'<option value="%s"%s>%s</option>',
 				esc_attr( $origin->value ),
 				$origin === $selected ? ' selected' : '',
-				esc_html( IptcOrigin::Generated === $origin ? __( 'Generated with AI', 'ai-media-inspector' ) : __( 'Edited with AI', 'ai-media-inspector' ) )
+				esc_html( IptcOrigin::Generated === $origin ? __( 'Generated with AI', 'imprinta-ai-image-provenance' ) : __( 'Edited with AI', 'imprinta-ai-image-provenance' ) )
 			);
 		}
 
 		return sprintf(
-			'<fieldset class="aimi-analysis__write" data-aimi-write data-aimi-write-url="%1$s" data-aimi-missing="%13$s"%2$s>'
+			'<fieldset class="imprinta-analysis__write" data-imprinta-write data-imprinta-write-url="%1$s" data-imprinta-missing="%13$s"%2$s>'
 				. '<legend>%3$s</legend>'
 				. '<p>%4$s</p>'
-				. '<div class="aimi-analysis__write-fields">'
-				. '<div><label for="aimi-origin-%5$d">%6$s</label><select id="aimi-origin-%5$d" data-aimi-origin>%7$s</select></div>'
-				. '<div><label for="aimi-ai-system-%5$d">%8$s</label><input type="text" id="aimi-ai-system-%5$d" maxlength="%9$d" autocomplete="off" data-aimi-ai-system></div>'
+				. '<div class="imprinta-analysis__write-fields">'
+				. '<div><label for="imprinta-origin-%5$d">%6$s</label><select id="imprinta-origin-%5$d" data-imprinta-origin>%7$s</select></div>'
+				. '<div><label for="imprinta-ai-system-%5$d">%8$s</label><input type="text" id="imprinta-ai-system-%5$d" maxlength="%9$d" autocomplete="off" data-imprinta-ai-system></div>'
 				. '</div>'
-				. '<p><label><input type="checkbox" data-aimi-names-system> %10$s</label></p>'
-				. '<p><button type="button" class="button" data-aimi-write-button>%11$s</button></p>'
+				. '<p><label><input type="checkbox" data-imprinta-names-system> %10$s</label></p>'
+				. '<p><button type="button" class="button" data-imprinta-write-button>%11$s</button></p>'
 				. '<p class="description">%12$s</p>'
 				. '</fieldset>',
 			esc_url( self::rest_url( $base . '/write-marker' ) ),
-			$in_place ? ' data-aimi-confirm="' . esc_attr__( 'Write the AI marker into this image’s files? No backup is kept and this cannot be undone.', 'ai-media-inspector' ) . '"' : '',
-			esc_html__( 'Add an AI marker to the file', 'ai-media-inspector' ),
+			$in_place ? ' data-imprinta-confirm="' . esc_attr__( 'Write the AI marker into this image’s files? No backup is kept and this cannot be undone.', 'imprinta-ai-image-provenance' ) . '"' : '',
+			esc_html__( 'Add an AI marker to the file', 'imprinta-ai-image-provenance' ),
 			esc_html(
 				$in_place
-					? __( 'Writes the IPTC Digital Source Type into this image’s files: the Original file and every size. No backup is kept and it cannot be undone.', 'ai-media-inspector' )
-					: __( 'Creates a new image in the Media Library from the Original file, with the IPTC Digital Source Type in its metadata. This image is not changed.', 'ai-media-inspector' )
+					? __( 'Writes the IPTC Digital Source Type into this image’s files: the Original file and every size. No backup is kept and it cannot be undone.', 'imprinta-ai-image-provenance' )
+					: __( 'Creates a new image in the Media Library from the Original file, with the IPTC Digital Source Type in its metadata. This image is not changed.', 'imprinta-ai-image-provenance' )
 			),
 			$attachment_id,
-			esc_html__( 'Origin', 'ai-media-inspector' ),
+			esc_html__( 'Origin', 'imprinta-ai-image-provenance' ),
 			$options,
-			esc_html__( 'AI system used (optional)', 'ai-media-inspector' ),
+			esc_html__( 'AI system used (optional)', 'imprinta-ai-image-provenance' ),
 			WriteRecord::MAX_AI_SYSTEM_BYTES,
-			esc_html__( 'Name the AI system in the Label, such as “Generated with {name}”', 'ai-media-inspector' ),
-			esc_html( $in_place ? __( 'Write to this image’s files', 'ai-media-inspector' ) : __( 'Create a marked copy', 'ai-media-inspector' ) ),
-			esc_html__( 'The plugin only adds a marker: it never removes or replaces one, and never writes to an image with C2PA. The marker records what you declare; it does not certify where the image comes from.', 'ai-media-inspector' ),
-			esc_attr__( 'Choose the origin first.', 'ai-media-inspector' )
+			esc_html__( 'Name the AI system in the Label, such as “Generated with {name}”', 'imprinta-ai-image-provenance' ),
+			esc_html( $in_place ? __( 'Write to this image’s files', 'imprinta-ai-image-provenance' ) : __( 'Create a marked copy', 'imprinta-ai-image-provenance' ) ),
+			esc_html__( 'The plugin only adds a marker: it never removes or replaces one, and never writes to an image with C2PA. The marker records what you declare; it does not certify where the image comes from.', 'imprinta-ai-image-provenance' ),
+			esc_attr__( 'Choose the origin first.', 'imprinta-ai-image-provenance' )
 		);
 	}
 
@@ -225,49 +225,49 @@ final class AnalysisPanel {
 			$status_text .= ' ' . esc_html( self::declared( $record ) );
 		}
 
-		$rows = array( __( 'Status', 'ai-media-inspector' ) => '<strong class="aimi-analysis__status">' . $status_text . '</strong>' );
+		$rows = array( __( 'Status', 'imprinta-ai-image-provenance' ) => '<strong class="imprinta-analysis__status">' . $status_text . '</strong>' );
 
 		if ( null === $analysis ) {
-			return self::fields( $rows ) . '<p>' . esc_html__( 'This file has not been analysed yet.', 'ai-media-inspector' ) . '</p>';
+			return self::fields( $rows ) . '<p>' . esc_html__( 'This file has not been analysed yet.', 'imprinta-ai-image-provenance' ) . '</p>';
 		}
 
 		$result = $analysis->result;
 
 		// A Marker found in a processed copy keeps its status, but the summary still says the Analysis is provisional (ADR 0012).
 		if ( ManualChoice::Auto === $record->choice && $analysis->is_provisional() && Status::NoMarker !== $result->status ) {
-			$rows[ __( 'Status', 'ai-media-inspector' ) ] .= ' ' . esc_html__( '(provisional: only a processed version of the upload was analysed)', 'ai-media-inspector' );
+			$rows[ __( 'Status', 'imprinta-ai-image-provenance' ) ] .= ' ' . esc_html__( '(provisional: only a processed version of the upload was analysed)', 'imprinta-ai-image-provenance' );
 		}
 
 		// Only a Manual choice can make the Effective status differ from the Detected status worth showing.
 		if ( ManualChoice::Auto !== $record->choice && $status->value !== $result->status->value ) {
 			$detected = esc_html( Wording::detected( $result->status ) );
 			if ( $analysis->is_provisional() ) {
-				$detected .= ' ' . esc_html__( '(provisional: only a processed version of the upload was analysed)', 'ai-media-inspector' );
+				$detected .= ' ' . esc_html__( '(provisional: only a processed version of the upload was analysed)', 'imprinta-ai-image-provenance' );
 			}
-			$rows[ __( 'Detected status', 'ai-media-inspector' ) ] = $detected;
+			$rows[ __( 'Detected status', 'imprinta-ai-image-provenance' ) ] = $detected;
 		}
 
 		// The deciding Signal and its confidence, when the stored Signals still give the stored status.
 		$decided = $result->verdict();
 		if ( null !== $decided?->signal ) {
-			$rows[ __( 'Signal type', 'ai-media-inspector' ) ] = esc_html( Wording::kind( $decided->signal->kind ) );
+			$rows[ __( 'Signal type', 'imprinta-ai-image-provenance' ) ] = esc_html( Wording::kind( $decided->signal->kind ) );
 		}
 		if ( null !== $decided?->confidence ) {
-			$rows[ __( 'Confidence', 'ai-media-inspector' ) ] = esc_html( Wording::confidence( $decided->confidence ) );
+			$rows[ __( 'Confidence', 'imprinta-ai-image-provenance' ) ] = esc_html( Wording::confidence( $decided->confidence ) );
 		}
 		if ( null !== $result->tool && '' !== $result->tool ) {
-			$rows[ __( 'Tool', 'ai-media-inspector' ) ] = esc_html( $result->tool );
+			$rows[ __( 'Tool', 'imprinta-ai-image-provenance' ) ] = esc_html( $result->tool );
 		}
 		if ( null !== $result->creation_date ) {
-			$rows[ __( 'Creation date', 'ai-media-inspector' ) ] = esc_html( self::date( $result->creation_date ) );
+			$rows[ __( 'Creation date', 'imprinta-ai-image-provenance' ) ] = esc_html( self::date( $result->creation_date ) );
 		}
 		$c2pa = ProvenanceDeclaration::c2pa( $analysis );
-		$rows[ __( 'IPTC (Digital Source Type)', 'ai-media-inspector' ) ] = esc_html( self::iptc( $analysis ) );
-		$rows[ __( 'C2PA', 'ai-media-inspector' ) ]                       = esc_html( Wording::declaration( $c2pa ) );
-		$rows[ __( 'Signature', 'ai-media-inspector' ) ]                  = esc_html( ProvenanceDeclaration::Unknown === $c2pa ? __( 'Not known', 'ai-media-inspector' ) : Wording::signature( $result->signature_state ) );
-		$rows[ __( 'Analysed on', 'ai-media-inspector' ) ]                = esc_html( self::date( $analysis->analysed_at ) );
+		$rows[ __( 'IPTC (Digital Source Type)', 'imprinta-ai-image-provenance' ) ] = esc_html( self::iptc( $analysis ) );
+		$rows[ __( 'C2PA', 'imprinta-ai-image-provenance' ) ]                       = esc_html( Wording::declaration( $c2pa ) );
+		$rows[ __( 'Signature', 'imprinta-ai-image-provenance' ) ]                  = esc_html( ProvenanceDeclaration::Unknown === $c2pa ? __( 'Not known', 'imprinta-ai-image-provenance' ) : Wording::signature( $result->signature_state ) );
+		$rows[ __( 'Analysed on', 'imprinta-ai-image-provenance' ) ]                = esc_html( self::date( $analysis->analysed_at ) );
 		if ( null !== $result->error ) {
-			$rows[ __( 'Error', 'ai-media-inspector' ) ] = esc_html( ErrorText::of( $result->error ) );
+			$rows[ __( 'Error', 'imprinta-ai-image-provenance' ) ] = esc_html( ErrorText::of( $result->error ) );
 		}
 
 		return self::fields( $rows ) . $this->notice( $analysis, $record ) . self::technical( $attachment_id, $analysis, $this->repository->write_record( $attachment_id ) );
@@ -285,16 +285,16 @@ final class AnalysisPanel {
 			return '';
 		}
 
-		$text = esc_html__( 'No marker was found in the file’s metadata. This does not mean the image was made without AI: if AI was used to generate or edit it, declare it with the manual choice.', 'ai-media-inspector' );
+		$text = esc_html__( 'No marker was found in the file’s metadata. This does not mean the image was made without AI: if AI was used to generate or edit it, declare it with the manual choice.', 'imprinta-ai-image-provenance' );
 		if ( $analysis->is_provisional() ) {
-			$text .= ' ' . esc_html__( 'Only a processed version of the upload was analysed, so this result is provisional until the original file is analysed.', 'ai-media-inspector' );
+			$text .= ' ' . esc_html__( 'Only a processed version of the upload was analysed, so this result is provisional until the original file is analysed.', 'imprinta-ai-image-provenance' );
 		}
 
 		if ( C2paPresence::RemoteReference === $analysis->result->c2pa_presence ) {
-			$text .= ' ' . esc_html__( 'The file points to Content Credentials stored elsewhere, which were not retrieved: check them with the tool that exported the file before deciding.', 'ai-media-inspector' );
+			$text .= ' ' . esc_html__( 'The file points to Content Credentials stored elsewhere, which were not retrieved: check them with the tool that exported the file before deciding.', 'imprinta-ai-image-provenance' );
 		}
 
-		return '<div class="notice notice-warning inline aimi-analysis__notice"><p>' . $text . '</p></div>';
+		return '<div class="notice notice-warning inline imprinta-analysis__notice"><p>' . $text . '</p></div>';
 	}
 
 	/**
@@ -312,8 +312,8 @@ final class AnalysisPanel {
 
 		return $analysis->result->iptc_present
 			/* translators: %s: what the metadata says, such as "Declares AI". */
-			? sprintf( __( '%s (to analyse again: read with earlier detection rules)', 'ai-media-inspector' ), Wording::declaration( $iptc ) )
-			: __( 'To analyse again: read with earlier detection rules', 'ai-media-inspector' );
+			? sprintf( __( '%s (to analyse again: read with earlier detection rules)', 'imprinta-ai-image-provenance' ), Wording::declaration( $iptc ) )
+			: __( 'To analyse again: read with earlier detection rules', 'imprinta-ai-image-provenance' );
 	}
 
 	/**
@@ -325,15 +325,15 @@ final class AnalysisPanel {
 	 */
 	private static function signals( DetectionResult $result, int $attachment_id ): string {
 		if ( array() === $result->signals ) {
-			return '<p>' . esc_html__( 'No signals found.', 'ai-media-inspector' ) . '</p>';
+			return '<p>' . esc_html__( 'No signals found.', 'imprinta-ai-image-provenance' ) . '</p>';
 		}
 
 		$groups  = SignalGroups::of( $result );
 		$reasons = array_map( static fn( array $entry ): string => Wording::information_reason( $entry[1], $result->status ), $groups->information );
 
-		return self::group( "aimi-deciding-{$attachment_id}", __( 'Deciding signal', 'ai-media-inspector' ), null === $groups->deciding ? array() : array( $groups->deciding ) )
-			. self::group( "aimi-traces-{$attachment_id}", $groups->confirmed ? __( 'Confirmations', 'ai-media-inspector' ) : __( 'Other AI traces', 'ai-media-inspector' ), $groups->traces )
-			. self::group( "aimi-information-{$attachment_id}", __( 'Other information', 'ai-media-inspector' ), array_column( $groups->information, 0 ), $reasons );
+		return self::group( "imprinta-deciding-{$attachment_id}", __( 'Deciding signal', 'imprinta-ai-image-provenance' ), null === $groups->deciding ? array() : array( $groups->deciding ) )
+			. self::group( "imprinta-traces-{$attachment_id}", $groups->confirmed ? __( 'Confirmations', 'imprinta-ai-image-provenance' ) : __( 'Other AI traces', 'imprinta-ai-image-provenance' ), $groups->traces )
+			. self::group( "imprinta-information-{$attachment_id}", __( 'Other information', 'imprinta-ai-image-provenance' ), array_column( $groups->information, 0 ), $reasons );
 	}
 
 	/**
@@ -353,15 +353,15 @@ final class AnalysisPanel {
 		$items = '';
 		foreach ( $signals as $key => $signal ) {
 			$items .= sprintf(
-				'<li><strong class="aimi-analysis__signal-type">%s</strong><span class="aimi-analysis__signal-meta">%s</span><code class="aimi-analysis__signal-value">%s</code>%s</li>',
+				'<li><strong class="imprinta-analysis__signal-type">%s</strong><span class="imprinta-analysis__signal-meta">%s</span><code class="imprinta-analysis__signal-value">%s</code>%s</li>',
 				esc_html( Wording::kind( $signal->kind ) ),
 				esc_html( Wording::signal_meta( $signal ) ),
 				esc_html( Wording::signal_value( $signal ) ),
-				isset( $reasons[ $key ] ) ? '<span class="aimi-analysis__signal-reason">' . esc_html( $reasons[ $key ] ) . '</span>' : ''
+				isset( $reasons[ $key ] ) ? '<span class="imprinta-analysis__signal-reason">' . esc_html( $reasons[ $key ] ) . '</span>' : ''
 			);
 		}
 
-		return self::titled_list( $id, $title, $items, 'aimi-analysis__signals' );
+		return self::titled_list( $id, $title, $items, 'imprinta-analysis__signals' );
 	}
 
 	/**
@@ -375,7 +375,7 @@ final class AnalysisPanel {
 	 */
 	private static function titled_list( string $id, string $title, string $items, string $class_name ): string {
 		return sprintf(
-			'<p class="aimi-analysis__group" id="%1$s">%2$s</p><ul class="%3$s" role="list" aria-labelledby="%1$s">%4$s</ul>',
+			'<p class="imprinta-analysis__group" id="%1$s">%2$s</p><ul class="%3$s" role="list" aria-labelledby="%1$s">%4$s</ul>',
 			esc_attr( $id ),
 			esc_html( $title ),
 			esc_attr( $class_name ),
@@ -399,82 +399,82 @@ final class AnalysisPanel {
 		$lines = array();
 		if ( C2paPresence::RemoteReference === $result->c2pa_presence ) {
 			// Plain selectable text, never a link: the URI is untrusted and never fetched (ADR 0010).
-			$lines[] = esc_html__( 'Content Credentials: reference to a remote manifest, not retrieved or verified', 'ai-media-inspector' )
+			$lines[] = esc_html__( 'Content Credentials: reference to a remote manifest, not retrieved or verified', 'imprinta-ai-image-provenance' )
 				. ( null === $result->remote_manifest_uri
-					? ' ' . esc_html__( '(its address was not kept)', 'ai-media-inspector' )
-					: ' <code class="aimi-analysis__uri">' . esc_html( $result->remote_manifest_uri ) . '</code>' );
+					? ' ' . esc_html__( '(its address was not kept)', 'imprinta-ai-image-provenance' )
+					: ' <code class="imprinta-analysis__uri">' . esc_html( $result->remote_manifest_uri ) . '</code>' );
 		} elseif ( C2paPresence::Embedded === $result->c2pa_presence ) {
 			$lines[] = esc_html(
 				$result->c2pa_readable
-					? __( 'Content Credentials: manifest store embedded in the file.', 'ai-media-inspector' )
-					: __( 'Content Credentials: manifest store embedded in the file but not readable (compressed or damaged); its signals may be missing.', 'ai-media-inspector' )
+					? __( 'Content Credentials: manifest store embedded in the file.', 'imprinta-ai-image-provenance' )
+					: __( 'Content Credentials: manifest store embedded in the file but not readable (compressed or damaged); its signals may be missing.', 'imprinta-ai-image-provenance' )
 			);
 		}
 
 		if ( in_array( SignalKind::DeclaredWatermark, array_column( $result->signals, 'kind' ), true ) ) {
-			$lines[] = esc_html__( 'Watermark: only declared in the Content Credentials. The plugin does not look for it in the pixels, and it does not mean the image is AI.', 'ai-media-inspector' );
+			$lines[] = esc_html__( 'Watermark: only declared in the Content Credentials. The plugin does not look for it in the pixels, and it does not mean the image is AI.', 'imprinta-ai-image-provenance' );
 		}
 
 		if ( array() !== $result->skipped_text ) {
 			$fields = array_map( static fn( SkippedText $text ): string => $text->field . ' (' . Wording::container( $text->container ) . ')', $result->skipped_text );
 			/* translators: %s: comma-separated list of metadata fields, such as "Description (PNG text chunk)". */
-			$lines[] = esc_html( sprintf( __( 'Text that could not be read and was skipped: %s. An AI mention in it would not be listed here.', 'ai-media-inspector' ), implode( ', ', $fields ) ) );
+			$lines[] = esc_html( sprintf( __( 'Text that could not be read and was skipped: %s. An AI mention in it would not be listed here.', 'imprinta-ai-image-provenance' ), implode( ', ', $fields ) ) );
 		}
 
 		if ( null !== $result->verifier_version ) {
 			/* translators: %s: name and version of the signature verifier, such as "c2patool 0.29.1". */
-			$lines[] = esc_html( sprintf( __( 'Signature checked by %s, configured not to use the network.', 'ai-media-inspector' ), $result->verifier_version ) );
+			$lines[] = esc_html( sprintf( __( 'Signature checked by %s, configured not to use the network.', 'imprinta-ai-image-provenance' ), $result->verifier_version ) );
 		}
 
 		if ( SignaturePass::crashed_twice( $attachment_id ) ) {
-			$lines[] = esc_html__( 'Signature check stopped twice and was not retried', 'ai-media-inspector' );
+			$lines[] = esc_html__( 'Signature check stopped twice and was not retried', 'imprinta-ai-image-provenance' );
 		}
 
 		if ( $result->ingredient_failure ) {
-			$lines[] = esc_html__( 'Ingredient failure: the Content Credentials of an ingredient failed the signature check. AI signals from ingredients give “Needs review” at most.', 'ai-media-inspector' );
+			$lines[] = esc_html__( 'Ingredient failure: the Content Credentials of an ingredient failed the signature check. AI signals from ingredients give “Needs review” at most.', 'imprinta-ai-image-provenance' );
 		}
 
 		if ( array() !== $result->signature_failures ) {
 			/* translators: %s: comma-separated C2PA failure codes. */
-			$lines[] = sprintf( esc_html__( 'Signature check failures: %s', 'ai-media-inspector' ), '<code>' . esc_html( implode( ', ', $result->signature_failures ) ) . '</code>' );
+			$lines[] = sprintf( esc_html__( 'Signature check failures: %s', 'imprinta-ai-image-provenance' ), '<code>' . esc_html( implode( ', ', $result->signature_failures ) ) . '</code>' );
 		}
 
 		if ( null !== $analysis->held ) {
 			/* translators: %s: earlier status, such as "Generated with AI". */
-			$lines[] = esc_html( sprintf( __( 'The file cannot be read now. Earlier result: %s. It comes back when the file can be read again and the image is analysed. The details listed here come from the earlier analysis.', 'ai-media-inspector' ), Wording::detected( $analysis->held->status ) ) );
+			$lines[] = esc_html( sprintf( __( 'The file cannot be read now. Earlier result: %s. It comes back when the file can be read again and the image is analysed. The details listed here come from the earlier analysis.', 'imprinta-ai-image-provenance' ), Wording::detected( $analysis->held->status ) ) );
 		} elseif ( null !== $analysis->earlier_status ) {
 			/* translators: %s: earlier status, such as "Generated with AI". */
-			$lines[] = esc_html( sprintf( __( 'The image now points to a file other than the one analysed before, and no AI marker was found in it: a plugin may have converted the image, or it may be a different one. Earlier result: %s. The signals listed here come from the earlier file.', 'ai-media-inspector' ), Wording::detected( $analysis->earlier_status ) ) );
+			$lines[] = esc_html( sprintf( __( 'The image now points to a file other than the one analysed before, and no AI marker was found in it: a plugin may have converted the image, or it may be a different one. Earlier result: %s. The signals listed here come from the earlier file.', 'imprinta-ai-image-provenance' ), Wording::detected( $analysis->earlier_status ) ) );
 		} elseif ( $analysis->rewritten ) {
-			$lines[] = esc_html__( 'This result was read from the original upload, before its file was changed, for example by a plugin that converts, resizes or compresses images. The markers listed here may no longer be in the file.', 'ai-media-inspector' );
+			$lines[] = esc_html__( 'This result was read from the original upload, before its file was changed, for example by a plugin that converts, resizes or compresses images. The markers listed here may no longer be in the file.', 'imprinta-ai-image-provenance' );
 		}
 
 		if ( $analysis->file_changed && C2paPresence::Embedded === $result->c2pa_presence && SignatureState::NotVerified === $result->signature_state ) {
-			$lines[] = esc_html__( 'The file was changed after it was first read, so the signature of its Content Credentials could not be checked.', 'ai-media-inspector' );
+			$lines[] = esc_html__( 'The file was changed after it was first read, so the signature of its Content Credentials could not be checked.', 'imprinta-ai-image-provenance' );
 		}
 
 		if ( $analysis->is_provisional() ) {
-			$lines[] = esc_html__( 'Only a processed version of the upload was analysed (a browser-made copy or a scaled-down copy). The result becomes final when the original file is analysed.', 'ai-media-inspector' );
+			$lines[] = esc_html__( 'Only a processed version of the upload was analysed (a browser-made copy or a scaled-down copy). The result becomes final when the original file is analysed.', 'imprinta-ai-image-provenance' );
 		}
 
 		/* translators: %s: detector version. */
-		$lines[] = esc_html( sprintf( __( 'Detector version: %s', 'ai-media-inspector' ), $result->detector_version ) );
+		$lines[] = esc_html( sprintf( __( 'Detector version: %s', 'imprinta-ai-image-provenance' ), $result->detector_version ) );
 		if ( null === $result->rules_version ) {
-			$lines[] = esc_html__( 'Rules version: unknown', 'ai-media-inspector' );
+			$lines[] = esc_html__( 'Rules version: unknown', 'imprinta-ai-image-provenance' );
 		} else {
 			/* translators: %s: version of the detection rules. */
-			$lines[] = esc_html( sprintf( __( 'Rules version: %s', 'ai-media-inspector' ), $result->rules_version ) );
+			$lines[] = esc_html( sprintf( __( 'Rules version: %s', 'imprinta-ai-image-provenance' ), $result->rules_version ) );
 		}
 		if ( null !== $analysis->file ) {
 			/* translators: %s: path of the analysed file, relative to the uploads directory. */
-			$lines[] = esc_html( sprintf( __( 'Analysed file: %s', 'ai-media-inspector' ), $analysis->file ) );
+			$lines[] = esc_html( sprintf( __( 'Analysed file: %s', 'imprinta-ai-image-provenance' ), $analysis->file ) );
 		}
 
 		if ( null !== $analysis->fingerprint ) {
 			/* translators: %s: size of the analysed file, formatted. */
-			$lines[] = esc_html( sprintf( __( 'Size: %s', 'ai-media-inspector' ), size_format( $analysis->fingerprint->size ) ) );
+			$lines[] = esc_html( sprintf( __( 'Size: %s', 'imprinta-ai-image-provenance' ), size_format( $analysis->fingerprint->size ) ) );
 			/* translators: %s: SHA-256 hash of the analysed file, shortened on screen. */
-			$lines[] = sprintf( esc_html__( 'SHA-256: %s', 'ai-media-inspector' ), self::hash( $analysis->fingerprint->hash ) );
+			$lines[] = sprintf( esc_html__( 'SHA-256: %s', 'imprinta-ai-image-provenance' ), self::hash( $analysis->fingerprint->hash ) );
 		}
 
 		if ( null !== $written ) {
@@ -482,10 +482,10 @@ final class AnalysisPanel {
 		}
 
 		return sprintf(
-			'<details class="aimi-analysis__technical" data-aimi-technical><summary>%s</summary>%s%s</details>',
-			esc_html__( 'Technical details', 'ai-media-inspector' ),
+			'<details class="imprinta-analysis__technical" data-imprinta-technical><summary>%s</summary>%s%s</details>',
+			esc_html__( 'Technical details', 'imprinta-ai-image-provenance' ),
 			$signals,
-			self::titled_list( "aimi-about-{$attachment_id}", __( 'About this analysis', 'ai-media-inspector' ), '<li>' . implode( '</li><li>', $lines ) . '</li>', 'aimi-analysis__about' )
+			self::titled_list( "imprinta-about-{$attachment_id}", __( 'About this analysis', 'imprinta-ai-image-provenance' ), '<li>' . implode( '</li><li>', $lines ) . '</li>', 'imprinta-analysis__about' )
 		);
 	}
 
@@ -496,19 +496,19 @@ final class AnalysisPanel {
 	 */
 	private static function written( WriteRecord $record ): string {
 		$user   = get_userdata( $record->user_id );
-		$name   = false === $user ? __( 'an unknown user', 'ai-media-inspector' ) : $user->display_name;
-		$origin = IptcOrigin::Generated === $record->origin ? __( 'Generated with AI', 'ai-media-inspector' ) : __( 'Edited with AI', 'ai-media-inspector' );
+		$name   = false === $user ? __( 'an unknown user', 'imprinta-ai-image-provenance' ) : $user->display_name;
+		$origin = IptcOrigin::Generated === $record->origin ? __( 'Generated with AI', 'imprinta-ai-image-provenance' ) : __( 'Edited with AI', 'imprinta-ai-image-provenance' );
 		$line   = WriteMode::Copy === $record->mode
 			/* translators: 1: Generated with AI or Edited with AI, 2: name of the person, 3: date and time. */
-			? sprintf( __( 'Marker written: %1$s, on this marked copy, by %2$s on %3$s.', 'ai-media-inspector' ), $origin, $name, self::date( $record->at ) )
+			? sprintf( __( 'Marker written: %1$s, on this marked copy, by %2$s on %3$s.', 'imprinta-ai-image-provenance' ), $origin, $name, self::date( $record->at ) )
 			/* translators: 1: Generated with AI or Edited with AI, 2: name of the person, 3: date and time. */
-			: sprintf( __( 'Marker written: %1$s, into this image’s files, by %2$s on %3$s.', 'ai-media-inspector' ), $origin, $name, self::date( $record->at ) );
+			: sprintf( __( 'Marker written: %1$s, into this image’s files, by %2$s on %3$s.', 'imprinta-ai-image-provenance' ), $origin, $name, self::date( $record->at ) );
 		if ( null !== $record->ai_system ) {
 			$line .= ' ' . ( $record->names_system
 				/* translators: %s: name of the AI system. */
-				? sprintf( __( 'AI system: %s (named in the Label).', 'ai-media-inspector' ), $record->ai_system )
+				? sprintf( __( 'AI system: %s (named in the Label).', 'imprinta-ai-image-provenance' ), $record->ai_system )
 				/* translators: %s: name of the AI system. */
-				: sprintf( __( 'AI system: %s.', 'ai-media-inspector' ), $record->ai_system ) );
+				: sprintf( __( 'AI system: %s.', 'imprinta-ai-image-provenance' ), $record->ai_system ) );
 		}
 
 		return $line;
@@ -523,11 +523,11 @@ final class AnalysisPanel {
 	 */
 	private static function hash( string $hash ): string {
 		if ( strlen( $hash ) <= 20 ) {
-			return '<code class="aimi-analysis__hash">' . esc_html( $hash ) . '</code>';
+			return '<code class="imprinta-analysis__hash">' . esc_html( $hash ) . '</code>';
 		}
 
 		return sprintf(
-			'<code class="aimi-analysis__hash" title="%1$s">%2$s<span class="aimi-analysis__hash-middle">%3$s</span>%4$s</code>',
+			'<code class="imprinta-analysis__hash" title="%1$s">%2$s<span class="imprinta-analysis__hash-middle">%3$s</span>%4$s</code>',
 			esc_attr( $hash ),
 			esc_html( substr( $hash, 0, 8 ) ),
 			esc_html( substr( $hash, 8, -8 ) ),
@@ -541,7 +541,7 @@ final class AnalysisPanel {
 	 * @param array<string, string> $rows Label => escaped HTML.
 	 */
 	private static function fields( array $rows ): string {
-		$html = '<dl class="aimi-analysis__fields">';
+		$html = '<dl class="imprinta-analysis__fields">';
 		foreach ( $rows as $label => $value ) {
 			$html .= '<dt>' . esc_html( $label ) . '</dt><dd>' . $value . '</dd>';
 		}
@@ -556,15 +556,15 @@ final class AnalysisPanel {
 	 */
 	private static function declared( ManualChoiceRecord $record ): string {
 		$user = null === $record->user_id ? false : get_userdata( $record->user_id );
-		$name = false === $user ? __( 'an unknown user', 'ai-media-inspector' ) : $user->display_name;
+		$name = false === $user ? __( 'an unknown user', 'imprinta-ai-image-provenance' ) : $user->display_name;
 
 		if ( null === $record->made_at ) {
 			/* translators: %s: name of the person who made the choice. */
-			return sprintf( __( '(manual choice by %s)', 'ai-media-inspector' ), $name );
+			return sprintf( __( '(manual choice by %s)', 'imprinta-ai-image-provenance' ), $name );
 		}
 
 		/* translators: 1: name of the person who made the choice, 2: date and time. */
-		return sprintf( __( '(manual choice by %1$s on %2$s)', 'ai-media-inspector' ), $name, self::date( $record->made_at ) );
+		return sprintf( __( '(manual choice by %1$s on %2$s)', 'imprinta-ai-image-provenance' ), $name, self::date( $record->made_at ) );
 	}
 
 	/**

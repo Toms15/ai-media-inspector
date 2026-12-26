@@ -2,14 +2,14 @@
 /**
  * Media > AI analysis: the plugin's one admin page, with Scan, Settings and How it works tabs.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Admin;
+namespace Imprinta\Admin;
 
-use const AiMediaInspector\PLUGIN_FILE;
+use const Imprinta\PLUGIN_FILE;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -26,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class AdminPage {
 
-	public const SLUG = 'aimi-scan';
+	public const SLUG = 'imprinta-scan';
 
 	public const TAB_SCAN = 'scan';
 
@@ -68,8 +68,8 @@ final class AdminPage {
 	 */
 	public function add_page(): void {
 		$hook = add_media_page(
-			__( 'AI analysis', 'ai-media-inspector' ),
-			__( 'AI analysis', 'ai-media-inspector' ),
+			__( 'AI analysis', 'imprinta-ai-image-provenance' ),
+			__( 'AI analysis', 'imprinta-ai-image-provenance' ),
 			'upload_files',
 			self::SLUG,
 			array( $this, 'render' )
@@ -111,7 +111,7 @@ final class AdminPage {
 				'settings' => sprintf(
 					'<a href="%s">%s</a>',
 					esc_url( self::url( self::TAB_SETTINGS ) ),
-					esc_html__( 'Settings', 'ai-media-inspector' )
+					esc_html__( 'Settings', 'imprinta-ai-image-provenance' )
 				),
 			),
 			$links
@@ -156,10 +156,10 @@ final class AdminPage {
 	private static function tabs(): array {
 		$tabs = array();
 		if ( current_user_can( 'manage_options' ) ) {
-			$tabs[ self::TAB_SCAN ]     = __( 'Scan', 'ai-media-inspector' );
-			$tabs[ self::TAB_SETTINGS ] = __( 'Settings', 'ai-media-inspector' );
+			$tabs[ self::TAB_SCAN ]     = __( 'Scan', 'imprinta-ai-image-provenance' );
+			$tabs[ self::TAB_SETTINGS ] = __( 'Settings', 'imprinta-ai-image-provenance' );
 		}
-		$tabs[ self::TAB_HOW_IT_WORKS ] = __( 'How it works', 'ai-media-inspector' );
+		$tabs[ self::TAB_HOW_IT_WORKS ] = __( 'How it works', 'imprinta-ai-image-provenance' );
 
 		return $tabs;
 	}
@@ -187,8 +187,8 @@ final class AdminPage {
 
 		printf(
 			'<div class="wrap"><h1>%s</h1><nav class="nav-tab-wrapper wp-clearfix" aria-label="%s">%s</nav>',
-			esc_html__( 'AI analysis', 'ai-media-inspector' ),
-			esc_attr__( 'AI analysis sections', 'ai-media-inspector' ),
+			esc_html__( 'AI analysis', 'imprinta-ai-image-provenance' ),
+			esc_attr__( 'AI analysis sections', 'imprinta-ai-image-provenance' ),
 			$tabs // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above.
 		);
 

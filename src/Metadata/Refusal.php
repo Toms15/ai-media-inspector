@@ -2,12 +2,12 @@
 /**
  * Why Marker writing refused a file.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Metadata;
+namespace Imprinta\Metadata;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -2,21 +2,21 @@
 /**
  * Builds the detectors with their WordPress-side configuration.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Analysis;
+namespace Imprinta\Analysis;
 
-use AiMediaInspector\Detection\AiMentions;
-use AiMediaInspector\Detection\C2patoolVerifier;
-use AiMediaInspector\Detection\KnownGenerators;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Detection\SignatureVerifier;
+use Imprinta\Detection\AiMentions;
+use Imprinta\Detection\C2patoolVerifier;
+use Imprinta\Detection\KnownGenerators;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Detection\SignatureVerifier;
 
-use const AiMediaInspector\PLUGIN_FILE;
-use const AiMediaInspector\VERSION;
+use const Imprinta\PLUGIN_FILE;
+use const Imprinta\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -29,7 +29,7 @@ final class DetectorFactory {
 	/**
 	 * Name of the constant that points to the `c2patool` binary.
 	 */
-	public const C2PATOOL_CONSTANT = 'AIMI_C2PATOOL_PATH';
+	public const C2PATOOL_CONSTANT = 'IMPRINTA_C2PATOOL_PATH';
 
 	/**
 	 * The verifiers built in this request, by binary path: one per request,
@@ -53,7 +53,7 @@ final class DetectorFactory {
 		 *
 		 * @param string[] $names Generator names.
 		 */
-		return KnownGenerators::from_filter_result( apply_filters( 'aimi_known_generators', KnownGenerators::DEFAULTS ) );
+		return KnownGenerators::from_filter_result( apply_filters( 'imprinta_known_generators', KnownGenerators::DEFAULTS ) );
 	}
 
 	/**
@@ -71,7 +71,7 @@ final class DetectorFactory {
 		 *
 		 * @param string[] $names Tool names.
 		 */
-		$mention_names = apply_filters( 'aimi_ai_mention_names', AiMentions::NAMES );
+		$mention_names = apply_filters( 'imprinta_ai_mention_names', AiMentions::NAMES );
 
 		/**
 		 * Filters the phrases, such as "AI generated", looked for in the same
@@ -81,13 +81,13 @@ final class DetectorFactory {
 		 *
 		 * @param string[] $phrases Phrases.
 		 */
-		$mention_phrases = apply_filters( 'aimi_ai_mention_phrases', AiMentions::phrases() );
+		$mention_phrases = apply_filters( 'imprinta_ai_mention_phrases', AiMentions::phrases() );
 
 		return new PhpDetector( self::known_generators(), VERSION, AiMentions::from_filter_results( $mention_names, $mention_phrases ) );
 	}
 
 	/**
-	 * The `c2patool` Signature verifier, only when `AIMI_C2PATOOL_PATH`
+	 * The `c2patool` Signature verifier, only when `IMPRINTA_C2PATOOL_PATH`
 	 * names an executable file by an absolute path and processes can be
 	 * started; otherwise null, and every signature stays `not_verified`.
 	 * Built once per request and binary, so `--version` runs once.

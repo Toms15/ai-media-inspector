@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Domain;
+namespace Imprinta\Tests\Unit\Domain;
 
-use AiMediaInspector\Domain\Confidence;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\Scope;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignalKind;
+use Imprinta\Domain\Confidence;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\Scope;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignalKind;
 use PHPUnit\Framework\TestCase;
 
 /**

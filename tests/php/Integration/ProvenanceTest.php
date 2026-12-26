@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\MediaList;
-use AiMediaInspector\Admin\ScanPage;
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\ProvenanceFilter;
-use AiMediaInspector\Domain\ScanScope;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Storage\AnalysisCodec;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\ProvenanceQuery;
-use AiMediaInspector\Tests\Fixtures\C2paFixtures as C;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Admin\MediaList;
+use Imprinta\Admin\ScanPage;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\ProvenanceFilter;
+use Imprinta\Domain\ScanScope;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Storage\AnalysisCodec;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\ProvenanceQuery;
+use Imprinta\Tests\Fixtures\C2paFixtures as C;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 use WP_Query;
 use WP_UnitTestCase;
 
@@ -105,7 +105,7 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		ob_start();
 		do_action( 'restrict_manage_posts', 'attachment', 'bar' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core's hook, as the media list fires it.
 		$html = (string) ob_get_clean();
-		$this->assertStringContainsString( '<label for="aimi-provenance-filter" class="screen-reader-text">Filter by provenance metadata</label>', $html );
+		$this->assertStringContainsString( '<label for="imprinta-provenance-filter" class="screen-reader-text">Filter by provenance metadata</label>', $html );
 		$this->assertStringContainsString( '<option value="c2pa_online" selected=\'selected\'>C2PA online only</option>', $html );
 		$this->assertStringContainsString( '<option value="earlier_rules">To analyse again</option>', $html );
 	}
@@ -115,22 +115,22 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		( new AnalysisRepository() )->save_manual_choice( $this->ids['capture'], ManualChoice::Generated, 1 );
 
 		foreach ( array(
-			array( 'aimi_status' => 'generated' ),
-			array( 'aimi_provenance' => 'iptc' ),
+			array( 'imprinta_status' => 'generated' ),
+			array( 'imprinta_provenance' => 'iptc' ),
 			array(
-				'aimi_status'     => 'generated',
-				'aimi_provenance' => 'iptc',
+				'imprinta_status'     => 'generated',
+				'imprinta_provenance' => 'iptc',
 			),
 		) as $filters ) {
-			$listed = $this->listed( $filters['aimi_provenance'] ?? '', $filters['aimi_status'] ?? '' );
+			$listed = $this->listed( $filters['imprinta_provenance'] ?? '', $filters['imprinta_status'] ?? '' );
 			$this->assertNotEmpty( $listed );
 			$this->assertLessThan( count( $this->ids ), count( $listed ) );
 			$this->assertSame( $listed, $this->in_grid( $filters ) );
 		}
 
 		$both = array(
-			'aimi_status'     => 'generated',
-			'aimi_provenance' => 'iptc',
+			'imprinta_status'     => 'generated',
+			'imprinta_provenance' => 'iptc',
 		);
 		$this->assertSame(
 			$this->ids_of( 'capture' ),
@@ -170,12 +170,12 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		foreach ( array(
 			'no filter, as from the media modal' => array(),
 			'unknown'                            => array(
-				'aimi_status'     => 'bogus',
-				'aimi_provenance' => "iptc' OR 1=1 -- ",
+				'imprinta_status'     => 'bogus',
+				'imprinta_provenance' => "iptc' OR 1=1 -- ",
 			),
 			'not strings'                        => array(
-				'aimi_status'     => array( 'generated' ),
-				'aimi_provenance' => array( 'x' => 'iptc' ),
+				'imprinta_status'     => array( 'generated' ),
+				'imprinta_provenance' => array( 'x' => 'iptc' ),
 			),
 		) as $name => $filters ) {
 			$_REQUEST['query'] = wp_slash( $filters );
@@ -201,7 +201,7 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		$list = (string) ob_get_clean();
 
 		$grid = '';
-		foreach ( $settings['aimiFilters'] as $filter ) {
+		foreach ( $settings['imprintaFilters'] as $filter ) {
 			$grid .= $filter['label'] . $filter['all'] . implode( '', array_column( $filter['options'], 'label' ) );
 		}
 		$this->assertStringStartsWith( 'Filter by AI analysisAll AI analysis statuses', $grid );
@@ -215,7 +215,7 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		$repository = new AnalysisRepository();
 		$html       = ( new ScanPage( LibraryScanner::create( Analyzer::create(), $repository ), $repository ) )->summary();
 
-		$link = '#<a href="[^"]*upload\.php\?mode=list&\#038;post_mime_type=image&\#038;aimi_provenance=';
+		$link = '#<a href="[^"]*upload\.php\?mode=list&\#038;post_mime_type=image&\#038;imprinta_provenance=';
 		foreach ( array(
 			'iptc_c2pa">IPTC and C2PA</a></th><td>2</td>',
 			'iptc">IPTC only</a></th><td>2</td>',

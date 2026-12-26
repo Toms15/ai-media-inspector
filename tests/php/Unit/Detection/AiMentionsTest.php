@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\AiMentions;
+use Imprinta\Detection\AiMentions;
 use PHPUnit\Framework\TestCase;
 
 /**

@@ -1,6 +1,8 @@
-![AI Media Inspector](.wordpress-org/banner-1544x500.png)
+![Imprinta – AI Image Provenance](.wordpress-org/banner-1544x500.png)
 
-# AI Media Inspector
+# Imprinta – AI Image Provenance
+
+Formerly AI Media Inspector.
 
 [![Licence: GPLv2 or later](https://img.shields.io/badge/licence-GPLv2%2B-blue.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
 ![WordPress 6.6+](https://img.shields.io/badge/WordPress-6.6%2B-21759b.svg)
@@ -12,7 +14,7 @@ WordPress plugin that looks for AI-generation markers in image metadata (IPTC Di
 >
 > **The plugin supports disclosure; it does not guarantee compliance** with the EU AI Act or any other rule. What to disclose, and how, stays the site owner's decision.
 
-The specification is [issue #1](https://github.com/Toms15/ai-media-inspector/issues/1); domain terms are defined in [`GLOSSARY.md`](GLOSSARY.md) and implementation decisions in [`docs/adr/`](docs/adr/).
+The specification is [issue #1](https://github.com/Toms15/imprinta-ai-image-provenance/issues/1); domain terms are defined in [`GLOSSARY.md`](GLOSSARY.md) and implementation decisions in [`docs/adr/`](docs/adr/).
 
 ## Contents
 
@@ -45,50 +47,50 @@ The specification is [issue #1](https://github.com/Toms15/ai-media-inspector/iss
 
 ### Standard WordPress
 
-1. Build the plugin zip from a checkout: `npm run zip` writes `build/ai-media-inspector.zip` (see [docs/development.md](docs/development.md#build)).
+1. Build the plugin zip from a checkout: `npm run zip` writes `build/imprinta-ai-image-provenance.zip` (see [docs/development.md](docs/development.md#build)).
 2. In WordPress, go to **Plugins > Add New > Upload Plugin**, upload the zip and activate it.
 
 The distributed plugin has no `vendor/` folder: it loads its own classes.
 
-Activation analyses nothing by itself. New uploads are analysed from then on; to analyse the existing Media Library, run a scan from **Media > AI analysis** or with `wp aimi scan`.
+Activation analyses nothing by itself. New uploads are analysed from then on; to analyse the existing Media Library, run a scan from **Media > AI analysis** or with `wp imprinta scan`.
 
 ### Bedrock / Composer
 
-The package is `toms15/ai-media-inspector`, of type `wordpress-plugin`, so Bedrock installs it in `web/app/plugins/`. Add the repository and require it:
+The package is `toms15/imprinta-ai-image-provenance`, of type `wordpress-plugin`, so Bedrock installs it in `web/app/plugins/`. Add the repository and require it:
 
 ```json
 {
 	"repositories": [
-		{ "type": "vcs", "url": "https://github.com/Toms15/ai-media-inspector" }
+		{ "type": "vcs", "url": "https://github.com/Toms15/imprinta-ai-image-provenance" }
 	]
 }
 ```
 
 ```sh
-composer require toms15/ai-media-inspector:^1.0
-wp plugin activate ai-media-inspector
+composer require toms15/imprinta-ai-image-provenance:^1.0
+wp plugin activate imprinta-ai-image-provenance
 ```
 
 With Composer the plugin uses Composer's autoloader. It has no runtime dependencies.
 
 ### Translations
 
-The interface is in English, with the text domain `ai-media-inspector`. Translations come from translate.wordpress.org as language packs, which WordPress installs in `wp-content/languages/plugins/` and loads by itself; `wp language plugin install ai-media-inspector it_IT` installs one by hand.
+The interface is in English, with the text domain `imprinta-ai-image-provenance`. Translations come from translate.wordpress.org as language packs, which WordPress installs in `wp-content/languages/plugins/` and loads by itself; `wp language plugin install imprinta-ai-image-provenance it_IT` installs one by hand.
 
 The repository also carries an Italian translation in `languages/` (`.po` and `.mo`), the starting point for translate.wordpress.org. The plugin does not load it itself: on an install from the repository, Bedrock included, WordPress 6.8 and later find it through the `Domain Path` header (7.2 and later when the plugin is network-activated); earlier versions show the plugin in English until the language pack is installed. A language pack always wins over the bundled file.
 
-The zip built for WordPress.org (`npm run zip`) leaves the `.po` and `.mo` files out and keeps only the template, `languages/ai-media-inspector.pot`. Without a language pack it runs in English.
+The zip built for WordPress.org (`npm run zip`) leaves the `.po` and `.mo` files out and keeps only the template, `languages/imprinta-ai-image-provenance.pot`. Without a language pack it runs in English.
 
 ## Updating from 1.0.x
 
 Version 1.1.0 brings new detection rules (**Rules version 1.1**), which find markers that 1.0.x did not look for. Images already analysed stay valid and keep their status, and the label that goes with it, until they are scanned again. Nothing is scanned automatically, so **scan them once after the update**:
 
 - **In the admin** (`manage_options`): in **Media > AI analysis**, "What needs attention" says how many images were analysed with earlier detection rules. Its link selects "Only images analysed with earlier detection rules" in the Library scan; then press **Start scan**.
-- **With WP-CLI**: `wp aimi scan --scope=earlier-rules`, preceded by the same command with `--dry-run` to see which images it would analyse. On a network, run it for each site with `--url`.
+- **With WP-CLI**: `wp imprinta scan --scope=earlier-rules`, preceded by the same command with `--dry-run` to see which images it would analyse. On a network, run it for each site with `--url`.
 
 The scan never changes a manual choice. Some images may go from "No marker found" to "Generated with AI" or "Needs review"; where the site shows labels, those now "Generated with AI" get one. An image that another plugin rewrote without its metadata keeps its earlier result: its markers are no longer in the file to be read again.
 
-A site that removes `Adobe Firefly` from the `aimi_known_generators` list must now remove `Firefly`: see [the filter](#aimi_known_generators-filter).
+A site that removes `Adobe Firefly` from the `imprinta_known_generators` list must now remove `Firefly`: see [the filter](#imprinta_known_generators-filter).
 
 ## What it does
 
@@ -112,8 +114,8 @@ Signals, from the strongest; when a file has several, the highest in the list de
 3. **Generation parameters**, recognised by their structure: generated, medium confidence. In PNG text, those of Stable Diffusion web UIs, ComfyUI, InvokeAI and NovelAI; in EXIF (JPEG, WebP, AVIF, HEIC and PNG), those of Stable Diffusion web UIs, ComfyUI and NovelAI. The prompt itself is never stored.
 4. **An AI marker in a C2PA ingredient**, a file this one was made from: its own status when this file is an edit of it, "Edited with AI" when a generated or edited ingredient was placed into this file, otherwise "Needs review".
 5. **An IPTC AI field** (IPTC 2025.1, in XMP or in the PNG text chunks ImageMagick copies it to), AI System Used or AI Prompt Information, when filled in: "Needs review", because it says AI was used, not whether the image was generated or edited. Only the field's name is stored, and the names of the known tools found in AI System Used. AI Prompt Writer Name and AI System Version Used are information only.
-6. **A known generator name** in a software or creator-tool field (XMP Creator Tool and Software, also in the PNG text chunks ImageMagick copies them to, EXIF Software, PNG `Software` text, IPTC Originating Program, and the claim generator and the actions' `softwareAgent` in the active C2PA manifest): "Needs review", never "Generated". The built-in list, which the `aimi_known_generators` filter can change: Automatic1111, ChatGPT, ComfyUI, DALL-E, DALL·E, Firefly, FLUX, Fooocus, Gemini, GPT-4o, gpt-image, Grok, Ideogram, Imagen, InvokeAI, Kling, Leonardo.Ai, Midjourney, NovelAI, OpenAI, Recraft, Runway, RunwayML, SD.Next, Seedream, Stable Diffusion.
-7. **An AI mention in free text** (description, title, headline, credit, instructions, comments): a tool name that is not an ordinary word, such as Midjourney, or a phrase in English or Italian such as "AI generated". "Needs review", never "Generated" (lists in the `aimi_ai_mention_names` and `aimi_ai_mention_phrases` filters). "Not AI generated" is ignored, and is no proof that the image is not AI. Only the field and the listed name or phrase are stored, never the text around them.
+6. **A known generator name** in a software or creator-tool field (XMP Creator Tool and Software, also in the PNG text chunks ImageMagick copies them to, EXIF Software, PNG `Software` text, IPTC Originating Program, and the claim generator and the actions' `softwareAgent` in the active C2PA manifest): "Needs review", never "Generated". The built-in list, which the `imprinta_known_generators` filter can change: Automatic1111, ChatGPT, ComfyUI, DALL-E, DALL·E, Firefly, FLUX, Fooocus, Gemini, GPT-4o, gpt-image, Grok, Ideogram, Imagen, InvokeAI, Kling, Leonardo.Ai, Midjourney, NovelAI, OpenAI, Recraft, Runway, RunwayML, SD.Next, Seedream, Stable Diffusion.
+7. **An AI mention in free text** (description, title, headline, credit, instructions, comments): a tool name that is not an ordinary word, such as Midjourney, or a phrase in English or Italian such as "AI generated". "Needs review", never "Generated" (lists in the `imprinta_ai_mention_names` and `imprinta_ai_mention_phrases` filters). "Not AI generated" is ignored, and is no proof that the image is not AI. Only the field and the listed name or phrase are stored, never the text around them.
 
 A C2PA manifest alone is **not** a sign of AI: cameras sign photos too. It is shown as separate provenance information, and its signature is "Not verified" unless the [optional verifier](#optional-signature-verifier-c2patool) checked it. The signals found are listed in the technical details, where up to 32 are kept, the strongest first: the deciding signal; then the other AI signals, called "Confirmations" when IPTC or C2PA already gives "Generated" or "Edited", otherwise "Other AI traces"; then, under "Other information", those that conflict with the detected status, do not count towards it or are not AI markers, each with its reason.
 
@@ -162,7 +164,7 @@ The **manual choice** (`auto`, `generated`, `edited`, `not_ai`) is stored apart 
 
 When a person knows that an image was generated or edited with AI and the file does not say so, the "AI analysis" section offers **Add an AI marker to the file** ([ADR 0018](docs/adr/0018-writing-the-digital-source-type.md)). It only adds metadata; it never removes, replaces or "cleans" anything.
 
-- **When**: only while the detected status is neither "Generated with AI" nor "Edited with AI", whatever the manual choice. A manual choice of `generated` or `edited` preselects the origin. The REST route (`POST aimi/v1/attachments/<id>/write-marker`) applies the same rule. It needs `upload_files` and `edit_post` on the attachment.
+- **When**: only while the detected status is neither "Generated with AI" nor "Edited with AI", whatever the manual choice. A manual choice of `generated` or `edited` preselects the origin. The REST route (`POST imprinta/v1/attachments/<id>/write-marker`) applies the same rule. It needs `upload_files` and `edit_post` on the attachment.
 - **What**: XMP `Iptc4xmpExt:DigitalSourceType` with the full IPTC URI, `trainedAlgorithmicMedia` (Generated with AI) or `compositeWithTrainedAlgorithmicMedia` (Edited with AI), and, if given, the AI system name in `Iptc4xmpExt:AISystemUsed`. There is no choice for "no AI" or "unknown": IPTC has no value for them, and only a manual choice can say `not_ai`. Writing never changes the manual choice.
 - **Adding only**: the same Digital Source Type already in the file means nothing is written, and the section says so. A different one (`digitalCapture`, or `generated` against `edited`) is refused and shown. The AI system name is written only when the field in the file is empty; a different name is refused, shown, and put in the form field. In a PNG this covers every place where the plugin reads these values, ImageMagick's XMP profile and property chunks included.
 - **Refused**: files with an embedded C2PA manifest store or a remote manifest reference (writing would break their signature), Extended XMP, more than one XMP packet, XMP too large to rewrite, damaged structures (in a PNG, also a damaged ImageMagick XMP profile or property chunk that may hold one of these values), and a simple-format WebP whose own size is not the one WordPress recorded. JPEG, PNG and WebP (animated too) only; AVIF and HEIC are refused with a message naming the format. A refusal leaves every file as it was.
@@ -212,7 +214,7 @@ The screenshots of the WordPress.org page, in [`.wordpress-org/`](.wordpress-org
 
 ## Settings
 
-Media > AI analysis > Settings, stored per site in the `aimi_settings` option:
+Media > AI analysis > Settings, stored per site in the `imprinta_settings` option:
 
 | Setting | Default |
 | --- | --- |
@@ -226,52 +228,52 @@ Media > AI analysis > Settings, stored per site in the `aimi_settings` option:
 
 With the label on images in content, an Image block's image and its link are wrapped together with the label, which sits over the image at the bottom right; the caption stays outside the wrapper, and a block that already has the label is left alone. Images in a Gallery get it the same way; when the Gallery lays its caption over the image, the label moves to the top right. Classic-editor images (`<img class="wp-image-123">`) get the same wrapper, as a `<span>` that takes over the image's alignment class.
 
-Featured images have their own setting because themes often style them in their own way, and the wrapper can change their layout: check the site after turning it on. It covers `the_post_thumbnail()` and the Post Featured Image block. A theme that already prints `aimi_render_label()` beside its featured image would show two labels: use one or the other.
+Featured images have their own setting because themes often style them in their own way, and the wrapper can change their layout: check the site after turning it on. It covers `the_post_thumbnail()` and the Post Featured Image block. A theme that already prints `imprinta_render_label()` beside its featured image would show two labels: use one or the other.
 
 The minimal style (`assets/css/label.css`) loads only on pages that print a label. Turn it off to style these classes in the theme:
 
 | Class | On |
 | --- | --- |
-| `aimi-label` | The label (`<span>`) |
-| `aimi-label--generated`, `aimi-label--edited` | The label, by status |
-| `aimi-label-wrap` | The wrapper around an image and its label |
+| `imprinta-label` | The label (`<span>`) |
+| `imprinta-label--generated`, `imprinta-label--edited` | The label, by status |
+| `imprinta-label-wrap` | The wrapper around an image and its label |
 
 ## PHP API
 
 Global functions, available once plugins are loaded. Check with `function_exists()` in a theme that must also run without the plugin.
 
 ```php
-aimi_get_status( int $id ): string
+imprinta_get_status( int $id ): string
 ```
 
 The effective status code of an attachment (see [Statuses](#statuses)); `not_scanned` for anything that is not an image attachment.
 
 ```php
-aimi_get_label( int $id ): ?string
+imprinta_get_label( int $id ): ?string
 ```
 
 The label text, plain and **unescaped**, or `null` unless the effective status is `generated` or `edited`. Escape it on output.
 
 ```php
-aimi_render_label( int $id ): string
+imprinta_render_label( int $id ): string
 ```
 
-The label's HTML, already escaped and passed through `aimi_label_html`; `''` when the image gets no label. Loads the minimal style when it is on.
+The label's HTML, already escaped and passed through `imprinta_label_html`; `''` when the image gets no label. Loads the minimal style when it is on.
 
 ```php
 // Classic theme template.
 $id = get_post_thumbnail_id();
-echo '<div class="aimi-label-wrap">';
+echo '<div class="imprinta-label-wrap">';
 echo wp_get_attachment_image( $id, 'large' );
-echo aimi_render_label( $id ); // Escaped by the plugin.
+echo imprinta_render_label( $id ); // Escaped by the plugin.
 echo '</div>';
 ```
 
-To tie the label to its image for screen readers, as the automatic label does, wrap `aimi_render_label()` in an element with a unique `id` and add that `id` to the `aria-describedby` of the image (for example through the `$attr` argument of `wp_get_attachment_image()`), or of the link when the image is inside one; the label stays visible page text.
+To tie the label to its image for screen readers, as the automatic label does, wrap `imprinta_render_label()` in an element with a unique `id` and add that `id` to the `aria-describedby` of the image (for example through the `$attr` argument of `wp_get_attachment_image()`), or of the link when the image is inside one; the label stays visible page text.
 
 ## Hooks and filters
 
-### `aimi_label_html` (filter)
+### `imprinta_label_html` (filter)
 
 Filters the label's HTML. Return `''` to show no label. The result is printed as is: return escaped HTML. Where the plugin adds the label by itself, `$html` carries an `id` that ties the label to its image for screen readers: keep it, as the example does. A label rebuilt without it is still shown, but no longer tied to the image.
 
@@ -284,7 +286,7 @@ Filters the label's HTML. Return `''` to show no label. The result is printed as
 
 ```php
 add_filter(
-	'aimi_label_html',
+	'imprinta_label_html',
 	static function ( string $html, int $attachment_id, string $status, string $text ): string {
 		// Change the class and keep the rest, the id included.
 		$tags = new WP_HTML_Tag_Processor( $html );
@@ -299,13 +301,13 @@ add_filter(
 );
 ```
 
-### `aimi_known_generators` (filter)
+### `imprinta_known_generators` (filter)
 
 Filters the generator names looked for in the fields that state the software used: EXIF Software, XMP CreatorTool and `tiff:Software`, IPTC Originating Program, PNG Software, and the claim generator and the actions' `softwareAgent` in the active C2PA manifest. A value that names several counts as one AI tool: the first product named, or the vendor (`OpenAI`) when it names no product. A name added with this filter always counts as a product, never as a vendor: with "Adobe" added, the value "Adobe Firefly" gives "Adobe" instead of "Adobe Firefly". A name matches as a whole word, ignoring case; a match alone gives "Needs review", never "Generated". The names are also looked for in the IPTC AI System Used field, only to count the image under that AI tool. At most 200 names of up to 100 bytes are kept; returning anything but an array keeps the built-in list.
 
 ```php
 add_filter(
-	'aimi_known_generators',
+	'imprinta_known_generators',
 	static function ( array $names ): array {
 		$names[] = 'My In-House Generator';
 
@@ -318,13 +320,13 @@ Since 1.1.0 the built-in list holds `Firefly` instead of `Adobe Firefly`. It sti
 
 The list is read when an image is analysed. Changing it does not make existing analyses stale: run a scan of all images to apply it to them.
 
-### `aimi_ai_mention_names` and `aimi_ai_mention_phrases` (filters)
+### `imprinta_ai_mention_names` and `imprinta_ai_mention_phrases` (filters)
 
-Filter the tool names and the phrases looked for in free text: descriptions, titles, headlines, credits, instructions and comments in XMP, IPTC, EXIF, PNG text and JPEG comments. They are separate from `aimi_known_generators`: free text gives no context, so add only names that are not ordinary words. Entries match as whole words, ignoring case, and a space also matches a hyphen; a phrase right after a negation in English or Italian is ignored. A match alone gives "Needs review", never "Generated". A name found, unlike a phrase, is also counted under that AI tool in Media > AI analysis. The same limits apply: at most 200 entries of up to 100 bytes (the built-in phrases are 119), and anything but an array keeps the built-in list.
+Filter the tool names and the phrases looked for in free text: descriptions, titles, headlines, credits, instructions and comments in XMP, IPTC, EXIF, PNG text and JPEG comments. They are separate from `imprinta_known_generators`: free text gives no context, so add only names that are not ordinary words. Entries match as whole words, ignoring case, and a space also matches a hyphen; a phrase right after a negation in English or Italian is ignored. A match alone gives "Needs review", never "Generated". A name found, unlike a phrase, is also counted under that AI tool in Media > AI analysis. The same limits apply: at most 200 entries of up to 100 bytes (the built-in phrases are 119), and anything but an array keeps the built-in list.
 
 ```php
 add_filter(
-	'aimi_ai_mention_phrases',
+	'imprinta_ai_mention_phrases',
 	static function ( array $phrases ): array {
 		$phrases[] = 'erzeugt mit KI';
 
@@ -333,15 +335,15 @@ add_filter(
 );
 ```
 
-### `aimi_loaded` (action)
+### `imprinta_loaded` (action)
 
 Fires once the plugin has registered its hooks, on `plugins_loaded`.
 
-### `AIMI_C2PATOOL_PATH` (constant)
+### `IMPRINTA_C2PATOOL_PATH` (constant)
 
 Absolute path of the `c2patool` binary, in `wp-config.php`. See [below](#optional-signature-verifier-c2patool).
 
-The plugin also schedules its own WP-Cron event, `aimi_verify_signature`, and registers admin-only REST routes under `aimi/v1`. Both are internal: do not call them from a theme.
+The plugin also schedules its own WP-Cron event, `imprinta_verify_signature`, and registers admin-only REST routes under `imprinta/v1`. Both are internal: do not call them from a theme.
 
 ## Sage (Blade) example
 
@@ -354,11 +356,11 @@ An anonymous component, `resources/views/components/ai-image.blade.php`:
 ])
 
 @php
-  $label = function_exists('aimi_render_label') ? aimi_render_label((int) $id) : '';
+  $label = function_exists('imprinta_render_label') ? imprinta_render_label((int) $id) : '';
 @endphp
 
 <figure {{ $attributes->class(['ai-image']) }}>
-  <div class="aimi-label-wrap">
+  <div class="imprinta-label-wrap">
     {!! wp_get_attachment_image((int) $id, $size) !!}
     {!! $label !!} {{-- Escaped by the plugin. --}}
   </div>
@@ -375,25 +377,25 @@ Use it in a view:
 <x-ai-image :id="get_post_thumbnail_id()" size="full" class="hero__image" />
 ```
 
-With the minimal style on, `.aimi-label-wrap` (an inline block as wide as the image) places the label over the image at the bottom right. For an image used as a **CSS background**, the plugin cannot see it: print the label in the theme and place it with the theme's CSS.
+With the minimal style on, `.imprinta-label-wrap` (an inline block as wide as the image) places the label over the image at the bottom right. For an image used as a **CSS background**, the plugin cannot see it: print the label in the theme and place it with the theme's CSS.
 
 ```blade
 @php($hero = get_post_thumbnail_id())
 
 <section class="hero" style="background-image: url('{{ esc_url(wp_get_attachment_image_url($hero, 'full')) }}')">
-  {!! aimi_render_label($hero) !!}
+  {!! imprinta_render_label($hero) !!}
 </section>
 ```
 
 ```css
 .hero { position: relative; }
-.hero > .aimi-label { position: absolute; right: 0.5em; bottom: 0.5em; }
+.hero > .imprinta-label { position: absolute; right: 0.5em; bottom: 0.5em; }
 ```
 
 ## WP-CLI
 
 ```sh
-wp aimi scan [--scope=<pending|errors|earlier-rules|all>] [--ids=<ids>] [--dry-run]
+wp imprinta scan [--scope=<pending|errors|earlier-rules|all>] [--ids=<ids>] [--dry-run]
 ```
 
 Runs the same Library scan as the admin page, under the same lock.
@@ -406,7 +408,7 @@ Runs the same Library scan as the admin page, under the same lock.
 On a network, pick the site with `--url`:
 
 ```sh
-wp aimi scan --scope=all --url=https://example.com/site-2/
+wp imprinta scan --scope=all --url=https://example.com/site-2/
 ```
 
 ## Optional signature verifier (c2patool)
@@ -414,10 +416,10 @@ wp aimi scan --scope=all --url=https://example.com/site-2/
 The plugin always reads C2PA manifests in PHP, but it does not check their signatures: without a verifier every signature is "Not verified". To check them, install the official [`c2patool`](https://github.com/contentauth/c2patool) binary on the server and point a constant at it in `wp-config.php`:
 
 ```php
-define( 'AIMI_C2PATOOL_PATH', '/usr/local/bin/c2patool' );
+define( 'IMPRINTA_C2PATOOL_PATH', '/usr/local/bin/c2patool' );
 ```
 
-**It runs an external program, and it is off by default.** The verifier is used only when the site owner defines `AIMI_C2PATOOL_PATH` and installs `c2patool` themselves. The plugin neither bundles nor downloads the binary. It starts it with PHP's `proc_open()`, only when the constant names an executable file by an absolute path and `proc_open()` is available, and always the same way:
+**It runs an external program, and it is off by default.** The verifier is used only when the site owner defines `IMPRINTA_C2PATOOL_PATH` and installs `c2patool` themselves. The plugin neither bundles nor downloads the binary. It starts it with PHP's `proc_open()`, only when the constant names an executable file by an absolute path and `proc_open()` is available, and always the same way:
 
 - an **argument array**, never a command string, so **no shell** runs;
 - a **cleaned environment**;
@@ -434,16 +436,16 @@ The signature is judged on the file's own (active) manifest: "Valid", "Valid, is
 
 ## Multisite
 
-Everything is per site: analyses, manual choices, the Library scan, the settings and the uninstall choice. Nothing is stored network-wide. Use `wp aimi scan --url=…` for one site from WP-CLI.
+Everything is per site: analyses, manual choices, the Library scan, the settings and the uninstall choice. Nothing is stored network-wide. Use `wp imprinta scan --url=…` for one site from WP-CLI.
 
 ## Uninstall
 
 Deleting the plugin (Plugins > Delete) runs `uninstall.php`:
 
-- On a site where **"Delete this site's data when the plugin is deleted"** is on, it removes every `_aimi_*` post meta (analyses, manual choices and their author and date, internal marks) and the `aimi_settings`, `aimi_scan_job`, `aimi_scan_lock` and `aimi_scan_one_off` options.
+- On a site where **"Delete this site's data when the plugin is deleted"** is on, it removes every `_imprinta_*` post meta (analyses, manual choices and their author and date, internal marks) and the `imprinta_settings`, `imprinta_scan_job`, `imprinta_scan_lock` and `imprinta_scan_one_off` options.
 - Where it is off (the default), the data stays, so a reinstall finds it.
 - On a network it walks every site and follows each site's own choice.
-- On every site it unschedules pending `aimi_verify_signature` events, whose handler goes with the plugin. A kept analysis then records its check as never run, and a later scan picks it up if the plugin comes back.
+- On every site it unschedules pending `imprinta_verify_signature` events, whose handler goes with the plugin. A kept analysis then records its check as never run, and a later scan picks it up if the plugin comes back.
 
 Deactivating the plugin deletes nothing.
 
@@ -451,7 +453,7 @@ Deactivating the plugin deletes nothing.
 
 - **No network.** The PHP analysis never fetches anything; a remote C2PA manifest reference is shown as plain text, never retrieved. `c2patool`, when configured, is configured not to use the network.
 - **Prompts are not stored.** For generation parameters only their presence is recorded. Every stored value has a length limit.
-- **Not in the public REST API.** The `_aimi_*` post meta is registered with `show_in_rest` off; the plugin's routes need `upload_files` and `edit_post` on the attachment, or `manage_options` for the scan, plus the REST nonce.
+- **Not in the public REST API.** The `_imprinta_*` post meta is registered with `show_in_rest` off; the plugin's routes need `upload_files` and `edit_post` on the attachment, or `manage_options` for the scan, plus the REST nonce.
 - **Image metadata is untrusted input**: reads are bounded, lengths and offsets checked, decompression and XML size capped, and XML parsed without external entities or network access. Output is escaped.
 
 ## Limits
@@ -460,15 +462,15 @@ Deactivating the plugin deletes nothing.
 - **Metadata already removed cannot be recovered.** A file stripped before the upload, or before this plugin was installed, shows "No marker found", unless the original is still on the server. Another plugin can also register its upload callback at the same priority and run first, and a few upload paths (XML-RPC, some importers) offer no earlier moment to read the file.
 - **Files overwritten outside WordPress.** If a different image is written over an AI image by FTP, say, the old AI status stays until a person changes it.
 - **Signatures of changed files** are not checked: once another plugin has changed the file, its C2PA signature is "Not verified", even if the manifest is still there. A signature checked before the change stays with the result it belongs to.
-- **Free text** is searched for phrases in English and Italian only, unless the [filters](#aimi_ai_mention_names-and-aimi_ai_mention_phrases-filters) add others, and up to 64 KiB per text. Names that are ordinary words, such as Gemini or Runway, count only in software fields. In EXIF, the settings of a Stable Diffusion web UI that follow a prompt longer than 64 KiB are not found.
+- **Free text** is searched for phrases in English and Italian only, unless the [filters](#imprinta_ai_mention_names-and-imprinta_ai_mention_phrases-filters) add others, and up to 64 KiB per text. Names that are ordinary words, such as Gemini or Runway, count only in software fields. In EXIF, the settings of a Stable Diffusion web UI that follow a prompt longer than 64 KiB are not found.
 - **AI tools without a name.** Some tools write no name in a field the plugin reads: Gemini, for one, signs its images with a generic library name. Such an image can be "Generated with AI" with no AI tool listed.
 - **C2PA manifests outside the file**, behind a remote reference or in a `.c2pa` sidecar file, are never read.
 - **Metadata can be wrong.** Markers can be added, removed or forged with ordinary tools. Without the verifier, C2PA signatures are not checked.
 - **Not an AI Act compliance guarantee.** The plugin helps a person disclose; it does not decide what must be disclosed.
-- **Images the automatic label does not cover** are handled by the theme, with `aimi_render_label()`: CSS backgrounds, `[gallery]` shortcodes, blocks other than Image (also inside a Gallery) and Post Featured Image, and images a theme or plugin prints with `wp_get_attachment_image()` or from a bare URL.
+- **Images the automatic label does not cover** are handled by the theme, with `imprinta_render_label()`: CSS backgrounds, `[gallery]` shortcodes, blocks other than Image (also inside a Gallery) and Post Featured Image, and images a theme or plugin prints with `wp_get_attachment_image()` or from a bare URL.
 - **Core Gallery, uncropped.** On a very short image, the caption that core lays over the image already covers most of it, and the label sits over that area.
 - **Themes tested.** The label on classic-editor images and featured images was checked on Twenty Twenty-One (a classic theme) and Twenty Twenty-Five (a block theme), on core Image blocks on Twenty Twenty-Five only. On Twenty Twenty-One, the featured image of a single post moves down by 20 pixels. The lightbox hover rule of WordPress 6.6 was simulated in tests, not checked on a real install.
-- **WPML** is not integrated yet ([#15](https://github.com/Toms15/ai-media-inspector/issues/15)). Each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
+- **WPML** is not integrated yet ([#15](https://github.com/Toms15/imprinta-ai-image-provenance/issues/15)). Each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates.
 - **c2patool on upload depends on WP-Cron**: see [above](#optional-signature-verifier-c2patool). Without WP-Cron, signatures are checked by the next scan or by "Analyse again".
 - **Remote storage.** An image whose file is not on the server (for example offloaded to S3) gets "Analysis error" with a message saying so. The plugin never downloads it. An AI status found before is not lost: it comes back, under the rules above, when the file can be read again and the image is analysed.
 - **C2PA manifests compressed with Brotli** are reported as "present, not readable" and give no signal.
@@ -501,7 +503,7 @@ The same entries as `readme.txt`, which WordPress.org shows.
 
 ### 1.1.0
 
-- New detection rules (Rules version 1.1): the plugin now recognises more images whose file declares AI outside the IPTC Digital Source Type and C2PA. **Updating from 1.0.x:** images already analysed keep their status until you scan them again, and nothing is scanned automatically. Go to Media > AI analysis, choose "Only images analysed with earlier detection rules" and press Start scan, or run `wp aimi scan --scope=earlier-rules`. Manual choices are not changed.
+- New detection rules (Rules version 1.1): the plugin now recognises more images whose file declares AI outside the IPTC Digital Source Type and C2PA. **Updating from 1.0.x:** images already analysed keep their status until you scan them again, and nothing is scanned automatically. Go to Media > AI analysis, choose "Only images analysed with earlier detection rules" and press Start scan, or run `wp imprinta scan --scope=earlier-rules`. Manual choices are not changed.
 - Generation parameters are also read in EXIF (Stable Diffusion web UIs, ComfyUI, NovelAI) and in the PNG text of InvokeAI and NovelAI: "Generated with AI". The prompt is never stored.
 - The AIGC label that Chinese providers write (GB 45438-2025) is read: "Generated with AI" when it says so with certainty, otherwise "Needs review".
 - The IPTC fields AI System Used and AI Prompt Information, when filled in, give "Needs review".
@@ -520,13 +522,13 @@ The same entries as `readme.txt`, which WordPress.org shows.
 - The CSV report has new last columns: IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version.
 - Marker writing also covers WebP, animated images included.
 - The label can be added to more images. The setting for Image blocks now covers images in content, so it also labels images added with the classic editor: sites that already have it on will see those labels after the update. A new setting, off by default, labels featured images, on classic and block themes. As on Image blocks, the label is tied to its image for screen readers.
-- For developers: new filters `aimi_ai_mention_names` and `aimi_ai_mention_phrases`. In the list passed to `aimi_known_generators`, `Firefly` replaces `Adobe Firefly` and still matches it: a site that removes `Adobe Firefly` from the list must now remove `Firefly`.
+- For developers: new filters `imprinta_ai_mention_names` and `imprinta_ai_mention_phrases`. In the list passed to `imprinta_known_generators`, `Firefly` replaces `Adobe Firefly` and still matches it: a site that removes `Adobe Firefly` from the list must now remove `Firefly`.
 
 ### 1.0.1
 
 - Marker writing, on request: when you know an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. It makes a marked copy by default; writing into the image's own files is an opt-in setting, with no backup and no undo.
 - A status icon over Media Library grid thumbnails shows which images were generated or edited with AI, also to screen readers.
-- The frontend label on Image blocks is now tied to its image, so screen readers announce it with the image. Themes can do the same with `aimi_render_label()`.
+- The frontend label on Image blocks is now tied to its image, so screen readers announce it with the image. Themes can do the same with `imprinta_render_label()`.
 - AI markers in images that other plugins convert, resize or compress on upload are now read from the original file, before those plugins can strip them.
 - When an optimizer later rewrites a file without its metadata, the AI status found before stays, and the technical details say the file changed. If the image now points to another file with no marker (after a conversion, say), it is set to "Needs review", and the technical details show the earlier result. A real replacement is still analysed as a new image.
 

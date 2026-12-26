@@ -2,12 +2,12 @@
 /**
  * What a provenance standard contributes to an image.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Domain;
+namespace Imprinta\Domain;
 
 defined( 'ABSPATH' ) || exit;
 

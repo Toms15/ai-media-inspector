@@ -2,12 +2,12 @@
 /**
  * Runs an external program with a time limit and an output cap.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
 defined( 'ABSPATH' ) || exit;
 

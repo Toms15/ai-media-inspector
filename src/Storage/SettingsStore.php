@@ -2,30 +2,30 @@
 /**
  * Stores the plugin's settings in a per-site option.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Storage;
+namespace Imprinta\Storage;
 
-use AiMediaInspector\Domain\Settings;
+use Imprinta\Domain\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The `aimi_settings` option. A site option on a network would be shared by
+ * The `imprinta_settings` option. A site option on a network would be shared by
  * every site; this one is per site, uninstall choice included (decision 6
  * in #1).
  */
 final class SettingsStore {
 
-	public const OPTION = 'aimi_settings';
+	public const OPTION = 'imprinta_settings';
 
 	/**
 	 * Settings API group, used by the settings form.
 	 */
-	public const GROUP = 'aimi_settings';
+	public const GROUP = 'imprinta_settings';
 
 	/**
 	 * Registers the option with the Settings API, so `options.php` saves it

@@ -2,12 +2,12 @@
 /**
  * Minimal bounded CBOR decoder.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -52,7 +52,7 @@ final class Cbor {
 	 * Key added, with a null value, to a map that PHP would take for a list.
 	 * C2paParser adds it to the maps of a JSON claim too.
 	 */
-	public const MAP_MARK = 'aimi:map';
+	public const MAP_MARK = 'imprinta:map';
 
 	/**
 	 * Position of the next byte to decode.

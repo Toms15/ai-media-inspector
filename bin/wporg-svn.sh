@@ -20,7 +20,7 @@
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
-slug="ai-media-inspector"
+slug="imprinta-ai-image-provenance"
 
 fail() {
 	echo "$1" >&2

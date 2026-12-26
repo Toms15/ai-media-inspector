@@ -2,12 +2,12 @@
 /**
  * Puts prepared files in place, all or none.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Metadata;
+namespace Imprinta\Metadata;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -53,7 +53,7 @@ final class FileSwap {
 			foreach ( $files as $target => $file ) {
 				$old = null;
 				if ( file_exists( $target ) ) {
-					$old = dirname( $target ) . '/.' . basename( $target ) . '.aimi-old-' . bin2hex( random_bytes( 4 ) );
+					$old = dirname( $target ) . '/.' . basename( $target ) . '.imprinta-old-' . bin2hex( random_bytes( 4 ) );
 					if ( ! rename( $target, $old ) ) {
 						throw new WriteRefused( Refusal::Io );
 					}

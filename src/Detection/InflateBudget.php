@@ -2,12 +2,12 @@
 /**
  * Bounded decompression over one file.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
 defined( 'ABSPATH' ) || exit;
 

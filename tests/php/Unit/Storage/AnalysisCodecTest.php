@@ -2,29 +2,29 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Storage;
+namespace Imprinta\Tests\Unit\Storage;
 
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Detection\KnownGenerators;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\Confidence;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\FileFingerprint;
-use AiMediaInspector\Domain\ProvenanceDeclaration;
-use AiMediaInspector\Domain\Scope;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignalGroups;
-use AiMediaInspector\Domain\SignalKind;
-use AiMediaInspector\Domain\SignatureCheck;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\SkippedText;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Domain\StatusDerivation;
-use AiMediaInspector\Storage\AnalysisCodec;
-use AiMediaInspector\Tests\Fixtures\C2paFixtures;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory;
+use Imprinta\Domain\Analysis;
+use Imprinta\Detection\KnownGenerators;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\Confidence;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\FileFingerprint;
+use Imprinta\Domain\ProvenanceDeclaration;
+use Imprinta\Domain\Scope;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignalGroups;
+use Imprinta\Domain\SignalKind;
+use Imprinta\Domain\SignatureCheck;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\SkippedText;
+use Imprinta\Domain\Status;
+use Imprinta\Domain\StatusDerivation;
+use Imprinta\Storage\AnalysisCodec;
+use Imprinta\Tests\Fixtures\C2paFixtures;
+use Imprinta\Tests\Fixtures\FixtureFactory;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 

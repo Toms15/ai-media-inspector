@@ -2,14 +2,14 @@
 /**
  * XMP parser.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\AigcLabel;
+use Imprinta\Domain\AigcLabel;
 use XMLReader;
 
 defined( 'ABSPATH' ) || exit;
@@ -86,7 +86,7 @@ final class XmpParser {
 	 * the packet cannot hold the instruction itself; the name alone proves
 	 * nothing about fatal errors, which are checked apart.
 	 */
-	private const END_PREFIX = 'aimi-';
+	private const END_PREFIX = 'imprinta-';
 
 	/**
 	 * The entities XML predefines.

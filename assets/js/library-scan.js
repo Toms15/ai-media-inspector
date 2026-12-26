@@ -7,8 +7,8 @@
  * with its own scan; a closed page leaves the scan to be resumed.
  */
 
-const ROOT = '[data-aimi-scan]';
-const TOKEN_KEY = 'aimi-scan-token';
+const ROOT = '[data-imprinta-scan]';
+const TOKEN_KEY = 'imprinta-scan-token';
 
 /**
  * Sends a POST request to one of the scan endpoints.
@@ -25,7 +25,7 @@ export async function post( root, url, body = {} ) {
 		headers: {
 			Accept: 'application/json',
 			'Content-Type': 'application/json',
-			'X-WP-Nonce': root.dataset.aimiNonce,
+			'X-WP-Nonce': root.dataset.imprintaNonce,
 		},
 		body: JSON.stringify( body ),
 	} ).catch( () => {
@@ -60,20 +60,20 @@ function shown( element ) {
  * @return {Object} The page's actions, for the event handlers.
  */
 export function scanPage( root ) {
-	const strings = JSON.parse( root.dataset.aimiStrings );
-	const urls = JSON.parse( root.dataset.aimiUrls );
+	const strings = JSON.parse( root.dataset.imprintaStrings );
+	const urls = JSON.parse( root.dataset.imprintaUrls );
 	const el = {
-		summary: root.querySelector( '[data-aimi-summary]' ),
-		form: root.querySelector( '[data-aimi-start-form]' ),
-		start: root.querySelector( '[data-aimi-start]' ),
-		job: root.querySelector( '[data-aimi-job]' ),
-		pause: root.querySelector( '[data-aimi-pause]' ),
-		resume: root.querySelector( '[data-aimi-resume]' ),
-		cancel: root.querySelector( '[data-aimi-cancel]' ),
-		message: root.querySelector( '[data-aimi-message]' ),
+		summary: root.querySelector( '[data-imprinta-summary]' ),
+		form: root.querySelector( '[data-imprinta-start-form]' ),
+		start: root.querySelector( '[data-imprinta-start]' ),
+		job: root.querySelector( '[data-imprinta-job]' ),
+		pause: root.querySelector( '[data-imprinta-pause]' ),
+		resume: root.querySelector( '[data-imprinta-resume]' ),
+		cancel: root.querySelector( '[data-imprinta-cancel]' ),
+		message: root.querySelector( '[data-imprinta-message]' ),
 	};
 
-	let state = JSON.parse( root.dataset.aimiState );
+	let state = JSON.parse( root.dataset.imprintaState );
 	let looping = false;
 	let busy = false;
 	let stop = null;
@@ -193,7 +193,7 @@ export function scanPage( root ) {
 
 	const actions = {
 		async start() {
-			const scope = root.querySelector( 'input[name="aimi-scope"]:checked' )?.value;
+			const scope = root.querySelector( 'input[name="imprinta-scope"]:checked' )?.value;
 			announce( strings.starting );
 			if ( await request( urls.start, { scope } ) ) {
 				loop();
@@ -245,8 +245,8 @@ export function scanPage( root ) {
 	// form, without a reload: select its scope here too. It starts nothing.
 	el.summary.addEventListener( 'click', ( event ) => {
 		const link = event.target.closest?.( 'a' );
-		const scope = link && new URL( link.href ).searchParams.get( 'aimi_scope' );
-		const radio = [ ...el.form.querySelectorAll( 'input[name="aimi-scope"]' ) ].find( ( input ) => input.value === scope );
+		const scope = link && new URL( link.href ).searchParams.get( 'imprinta_scope' );
+		const radio = [ ...el.form.querySelectorAll( 'input[name="imprinta-scope"]' ) ].find( ( input ) => input.value === scope );
 		if ( radio && ! ( event.ctrlKey || event.metaKey || event.shiftKey ) ) {
 			radio.checked = true;
 		}

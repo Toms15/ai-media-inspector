@@ -2,19 +2,19 @@
 /**
  * C2PA manifest store parser.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\BoundedText;
-use AiMediaInspector\Domain\Confidence;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\Scope;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignalKind;
+use Imprinta\Domain\BoundedText;
+use Imprinta\Domain\Confidence;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\Scope;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignalKind;
 
 defined( 'ABSPATH' ) || exit;
 

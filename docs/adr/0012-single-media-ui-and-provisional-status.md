@@ -1,6 +1,6 @@
 # Single-media UI: one server renderer, and `provisional` as an Effective status
 
-#8 adds the "AI analysis" section (media modal and attachment edit screen), the `aimi/v1` REST routes and the list column and filter. Three choices shape it.
+#8 adds the "AI analysis" section (media modal and attachment edit screen), the `imprinta/v1` REST routes and the list column and filter. Three choices shape it.
 
 **`provisional` is an Effective status.** A Provisional analysis (ADR 0011) must never be shown or counted as a final `no_marker`, and the column, the filter and the counts (#9) all read the Effective status. So `EffectiveStatus::of()` takes the Analysis's provisional flag and turns a provisional `no_marker` into `provisional` ("Provisional: only a processed version analysed"); the `no_marker` filter excludes it and a `provisional` filter lists it. A provisional `generated`, `edited` or `review` keeps its status: a Marker found in a processed copy is in the upload too, and only the absence of one is not final; the section still says the Analysis is provisional. A Manual choice wins as always. Hiding provisional rows from every filter was rejected: they would vanish from the counts. Showing them as `not_scanned` was rejected: they were analysed, and a rescan would not change them.
 

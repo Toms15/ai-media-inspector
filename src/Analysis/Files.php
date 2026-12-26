@@ -2,15 +2,15 @@
 /**
  * What a local file looks like.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Analysis;
+namespace Imprinta\Analysis;
 
-use AiMediaInspector\Domain\FileFingerprint;
-use AiMediaInspector\Storage\AnalysisCodec;
+use Imprinta\Domain\FileFingerprint;
+use Imprinta\Storage\AnalysisCodec;
 
 defined( 'ABSPATH' ) || exit;
 

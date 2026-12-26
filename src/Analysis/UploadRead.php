@@ -2,14 +2,14 @@
 /**
  * What the Detector read in an upload's temporary file.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Analysis;
+namespace Imprinta\Analysis;
 
-use AiMediaInspector\Domain\DetectionResult;
+use Imprinta\Domain\DetectionResult;
 
 defined( 'ABSPATH' ) || exit;
 

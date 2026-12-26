@@ -2,30 +2,30 @@
 /**
  * Runs and stores the Analysis of one attachment.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Analysis;
+namespace Imprinta\Analysis;
 
-use AiMediaInspector\Detection\Detector;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\FileRelation;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\StaleAnalysis;
-use AiMediaInspector\Domain\StandingResult;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Storage\AnalysisRepository;
+use Imprinta\Detection\Detector;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\FileRelation;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\StaleAnalysis;
+use Imprinta\Domain\StandingResult;
+use Imprinta\Domain\Status;
+use Imprinta\Storage\AnalysisRepository;
 use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
 
-use const AiMediaInspector\VERSION;
+use const Imprinta\VERSION;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Detection;
+namespace Imprinta\Tests\Unit\Detection;
 
-use AiMediaInspector\Detection\BoundedReader;
-use AiMediaInspector\Detection\UnreadableFile;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory;
+use Imprinta\Detection\BoundedReader;
+use Imprinta\Detection\UnreadableFile;
+use Imprinta\Tests\Fixtures\FixtureFactory;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -67,6 +67,6 @@ final class BoundedReaderTest extends TestCase {
 
 	public function test_a_missing_file_cannot_be_opened(): void {
 		$this->expectException( UnreadableFile::class );
-		BoundedReader::open( sys_get_temp_dir() . '/aimi-does-not-exist.jpg' );
+		BoundedReader::open( sys_get_temp_dir() . '/imprinta-does-not-exist.jpg' );
 	}
 }

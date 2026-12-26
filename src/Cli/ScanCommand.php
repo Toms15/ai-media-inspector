@@ -1,23 +1,23 @@
 <?php
 /**
- * `wp aimi scan`.
+ * `wp imprinta scan`.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Cli;
+namespace Imprinta\Cli;
 
-use AiMediaInspector\Admin\ScanPage;
-use AiMediaInspector\Admin\Wording;
-use AiMediaInspector\Domain\EffectiveStatus;
-use AiMediaInspector\Domain\ScanJob;
-use AiMediaInspector\Domain\ScanScope;
-use AiMediaInspector\Domain\ScanState;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Scan\ScanConflict;
-use AiMediaInspector\Storage\AnalysisRepository;
+use Imprinta\Admin\ScanPage;
+use Imprinta\Admin\Wording;
+use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Domain\ScanJob;
+use Imprinta\Domain\ScanScope;
+use Imprinta\Domain\ScanState;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Scan\ScanConflict;
+use Imprinta\Storage\AnalysisRepository;
 use Throwable;
 
 defined( 'ABSPATH' ) || exit;
@@ -70,11 +70,11 @@ final class ScanCommand {
 	 *
 	 * ## EXAMPLES
 	 *
-	 *     wp aimi scan
-	 *     wp aimi scan --scope=all
-	 *     wp aimi scan --scope=earlier-rules --dry-run
-	 *     wp aimi scan --ids=12,15 --scope=all
-	 *     wp aimi scan --dry-run --url=https://example.com/site-2/
+	 *     wp imprinta scan
+	 *     wp imprinta scan --scope=all
+	 *     wp imprinta scan --scope=earlier-rules --dry-run
+	 *     wp imprinta scan --ids=12,15 --scope=all
+	 *     wp imprinta scan --dry-run --url=https://example.com/site-2/
 	 *
 	 * @param string[]             $args       Positional arguments (none).
 	 * @param array<string, mixed> $assoc_args Options.
@@ -97,7 +97,7 @@ final class ScanCommand {
 		$raw   = $assoc_args['scope'] ?? ScanScope::Pending->value;
 		$scope = is_string( $raw ) ? ScanScope::tryFrom( $raw ) : null;
 		if ( null === $scope ) {
-			$this->output->error( __( 'Unknown --scope. Use pending, errors, earlier-rules or all.', 'ai-media-inspector' ) );
+			$this->output->error( __( 'Unknown --scope. Use pending, errors, earlier-rules or all.', 'imprinta-ai-image-provenance' ) );
 
 			return 1;
 		}
@@ -128,12 +128,12 @@ final class ScanCommand {
 			$this->output->error(
 				sprintf(
 					/* translators: %s: error message. */
-					__( 'The scan stopped: %s', 'ai-media-inspector' ),
+					__( 'The scan stopped: %s', 'imprinta-ai-image-provenance' ),
 					self::printable( $error->getMessage() )
 				)
 			);
 			if ( null === $ids && ScanState::Paused === $this->scanner->current()?->state ) {
-				$this->output->line( __( 'The scan is paused: resume it in Media > AI analysis.', 'ai-media-inspector' ) );
+				$this->output->line( __( 'The scan is paused: resume it in Media > AI analysis.', 'imprinta-ai-image-provenance' ) );
 			}
 
 			return 1;
@@ -230,7 +230,7 @@ final class ScanCommand {
 		}
 
 		if ( ( $job->counts[ EffectiveStatus::NoMarker->value ] ?? 0 ) > 0 ) {
-			$this->output->line( __( 'No marker found does not prove an image is not AI-generated. Declare it in the Media Library if you know it is.', 'ai-media-inspector' ) );
+			$this->output->line( __( 'No marker found does not prove an image is not AI-generated. Declare it in the Media Library if you know it is.', 'imprinta-ai-image-provenance' ) );
 		}
 
 		$line = ScanPage::progress_line( $job );
@@ -256,7 +256,7 @@ final class ScanCommand {
 	 */
 	private function dry_run( ScanScope $scope, ?array $ids ): int {
 		if ( true === $this->scanner->current()?->is_active() || $this->scanner->held_by_other( null ) ) {
-			$this->output->warning( __( 'A scan is in progress: a real run would be refused until it ends or is cancelled.', 'ai-media-inspector' ) );
+			$this->output->warning( __( 'A scan is in progress: a real run would be refused until it ends or is cancelled.', 'imprinta-ai-image-provenance' ) );
 		}
 
 		$rows = array();
@@ -275,7 +275,7 @@ final class ScanCommand {
 		$this->output->success(
 			sprintf(
 				/* translators: %s: number of images. */
-				_n( 'Dry run: %s image would be analysed. Nothing was analysed or saved.', 'Dry run: %s images would be analysed. Nothing was analysed or saved.', count( $rows ), 'ai-media-inspector' ),
+				_n( 'Dry run: %s image would be analysed. Nothing was analysed or saved.', 'Dry run: %s images would be analysed. Nothing was analysed or saved.', count( $rows ), 'imprinta-ai-image-provenance' ),
 				number_format_i18n( count( $rows ) )
 			)
 		);
@@ -298,7 +298,7 @@ final class ScanCommand {
 				$this->output->error(
 					sprintf(
 						/* translators: %s: the value given. */
-						__( 'Invalid ID "%s": --ids takes a comma-separated list of positive integers.', 'ai-media-inspector' ),
+						__( 'Invalid ID "%s": --ids takes a comma-separated list of positive integers.', 'imprinta-ai-image-provenance' ),
 						mb_substr( $part, 0, 20 )
 					)
 				);
@@ -314,7 +314,7 @@ final class ScanCommand {
 			$this->output->error(
 				sprintf(
 					/* translators: %s: comma-separated IDs. */
-					__( 'Not image attachments on this site: %s.', 'ai-media-inspector' ),
+					__( 'Not image attachments on this site: %s.', 'imprinta-ai-image-provenance' ),
 					implode( ', ', array_slice( $missing, 0, 20 ) ) . ( count( $missing ) > 20 ? ', …' : '' )
 				)
 			);
@@ -353,7 +353,7 @@ final class ScanCommand {
 	private static function label( ScanScope $scope ): string {
 		return sprintf(
 			/* translators: %s: which images (the scope). */
-			__( 'Analysing: %s', 'ai-media-inspector' ),
+			__( 'Analysing: %s', 'imprinta-ai-image-provenance' ),
 			Wording::scan_scope( $scope )
 		);
 	}
@@ -365,9 +365,9 @@ final class ScanCommand {
 	 */
 	private static function conflict( string $reason ): string {
 		return match ( $reason ) {
-			ScanConflict::ACTIVE => __( 'A scan is already in progress (running or paused). Resume or cancel it in Media > AI analysis first.', 'ai-media-inspector' ),
-			ScanConflict::LOCKED => __( 'The scan is being run from another window or by WP-CLI. Wait for it, or cancel it.', 'ai-media-inspector' ),
-			default              => __( 'The scan is not in a state that allows this. Check Media > AI analysis.', 'ai-media-inspector' ),
+			ScanConflict::ACTIVE => __( 'A scan is already in progress (running or paused). Resume or cancel it in Media > AI analysis first.', 'imprinta-ai-image-provenance' ),
+			ScanConflict::LOCKED => __( 'The scan is being run from another window or by WP-CLI. Wait for it, or cancel it.', 'imprinta-ai-image-provenance' ),
+			default              => __( 'The scan is not in a state that allows this. Check Media > AI analysis.', 'imprinta-ai-image-provenance' ),
 		};
 	}
 }

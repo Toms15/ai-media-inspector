@@ -2,24 +2,24 @@
 /**
  * Stores the images that crashed a one-off run.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Storage;
+namespace Imprinta\Storage;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The image a one-off run (`wp aimi scan --ids`) is analysing and those that
+ * The image a one-off run (`wp imprinta scan --ids`) is analysing and those that
  * crashed the runs before it, in one site option that is not autoloaded. Such
  * a run has no stored job to keep them in, and leaves the page's job alone
  * (ADR 0006). Read and written only under the scan lock.
  */
 final class OneOffRunStore {
 
-	public const OPTION = 'aimi_scan_one_off';
+	public const OPTION = 'imprinta_scan_one_off';
 
 	/**
 	 * The images that crashed the runs since the last one that ended. The

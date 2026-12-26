@@ -2,29 +2,29 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\AnalysisPanel;
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Analysis\DetectorFactory;
-use AiMediaInspector\Analysis\SignaturePass;
-use AiMediaInspector\Analysis\UploadHooks;
-use AiMediaInspector\Detection\Detector;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Detection\SignatureVerifier;
-use AiMediaInspector\Domain\ScanScope;
-use AiMediaInspector\Domain\SignatureCheck;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Metadata\MarkerWriting;
-use AiMediaInspector\Rest\AnalysisController;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\ScanJobStore;
-use AiMediaInspector\Storage\ScanLock;
-use AiMediaInspector\Storage\SettingsStore;
-use AiMediaInspector\Tests\Fixtures\C2paFixtures as C;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Admin\AnalysisPanel;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Analysis\DetectorFactory;
+use Imprinta\Analysis\SignaturePass;
+use Imprinta\Analysis\UploadHooks;
+use Imprinta\Detection\Detector;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Detection\SignatureVerifier;
+use Imprinta\Domain\ScanScope;
+use Imprinta\Domain\SignatureCheck;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\Status;
+use Imprinta\Metadata\MarkerWriting;
+use Imprinta\Rest\AnalysisController;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\ScanJobStore;
+use Imprinta\Storage\ScanLock;
+use Imprinta\Storage\SettingsStore;
+use Imprinta\Tests\Fixtures\C2paFixtures as C;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 use WP_REST_Request;
 use WP_UnitTestCase;
 
@@ -108,7 +108,7 @@ final class SignaturePassTest extends WP_UnitTestCase {
 		$this->assertTrue( $result->ingredient_failure );
 		$this->assertSame( Status::Generated, $result->status, 'The active manifest still decides.' );
 		$this->assertSame( 'c2patool 0.29.1', $result->verifier_version );
-		$this->assertSame( \AiMediaInspector\VERSION, $result->detector_version );
+		$this->assertSame( \Imprinta\VERSION, $result->detector_version );
 
 		$html = ( new AnalysisPanel( new AnalysisRepository() ) )->summary( $id );
 		$this->assertStringContainsString( 'Signature checked by c2patool 0.29.1, configured not to use the network.', $html );

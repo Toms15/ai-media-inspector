@@ -2,25 +2,25 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\AdminPage;
-use AiMediaInspector\Admin\HowItWorksPage;
-use AiMediaInspector\Admin\ScanPage;
-use AiMediaInspector\Admin\SettingsPage;
-use AiMediaInspector\Admin\Wording;
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Detection\KnownGenerators;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\SignalKind;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\SettingsStore;
+use Imprinta\Admin\AdminPage;
+use Imprinta\Admin\HowItWorksPage;
+use Imprinta\Admin\ScanPage;
+use Imprinta\Admin\SettingsPage;
+use Imprinta\Admin\Wording;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Detection\KnownGenerators;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\SignalKind;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\SettingsStore;
 use WP_REST_Request;
 use WP_UnitTestCase;
 use WPDieException;
 
-use const AiMediaInspector\PLUGIN_FILE;
+use const Imprinta\PLUGIN_FILE;
 
 /**
  * Media > AI analysis: one page under Media with Scan and Settings tabs (#39),
@@ -89,27 +89,27 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$links = apply_filters( 'plugin_action_links_' . plugin_basename( PLUGIN_FILE ), array( 'deactivate' => '<a>Deactivate</a>' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core filter, applied as the Plugins screen does.
 
 		$this->assertSame( array( 'settings', 'deactivate' ), array_keys( $links ) );
-		$this->assertSame( '<a href="' . admin_url( 'upload.php?page=aimi-scan&#038;tab=settings' ) . '">Settings</a>', $links['settings'] );
+		$this->assertSame( '<a href="' . admin_url( 'upload.php?page=imprinta-scan&#038;tab=settings' ) . '">Settings</a>', $links['settings'] );
 	}
 
 	public function test_tabs_are_links_and_scan_is_the_default(): void {
 		$html = $this->render();
 		$this->assertStringContainsString( 'class="nav-tab nav-tab-active" aria-current="page">Scan</a>', $html );
-		$this->assertStringContainsString( '<a href="' . admin_url( 'upload.php?page=aimi-scan&#038;tab=settings' ) . '" class="nav-tab">Settings</a>', $html );
+		$this->assertStringContainsString( '<a href="' . admin_url( 'upload.php?page=imprinta-scan&#038;tab=settings' ) . '" class="nav-tab">Settings</a>', $html );
 		$this->assertSame( array( 'Scan', 'Settings', 'How it works' ), $this->tab_labels( $html ), 'Scan first.' );
-		$this->assertStringContainsString( 'data-aimi-scan', $html );
+		$this->assertStringContainsString( 'data-imprinta-scan', $html );
 		$this->assertStringNotContainsString( 'options.php', $html );
 
 		$_GET['tab'] = 'settings';
 		$html        = $this->render();
-		$this->assertStringContainsString( '<a href="' . admin_url( 'upload.php?page=aimi-scan' ) . '" class="nav-tab">Scan</a>', $html );
+		$this->assertStringContainsString( '<a href="' . admin_url( 'upload.php?page=imprinta-scan' ) . '" class="nav-tab">Scan</a>', $html );
 		$this->assertStringContainsString( 'class="nav-tab nav-tab-active" aria-current="page">Settings</a>', $html );
-		$this->assertStringNotContainsString( 'data-aimi-scan', $html );
+		$this->assertStringNotContainsString( 'data-imprinta-scan', $html );
 
 		$_GET['tab'] = 'how-it-works';
 		$html        = $this->render();
-		$this->assertStringContainsString( '<a href="' . admin_url( 'upload.php?page=aimi-scan&#038;tab=how-it-works' ) . '" class="nav-tab nav-tab-active" aria-current="page">How it works</a>', $html );
-		$this->assertStringNotContainsString( 'data-aimi-scan', $html );
+		$this->assertStringContainsString( '<a href="' . admin_url( 'upload.php?page=imprinta-scan&#038;tab=how-it-works' ) . '" class="nav-tab nav-tab-active" aria-current="page">How it works</a>', $html );
+		$this->assertStringNotContainsString( 'data-imprinta-scan', $html );
 		$this->assertStringNotContainsString( 'options.php', $html );
 	}
 
@@ -131,7 +131,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 			$this->assertSame( array( 'How it works' ), $this->tab_labels( $html ), (string) $tab );
 			$this->assertStringContainsString( 'aria-current="page">How it works</a>', $html, (string) $tab );
 			$this->assertStringContainsString( 'What it cannot tell', $html, (string) $tab );
-			$this->assertStringNotContainsString( 'data-aimi-scan', $html, (string) $tab );
+			$this->assertStringNotContainsString( 'data-imprinta-scan', $html, (string) $tab );
 			$this->assertStringNotContainsString( 'options.php', $html, (string) $tab );
 			$this->assertStringNotContainsString( 'option_page', $html, (string) $tab );
 		}
@@ -156,7 +156,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 
 		// The scan's REST routes and the CSV export.
 		foreach ( array( array( 'GET', '/scan' ), array( 'POST', '/scan' ), array( 'POST', '/scan/batch' ), array( 'POST', '/scan/pause' ), array( 'POST', '/scan/resume' ), array( 'POST', '/scan/cancel' ) ) as [ $method, $route ] ) {
-			$request = new WP_REST_Request( $method, '/aimi/v1' . $route );
+			$request = new WP_REST_Request( $method, '/imprinta/v1' . $route );
 			$request->set_param( 'token', str_repeat( 'a', 32 ) );
 			$this->assertSame( 403, rest_get_server()->dispatch( $request )->get_status(), $method . ' ' . $route );
 		}
@@ -179,22 +179,22 @@ final class AdminPageTest extends WP_UnitTestCase {
 	public function test_how_it_works_has_a_contents_nav_the_formats_a_card_per_kind_and_its_limits(): void {
 		$html = $this->how_it_works();
 
-		$this->assertMatchesRegularExpression( '#<nav class="aimi-how__toc" aria-labelledby="aimi-how-toc-title"><p class="aimi-how__toc-title" id="aimi-how-toc-title">On this page</p>#', $html );
-		preg_match_all( '#<li><a href="\#(aimi-how-[a-z]+)">#', $html, $links );
-		preg_match_all( '#<section class="aimi-how__section" id="(aimi-how-[a-z]+)" aria-labelledby="\1-title"><h2 id="\1-title">[^<]+</h2><p class="aimi-how__lead">[^<]+</p>#', $html, $sections );
+		$this->assertMatchesRegularExpression( '#<nav class="imprinta-how__toc" aria-labelledby="imprinta-how-toc-title"><p class="imprinta-how__toc-title" id="imprinta-how-toc-title">On this page</p>#', $html );
+		preg_match_all( '#<li><a href="\#(imprinta-how-[a-z]+)">#', $html, $links );
+		preg_match_all( '#<section class="imprinta-how__section" id="(imprinta-how-[a-z]+)" aria-labelledby="\1-title"><h2 id="\1-title">[^<]+</h2><p class="imprinta-how__lead">[^<]+</p>#', $html, $sections );
 		$this->assertCount( 5, $sections[1], 'Each section opens with its one h2 and a lead sentence.' );
 		$this->assertSame( $sections[1], $links[1], 'The contents link to every section, in order.' );
 		$this->assertSame( 5, substr_count( $html, '<h2' ), 'One h2 per section.' );
 
-		$this->assertStringContainsString( '<ul class="aimi-how__format-list" role="list" aria-labelledby="aimi-how-formats"><li>JPEG</li><li>PNG</li><li>WebP</li><li>AVIF</li><li>HEIC/HEIF</li></ul>', $html );
-		$this->assertLessThan( strpos( $html, '<section' ), strpos( $html, 'aimi-how__formats' ), 'The formats come before the first section.' );
+		$this->assertStringContainsString( '<ul class="imprinta-how__format-list" role="list" aria-labelledby="imprinta-how-formats"><li>JPEG</li><li>PNG</li><li>WebP</li><li>AVIF</li><li>HEIC/HEIF</li></ul>', $html );
+		$this->assertLessThan( strpos( $html, '<section' ), strpos( $html, 'imprinta-how__formats' ), 'The formats come before the first section.' );
 
-		$this->assertSame( count( SignalKind::cases() ), substr_count( $html, '<div class="aimi-how__card">' ), 'One card per kind.' );
+		$this->assertSame( count( SignalKind::cases() ), substr_count( $html, '<div class="imprinta-how__card">' ), 'One card per kind.' );
 		foreach ( SignalKind::cases() as $kind ) {
-			$this->assertStringContainsString( '<div class="aimi-how__card"><h3>' . esc_html( Wording::kind( $kind ) ) . '</h3>', $html, $kind->value );
+			$this->assertStringContainsString( '<div class="imprinta-how__card"><h3>' . esc_html( Wording::kind( $kind ) ) . '</h3>', $html, $kind->value );
 		}
-		$this->assertStringContainsString( '<li class="aimi-how__tag aimi-how__tag--generated">Generated with AI</li>', $html );
-		$this->assertStringContainsString( '<li class="aimi-how__tag">Confidence up to High</li>', $html );
+		$this->assertStringContainsString( '<li class="imprinta-how__tag imprinta-how__tag--generated">Generated with AI</li>', $html );
+		$this->assertStringContainsString( '<li class="imprinta-how__tag">Confidence up to High</li>', $html );
 		$this->assertStringContainsString( 'Information only: never changes the status', $html );
 		$this->assertStringContainsString( 'Only the field’s name, never its text', $html );
 		$this->assertStringContainsString( '<h3>AIGC label</h3>', $html );
@@ -202,7 +202,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'the claim generator and the software agent of its actions', $html );
 		$this->assertStringContainsString( 'The Content Credentials declare the watermark; the plugin does not look for it in the pixels.', $html );
 		$this->assertStringContainsString( 'The built-in list of names is: ' . esc_html( implode( ', ', KnownGenerators::DEFAULTS ) ) . '.', $html );
-		$this->assertSame( 9, substr_count( (string) strstr( (string) strstr( $html, '<ol class="aimi-how__steps" role="list">' ), '</ol>', true ), '<li>' ), 'The nine steps of the ladder.' );
+		$this->assertSame( 9, substr_count( (string) strstr( (string) strstr( $html, '<ol class="imprinta-how__steps" role="list">' ), '</ol>', true ), '<li>' ), 'The nine steps of the ladder.' );
 		foreach ( array( 'C2PA: yes', 'C2PA: no', 'IPTC: yes', 'IPTC: no' ) as $header ) {
 			$this->assertStringContainsString( 'scope="' . ( str_starts_with( $header, 'C2PA' ) ? 'col' : 'row' ) . '">' . $header . '</th>', $html );
 		}
@@ -230,7 +230,7 @@ final class AdminPageTest extends WP_UnitTestCase {
 	}
 
 	public function test_saving_settings_lands_on_the_settings_tab_with_the_core_notice(): void {
-		$tab                    = '/wp-admin/upload.php?page=aimi-scan&tab=settings';
+		$tab                    = '/wp-admin/upload.php?page=imprinta-scan&tab=settings';
 		$_SERVER['REQUEST_URI'] = $tab;
 		$_GET['tab']            = 'settings';
 

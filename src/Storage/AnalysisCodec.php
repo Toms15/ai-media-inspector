@@ -2,26 +2,26 @@
 /**
  * Turns an Analysis into post meta values and back.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Storage;
+namespace Imprinta\Storage;
 
-use AiMediaInspector\Domain\Analysis;
-use AiMediaInspector\Domain\C2paPresence;
-use AiMediaInspector\Domain\Confidence;
-use AiMediaInspector\Domain\Container;
-use AiMediaInspector\Domain\DetectionResult;
-use AiMediaInspector\Domain\FileFingerprint;
-use AiMediaInspector\Domain\Scope;
-use AiMediaInspector\Domain\Signal;
-use AiMediaInspector\Domain\SignalKind;
-use AiMediaInspector\Domain\SignatureState;
-use AiMediaInspector\Domain\SkippedText;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Domain\StatusDerivation;
+use Imprinta\Domain\Analysis;
+use Imprinta\Domain\C2paPresence;
+use Imprinta\Domain\Confidence;
+use Imprinta\Domain\Container;
+use Imprinta\Domain\DetectionResult;
+use Imprinta\Domain\FileFingerprint;
+use Imprinta\Domain\Scope;
+use Imprinta\Domain\Signal;
+use Imprinta\Domain\SignalKind;
+use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\SkippedText;
+use Imprinta\Domain\Status;
+use Imprinta\Domain\StatusDerivation;
 use DateTimeImmutable;
 use DateTimeZone;
 use Throwable;
@@ -29,40 +29,40 @@ use Throwable;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Pure mapping between an Analysis and its `_aimi_*` post meta, every value a
+ * Pure mapping between an Analysis and its `_imprinta_*` post meta, every value a
  * bounded string. No WordPress here, so the unit suite covers it. Reading is
  * lenient about unknown values and strict about the Detection result's
  * invariants: stored meta that breaks them is no Analysis at all.
  */
 final class AnalysisCodec {
 
-	public const STATUS              = '_aimi_status';
-	public const SIGNALS             = '_aimi_signals';
-	public const SKIPPED_TEXT        = '_aimi_skipped_text';
-	public const TOOL                = '_aimi_tool';
-	public const AI_TOOLS            = '_aimi_ai_tools';
-	public const CREATION_DATE       = '_aimi_creation_date';
-	public const IPTC_PRESENT        = '_aimi_iptc_present';
-	public const C2PA_PRESENCE       = '_aimi_c2pa_presence';
-	public const C2PA_READABLE       = '_aimi_c2pa_readable';
-	public const REMOTE_MANIFEST_URI = '_aimi_remote_manifest_uri';
-	public const SIGNATURE_STATE     = '_aimi_signature_state';
-	public const INGREDIENT_FAILURE  = '_aimi_ingredient_failure';
-	public const SIGNATURE_FAILURES  = '_aimi_signature_failures';
-	public const VERIFIER_VERSION    = '_aimi_verifier_version';
-	public const DETECTOR_VERSION    = '_aimi_detector_version';
-	public const RULES_VERSION       = '_aimi_rules_version';
-	public const ERROR               = '_aimi_error';
-	public const FILE                = '_aimi_file';
-	public const FILE_SIZE           = '_aimi_file_size';
-	public const FILE_MTIME          = '_aimi_file_mtime';
-	public const FILE_HASH           = '_aimi_file_hash';
-	public const ANALYSED_AT         = '_aimi_analysed_at';
-	public const PROCESSED_ONLY      = '_aimi_processed_only';
-	public const REWRITTEN           = '_aimi_rewritten';
-	public const EARLIER_STATUS      = '_aimi_earlier_status';
-	public const FILE_CHANGED        = '_aimi_file_changed';
-	public const HELD                = '_aimi_held';
+	public const STATUS              = '_imprinta_status';
+	public const SIGNALS             = '_imprinta_signals';
+	public const SKIPPED_TEXT        = '_imprinta_skipped_text';
+	public const TOOL                = '_imprinta_tool';
+	public const AI_TOOLS            = '_imprinta_ai_tools';
+	public const CREATION_DATE       = '_imprinta_creation_date';
+	public const IPTC_PRESENT        = '_imprinta_iptc_present';
+	public const C2PA_PRESENCE       = '_imprinta_c2pa_presence';
+	public const C2PA_READABLE       = '_imprinta_c2pa_readable';
+	public const REMOTE_MANIFEST_URI = '_imprinta_remote_manifest_uri';
+	public const SIGNATURE_STATE     = '_imprinta_signature_state';
+	public const INGREDIENT_FAILURE  = '_imprinta_ingredient_failure';
+	public const SIGNATURE_FAILURES  = '_imprinta_signature_failures';
+	public const VERIFIER_VERSION    = '_imprinta_verifier_version';
+	public const DETECTOR_VERSION    = '_imprinta_detector_version';
+	public const RULES_VERSION       = '_imprinta_rules_version';
+	public const ERROR               = '_imprinta_error';
+	public const FILE                = '_imprinta_file';
+	public const FILE_SIZE           = '_imprinta_file_size';
+	public const FILE_MTIME          = '_imprinta_file_mtime';
+	public const FILE_HASH           = '_imprinta_file_hash';
+	public const ANALYSED_AT         = '_imprinta_analysed_at';
+	public const PROCESSED_ONLY      = '_imprinta_processed_only';
+	public const REWRITTEN           = '_imprinta_rewritten';
+	public const EARLIER_STATUS      = '_imprinta_earlier_status';
+	public const FILE_CHANGED        = '_imprinta_file_changed';
+	public const HELD                = '_imprinta_held';
 
 	/**
 	 * Every key an Analysis writes. A new Analysis replaces all of them.

@@ -5,7 +5,7 @@ parameters:
 	level: 8
 	phpVersion: 80200
 	paths:
-		- ai-media-inspector.php
+		- imprinta-ai-image-provenance.php
 		- uninstall.php
 		- src
 		- tests/php

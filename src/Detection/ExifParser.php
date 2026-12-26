@@ -2,15 +2,15 @@
 /**
  * EXIF (TIFF) parser.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Detection;
+namespace Imprinta\Detection;
 
-use AiMediaInspector\Domain\AigcLabel;
-use AiMediaInspector\Domain\Container;
+use Imprinta\Domain\AigcLabel;
+use Imprinta\Domain\Container;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -2,36 +2,36 @@
 /**
  * Wires the plugin into WordPress.
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector;
+namespace Imprinta;
 
-use AiMediaInspector\Admin\AdminPage;
-use AiMediaInspector\Admin\AnalysisPanel;
-use AiMediaInspector\Admin\HowItWorksPage;
-use AiMediaInspector\Admin\MediaFields;
-use AiMediaInspector\Admin\MediaGrid;
-use AiMediaInspector\Admin\MediaList;
-use AiMediaInspector\Admin\ScanPage;
-use AiMediaInspector\Admin\SettingsPage;
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Analysis\UploadHooks;
-use AiMediaInspector\Cli\ScanCommand;
-use AiMediaInspector\Cli\WpCliOutput;
-use AiMediaInspector\Frontend\ContentImageLabel;
-use AiMediaInspector\Frontend\FeaturedImageLabel;
-use AiMediaInspector\Frontend\ImageBlockLabel;
-use AiMediaInspector\Frontend\Label;
-use AiMediaInspector\Frontend\LabelWrap;
-use AiMediaInspector\Metadata\MarkerWriting;
-use AiMediaInspector\Rest\AnalysisController;
-use AiMediaInspector\Rest\ScanController;
-use AiMediaInspector\Scan\LibraryScanner;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Storage\SettingsStore;
+use Imprinta\Admin\AdminPage;
+use Imprinta\Admin\AnalysisPanel;
+use Imprinta\Admin\HowItWorksPage;
+use Imprinta\Admin\MediaFields;
+use Imprinta\Admin\MediaGrid;
+use Imprinta\Admin\MediaList;
+use Imprinta\Admin\ScanPage;
+use Imprinta\Admin\SettingsPage;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Analysis\UploadHooks;
+use Imprinta\Cli\ScanCommand;
+use Imprinta\Cli\WpCliOutput;
+use Imprinta\Frontend\ContentImageLabel;
+use Imprinta\Frontend\FeaturedImageLabel;
+use Imprinta\Frontend\ImageBlockLabel;
+use Imprinta\Frontend\Label;
+use Imprinta\Frontend\LabelWrap;
+use Imprinta\Metadata\MarkerWriting;
+use Imprinta\Rest\AnalysisController;
+use Imprinta\Rest\ScanController;
+use Imprinta\Scan\LibraryScanner;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\SettingsStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -101,9 +101,9 @@ final class Plugin {
 		);
 
 		/**
-		 * Fires once AI Media Inspector has registered its hooks.
+		 * Fires once Imprinta – AI Image Provenance has registered its hooks.
 		 */
-		do_action( 'aimi_loaded' );
+		do_action( 'imprinta_loaded' );
 	}
 
 	/**
@@ -122,6 +122,6 @@ final class Plugin {
 			return;
 		}
 
-		$add( 'aimi scan', new ScanCommand( $scanner, $repository, new WpCliOutput() ) );
+		$add( 'imprinta scan', new ScanCommand( $scanner, $repository, new WpCliOutput() ) );
 	}
 }

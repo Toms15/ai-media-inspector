@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Metadata;
+namespace Imprinta\Tests\Unit\Metadata;
 
-use AiMediaInspector\Detection\KnownGenerators;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\IptcOrigin;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Metadata\IptcXmpWriter;
-use AiMediaInspector\Metadata\Refusal;
-use AiMediaInspector\Metadata\WriteRefused;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Detection\KnownGenerators;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\IptcOrigin;
+use Imprinta\Domain\Status;
+use Imprinta\Metadata\IptcXmpWriter;
+use Imprinta\Metadata\Refusal;
+use Imprinta\Metadata\WriteRefused;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -389,7 +389,7 @@ final class IptcXmpWriterTest extends TestCase {
 	}
 
 	public function test_prepare_names_an_unsupported_format_and_leaves_no_file_behind(): void {
-		$directory = sys_get_temp_dir() . '/aimi-writer-' . bin2hex( random_bytes( 4 ) );
+		$directory = sys_get_temp_dir() . '/imprinta-writer-' . bin2hex( random_bytes( 4 ) );
 		mkdir( $directory ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Test fixture, no WordPress.
 		$avif = F::file( F::heif( 'avif', array() ) );
 
@@ -468,7 +468,7 @@ final class IptcXmpWriterTest extends TestCase {
 	 *
 	 * @param string $bytes Image.
 	 */
-	private static function detect( string $bytes ): \AiMediaInspector\Domain\DetectionResult {
+	private static function detect( string $bytes ): \Imprinta\Domain\DetectionResult {
 		return ( new PhpDetector( new KnownGenerators( KnownGenerators::DEFAULTS ), '1.0.0' ) )->detect( F::file( $bytes ) );
 	}
 }

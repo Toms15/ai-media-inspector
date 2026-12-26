@@ -1,14 +1,14 @@
 <?php
 /**
- * PSR-4 autoloader for the AiMediaInspector namespace, used when Composer's
+ * PSR-4 autoloader for the Imprinta namespace, used when Composer's
  * autoloader is not loaded (standard WordPress installs).
  *
- * @package AiMediaInspector
+ * @package Imprinta
  */
 
 declare(strict_types=1);
 
-namespace AiMediaInspector;
+namespace Imprinta;
 
 defined( 'ABSPATH' ) || exit;
 

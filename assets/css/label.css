@@ -1,6 +1,6 @@
 /* Minimal frontend Label. The status is written out; nothing relies on colour. Turn it off in Media > AI analysis > Settings to style the Label in the theme. */
 
-.aimi-label {
+.imprinta-label {
 	display: inline-block;
 	padding: 0.2em 0.5em;
 	border-radius: 2px;
@@ -11,19 +11,19 @@
 }
 
 /* An image with its Label: the Label sits over the image, at the bottom right. */
-.aimi-label-wrap {
+.imprinta-label-wrap {
 	position: relative;
 	display: inline-block;
 	max-width: 100%;
 	vertical-align: top;
 }
 
-.alignwide > .aimi-label-wrap,
-.alignfull > .aimi-label-wrap {
+.alignwide > .imprinta-label-wrap,
+.alignfull > .imprinta-label-wrap {
 	display: block;
 }
 
-.aimi-label-wrap > .aimi-label {
+.imprinta-label-wrap > .imprinta-label {
 	position: absolute;
 	right: 0.5em;
 	bottom: 0.5em;
@@ -31,33 +31,33 @@
 }
 
 /* An image on the text baseline leaves a gap under it, where the Label would sit too low. */
-.aimi-label-wrap img {
+.imprinta-label-wrap img {
 	vertical-align: bottom;
 }
 
 /* Classic-editor image: the wrapper takes over the image's alignment class; the theme's margins centre it. */
-.aimi-label-wrap.aligncenter {
+.imprinta-label-wrap.aligncenter {
 	display: block;
 	width: fit-content;
 }
 
 /* Post Featured Image block: the image may fill a height or an aspect ratio set on the block. */
-.wp-block-post-featured-image > .aimi-label-wrap {
+.wp-block-post-featured-image > .imprinta-label-wrap {
 	display: block;
 	height: 100%;
 }
 
 /* Lightbox: the figure is a flex column; keep the wrapper as wide as the image, not the figure. */
-.wp-lightbox-container > .aimi-label-wrap {
+.wp-lightbox-container > .imprinta-label-wrap {
 	align-self: flex-start;
 }
 
-.wp-lightbox-container.aligncenter > .aimi-label-wrap {
+.wp-lightbox-container.aligncenter > .imprinta-label-wrap {
 	align-self: center;
 }
 
-.wp-lightbox-container.alignwide > .aimi-label-wrap,
-.wp-lightbox-container.alignfull > .aimi-label-wrap {
+.wp-lightbox-container.alignwide > .imprinta-label-wrap,
+.wp-lightbox-container.alignfull > .imprinta-label-wrap {
 	align-self: stretch;
 }
 
@@ -66,16 +66,16 @@
  * `:has(img:hover) button` in 7.2. The image is now inside the wrapper, so hovering the
  * wrapper stands in for it; the Label lets the pointer through, as if it were the image.
  */
-.wp-lightbox-container > .aimi-label-wrap > .aimi-label {
+.wp-lightbox-container > .imprinta-label-wrap > .imprinta-label {
 	pointer-events: none;
 }
 
-.wp-lightbox-container > .aimi-label-wrap:hover + button {
+.wp-lightbox-container > .imprinta-label-wrap:hover + button {
 	opacity: 1;
 }
 
 /* Gallery: the wrapper takes the image's place in the tile, so cropping and equal heights still apply. */
-.wp-block-gallery.has-nested-images figure.wp-block-image > .aimi-label-wrap {
+.wp-block-gallery.has-nested-images figure.wp-block-image > .imprinta-label-wrap {
 	display: flex;
 	flex-direction: column;
 	flex-grow: 1;
@@ -83,12 +83,12 @@
 	margin: 0;
 }
 
-.wp-block-gallery.has-nested-images.is-cropped figure.wp-block-image > .aimi-label-wrap > a {
+.wp-block-gallery.has-nested-images.is-cropped figure.wp-block-image > .imprinta-label-wrap > a {
 	display: flex;
 }
 
 /* Gallery captions lie over the bottom of the image: move the Label to the top right. */
-.wp-block-gallery.has-nested-images figure.wp-block-image:has(> figcaption) > .aimi-label-wrap > .aimi-label {
+.wp-block-gallery.has-nested-images figure.wp-block-image:has(> figcaption) > .imprinta-label-wrap > .imprinta-label {
 	top: 0.5em;
 	bottom: auto;
 }

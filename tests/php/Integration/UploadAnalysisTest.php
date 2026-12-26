@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Integration;
+namespace Imprinta\Tests\Integration;
 
-use AiMediaInspector\Admin\AnalysisPanel;
-use AiMediaInspector\Analysis\Analyzer;
-use AiMediaInspector\Detection\PhpDetector;
-use AiMediaInspector\Domain\EffectiveStatus;
-use AiMediaInspector\Domain\ManualChoice;
-use AiMediaInspector\Domain\Status;
-use AiMediaInspector\Storage\AnalysisCodec;
-use AiMediaInspector\Storage\AnalysisRepository;
-use AiMediaInspector\Tests\Fixtures\FixtureFactory as F;
+use Imprinta\Admin\AnalysisPanel;
+use Imprinta\Analysis\Analyzer;
+use Imprinta\Detection\PhpDetector;
+use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Domain\ManualChoice;
+use Imprinta\Domain\Status;
+use Imprinta\Storage\AnalysisCodec;
+use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Tests\Fixtures\FixtureFactory as F;
 use RuntimeException;
 use WP_REST_Request;
 use WP_UnitTestCase;
@@ -72,7 +72,7 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->assertSame( Status::Generated, $analysis->result->status );
 		$this->assertSame( get_post_meta( $id, '_wp_attached_file', true ), $analysis->file );
 		$this->assertSame( hash_file( 'sha256', (string) get_attached_file( $id ) ), $analysis->fingerprint?->hash );
-		$this->assertSame( \AiMediaInspector\VERSION, $analysis->result->detector_version );
+		$this->assertSame( \Imprinta\VERSION, $analysis->result->detector_version );
 		$this->assertSame( PhpDetector::RULES_VERSION, $analysis->result->rules_version );
 		$this->assertSame( PhpDetector::RULES_VERSION, get_post_meta( $id, AnalysisCodec::RULES_VERSION, true ) );
 		$this->assertFalse( $analysis->is_provisional() );
@@ -187,7 +187,7 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$request->set_param( 'context', 'edit' );
 		$json = (string) wp_json_encode( rest_get_server()->dispatch( $request )->get_data() );
 
-		$this->assertStringNotContainsString( '_aimi_', $json );
+		$this->assertStringNotContainsString( '_imprinta_', $json );
 		$this->assertStringNotContainsString( 'trainedAlgorithmicMedia', $json );
 	}
 
@@ -232,13 +232,13 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_lists_of_ai_mentions_have_filters_of_their_own(): void {
-		add_filter( 'aimi_known_generators', static fn(): array => array() );
+		add_filter( 'imprinta_known_generators', static fn(): array => array() );
 		$status = fn( string $name, string $comment ): Status => $this->repository->detected_status( $this->upload( $name, F::jpeg( F::segment( 0xFE, $comment ) ) ) );
 
 		$this->assertSame( Status::Review, $status( 'name.jpg', 'Midjourney' ), 'The list for software fields does not apply to free text.' );
 
-		add_filter( 'aimi_ai_mention_names', static fn(): array => array( 'My Model' ) );
-		add_filter( 'aimi_ai_mention_phrases', static fn( array $phrases ): array => array_merge( $phrases, array( 'erzeugt mit KI' ) ) );
+		add_filter( 'imprinta_ai_mention_names', static fn(): array => array( 'My Model' ) );
+		add_filter( 'imprinta_ai_mention_phrases', static fn( array $phrases ): array => array_merge( $phrases, array( 'erzeugt mit KI' ) ) );
 
 		$this->assertSame( Status::NoMarker, $status( 'dropped.jpg', 'Midjourney' ) );
 		$this->assertSame( Status::Review, $status( 'own-name.jpg', 'my model 2' ) );
@@ -247,7 +247,7 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 
 	public function test_failing_detector_does_not_break_the_upload(): void {
 		add_filter(
-			'aimi_known_generators',
+			'imprinta_known_generators',
 			static function ( $names ) {
 				if ( is_array( $names ) ) {
 					throw new RuntimeException( 'Detector failure' );

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Copies the distributable plugin into build/ai-media-inspector: only files
+# Copies the distributable plugin into build/imprinta-ai-image-provenance: only files
 # tracked by git (in their working-tree state), minus everything listed in
 # .distignore. Untracked files never end up in the build.
 #
-# With --zip it also packs that folder into build/ai-media-inspector.zip,
+# With --zip it also packs that folder into build/imprinta-ai-image-provenance.zip,
 # ready to upload on a site's Plugins > Add New screen.
 set -euo pipefail
 
@@ -17,7 +17,7 @@ for arg in "$@"; do
 	esac
 done
 
-slug="ai-media-inspector"
+slug="imprinta-ai-image-provenance"
 target="build/$slug"
 staging="$(mktemp -d)"
 trap 'rm -rf "$staging"' EXIT

@@ -27,7 +27,7 @@ test.afterEach( async ( { page, request } ) => {
  * @param {boolean}                         on   Whether to turn them on.
  */
 async function saveLabelSettings( page, on ) {
-	await page.goto( '/wp-admin/upload.php?page=aimi-scan&tab=settings' );
+	await page.goto( '/wp-admin/upload.php?page=imprinta-scan&tab=settings' );
 	await page.getByRole( 'checkbox', { name: 'Add the label to images in content' } ).setChecked( on );
 	await page.getByRole( 'checkbox', { name: 'Add the label to featured images' } ).setChecked( on );
 	await page.getByRole( 'button', { name: 'Save Changes' } ).click();
@@ -45,11 +45,11 @@ test( 'frontend: featured and classic images are described by their label', asyn
 	};
 
 	const media = await create( '/wp/v2/media', {
-		headers: { 'Content-Type': 'image/jpeg', 'Content-Disposition': 'attachment; filename="aimi-label.jpg"' },
+		headers: { 'Content-Type': 'image/jpeg', 'Content-Disposition': 'attachment; filename="imprinta-label.jpg"' },
 		data: JPEG,
 	} );
 	created.push( `/wp/v2/media/${ media.id }` );
-	await create( `/aimi/v1/attachments/${ media.id }/manual-choice`, { data: { choice: 'generated' } } );
+	await create( `/imprinta/v1/attachments/${ media.id }/manual-choice`, { data: { choice: 'generated' } } );
 	await saveLabelSettings( page, true );
 
 	const image = ( alt ) => `<img class="size-full wp-image-${ media.id }" src="${ media.source_url }" alt="${ alt }" width="300" height="200" />`;
@@ -67,5 +67,5 @@ test( 'frontend: featured and classic images are described by their label', asyn
 	await expect( page.getByRole( 'img', { name: 'Plain' } ) ).toHaveAccessibleDescription( 'Generated with AI' );
 	await expect( page.getByRole( 'link', { name: 'Linked', exact: true } ) ).toHaveAccessibleDescription( 'Generated with AI' );
 	await expect( page.locator( 'img.wp-post-image' ) ).toHaveAccessibleDescription( 'Generated with AI' );
-	await expect( page.locator( '.aimi-label' ) ).toHaveCount( 3 );
+	await expect( page.locator( '.imprinta-label' ) ).toHaveCount( 3 );
 } );

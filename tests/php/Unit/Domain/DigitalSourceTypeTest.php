@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace AiMediaInspector\Tests\Unit\Domain;
+namespace Imprinta\Tests\Unit\Domain;
 
-use AiMediaInspector\Domain\DigitalSourceType;
-use AiMediaInspector\Domain\Status;
+use Imprinta\Domain\DigitalSourceType;
+use Imprinta\Domain\Status;
 use PHPUnit\Framework\TestCase;
 
 /**
