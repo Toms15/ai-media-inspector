@@ -23,7 +23,7 @@ final class PluginTest extends WP_UnitTestCase {
 		$this->assertSame( 1, did_action( 'aimi_loaded' ) );
 	}
 
-	public function test_the_italian_translation_ships_with_the_plugin(): void {
+	public function test_a_language_pack_translates_the_plugin(): void {
 		[ $generated, $no_marker ] = $this->in_italian(
 			static fn(): array => array( __( 'Generated with AI', 'ai-media-inspector' ), __( 'No marker found', 'ai-media-inspector' ) )
 		);
@@ -78,19 +78,30 @@ final class PluginTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * What $callback returns with the site in Italian.
+	 * What $callback returns with the site in Italian and the repository's
+	 * translation installed as a language pack, which WordPress loads by itself.
 	 *
 	 * @param callable $callback Callback returning texts.
 	 * @return array<string>
 	 */
 	private function in_italian( callable $callback ): array {
+		$packs  = WP_LANG_DIR . '/plugins/';
+		$pack   = $packs . 'ai-media-inspector-it_IT.mo';
 		$locale = static fn(): string => 'it_IT';
+		$this->assertFileDoesNotExist( $pack );
+		wp_mkdir_p( $packs );
+		$this->assertTrue( copy( dirname( __DIR__, 3 ) . '/languages/ai-media-inspector-it_IT.mo', $pack ) );
+		wp_cache_delete( md5( $packs ), 'translation_files' );
 		add_filter( 'locale', $locale );
 		unload_textdomain( 'ai-media-inspector', true );
-		$result = $callback();
-		remove_filter( 'locale', $locale );
-		unload_textdomain( 'ai-media-inspector', true );
 
-		return $result;
+		try {
+			return $callback();
+		} finally {
+			remove_filter( 'locale', $locale );
+			unload_textdomain( 'ai-media-inspector', true );
+			wp_delete_file( $pack );
+			wp_cache_delete( md5( $packs ), 'translation_files' );
+		}
 	}
 }

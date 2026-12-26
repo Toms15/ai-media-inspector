@@ -83,7 +83,7 @@ The plugin sends nothing to any external service and never downloads files. Prom
 3. Optional: in Media > AI analysis > Settings, turn on the label for images in content, for featured images or for both, and adjust its texts.
 4. Optional: install `c2patool` on the server and define `AIMI_C2PATOOL_PATH` to check C2PA signatures.
 
-On Bedrock, the plugin can be installed with Composer as `toms15/ai-media-inspector` from its GitHub repository; that copy also carries an Italian translation.
+On Bedrock, the plugin can be installed with Composer as `toms15/ai-media-inspector` from its GitHub repository; that copy also carries an Italian translation, which WordPress 6.8 and later load.
 
 == Frequently Asked Questions ==
 
