@@ -75,7 +75,7 @@ With Composer the plugin uses Composer's autoloader. It has no runtime dependenc
 
 The interface is in English, with the text domain `ai-media-inspector`. Translations come from translate.wordpress.org as language packs, which WordPress installs in `wp-content/languages/plugins/` and loads by itself; `wp language plugin install ai-media-inspector it_IT` installs one by hand.
 
-The repository also carries an Italian translation in `languages/` (`.po` and `.mo`), the starting point for translate.wordpress.org. The plugin does not load it itself: on an install from the repository, Bedrock included, WordPress 6.8 and later find it through the `Domain Path` header, while WordPress 6.6 and 6.7 show the plugin in English until the language pack is installed. A language pack always wins over the bundled file.
+The repository also carries an Italian translation in `languages/` (`.po` and `.mo`), the starting point for translate.wordpress.org. The plugin does not load it itself: on an install from the repository, Bedrock included, WordPress 6.8 and later find it through the `Domain Path` header (7.2 and later when the plugin is network-activated); earlier versions show the plugin in English until the language pack is installed. A language pack always wins over the bundled file.
 
 The zip built for WordPress.org (`npm run zip`) leaves the `.po` and `.mo` files out and keeps only the template, `languages/ai-media-inspector.pot`. Without a language pack it runs in English.
 
