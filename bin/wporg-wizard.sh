@@ -200,7 +200,7 @@ finish() {
 
 # Walks the owner through publishing Imprinta – AI Image Provenance on WordPress.org, in
 # two phases, because the review takes weeks. Run it from an up-to-date main;
-# the branch to submit or release is an argument (default release/1.0):
+# the branch to submit or release is an argument (default main):
 #
 #   bash bin/wporg-wizard.sh submit [branch]    build the zip of the branch
 #                                               and submit it for review
@@ -223,7 +223,7 @@ finish() {
 
 REPO="Toms15/imprinta-ai-image-provenance"
 SLUG="imprinta-ai-image-provenance"
-DEFAULT_BRANCH="release/1.0"
+DEFAULT_BRANCH="main"
 SVN_URL="https://plugins.svn.wordpress.org/$SLUG"
 ZIP="build/$SLUG.zip"
 ENV_SETTINGS="https://github.com/$REPO/settings/environments"
@@ -410,7 +410,7 @@ offer_ruleset() {
 }
 
 # preflight [BRANCH] checks the tools and that this checkout is a clean,
-# up-to-date main, then checks out origin/BRANCH (default release/1.0) in a
+# up-to-date main, then checks out origin/BRANCH (default main) in a
 # temporary worktree and reads its version.
 preflight() {
   need git; need gh; need node; need curl; need zip; need unzip; need rsync

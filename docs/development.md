@@ -86,7 +86,7 @@ The icon, banners and screenshots in `.wordpress-org/` are made by two scripts i
 
 ### The wizard
 
-`bin/wporg-wizard.sh` walks the owner through the steps only they can take, in two phases, because the review takes weeks. Run it from a clean, up-to-date `main`; the branch to submit or release is an argument, `release/1.0` by default, and can be `main` or any `release/*` branch:
+`bin/wporg-wizard.sh` walks the owner through the steps only they can take, in two phases, because the review takes weeks. Run it from a clean, up-to-date `main`; the branch to submit or release is an argument, `main` by default, and can be `main` or any `release/*` branch:
 
 ```sh
 bash bin/wporg-wizard.sh submit [branch]    # build the branch's zip, log in, submit it for review
