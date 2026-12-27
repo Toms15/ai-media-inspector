@@ -1254,7 +1254,7 @@ msgstr "Il file rimanda soltanto a un manifest conservato altrove. Queste immagi
 
 #: src/Admin/ScanPage.php:410
 msgid "“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read, read only in a processed version, or whose IPTC Digital Source Type could not be read are not counted there."
-msgstr "“Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non ancora analizzate, non supportate, non lette per intero, lette solo in una versione elaborata o con un IPTC Digital Source Type che non è stato possibile leggere non sono contate in quella riga."
+msgstr "“Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non ancora analizzate, non supportate, non lette per intero, lette solo in una versione elaborata o il cui IPTC Digital Source Type non si è potuto leggere non sono contate in quella riga."
 
 #: src/Admin/ScanPage.php:411
 msgid "For an image changed by another plugin after it was read, the counts show what was found before the change."
