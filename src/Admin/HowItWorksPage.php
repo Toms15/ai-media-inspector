@@ -334,6 +334,7 @@ final class HowItWorksPage {
 				__( 'IPTC counts when the file carries a Digital Source Type in its XMP, or in the PNG text chunk ImageMagick copies it to, whatever its value, digitalCapture included. A Digital Source Type only inside a C2PA manifest counts as C2PA, not as IPTC.', 'imprinta-ai-image-provenance' ),
 				__( 'C2PA counts when a manifest store is embedded in the file, readable or not, or when the file carries only a Remote manifest reference, an address of a manifest stored elsewhere, which is never retrieved.', 'imprinta-ai-image-provenance' ),
 				__( 'The AI analysis section of an image says, for each standard, whether it declares AI, is present without declaring it, or was not found. A value that only asks for a review is not a declaration of AI. When one of the two already gives Generated with AI or Edited with AI, the other Markers that agree are listed as Confirmations, otherwise as Other AI traces.', 'imprinta-ai-image-provenance' ),
+				__( 'Not known, instead of None found, means that the file was not read in full or, for IPTC, that it has a Digital Source Type that could not be read. Such an image is not counted as Neither.', 'imprinta-ai-image-provenance' ),
 			)
 		);
 

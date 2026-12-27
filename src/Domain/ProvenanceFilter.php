@@ -24,7 +24,8 @@ enum ProvenanceFilter: string {
 
 	/**
 	 * The file was fully read and carries neither standard. An image never
-	 * analysed, or whose Analysis cannot tell, is not one.
+	 * analysed, or whose Analysis cannot tell, is not one: not read in full, or
+	 * with a Digital Source Type skipped as unreadable.
 	 */
 	case Neither = 'neither';
 

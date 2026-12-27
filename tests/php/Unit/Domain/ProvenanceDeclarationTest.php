@@ -14,6 +14,7 @@ use Imprinta\Domain\Scope;
 use Imprinta\Domain\Signal;
 use Imprinta\Domain\SignalKind;
 use Imprinta\Domain\SignatureState;
+use Imprinta\Domain\SkippedText;
 use Imprinta\Domain\Status;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
@@ -114,6 +115,39 @@ final class ProvenanceDeclarationTest extends TestCase {
 			$this->assertSame( Declaration::Unknown, Declaration::iptc( $analysis ) );
 			$this->assertSame( Declaration::Unknown, Declaration::c2pa( $analysis ) );
 		}
+	}
+
+	/**
+	 * Each case: the field skipped as unreadable, the Digital Source Type read in XMP, if any, and what IPTC says.
+	 *
+	 * @return array<string, array{SkippedText, ?string, Declaration}>
+	 */
+	public static function skipped(): array {
+		$source_type = new SkippedText( Container::PngProperty, 'DigitalSourceType' );
+
+		return array(
+			'digital source type'                  => array( $source_type, null, Declaration::Unknown ),
+			'digital source type, one read in xmp' => array( $source_type, 'digitalCapture', Declaration::Present ),
+			'another property'                     => array( new SkippedText( Container::PngProperty, 'Credit' ), null, Declaration::Absent ),
+			'the name in another container'        => array( new SkippedText( Container::PngText, 'DigitalSourceType' ), null, Declaration::Absent ),
+		);
+	}
+
+	/**
+	 * A skipped Digital Source Type is not absent (#199); C2PA is not concerned.
+	 *
+	 * @dataProvider skipped
+	 *
+	 * @param SkippedText $text     Skipped field.
+	 * @param string|null $code     Digital Source Type in XMP.
+	 * @param Declaration $expected What IPTC says.
+	 */
+	public function test_iptc_with_a_skipped_field( SkippedText $text, ?string $code, Declaration $expected ): void {
+		$signals  = null === $code ? array() : array( self::source( $code, Container::Xmp ) );
+		$analysis = new Analysis( new DetectionResult( Status::NoMarker, $signals, null, null, C2paPresence::None, SignatureState::Unsigned, '1.0.0', skipped_text: array( $text ) ), null, null, new DateTimeImmutable() );
+
+		$this->assertSame( $expected, Declaration::iptc( $analysis ) );
+		$this->assertSame( Declaration::Absent, Declaration::c2pa( $analysis ) );
 	}
 
 	/**

@@ -18,6 +18,11 @@ defined( 'ABSPATH' ) || exit;
 final class SkippedText {
 
 	/**
+	 * The field name of a Digital Source Type, as in Detection\PngProperties.
+	 */
+	public const SOURCE_TYPE = 'DigitalSourceType';
+
+	/**
 	 * Builds a SkippedText.
 	 *
 	 * @param Container $container Where the field is.
