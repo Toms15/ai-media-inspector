@@ -1251,7 +1251,7 @@ msgid "The file only points to a manifest stored elsewhere. These images are alr
 msgstr ""
 
 #: src/Admin/ScanPage.php:410
-msgid "“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read or read only in a processed version are not counted there."
+msgid "“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read, read only in a processed version, or whose IPTC Digital Source Type could not be read are not counted there."
 msgstr ""
 
 #: src/Admin/ScanPage.php:411

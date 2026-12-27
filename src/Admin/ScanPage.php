@@ -407,7 +407,7 @@ final class ScanPage {
 			esc_html( Wording::provenance( $online ) ),
 			esc_html( number_format_i18n( $counts[ $online->value ] ) ),
 			esc_html__( 'The file only points to a manifest stored elsewhere. These images are already counted above.', 'imprinta-ai-image-provenance' ),
-			esc_html__( '“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read or read only in a processed version are not counted there.', 'imprinta-ai-image-provenance' ),
+			esc_html__( '“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read, read only in a processed version, or whose IPTC Digital Source Type could not be read are not counted there.', 'imprinta-ai-image-provenance' ),
 			esc_html__( 'For an image changed by another plugin after it was read, the counts show what was found before the change.', 'imprinta-ai-image-provenance' )
 		);
 	}
