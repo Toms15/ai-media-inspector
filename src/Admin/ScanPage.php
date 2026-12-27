@@ -588,8 +588,8 @@ final class ScanPage {
 	 * They never hold text of the file: not a Signal's value, the first
 	 * software found or the address of a Remote manifest reference. What was
 	 * not found is called absent only when the file was read in full; IPTC, only
-	 * when no Digital Source Type or XMP packet was skipped as unreadable either; an AI
-	 * tool, only when no text that could name one was skipped or unreadable
+	 * when no Digital Source Type or XMP packet was skipped as unreadable either;
+	 * an AI tool, only when no text that could name one was skipped or unreadable
 	 * and the current rules looked for it.
 	 *
 	 * @param Analysis     $analysis Stored Analysis.
