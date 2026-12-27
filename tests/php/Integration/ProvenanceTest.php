@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Imprinta\Tests\Integration;
 
+use Imprinta\Admin\AnalysisPanel;
 use Imprinta\Admin\MediaList;
 use Imprinta\Admin\ScanPage;
 use Imprinta\Analysis\Analyzer;
@@ -283,6 +284,34 @@ final class ProvenanceTest extends WP_UnitTestCase {
 		$this->assertSame( 'Generation parameters · PNG text chunk · This file', $rows['prompt'][4] );
 		$this->assertSame( array( 'Midjourney', 'IPTC AI field · XMP · This file' ), array( $rows['fields'][3], $rows['fields'][4] ) );
 		$this->assertSame( array( 'Midjourney', 'Known generator name · EXIF · This file' ), array( $rows['tool'][3], $rows['tool'][4] ) );
+	}
+
+	public function test_a_skipped_digital_source_type_is_not_known_and_not_neither(): void {
+		$damaged = static fn( string $keyword ): string => substr( F::text( $keyword, self::AI ), 0, -4 ) . "\x00\x00\x00\x00"; // A wrong CRC.
+		$source  = 'Iptc4xmpExt:DigitalSourceType';
+		foreach ( array(
+			'skipped' => F::png( $damaged( $source ) ),
+			'credit'  => F::png( $damaged( 'photoshop:Credit' ) ),
+			'read'    => F::png( $damaged( $source ), F::text( $source, self::CAPTURE ) ),
+		) as $name => $bytes ) {
+			$this->ids[ $name ] = $this->upload( $name . '.png', $bytes );
+		}
+
+		$this->assertListed( array( 'credit' ), ProvenanceFilter::Neither );
+		$this->assertListed( array( 'read' ), ProvenanceFilter::IptcOnly );
+		$this->assertListed( array(), ProvenanceFilter::C2paOnly );
+		$this->assertListed( array(), ProvenanceFilter::IptcAndC2pa );
+
+		$rows  = $this->report();
+		$panel = new AnalysisPanel( new AnalysisRepository() );
+		foreach ( array(
+			'skipped' => array( 'Not known', 'Not known' ),
+			'credit'  => array( 'None found', 'None found' ),
+			'read'    => array( 'Present', 'Present, does not declare AI' ),
+		) as $name => [ $cell, $row ] ) {
+			$this->assertSame( array( $cell, 'None found' ), array_slice( $rows[ $name ], 0, 2 ), $name );
+			$this->assertStringContainsString( "<dt>IPTC (Digital Source Type)</dt><dd>{$row}</dd><dt>C2PA</dt><dd>None found</dd>", $panel->summary( $this->ids[ $name ] ), $name );
+		}
 	}
 
 	/**

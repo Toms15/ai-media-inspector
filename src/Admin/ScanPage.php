@@ -14,6 +14,7 @@ use Imprinta\Domain\Analysis;
 use Imprinta\Domain\C2paPresence;
 use Imprinta\Domain\CsvLine;
 use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Domain\ProvenanceDeclaration;
 use Imprinta\Domain\ProvenanceFilter;
 use Imprinta\Domain\ScanJob;
 use Imprinta\Domain\ScanScope;
@@ -406,7 +407,7 @@ final class ScanPage {
 			esc_html( Wording::provenance( $online ) ),
 			esc_html( number_format_i18n( $counts[ $online->value ] ) ),
 			esc_html__( 'The file only points to a manifest stored elsewhere. These images are already counted above.', 'imprinta-ai-image-provenance' ),
-			esc_html__( '“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read or read only in a processed version are not counted there.', 'imprinta-ai-image-provenance' ),
+			esc_html__( '“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read, read only in a processed version, or whose IPTC Digital Source Type could not be read are not counted there.', 'imprinta-ai-image-provenance' ),
 			esc_html__( 'For an image changed by another plugin after it was read, the counts show what was found before the change.', 'imprinta-ai-image-provenance' )
 		);
 	}
@@ -586,7 +587,8 @@ final class ScanPage {
 	 * C2PA, signature, AI tool, deciding Signal, confidence, Rules version.
 	 * They never hold text of the file: not a Signal's value, the first
 	 * software found or the address of a Remote manifest reference. What was
-	 * not found is called absent only when the file was read in full; an AI
+	 * not found is called absent only when the file was read in full; IPTC, only
+	 * when no Digital Source Type was skipped as unreadable either; an AI
 	 * tool, only when no text that could name one was skipped or unreadable
 	 * and the current rules looked for it.
 	 *
@@ -601,12 +603,17 @@ final class ScanPage {
 		$again   = AnalysisRepository::is_earlier_rules( $analysis ) ? Wording::provenance( ProvenanceFilter::EarlierRules ) : null;
 		$unknown = __( 'Not known', 'imprinta-ai-image-provenance' );
 		$absent  = $full ? __( 'None found', 'imprinta-ai-image-provenance' ) : $unknown;
-		$c2pa    = $full || C2paPresence::None !== $result->c2pa_presence;
-		$looked  = $full && array() === $result->skipped_text && $result->c2pa_readable && AnalysisRepository::is_current_rules( $result->rules_version ?? '' );
-		$names   = implode( ', ', $tools->of( $analysis ) );
+		$iptc    = match ( ProvenanceDeclaration::iptc( $analysis ) ) {
+			ProvenanceDeclaration::Absent  => $absent,
+			ProvenanceDeclaration::Unknown => $unknown,
+			default                        => __( 'Present', 'imprinta-ai-image-provenance' ),
+		};
+		$c2pa   = $full || C2paPresence::None !== $result->c2pa_presence;
+		$looked = $full && array() === $result->skipped_text && $result->c2pa_readable && AnalysisRepository::is_current_rules( $result->rules_version ?? '' );
+		$names  = implode( ', ', $tools->of( $analysis ) );
 
 		return array(
-			$again ?? ( $result->iptc_present ? __( 'Present', 'imprinta-ai-image-provenance' ) : $absent ),
+			$again ?? $iptc,
 			$c2pa ? Wording::c2pa( $result ) : $unknown,
 			$c2pa ? Wording::signature( $result->signature_state ) : $unknown,
 			$again ?? ( '' !== $names ? $names : ( $looked ? $absent : $unknown ) ),

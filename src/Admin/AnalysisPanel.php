@@ -300,14 +300,16 @@ final class AnalysisPanel {
 	/**
 	 * What IPTC contributes. An Earlier-rules analysis is to be redone, as in
 	 * the list filter and the CSV report (ADR 0017): what it found is still
-	 * said, but nothing is called absent.
+	 * said, but nothing is called absent. In a file read in full, what is not
+	 * known is a Digital Source Type that was skipped: the technical details
+	 * name it.
 	 *
 	 * @param Analysis $analysis Stored Analysis.
 	 */
 	private static function iptc( Analysis $analysis ): string {
 		$iptc = ProvenanceDeclaration::iptc( $analysis );
 		if ( ! AnalysisRepository::is_earlier_rules( $analysis ) ) {
-			return Wording::declaration( $iptc );
+			return ProvenanceDeclaration::Unknown === $iptc && $analysis->read_in_full() ? __( 'Not known', 'imprinta-ai-image-provenance' ) : Wording::declaration( $iptc );
 		}
 
 		return $analysis->result->iptc_present

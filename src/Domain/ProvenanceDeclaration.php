@@ -50,18 +50,20 @@ enum ProvenanceDeclaration: string {
 	case Absent = 'absent';
 
 	/**
-	 * Not found, in a file that was not read in full.
+	 * Not found, in a file that was not read in full; for IPTC, also when a
+	 * Digital Source Type was skipped as unreadable.
 	 */
 	case Unknown = 'unknown';
 
 	/**
 	 * What the Digital Source Type in the file's XMP, or in a PNG property chunk, says.
+	 * One that was skipped as unreadable is there, but what it says is not known.
 	 *
 	 * @param Analysis $analysis Stored Analysis.
 	 */
 	public static function iptc( Analysis $analysis ): self {
 		if ( ! $analysis->result->iptc_present ) {
-			return $analysis->read_in_full() ? self::Absent : self::Unknown;
+			return $analysis->read_in_full() && ! self::source_type_skipped( $analysis->result ) ? self::Absent : self::Unknown;
 		}
 
 		return self::declared( StatusDerivation::derive( self::source_types( $analysis->result, Container::IPTC_SOURCES ), SignatureState::Unsigned ) );
@@ -112,6 +114,23 @@ enum ProvenanceDeclaration: string {
 	 */
 	private static function has_disclosure( DetectionResult $result ): bool {
 		return in_array( SignalKind::AiDisclosure, array_column( $result->signals, 'kind' ), true );
+	}
+
+	/**
+	 * Whether a Digital Source Type was skipped as unreadable. Only one in a
+	 * PNG property chunk can be: damaged XMP is a partial read (ADR 0008).
+	 * ProvenanceQuery has the same rule in SQL.
+	 *
+	 * @param DetectionResult $result Detection result.
+	 */
+	private static function source_type_skipped( DetectionResult $result ): bool {
+		foreach ( $result->skipped_text as $text ) {
+			if ( Container::PngProperty === $text->container && SkippedText::SOURCE_TYPE === $text->field ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

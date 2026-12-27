@@ -13,6 +13,7 @@ use Imprinta\Domain\C2paPresence;
 use Imprinta\Domain\Container;
 use Imprinta\Domain\ProvenanceFilter;
 use Imprinta\Domain\SignalKind;
+use Imprinta\Domain\SkippedText;
 use Imprinta\Domain\Status;
 
 defined( 'ABSPATH' ) || exit;
@@ -34,6 +35,7 @@ final class ProvenanceQuery {
 		AnalysisCodec::RULES_VERSION,
 		AnalysisCodec::IPTC_PRESENT,
 		AnalysisCodec::SIGNALS,
+		AnalysisCodec::SKIPPED_TEXT,
 		AnalysisCodec::C2PA_PRESENCE,
 		AnalysisCodec::ERROR,
 		AnalysisCodec::PROCESSED_ONLY,
@@ -120,8 +122,8 @@ final class ProvenanceQuery {
 			ProvenanceFilter::IptcOnly    => "{$iptc} AND NOT {$c2pa}",
 			ProvenanceFilter::C2paOnly    => "{$c2pa} AND NOT {$iptc}",
 			ProvenanceFilter::C2paOnline  => $facts['c2pa_online'],
-			// Only a file read in full can be said to carry neither: not an unsupported, damaged or partly read one, nor a processed version (Analysis::read_in_full()).
-			ProvenanceFilter::Neither     => "NOT {$iptc} AND NOT {$c2pa} AND NOT {$facts['unread']} AND NOT {$facts['error']} AND NOT {$facts['processed_only']}",
+			// Only a file read in full can be said to carry neither: not an unsupported, damaged or partly read one, nor a processed version (Analysis::read_in_full()). Nor one whose Digital Source Type was skipped as unreadable (ProvenanceDeclaration::iptc()).
+			ProvenanceFilter::Neither     => "NOT {$iptc} AND NOT {$c2pa} AND NOT {$facts['unread']} AND NOT {$facts['error']} AND NOT {$facts['processed_only']} AND NOT {$facts['iptc_skipped']}",
 		};
 
 		return "({$facts['analysed']} AND {$current} AND {$test})";
@@ -135,8 +137,11 @@ final class ProvenanceQuery {
 	 * @return array<string, string>
 	 */
 	private function facts(): array {
-		$rules  = $this->repository->current_rules();
-		$signal = '"kind":"' . SignalKind::DigitalSourceType->value . '","value":"([^"\\\\]|\\\\.)*","container":"' . Container::Xmp->value . '"';
+		global $wpdb;
+
+		$rules   = $this->repository->current_rules();
+		$skipped = '{"container":"' . Container::PngProperty->value . '","field":"' . SkippedText::SOURCE_TYPE . '"}'; // As AnalysisCodec writes it.
+		$signal  = '"kind":"' . SignalKind::DigitalSourceType->value . '","value":"([^"\\\\]|\\\\.)*","container":"' . Container::Xmp->value . '"';
 
 		return array(
 			'analysed'       => self::fact( AnalysisCodec::STATUS, "<> ''" ),
@@ -146,6 +151,7 @@ final class ProvenanceQuery {
 			'iptc'           => self::fact( AnalysisCodec::IPTC_PRESENT, "= '1'" ),
 			'iptc_stored'    => self::fact( AnalysisCodec::IPTC_PRESENT, "<> ''" ),
 			'iptc_signal'    => self::fact( AnalysisCodec::SIGNALS, 'REGEXP %s', $signal ),
+			'iptc_skipped'   => self::fact( AnalysisCodec::SKIPPED_TEXT, 'LIKE %s', '%' . $wpdb->esc_like( $skipped ) . '%' ),
 			'c2pa'           => self::fact( AnalysisCodec::C2PA_PRESENCE, 'IN (%s, %s)', C2paPresence::Embedded->value, C2paPresence::RemoteReference->value ),
 			'c2pa_online'    => self::fact( AnalysisCodec::C2PA_PRESENCE, '= %s', C2paPresence::RemoteReference->value ),
 			'error'          => self::fact( AnalysisCodec::ERROR, "<> ''" ),
