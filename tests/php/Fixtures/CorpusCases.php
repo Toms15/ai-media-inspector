@@ -403,13 +403,35 @@ final class CorpusCases {
 	 * @return array<string, array{string, string, array<string, mixed>}>
 	 */
 	private static function without_marker(): array {
+		$bad_crc = static fn( string $chunk ): string => substr( $chunk, 0, -4 ) . 'XXXX';
+		$skipped = static fn( array ...$fields ): array => self::expect( 'no_marker' ) + array(
+			'skipped_text' => array_map(
+				static fn( array $field ): array => array(
+					'container' => $field[0],
+					'field'     => $field[1],
+				),
+				array_values( $fields )
+			),
+		);
+		$xmp     = F::xmp( 'trainedAlgorithmicMedia' );
+		$iim     = F::iim( 2, 65, 'Midjourney' );
+		$others  = array(
+			F::chunk( 'eXIf', F::tiff( 'Midjourney' ) ),
+			F::raw_profile( 'xmp', $xmp ),
+			F::raw_profile( 'exif', "Exif\x00\x00" . F::tiff( 'Midjourney' ) ),
+			F::raw_profile( 'iptc', $iim ),
+			F::raw_profile( '8bim', F::image_resource( 0x0404, $iim ) ),
+		);
+
 		return array(
-			'jpeg/no-metadata.jpg'  => array( 'No metadata: no_marker, never "not AI".', F::jpeg(), self::expect( 'no_marker' ) ),
-			'png/no-metadata.png'   => array( 'No metadata.', F::png(), self::expect( 'no_marker' ) ),
-			'png/text-bad-crc.png'  => array( 'A text chunk with a bad CRC is skipped.', F::png( substr( F::text( 'Software', 'Midjourney' ), 0, -1 ) . 'X' ), self::expect( 'no_marker' ) ),
-			'webp/no-metadata.webp' => array( 'No metadata.', F::webp(), self::expect( 'no_marker' ) ),
-			'heic/no-items.heic'    => array( 'A meta box with no items.', F::heif( 'heic', array() ), self::expect( 'no_marker' ) ),
-			'other/gif.gif'         => array( 'A format the detector does not read.', "GIF89a\x01\x00\x01\x00\x00\x00\x00;", self::expect( 'unsupported' ) ),
+			'jpeg/no-metadata.jpg'              => array( 'No metadata: no_marker, never "not AI".', F::jpeg(), self::expect( 'no_marker' ) ),
+			'png/no-metadata.png'               => array( 'No metadata.', F::png(), self::expect( 'no_marker' ) ),
+			'png/text-bad-crc.png'              => array( 'A Software text chunk with a bad CRC is skipped and noted: no error.', F::png( substr( F::text( 'Software', 'Midjourney' ), 0, -1 ) . 'X' ), $skipped( array( 'png_text', 'Software' ) ) ),
+			'png/xmp-bad-crc.png'               => array( 'png/itxt-xmp-generated with a bad CRC on its XMP chunk: the packet is skipped and noted, so its Digital Source Type is not read; no error.', F::png( $bad_crc( F::itxt( 'XML:com.adobe.xmp', $xmp, false ) ) ), $skipped( array( 'xmp', 'XML:com.adobe.xmp' ) ) ),
+			'png/exif-and-profiles-bad-crc.png' => array( 'An eXIf chunk and the xmp, exif, iptc and 8bim raw profiles, each twice and with a bad CRC, are skipped and each noted once, in the container it would have held: no error.', F::png( ...array_map( $bad_crc, array_merge( $others, $others ) ) ), $skipped( array( 'exif', 'eXIf' ), array( 'xmp', 'Raw profile type xmp' ), array( 'exif', 'Raw profile type exif' ), array( 'iptc', 'Raw profile type iptc' ), array( 'iptc', 'Raw profile type 8bim' ) ) ),
+			'webp/no-metadata.webp'             => array( 'No metadata.', F::webp(), self::expect( 'no_marker' ) ),
+			'heic/no-items.heic'                => array( 'A meta box with no items.', F::heif( 'heic', array() ), self::expect( 'no_marker' ) ),
+			'other/gif.gif'                     => array( 'A format the detector does not read.', "GIF89a\x01\x00\x01\x00\x00\x00\x00;", self::expect( 'unsupported' ) ),
 		);
 	}
 

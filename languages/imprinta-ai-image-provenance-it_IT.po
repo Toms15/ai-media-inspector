@@ -286,11 +286,11 @@ msgstr "Content Credentials: archivio di manifest incorporato nel file ma non le
 msgid "Watermark: only declared in the Content Credentials. The plugin does not look for it in the pixels, and it does not mean the image is AI."
 msgstr "Watermark: solo dichiarato nelle Content Credentials. Il plugin non lo cerca nei pixel e la sua presenza non significa che l’immagine sia IA."
 
-#. translators: %s: comma-separated list of metadata fields, such as "Description (PNG text chunk)".
+#. translators: %s: comma-separated list of metadata fields and chunks, such as "Description (PNG text chunk)".
 #: src/Admin/AnalysisPanel.php:423
 #, php-format
-msgid "Text that could not be read and was skipped: %s. An AI mention in it would not be listed here."
-msgstr "Testo che non è stato possibile leggere, saltato: %s. Un’eventuale menzione dell’IA al suo interno non comparirebbe qui."
+msgid "Metadata that could not be read and was skipped: %s. An AI marker in it would not be listed here."
+msgstr "Metadati che non è stato possibile leggere, saltati: %s. Un eventuale marcatore IA al loro interno non comparirebbe qui."
 
 #. translators: %s: name and version of the signature verifier, such as "c2patool 0.29.1".
 #: src/Admin/AnalysisPanel.php:428
@@ -1028,8 +1028,8 @@ msgid "The AI analysis section of an image says, for each standard, whether it d
 msgstr "La sezione Analisi IA di un’immagine dice, per ciascuno standard, se dichiara IA, se è presente senza dichiararla o se non è stato trovato. Un valore che chiede solo una verifica non è una dichiarazione di IA. Quando uno dei due porta già a “Generata con IA” o “Modificata con IA”, gli altri marcatori concordi sono elencati come Conferme, altrimenti come Altre tracce di IA."
 
 #: src/Admin/HowItWorksPage.php:337
-msgid "For IPTC and C2PA, Not known instead of None found means that the file was not read in full or, for IPTC only, that it has a Digital Source Type that could not be read. Such an image is not counted as Neither."
-msgstr "Per IPTC e C2PA, “Non noto” invece di “Nessuno trovato” significa che il file non è stato letto per intero oppure, solo per IPTC, che contiene un Digital Source Type che non è stato possibile leggere. Un’immagine così non viene contata in “Nessuno dei due”."
+msgid "For IPTC and C2PA, Not known instead of None found means that the file was not read in full or, for IPTC only, that a Digital Source Type, or the XMP that may hold one, could not be read. Such an image is not counted as Neither."
+msgstr "Per IPTC e C2PA, “Non noto” invece di “Nessuno trovato” significa che il file non è stato letto per intero oppure, solo per IPTC, che non è stato possibile leggere un Digital Source Type o i dati XMP che potrebbero contenerlo. Un’immagine così non viene contata in “Nessuno dei due”."
 
 #: src/Admin/HowItWorksPage.php:346
 #: src/Admin/ScanPage.php:402
@@ -1253,8 +1253,8 @@ msgid "The file only points to a manifest stored elsewhere. These images are alr
 msgstr "Il file rimanda soltanto a un manifest conservato altrove. Queste immagini sono già contate sopra."
 
 #: src/Admin/ScanPage.php:410
-msgid "“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read, read only in a processed version, or whose IPTC Digital Source Type could not be read are not counted there."
-msgstr "“Né IPTC né C2PA” non significa che un’immagine non sia IA. Le immagini non ancora analizzate, non supportate, non lette per intero, lette solo in una versione elaborata o il cui IPTC Digital Source Type non si è potuto leggere non sono contate in quella riga."
+msgid "“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read, read only in a processed version, or whose IPTC Digital Source Type, or the XMP that may hold it, could not be read are not counted there."
+msgstr "“Né IPTC né C2PA” non significa che un’immagine non sia IA. In quella riga non sono contate le immagini non ancora analizzate, non supportate, non lette per intero, lette solo in una versione elaborata o di cui non si è potuto leggere l’IPTC Digital Source Type o i dati XMP che potrebbero contenerlo."
 
 #: src/Admin/ScanPage.php:411
 msgid "For an image changed by another plugin after it was read, the counts show what was found before the change."

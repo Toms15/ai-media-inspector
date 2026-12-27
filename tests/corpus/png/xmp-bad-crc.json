@@ -1,0 +1,22 @@
+{
+    "file": "xmp-bad-crc.png",
+    "description": "png/itxt-xmp-generated with a bad CRC on its XMP chunk: the packet is skipped and noted, so its Digital Source Type is not read; no error.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "skipped_text": [
+        {
+            "container": "xmp",
+            "field": "XML:com.adobe.xmp"
+        }
+    ]
+}

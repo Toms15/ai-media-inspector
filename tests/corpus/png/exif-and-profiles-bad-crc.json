@@ -1,0 +1,38 @@
+{
+    "file": "exif-and-profiles-bad-crc.png",
+    "description": "An eXIf chunk and the xmp, exif, iptc and 8bim raw profiles, each twice and with a bad CRC, are skipped and each noted once, in the container it would have held: no error.",
+    "status": "no_marker",
+    "signals": [],
+    "tool": null,
+    "creation_date": null,
+    "c2pa": {
+        "presence": "none",
+        "readable": true,
+        "remote_manifest_uri": null
+    },
+    "signature_state": "unsigned",
+    "ingredient_failure": false,
+    "error": null,
+    "skipped_text": [
+        {
+            "container": "exif",
+            "field": "eXIf"
+        },
+        {
+            "container": "xmp",
+            "field": "Raw profile type xmp"
+        },
+        {
+            "container": "exif",
+            "field": "Raw profile type exif"
+        },
+        {
+            "container": "iptc",
+            "field": "Raw profile type iptc"
+        },
+        {
+            "container": "iptc",
+            "field": "Raw profile type 8bim"
+        }
+    ]
+}

@@ -242,12 +242,12 @@ final class ProvenanceTest extends WP_UnitTestCase {
 
 		$rows = $this->report();
 		$c2pa = 'Present (provenance information, not a sign of AI by itself)';
-		$this->assertSame( array( 'Present', $c2pa, 'Not verified', 'None found', 'Digital Source Type · C2PA manifest · This file', 'High', '1.1' ), $rows['both'] );
-		$this->assertSame( array( 'Present', 'None found', 'No signature', 'Not known', '', '', '1.1' ), $rows['capture'], 'Present without declaring AI; a skipped text could name a tool.' );
+		$this->assertSame( array( 'Present', $c2pa, 'Not verified', 'None found', 'Digital Source Type · C2PA manifest · This file', 'High', PhpDetector::RULES_VERSION ), $rows['both'] );
+		$this->assertSame( array( 'Present', 'None found', 'No signature', 'Not known', '', '', PhpDetector::RULES_VERSION ), $rows['capture'], 'Present without declaring AI; a skipped text could name a tool.' );
 		$this->assertSame( array( 'None found', 'Present, not readable', 'Not verified', 'Not known' ), array_slice( $rows['manifest'], 0, 4 ), 'The manifest could name a tool.' );
-		$this->assertSame( array( 'Present', 'None found', 'No signature', 'None found', $source, 'High', '1.1' ), $rows['ai'] );
-		$this->assertSame( array( 'None found', 'Reference to a remote manifest, not retrieved or verified', 'Not verified', 'None found', '', '', '1.1' ), $rows['online'] );
-		$this->assertSame( array( 'None found', 'None found', 'No signature', 'DALL-E, Midjourney', '', '', '1.1' ), $rows['plain'] );
+		$this->assertSame( array( 'Present', 'None found', 'No signature', 'None found', $source, 'High', PhpDetector::RULES_VERSION ), $rows['ai'] );
+		$this->assertSame( array( 'None found', 'Reference to a remote manifest, not retrieved or verified', 'Not verified', 'None found', '', '', PhpDetector::RULES_VERSION ), $rows['online'] );
+		$this->assertSame( array( 'None found', 'None found', 'No signature', 'DALL-E, Midjourney', '', '', PhpDetector::RULES_VERSION ), $rows['plain'] );
 		$this->assertSame( array_fill( 0, 7, '' ), $rows['never'] );
 		$this->assertSame( $unknown, $rows['partial'], 'Not read in full, so nothing is called absent.' );
 	}
@@ -293,6 +293,8 @@ final class ProvenanceTest extends WP_UnitTestCase {
 			'skipped' => F::png( $damaged( $source ) ),
 			'credit'  => F::png( $damaged( 'photoshop:Credit' ) ),
 			'read'    => F::png( $damaged( $source ), F::text( $source, self::CAPTURE ) ),
+			'packet'  => F::png( substr( F::itxt( 'XML:com.adobe.xmp', F::xmp( 'trainedAlgorithmicMedia' ), false ), 0, -4 ) . "\x00\x00\x00\x00" ),
+			'profile' => F::png( substr( F::raw_profile( 'xmp', F::xmp( 'trainedAlgorithmicMedia' ) ), 0, -4 ) . "\x00\x00\x00\x00" ),
 		) as $name => $bytes ) {
 			$this->ids[ $name ] = $this->upload( $name . '.png', $bytes );
 		}
@@ -308,6 +310,8 @@ final class ProvenanceTest extends WP_UnitTestCase {
 			'skipped' => array( 'Not known', 'Not known' ),
 			'credit'  => array( 'None found', 'None found' ),
 			'read'    => array( 'Present', 'Present, does not declare AI' ),
+			'packet'  => array( 'Not known', 'Not known' ),
+			'profile' => array( 'Not known', 'Not known' ),
 		) as $name => [ $cell, $row ] ) {
 			$this->assertSame( array( $cell, 'None found' ), array_slice( $rows[ $name ], 0, 2 ), $name );
 			$this->assertStringContainsString( "<dt>IPTC (Digital Source Type)</dt><dd>{$row}</dd><dt>C2PA</dt><dd>None found</dd>", $panel->summary( $this->ids[ $name ] ), $name );

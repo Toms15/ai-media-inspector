@@ -301,8 +301,8 @@ final class AnalysisPanel {
 	 * What IPTC contributes. An Earlier-rules analysis is to be redone, as in
 	 * the list filter and the CSV report (ADR 0017): what it found is still
 	 * said, but nothing is called absent. In a file read in full, what is not
-	 * known is a Digital Source Type that was skipped: the technical details
-	 * name it.
+	 * known is a Digital Source Type, or an XMP packet, that was skipped: the
+	 * technical details name it.
 	 *
 	 * @param Analysis $analysis Stored Analysis.
 	 */
@@ -419,8 +419,8 @@ final class AnalysisPanel {
 
 		if ( array() !== $result->skipped_text ) {
 			$fields = array_map( static fn( SkippedText $text ): string => $text->field . ' (' . Wording::container( $text->container ) . ')', $result->skipped_text );
-			/* translators: %s: comma-separated list of metadata fields, such as "Description (PNG text chunk)". */
-			$lines[] = esc_html( sprintf( __( 'Text that could not be read and was skipped: %s. An AI mention in it would not be listed here.', 'imprinta-ai-image-provenance' ), implode( ', ', $fields ) ) );
+			/* translators: %s: comma-separated list of metadata fields and chunks, such as "Description (PNG text chunk)". */
+			$lines[] = esc_html( sprintf( __( 'Metadata that could not be read and was skipped: %s. An AI marker in it would not be listed here.', 'imprinta-ai-image-provenance' ), implode( ', ', $fields ) ) );
 		}
 
 		if ( null !== $result->verifier_version ) {

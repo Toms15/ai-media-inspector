@@ -122,7 +122,7 @@ final class ProvenanceQuery {
 			ProvenanceFilter::IptcOnly    => "{$iptc} AND NOT {$c2pa}",
 			ProvenanceFilter::C2paOnly    => "{$c2pa} AND NOT {$iptc}",
 			ProvenanceFilter::C2paOnline  => $facts['c2pa_online'],
-			// Only a file read in full can be said to carry neither: not an unsupported, damaged or partly read one, nor a processed version (Analysis::read_in_full()). Nor one whose Digital Source Type was skipped as unreadable (ProvenanceDeclaration::iptc()).
+			// Only a file read in full can be said to carry neither: not an unsupported, damaged or partly read one, nor a processed version (Analysis::read_in_full()). Nor one whose Digital Source Type, or XMP packet, was skipped as unreadable (ProvenanceDeclaration::iptc()).
 			ProvenanceFilter::Neither     => "NOT {$iptc} AND NOT {$c2pa} AND NOT {$facts['unread']} AND NOT {$facts['error']} AND NOT {$facts['processed_only']} AND NOT {$facts['iptc_skipped']}",
 		};
 
@@ -140,7 +140,10 @@ final class ProvenanceQuery {
 		global $wpdb;
 
 		$rules   = $this->repository->current_rules();
-		$skipped = '{"container":"' . Container::PngProperty->value . '","field":"' . SkippedText::SOURCE_TYPE . '"}'; // As AnalysisCodec writes it.
+		$skipped = array_map(
+			static fn( array $place ): string => self::fact( AnalysisCodec::SKIPPED_TEXT, 'LIKE %s', '%' . $wpdb->esc_like( '{"container":"' . $place[0]->value . '","field":"' . $place[1] . '"}' ) . '%' ), // As AnalysisCodec writes it.
+			SkippedText::SOURCE_TYPE_PLACES
+		);
 		$signal  = '"kind":"' . SignalKind::DigitalSourceType->value . '","value":"([^"\\\\]|\\\\.)*","container":"' . Container::Xmp->value . '"';
 
 		return array(
@@ -151,7 +154,7 @@ final class ProvenanceQuery {
 			'iptc'           => self::fact( AnalysisCodec::IPTC_PRESENT, "= '1'" ),
 			'iptc_stored'    => self::fact( AnalysisCodec::IPTC_PRESENT, "<> ''" ),
 			'iptc_signal'    => self::fact( AnalysisCodec::SIGNALS, 'REGEXP %s', $signal ),
-			'iptc_skipped'   => self::fact( AnalysisCodec::SKIPPED_TEXT, 'LIKE %s', '%' . $wpdb->esc_like( $skipped ) . '%' ),
+			'iptc_skipped'   => '(' . implode( ' OR ', $skipped ) . ')',
 			'c2pa'           => self::fact( AnalysisCodec::C2PA_PRESENCE, 'IN (%s, %s)', C2paPresence::Embedded->value, C2paPresence::RemoteReference->value ),
 			'c2pa_online'    => self::fact( AnalysisCodec::C2PA_PRESENCE, '= %s', C2paPresence::RemoteReference->value ),
 			'error'          => self::fact( AnalysisCodec::ERROR, "<> ''" ),

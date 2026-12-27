@@ -51,13 +51,15 @@ enum ProvenanceDeclaration: string {
 
 	/**
 	 * Not found, in a file that was not read in full; for IPTC, also when a
-	 * Digital Source Type was skipped as unreadable.
+	 * Digital Source Type, or an XMP packet that could hold one, was skipped as
+	 * unreadable.
 	 */
 	case Unknown = 'unknown';
 
 	/**
 	 * What the Digital Source Type in the file's XMP, or in a PNG property chunk, says.
-	 * One that was skipped as unreadable is there, but what it says is not known.
+	 * When one, or an XMP packet that could hold one, was skipped as unreadable,
+	 * it is not known.
 	 *
 	 * @param Analysis $analysis Stored Analysis.
 	 */
@@ -117,15 +119,15 @@ enum ProvenanceDeclaration: string {
 	}
 
 	/**
-	 * Whether a Digital Source Type was skipped as unreadable. Only one in a
-	 * PNG property chunk can be: damaged XMP is a partial read (ADR 0008).
-	 * ProvenanceQuery has the same rule in SQL.
+	 * Whether a Digital Source Type, or an XMP packet that could hold one, was
+	 * skipped as unreadable. Only in a PNG can they be: other damaged XMP is a
+	 * partial read (ADR 0008). ProvenanceQuery has the same rule in SQL.
 	 *
 	 * @param DetectionResult $result Detection result.
 	 */
 	private static function source_type_skipped( DetectionResult $result ): bool {
 		foreach ( $result->skipped_text as $text ) {
-			if ( Container::PngProperty === $text->container && SkippedText::SOURCE_TYPE === $text->field ) {
+			if ( in_array( array( $text->container, $text->field ), SkippedText::SOURCE_TYPE_PLACES, true ) ) {
 				return true;
 			}
 		}

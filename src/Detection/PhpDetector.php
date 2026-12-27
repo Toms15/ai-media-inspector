@@ -52,7 +52,7 @@ final class PhpDetector implements Detector {
 	 * in `tests/corpus` it passes (ADR 0014). A change to the detection rules
 	 * changes the corpus and bumps both.
 	 */
-	public const RULES_VERSION = '1.1';
+	public const RULES_VERSION = '1.2';
 
 	/**
 	 * The IPTC AI fields that, filled in, say AI was used and give `review`.
@@ -507,7 +507,7 @@ final class PhpDetector implements Detector {
 	 * @param C2paPresence           $c2pa          Embedded store, Remote manifest reference, or none.
 	 * @param bool                   $readable      Whether an embedded store could be read.
 	 * @param string|null            $uri           The Remote manifest reference, with C2paPresence::RemoteReference.
-	 * @param SkippedText[]          $skipped       Free-text fields that could not be read.
+	 * @param SkippedText[]          $skipped       Fields and chunks that could not be read.
 	 * @param string[]               $ai_tools      AI tools named in the file.
 	 */
 	private function result( Status $status, array $signals = array(), ?string $tool = null, ?DateTimeImmutable $creation_date = null, ?string $error = null, C2paPresence $c2pa = C2paPresence::None, bool $readable = true, ?string $uri = null, array $skipped = array(), array $ai_tools = array() ): DetectionResult {
