@@ -320,7 +320,7 @@ final class SingleMediaTest extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( '<dt>Signal type</dt><dd>AI mention in free text</dd>', $html );
 		$this->assertStringContainsString( '<span class="imprinta-analysis__signal-meta">JPEG comment · Low · This file</span><code class="imprinta-analysis__signal-value">Comment: AI generated</code>', $html );
-		$this->assertStringContainsString( 'Text that could not be read and was skipped: Description (PNG text chunk).', $html );
+		$this->assertStringContainsString( 'Metadata that could not be read and was skipped: Description (PNG text chunk).', $html );
 		$this->assertStringNotContainsString( '<dt>Error</dt>', $html );
 	}
 

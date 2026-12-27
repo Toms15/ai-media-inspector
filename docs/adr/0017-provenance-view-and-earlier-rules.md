@@ -27,7 +27,7 @@ As built (#58): the deciding Signal is given by its kind, container and scope, n
 
 - IPTC is then "Not known" in the details and in the CSV report, unless another Digital Source Type was read in the XMP or in a property chunk: IPTC says what that one says.
 - Such an image is not "neither", and enters no other combination on account of the skipped field: with C2PA it stays "C2PA only".
-- Only `DigitalSourceType` in the `png_property` container counts, the only place where it can be skipped: damaged XMP is already a partial read. A skipped field of any other name changes nothing here.
+- Only `DigitalSourceType` in the `png_property` container counts, the only place where it can be skipped: damaged XMP is already a partial read. A skipped field of any other name changes nothing here. **Widened by #201** (Rules version 1.2, owner's decisions of 2026-12-27): a whole XMP packet skipped for a wrong CRC, in its PNG chunk or in a raw profile (ADR 0008, last amendment), counts too, since it could hold one. `SkippedText::SOURCE_TYPE_PLACES` is the one list, for the details, the CSV report and the counts.
 - The Detected status does not change, since a skipped field is not a Marker. Neither does the Rules version: detection is the same, and `ProvenanceQuery` reads the field from the stored `_imprinta_skipped_text`, so existing Analyses follow without being redone.
 
 **One release.** Detection and interface ship together in 1.1.0, so a library needs only one new scan.

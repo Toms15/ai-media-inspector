@@ -26,8 +26,10 @@ defined( 'ABSPATH' ) || exit;
  * their own (PngProperties) are read as free text is. Its raw profiles of XMP, EXIF and IPTC
  * are decoded. `eXIf` and `caBX` (C2PA) are read in full, CRC checked; every
  * other chunk, image data included, is skipped by its length without being
- * read. Damage inside a chunk spoils only what it holds and is reported once
- * the walk ends; only a damaged chunk structure stops the walk (ADR 0008).
+ * read. A chunk skipped for a wrong CRC is noted by its keyword, or its type
+ * when it has none. Damage inside a chunk spoils only what it holds and is
+ * reported once the walk ends; only a damaged chunk structure stops the walk
+ * (ADR 0008).
  */
 final class PngReader implements ContainerReader {
 
@@ -75,7 +77,11 @@ final class PngReader implements ContainerReader {
 	 */
 	private const MAX_COMPRESSED_PARAMETERS = 32;
 
-	private const XMP_KEYWORD = 'XML:com.adobe.xmp';
+	private const XMP_KEYWORD = SkippedText::XMP_CHUNK;
+
+	private const XMP_PROFILE = SkippedText::XMP_PROFILE;
+
+	private const EXIF_PROFILE = 'Raw profile type exif';
 
 	/**
 	 * The general keyword NovelAI writes its settings under, as JSON.
@@ -114,8 +120,8 @@ final class PngReader implements ContainerReader {
 	 * but those of IptcParser, so only the file's total bounds it.
 	 */
 	private const RAW_PROFILES = array(
-		'Raw profile type xmp'  => XmpParser::MAX_XMP_LENGTH,
-		'Raw profile type exif' => self::MAX_EXIF_LENGTH,
+		self::XMP_PROFILE       => XmpParser::MAX_XMP_LENGTH,
+		self::EXIF_PROFILE      => self::MAX_EXIF_LENGTH,
 		'Raw profile type iptc' => MetadataPayloads::MAX_TOTAL_LENGTH,
 		'Raw profile type 8bim' => MetadataPayloads::MAX_TOTAL_LENGTH,
 	);
@@ -257,6 +263,8 @@ final class PngReader implements ContainerReader {
 			$data = $this->checked_body( $file, $offset, $type, $length, self::MAX_EXIF_LENGTH );
 			if ( null !== $data ) {
 				$payloads->exif[] = $payloads->admit( $data );
+			} else {
+				$payloads->skipped_text[] = new SkippedText( Container::Exif, $type );
 			}
 		} elseif ( 'caBX' === $type ) {
 			$payloads->c2pa_found = true;
@@ -338,6 +346,7 @@ final class PngReader implements ContainerReader {
 
 		$data = $this->checked_body( $file, $offset, $type, $length, $max + self::KEYWORD_PROBE );
 		if ( null === $data ) {
+			$payloads->skipped_text[] = new SkippedText( self::XMP_KEYWORD === $keyword ? Container::Xmp : Container::PngText, $keyword );
 			return;
 		}
 
@@ -404,6 +413,12 @@ final class PngReader implements ContainerReader {
 		$max  = self::RAW_PROFILES[ $keyword ];
 		$data = $this->checked_body( $file, $offset, $type, $length, RawProfile::max_text( $max ) + self::KEYWORD_PROBE );
 		if ( null === $data ) {
+			$container = match ( $keyword ) {
+				self::XMP_PROFILE  => Container::Xmp,
+				self::EXIF_PROFILE => Container::Exif,
+				default            => Container::Iptc,
+			};
+			$payloads->skipped_text[] = new SkippedText( $container, $keyword );
 			return;
 		}
 
@@ -424,9 +439,9 @@ final class PngReader implements ContainerReader {
 
 		$data = $payloads->admit( $profile->decode( $text ) );
 		match ( $keyword ) {
-			'Raw profile type xmp'  => $payloads->xmp[]  = $data,
-			'Raw profile type exif' => $payloads->exif[] = $data,
-			default                 => $this->iptc[]     = $data,
+			self::XMP_PROFILE  => $payloads->xmp[]  = $data,
+			self::EXIF_PROFILE => $payloads->exif[] = $data,
+			default            => $this->iptc[]     = $data,
 		};
 	}
 
@@ -544,9 +559,9 @@ final class PngReader implements ContainerReader {
 
 	/**
 	 * The chunk data, or null when its CRC is wrong (a damaged ancillary
-	 * chunk is ignored, as decoders do). Over $max it is refused. It is read in
-	 * pieces: $max may be over the longest single read, as the hex of a raw
-	 * profile takes twice its data.
+	 * chunk is skipped, as decoders do, and the caller says so). Over $max it is
+	 * refused. It is read in pieces: $max may be over the longest single read,
+	 * as the hex of a raw profile takes twice its data.
 	 *
 	 * @param BoundedReader $file   File.
 	 * @param int           $offset Chunk start.

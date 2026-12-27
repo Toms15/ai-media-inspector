@@ -55,7 +55,7 @@ One directory per image format (`jpeg`, `png`, `webp`, `heic`, `avif`) plus `oth
 
 `ai_tools` lists the AI tools the metadata names (ADR 0017), in any order, each once and under one name: `DALL·E` is `DALL-E`, `Firefly` is `Adobe Firefly`, `Gemini` is `Google Gemini`, `gpt-image` and `GPT-4o` are `OpenAI`, `RunwayML` is `Runway`. They are the known generators named in a software field (one per value: the first product, or the vendor `OpenAI` when it names no product) or in IPTC AI System Used (all of them), and the tool names, not the phrases, among the AI mentions; at most 32, the first in byte order. It is separate from `tool`, the first software value that is not blank, which may be an editor. It is written only when there are some: without the key, a Detector must report none.
 
-`skipped_text` lists the free-text fields that could not be read and were skipped, in any order, each with its `container` and `field` (ADR 0016). It is written only when there are some: without the key, a Detector must report none.
+`skipped_text` lists the free-text fields that could not be read and were skipped, and the PNG chunks skipped for a wrong CRC, in any order, each once with its `container` and `field` (ADR 0016). For an XMP chunk, a raw profile, `eXIf` and `Software`, `field` is the chunk's keyword, or its type when it has none, and `container` is the one it would have held (ADR 0008, last amendment). It is written only when there are some: without the key, a Detector must report none.
 
 ## Assumed signature (input)
 

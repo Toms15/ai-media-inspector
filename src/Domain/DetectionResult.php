@@ -145,7 +145,7 @@ final class DetectionResult {
 	 * @param bool                   $ingredient_failure Whether a Signature verifier found a failure only in an ingredient's manifest (ADR 0015).
 	 * @param string[]               $signature_failures Failure codes the Signature verifier reported.
 	 * @param string|null            $verifier_version Name and version of the Signature verifier, when one set the state.
-	 * @param SkippedText[]          $skipped_text     Free-text fields that could not be read, for the technical details (ADR 0016).
+	 * @param SkippedText[]          $skipped_text     Free-text fields and PNG chunks that could not be read, for the technical details (ADR 0016).
 	 * @param bool|null              $iptc_present     Whether the XMP or a PNG property chunk carries a Digital Source Type, as stored; null to tell from $signals.
 	 * @param string[]               $ai_tools         AI tools named in the metadata, as the plugin's lists name them.
 	 *

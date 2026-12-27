@@ -123,7 +123,7 @@ final class MetadataPayloads {
 	public array $png_properties = array();
 
 	/**
-	 * Free-text fields and PNG property chunks that could not be read and were skipped.
+	 * Free-text fields and PNG chunks that could not be read and were skipped.
 	 *
 	 * @var list<SkippedText>
 	 */

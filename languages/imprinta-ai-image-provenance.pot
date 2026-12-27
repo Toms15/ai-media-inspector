@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-27T13:26:02+00:00\n"
+"POT-Creation-Date: 2026-12-27T14:48:50+00:00\n"
 "Project-Id-Version: Imprinta – AI Image Provenance 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/imprinta-ai-image-provenance\n"
 "X-Domain: imprinta-ai-image-provenance\n"
@@ -284,10 +284,10 @@ msgstr ""
 msgid "Watermark: only declared in the Content Credentials. The plugin does not look for it in the pixels, and it does not mean the image is AI."
 msgstr ""
 
-#. translators: %s: comma-separated list of metadata fields, such as "Description (PNG text chunk)".
+#. translators: %s: comma-separated list of metadata fields and chunks, such as "Description (PNG text chunk)".
 #: src/Admin/AnalysisPanel.php:423
 #, php-format
-msgid "Text that could not be read and was skipped: %s. An AI mention in it would not be listed here."
+msgid "Metadata that could not be read and was skipped: %s. An AI marker in it would not be listed here."
 msgstr ""
 
 #. translators: %s: name and version of the signature verifier, such as "c2patool 0.29.1".
@@ -1026,7 +1026,7 @@ msgid "The AI analysis section of an image says, for each standard, whether it d
 msgstr ""
 
 #: src/Admin/HowItWorksPage.php:337
-msgid "For IPTC and C2PA, Not known instead of None found means that the file was not read in full or, for IPTC only, that it has a Digital Source Type that could not be read. Such an image is not counted as Neither."
+msgid "For IPTC and C2PA, Not known instead of None found means that the file was not read in full or, for IPTC only, that a Digital Source Type, or the XMP that may hold one, could not be read. Such an image is not counted as Neither."
 msgstr ""
 
 #: src/Admin/HowItWorksPage.php:346
@@ -1251,7 +1251,7 @@ msgid "The file only points to a manifest stored elsewhere. These images are alr
 msgstr ""
 
 #: src/Admin/ScanPage.php:410
-msgid "“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read, read only in a processed version, or whose IPTC Digital Source Type could not be read are not counted there."
+msgid "“Neither” does not mean an image is not AI. Images not analysed yet, not supported, not fully read, read only in a processed version, or whose IPTC Digital Source Type, or the XMP that may hold it, could not be read are not counted there."
 msgstr ""
 
 #: src/Admin/ScanPage.php:411

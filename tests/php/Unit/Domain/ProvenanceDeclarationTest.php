@@ -129,12 +129,17 @@ final class ProvenanceDeclarationTest extends TestCase {
 			'digital source type'                  => array( $source_type, null, Declaration::Unknown ),
 			'digital source type, one read in xmp' => array( $source_type, 'digitalCapture', Declaration::Present ),
 			'another property'                     => array( new SkippedText( Container::PngProperty, 'Credit' ), null, Declaration::Absent ),
+			'xmp packet'                           => array( new SkippedText( Container::Xmp, 'XML:com.adobe.xmp' ), null, Declaration::Unknown ),
+			'xmp packet, one read in another'      => array( new SkippedText( Container::Xmp, 'XML:com.adobe.xmp' ), 'digitalCapture', Declaration::Present ),
+			'xmp raw profile'                      => array( new SkippedText( Container::Xmp, 'Raw profile type xmp' ), null, Declaration::Unknown ),
+			'free text in xmp'                     => array( new SkippedText( Container::Xmp, 'description' ), null, Declaration::Absent ),
+			'exif chunk'                           => array( new SkippedText( Container::Exif, 'eXIf' ), null, Declaration::Absent ),
 			'the name in another container'        => array( new SkippedText( Container::PngText, 'DigitalSourceType' ), null, Declaration::Absent ),
 		);
 	}
 
 	/**
-	 * A skipped Digital Source Type is not absent (#199); C2PA is not concerned.
+	 * A skipped Digital Source Type is not absent (#199), nor is one a skipped XMP packet may hold (#201); C2PA is not concerned.
 	 *
 	 * @dataProvider skipped
 	 *
