@@ -1028,8 +1028,8 @@ msgid "The AI analysis section of an image says, for each standard, whether it d
 msgstr "La sezione Analisi IA di un’immagine dice, per ciascuno standard, se dichiara IA, se è presente senza dichiararla o se non è stato trovato. Un valore che chiede solo una verifica non è una dichiarazione di IA. Quando uno dei due porta già a “Generata con IA” o “Modificata con IA”, gli altri marcatori concordi sono elencati come Conferme, altrimenti come Altre tracce di IA."
 
 #: src/Admin/HowItWorksPage.php:337
-msgid "Not known, instead of None found, means that the file was not read in full or, for IPTC, that it has a Digital Source Type that could not be read. Such an image is not counted as Neither."
-msgstr "“Non noto”, invece di “Nessuno trovato”, significa che il file non è stato letto per intero oppure, per IPTC, che contiene un Digital Source Type che non è stato possibile leggere. Un’immagine così non viene contata in “Nessuno dei due”."
+msgid "For IPTC and C2PA, Not known instead of None found means that the file was not read in full or, for IPTC only, that it has a Digital Source Type that could not be read. Such an image is not counted as Neither."
+msgstr "Per IPTC e C2PA, “Non noto” invece di “Nessuno trovato” significa che il file non è stato letto per intero oppure, solo per IPTC, che contiene un Digital Source Type che non è stato possibile leggere. Un’immagine così non viene contata in “Nessuno dei due”."
 
 #: src/Admin/HowItWorksPage.php:346
 #: src/Admin/ScanPage.php:402

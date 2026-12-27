@@ -1026,7 +1026,7 @@ msgid "The AI analysis section of an image says, for each standard, whether it d
 msgstr ""
 
 #: src/Admin/HowItWorksPage.php:337
-msgid "Not known, instead of None found, means that the file was not read in full or, for IPTC, that it has a Digital Source Type that could not be read. Such an image is not counted as Neither."
+msgid "For IPTC and C2PA, Not known instead of None found means that the file was not read in full or, for IPTC only, that it has a Digital Source Type that could not be read. Such an image is not counted as Neither."
 msgstr ""
 
 #: src/Admin/HowItWorksPage.php:346
