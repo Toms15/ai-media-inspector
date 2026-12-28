@@ -65,6 +65,13 @@ final class IptcXmpWriter {
 
 	private const XMP_ID     = "http://ns.adobe.com/xap/1.0/\0";
 	private const XMP_EXT_ID = "http://ns.adobe.com/xmp/extension/\0";
+
+	/**
+	 * How the APP2 segment with the index of the other pictures in a JPEG
+	 * starts (CIPA DC-007).
+	 */
+	private const JPEG_INDEX = "MPF\0";
+
 	private const PNG_XMP    = "XML:com.adobe.xmp\0";
 	private const PNG_HEADER = "\x89PNG\r\n\x1A\n";
 
@@ -230,6 +237,10 @@ final class IptcXmpWriter {
 	 * segment in place of the old one, or after the leading APP0 and Exif
 	 * segments when there was none.
 	 *
+	 * An index of other pictures states their offsets from its own place. A
+	 * new segment always goes before it, so index and pictures move together;
+	 * an XMP segment that changes after it would move the pictures alone.
+	 *
 	 * @param resource    $input     Image.
 	 * @param resource    $output    Result.
 	 * @param int         $size      Size of the image in bytes.
@@ -244,6 +255,8 @@ final class IptcXmpWriter {
 		$xmp      = null;
 		$insert   = 2;
 		$in_front = true;
+		$indexed  = false; // An index of other pictures was found.
+		$stranded = false; // It was found before the XMP segment.
 
 		while ( true ) {
 			$marker = self::read( $input, $offset, 2, $format );
@@ -282,7 +295,11 @@ final class IptcXmpWriter {
 				if ( null !== $xmp ) {
 					throw new WriteRefused( Refusal::MultiplePackets, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 				}
-				$xmp = array( $offset, $end );
+				$xmp      = array( $offset, $end );
+				$stranded = $indexed;
+			}
+			if ( 0xE2 === $code && str_starts_with( $start, self::JPEG_INDEX ) ) {
+				$indexed = true;
 			}
 			if ( 0xEB === $code && str_starts_with( $start, 'JP' ) ) { // APP11 JUMBF: where C2PA lives.
 				throw new WriteRefused( Refusal::C2pa, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
@@ -303,6 +320,9 @@ final class IptcXmpWriter {
 		$packet = $this->packet( $xml, $origin, $ai_system, $format );
 		if ( null === $packet ) {
 			return false;
+		}
+		if ( $stranded ) {
+			throw new WriteRefused( Refusal::PictureIndex, $format ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Never printed.
 		}
 		$segment = self::XMP_ID . $packet;
 		if ( strlen( $segment ) > self::MAX_JPEG_PAYLOAD ) {

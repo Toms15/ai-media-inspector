@@ -49,6 +49,12 @@ enum Refusal: string {
 	case MultiplePackets = 'multiple_packets';
 
 	/**
+	 * A JPEG with the index of its other pictures before the XMP to change:
+	 * the pictures would no longer be where the index says.
+	 */
+	case PictureIndex = 'picture_index';
+
+	/**
 	 * An embedded C2PA manifest store or a Remote manifest reference: added
 	 * bytes would break its hard binding.
 	 */

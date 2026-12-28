@@ -357,6 +357,10 @@ final class AnalysisController {
 				/* translators: %s: image format, JPEG, PNG or WebP. */
 				$message = sprintf( __( 'This %s has more than one XMP packet, so it is unclear which one to change.', 'imprinta-ai-image-provenance' ), $format );
 				break;
+			case Refusal::PictureIndex:
+				$status  = 422;
+				$message = __( 'This JPEG holds other pictures, such as a preview, with their index before the XMP metadata. Writing would make the index wrong, and other programs could no longer find them.', 'imprinta-ai-image-provenance' );
+				break;
 			case Refusal::TooLarge:
 				$status = 422;
 				/* translators: %s: image format, JPEG, PNG or WebP. */
