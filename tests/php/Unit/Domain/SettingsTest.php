@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Imprinta\Tests\Unit\Domain;
 
+use Imprinta\Domain\LabelSize;
+use Imprinta\Domain\LabelStyle;
 use Imprinta\Domain\Settings;
 use PHPUnit\Framework\TestCase;
 
@@ -21,11 +23,23 @@ final class SettingsTest extends TestCase {
 			'delete_data'         => false,
 			'write_in_place'      => false,
 			'auto_label_featured' => false,
+			'label_style'         => 'dark',
+			'label_size'          => 'medium',
 		);
 
 		$this->assertSame( $expected, ( new Settings() )->to_option() );
 		$this->assertSame( $expected, Settings::from_option( false )->to_option(), 'No option stored yet.' );
 		$this->assertSame( $expected, Settings::from_option( array( 'auto_label' => 'yes' ) )->to_option(), 'A malformed flag is off.' );
+		$this->assertSame(
+			$expected,
+			Settings::from_option(
+				array(
+					'label_style' => 'neon',
+					'label_size'  => 3,
+				)
+			)->to_option(),
+			'An unknown style or size takes its default.'
+		);
 	}
 
 	public function test_an_unchecked_box_is_off_in_the_form_but_a_missing_stored_flag_keeps_its_default(): void {
@@ -39,9 +53,12 @@ final class SettingsTest extends TestCase {
 				'delete_data'         => '1',
 				'write_in_place'      => '1',
 				'auto_label_featured' => '1',
+				'label_style'         => 'light',
+				'label_size'          => 'small',
 			)
 		);
 		$this->assertTrue( $form->auto_label && $form->minimal_css && $form->delete_data && $form->write_in_place && $form->auto_label_featured );
+		$this->assertSame( array( LabelStyle::Light, LabelSize::Small ), array( $form->label_style, $form->label_size ) );
 		$this->assertEquals( $form, Settings::from_option( $form->to_option() ), 'What is stored reads back the same.' );
 	}
 

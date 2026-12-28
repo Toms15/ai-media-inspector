@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-27T14:48:50+00:00\n"
+"POT-Creation-Date: 2026-12-28T09:31:25+00:00\n"
 "Project-Id-Version: Imprinta – AI Image Provenance 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/imprinta-ai-image-provenance\n"
 "X-Domain: imprinta-ai-image-provenance\n"
@@ -95,19 +95,19 @@ msgstr ""
 
 #: src/Admin/AnalysisPanel.php:144
 #: src/Admin/AnalysisPanel.php:502
-#: src/Admin/SettingsPage.php:73
+#: src/Admin/SettingsPage.php:75
 #: src/Admin/Wording.php:46
 #: src/Admin/Wording.php:75
-#: src/Frontend/Label.php:143
+#: src/Frontend/Label.php:189
 msgid "Generated with AI"
 msgstr ""
 
 #: src/Admin/AnalysisPanel.php:144
 #: src/Admin/AnalysisPanel.php:502
-#: src/Admin/SettingsPage.php:74
+#: src/Admin/SettingsPage.php:76
 #: src/Admin/Wording.php:47
 #: src/Admin/Wording.php:76
-#: src/Frontend/Label.php:144
+#: src/Frontend/Label.php:190
 msgid "Edited with AI"
 msgstr ""
 
@@ -1356,72 +1356,109 @@ msgstr ""
 msgid "Analysed %1$s, up to date %2$s, could not be processed %3$s."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:55
+#: src/Admin/SettingsPage.php:57
 msgid "Frontend label"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:56
+#: src/Admin/SettingsPage.php:58
 msgid "A label is shown only for images that are generated or edited with AI, according to the analysis or to a person’s choice. Images that need review never get one, and the absence of markers never means an image is not AI."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:63
+#: src/Admin/SettingsPage.php:65
 msgid "Add the label to images in content"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:64
+#: src/Admin/SettingsPage.php:66
 msgid "For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes, other blocks such as Cover or Media & Text, and images printed by the theme in its own way are up to the theme, with imprinta_render_label()."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:70
+#: src/Admin/SettingsPage.php:72
 msgid "Add the label to featured images"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:71
+#: src/Admin/SettingsPage.php:73
 msgid "Themes often style featured images in their own way, and the element added around the image can change their layout: check your site after turning it on."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:73
+#: src/Admin/SettingsPage.php:75
 msgid "Text for generated images"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:74
+#: src/Admin/SettingsPage.php:76
 msgid "Text for edited images"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:79
+#: src/Admin/SettingsPage.php:81
 msgid "Load the minimal label style"
 msgstr ""
 
-#: src/Admin/SettingsPage.php:80
+#: src/Admin/SettingsPage.php:82
 msgid "Turn it off to style the label in the theme."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:83
-msgid "Marker writing"
-msgstr ""
-
-#: src/Admin/SettingsPage.php:89
-msgid "Write the AI marker into the image’s own files"
+#: src/Admin/SettingsPage.php:88
+msgid "Label style"
 msgstr ""
 
 #: src/Admin/SettingsPage.php:90
-msgid "Off: adding an AI marker creates a marked copy in the Media Library and never changes the image. On: it writes into the Original file, the -scaled file and every size. No backup is kept and it cannot be undone. Images with C2PA are never written."
+msgid "Dark"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:91
+msgid "Light"
 msgstr ""
 
 #: src/Admin/SettingsPage.php:93
-msgid "Uninstall"
+msgid "No effect when the minimal label style is off."
 msgstr ""
 
-#: src/Admin/SettingsPage.php:100
-msgid "Delete this site’s data when the plugin is deleted"
+#: src/Admin/SettingsPage.php:99
+msgid "Label size"
 msgstr ""
 
 #: src/Admin/SettingsPage.php:101
+msgid "Small"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:102
+#: src/Admin/Wording.php:108
+msgid "Medium"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:103
+msgid "Large"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:105
+msgid "Small is not recommended on large images: the label must stay clear and recognisable. No effect when the minimal label style is off."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:108
+msgid "Marker writing"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:114
+msgid "Write the AI marker into the image’s own files"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:115
+msgid "Off: adding an AI marker creates a marked copy in the Media Library and never changes the image. On: it writes into the Original file, the -scaled file and every size. No backup is kept and it cannot be undone. Images with C2PA are never written."
+msgstr ""
+
+#: src/Admin/SettingsPage.php:118
+msgid "Uninstall"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:125
+msgid "Delete this site’s data when the plugin is deleted"
+msgstr ""
+
+#: src/Admin/SettingsPage.php:126
 msgid "Analyses, manual choices and settings of this site are removed. Off by default: deleting the plugin otherwise keeps them."
 msgstr ""
 
 #. translators: %s: the default label text.
-#: src/Admin/SettingsPage.php:148
+#: src/Admin/SettingsPage.php:196
 #, php-format
 msgid "Leave empty to use “%s”, translated into the site’s language."
 msgstr ""
@@ -1500,10 +1537,6 @@ msgstr ""
 
 #: src/Admin/Wording.php:107
 msgid "High"
-msgstr ""
-
-#: src/Admin/Wording.php:108
-msgid "Medium"
 msgstr ""
 
 #: src/Admin/Wording.php:109
@@ -1743,12 +1776,12 @@ msgstr ""
 msgid "The scan is not in a state that allows this. Check Media > AI analysis."
 msgstr ""
 
-#: src/Frontend/Label.php:131
+#: src/Frontend/Label.php:177
 #, php-format
 msgid "Generated with %s"
 msgstr ""
 
-#: src/Frontend/Label.php:133
+#: src/Frontend/Label.php:179
 #, php-format
 msgid "Edited with %s"
 msgstr ""

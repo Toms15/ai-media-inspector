@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Imprinta\Admin;
 
+use Imprinta\Domain\LabelSize;
+use Imprinta\Domain\LabelStyle;
 use Imprinta\Domain\Settings;
 use Imprinta\Storage\SettingsStore;
 
@@ -16,8 +18,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The site's settings (`manage_options`, AdminPage), saved by `options.php`
- * through the Settings API: where the Label is added, its texts, the
- * minimal stylesheet and the uninstall choice. Per site, also on a network.
+ * through the Settings API: where the Label is added, its texts, its
+ * style and size, the minimal stylesheet and the uninstall choice. Per site, also on a network.
  */
 final class SettingsPage {
 
@@ -79,6 +81,29 @@ final class SettingsPage {
 			__( 'Load the minimal label style', 'imprinta-ai-image-provenance' ),
 			__( 'Turn it off to style the label in the theme.', 'imprinta-ai-image-provenance' )
 		);
+		$this->select(
+			$name( 'label_style' ),
+			'imprinta-label-style',
+			$settings->label_style->value,
+			__( 'Label style', 'imprinta-ai-image-provenance' ),
+			array(
+				LabelStyle::Dark->value  => __( 'Dark', 'imprinta-ai-image-provenance' ),
+				LabelStyle::Light->value => __( 'Light', 'imprinta-ai-image-provenance' ),
+			),
+			__( 'No effect when the minimal label style is off.', 'imprinta-ai-image-provenance' )
+		);
+		$this->select(
+			$name( 'label_size' ),
+			'imprinta-label-size',
+			$settings->label_size->value,
+			__( 'Label size', 'imprinta-ai-image-provenance' ),
+			array(
+				LabelSize::Small->value  => __( 'Small', 'imprinta-ai-image-provenance' ),
+				LabelSize::Medium->value => __( 'Medium', 'imprinta-ai-image-provenance' ),
+				LabelSize::Large->value  => __( 'Large', 'imprinta-ai-image-provenance' ),
+			),
+			__( 'Small is not recommended on large images: the label must stay clear and recognisable. No effect when the minimal label style is off.', 'imprinta-ai-image-provenance' )
+		);
 		echo '</tbody></table>';
 		echo '<h2>' . esc_html__( 'Marker writing', 'imprinta-ai-image-provenance' ) . '</h2>';
 		echo '<table class="form-table" role="presentation"><tbody>';
@@ -124,6 +149,29 @@ final class SettingsPage {
 			checked( $checked, true, false ),
 			esc_html( $description )
 		);
+	}
+
+	/**
+	 * Prints a select row.
+	 *
+	 * @param string                $name        Field name.
+	 * @param string                $id          Field ID.
+	 * @param string                $value       Stored value.
+	 * @param string                $label       Its label.
+	 * @param array<string, string> $options     Option labels by value.
+	 * @param string                $description Help text under it.
+	 */
+	private function select( string $name, string $id, string $value, string $label, array $options, string $description ): void {
+		printf(
+			'<tr><th scope="row"><label for="%1$s">%2$s</label></th><td><select id="%1$s" name="%3$s" aria-describedby="%1$s-description">',
+			esc_attr( $id ),
+			esc_html( $label ),
+			esc_attr( $name )
+		);
+		foreach ( $options as $option => $text ) {
+			printf( '<option value="%1$s"%2$s>%3$s</option>', esc_attr( $option ), selected( $value, $option, false ), esc_html( $text ) );
+		}
+		printf( '</select><p class="description" id="%1$s-description">%2$s</p></td></tr>', esc_attr( $id ), esc_html( $description ) );
 	}
 
 	/**

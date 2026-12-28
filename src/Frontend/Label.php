@@ -10,8 +10,12 @@ declare(strict_types=1);
 namespace Imprinta\Frontend;
 
 use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Domain\LabelSize;
+use Imprinta\Domain\LabelStyle;
+use Imprinta\Domain\Settings;
 use Imprinta\Storage\AnalysisRepository;
 use Imprinta\Storage\SettingsStore;
+use WP_HTML_Tag_Processor;
 
 use const Imprinta\PLUGIN_FILE;
 use const Imprinta\VERSION;
@@ -79,10 +83,13 @@ final class Label {
 			return '';
 		}
 
-		$html = sprintf(
-			'<span%1$s class="imprinta-label imprinta-label--%2$s">%3$s</span>',
+		$settings = $this->settings->get();
+		$html     = sprintf(
+			'<span%1$s class="imprinta-label imprinta-label--%2$s imprinta-label--%3$s imprinta-label--%4$s">%5$s</span>',
 			'' === $element_id ? '' : ' id="' . esc_attr( $element_id ) . '"',
 			esc_attr( $status->value ),
+			esc_attr( $settings->label_style->value ),
+			esc_attr( $settings->label_size->value ),
 			esc_html( $text )
 		);
 
@@ -93,7 +100,10 @@ final class Label {
 		 * the Label by itself, the HTML carries an `id` that ties the Label
 		 * to its image for screen readers: keep it, for example by changing
 		 * $html with `WP_HTML_Tag_Processor`; a Label rebuilt without it is
-		 * shown but not tied.
+		 * shown but not tied. The first element with the class
+		 * `imprinta-label` gets the status, style or size class when it has
+		 * none of that kind: one the callback picked on purpose is kept.
+		 * HTML without `imprinta-label` stays as returned.
 		 *
 		 * @param string $html          The Label's HTML, escaped, with an `id` where the plugin adds it by itself.
 		 * @param int    $attachment_id Attachment ID.
@@ -103,11 +113,47 @@ final class Label {
 		$html = apply_filters( 'imprinta_label_html', $html, $attachment_id, $status->value, $text );
 		$html = is_string( $html ) ? $html : '';
 
-		if ( '' !== $html && $this->settings->get()->minimal_css ) {
+		if ( '' !== $html ) {
+			$html = self::with_classes( $html, $status, $settings );
+		}
+
+		if ( '' !== $html && $settings->minimal_css ) {
 			wp_enqueue_style( self::STYLE, plugins_url( 'assets/css/label.css', PLUGIN_FILE ), array(), VERSION );
 		}
 
 		return $html;
+	}
+
+	/**
+	 * The filtered HTML, with the status, style and size classes its first
+	 * `imprinta-label` element has none of. A class of the same kind that the
+	 * filter picked is kept.
+	 *
+	 * @param string          $html     The filtered HTML.
+	 * @param EffectiveStatus $status   Effective status.
+	 * @param Settings        $settings The site's settings.
+	 */
+	private static function with_classes( string $html, EffectiveStatus $status, Settings $settings ): string {
+		$tags = new WP_HTML_Tag_Processor( $html );
+		if ( ! $tags->next_tag( array( 'class_name' => 'imprinta-label' ) ) ) {
+			return $html;
+		}
+
+		$kinds = array(
+			array( $status, array( EffectiveStatus::Generated, EffectiveStatus::Edited ) ),
+			array( $settings->label_style, LabelStyle::cases() ),
+			array( $settings->label_size, LabelSize::cases() ),
+		);
+		foreach ( $kinds as list( $wanted, $kind ) ) {
+			foreach ( $kind as $case ) {
+				if ( $tags->has_class( 'imprinta-label--' . $case->value ) ) {
+					continue 2;
+				}
+			}
+			$tags->add_class( 'imprinta-label--' . $wanted->value );
+		}
+
+		return $tags->get_updated_html();
 	}
 
 	/**
