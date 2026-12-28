@@ -83,9 +83,30 @@ final class LabelWrap {
 					$classes .= ' ' . $alignment;
 				}
 			}
+
+			if ( self::WRAPPER !== $classes ) {
+				self::normalise_class( $html );
+			}
 		}
 
 		return '<span class="' . esc_attr( $classes ) . '">' . $html->get_updated_html() . $parts[1] . '</span>';
+	}
+
+	/**
+	 * Rewrites the current tag's `class` with single spaces between the names
+	 * and none around them, or drops it when no name is left:
+	 * `remove_class()` leaves a leading space on WordPress 6.6.
+	 *
+	 * @param WP_HTML_Tag_Processor $html At the tag.
+	 */
+	private static function normalise_class( WP_HTML_Tag_Processor $html ): void {
+		$current = $html->get_attribute( 'class' );
+		$class   = is_string( $current ) ? trim( (string) preg_replace( '/[ \t\f\r\n]+/', ' ', $current ), ' ' ) : '';
+		if ( '' === $class ) {
+			$html->remove_attribute( 'class' );
+		} else {
+			$html->set_attribute( 'class', $class );
+		}
 	}
 
 	/**
