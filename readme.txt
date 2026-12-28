@@ -44,7 +44,7 @@ Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are r
 * `wp imprinta scan` for WP-CLI, with `--scope` (`pending`, `errors`, `earlier-rules` or `all`), `--ids`, `--dry-run` and `--url` on a network.
 * A frontend label for images generated or edited with AI, never for those that only need review: added to images in content (Image blocks and classic-editor images) and to featured images, with a setting for each, both off by default, or printed by the theme with `imprinta_render_label()`. A label the plugin adds is tied to its image for screen readers.
 * Filters for developers: `imprinta_known_generators`, `imprinta_ai_mention_names` and `imprinta_ai_mention_phrases` change the names and phrases looked for, `imprinta_label_html` the label.
-* Configurable, translatable label texts. Translations come from translate.wordpress.org.
+* Configurable, translatable label texts, a dark or light label style and three label sizes. Translations come from translate.wordpress.org.
 * Single site and multisite, with settings per site.
 
 = Optional signature verifier: an external program =
@@ -80,7 +80,7 @@ The plugin sends nothing to any external service and never downloads files. Prom
 
 1. Upload the plugin through Plugins > Add New > Upload Plugin, or into `wp-content/plugins/`, and activate it.
 2. New uploads are analysed from then on. To analyse existing images, go to Media > AI analysis and start a scan, or run `wp imprinta scan`.
-3. Optional: in Media > AI analysis > Settings, turn on the label for images in content, for featured images or for both, and adjust its texts.
+3. Optional: in Media > AI analysis > Settings, turn on the label for images in content, for featured images or for both, and adjust its texts, style and size.
 4. Optional: install `c2patool` on the server and define `IMPRINTA_C2PATOOL_PATH` to check C2PA signatures.
 
 On Bedrock, the plugin can be installed with Composer as `toms15/imprinta-ai-image-provenance` from its GitHub repository; that copy also carries an Italian translation, which WordPress 6.8 and later load (7.2 and later when network-activated).

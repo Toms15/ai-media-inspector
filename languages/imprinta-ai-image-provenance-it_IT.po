@@ -4,8 +4,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Imprinta – AI Image Provenance 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/imprinta-ai-image-provenance\n"
-"POT-Creation-Date: 2026-12-27T13:26:02+00:00\n"
-"PO-Revision-Date: 2026-12-27 00:00+0000\n"
+"POT-Creation-Date: 2026-12-28T09:31:25+00:00\n"
+"PO-Revision-Date: 2026-12-28 00:00+0000\n"
 "Last-Translator: Tommaso Costantini\n"
 "Language-Team: Italiano\n"
 "Language: it_IT\n"
@@ -97,19 +97,19 @@ msgstr "Scegli un’origine"
 
 #: src/Admin/AnalysisPanel.php:144
 #: src/Admin/AnalysisPanel.php:502
-#: src/Admin/SettingsPage.php:73
+#: src/Admin/SettingsPage.php:75
 #: src/Admin/Wording.php:46
 #: src/Admin/Wording.php:75
-#: src/Frontend/Label.php:143
+#: src/Frontend/Label.php:146
 msgid "Generated with AI"
 msgstr "Generata con IA"
 
 #: src/Admin/AnalysisPanel.php:144
 #: src/Admin/AnalysisPanel.php:502
-#: src/Admin/SettingsPage.php:74
+#: src/Admin/SettingsPage.php:76
 #: src/Admin/Wording.php:47
 #: src/Admin/Wording.php:76
-#: src/Frontend/Label.php:144
+#: src/Frontend/Label.php:147
 msgid "Edited with AI"
 msgstr "Modificata con IA"
 
@@ -1358,72 +1358,109 @@ msgstr "Scansione completata."
 msgid "Analysed %1$s, up to date %2$s, could not be processed %3$s."
 msgstr "Analizzate %1$s, già aggiornate %2$s, non elaborabili %3$s."
 
-#: src/Admin/SettingsPage.php:55
+#: src/Admin/SettingsPage.php:57
 msgid "Frontend label"
 msgstr "Etichetta nel frontend"
 
-#: src/Admin/SettingsPage.php:56
+#: src/Admin/SettingsPage.php:58
 msgid "A label is shown only for images that are generated or edited with AI, according to the analysis or to a person’s choice. Images that need review never get one, and the absence of markers never means an image is not AI."
 msgstr "L’etichetta compare solo sulle immagini generate o modificate con IA, secondo l’analisi o la scelta di una persona. Le immagini da verificare non la ricevono mai, e l’assenza di marcatori non significa mai che un’immagine non sia IA."
 
-#: src/Admin/SettingsPage.php:63
+#: src/Admin/SettingsPage.php:65
 msgid "Add the label to images in content"
 msgstr "Aggiungi l’etichetta alle immagini nei contenuti"
 
-#: src/Admin/SettingsPage.php:64
+#: src/Admin/SettingsPage.php:66
 msgid "For Image blocks and for images added with the classic editor. The label sits over the image, at the bottom right; captions and links stay as they are. CSS backgrounds, [gallery] shortcodes, other blocks such as Cover or Media & Text, and images printed by the theme in its own way are up to the theme, with imprinta_render_label()."
 msgstr "Vale per i blocchi Immagine e per le immagini inserite con l’editor classico. L’etichetta si sovrappone all’immagine, in basso a destra; didascalie e link restano come sono. Gli sfondi CSS, gli shortcode [gallery], gli altri blocchi, come Copertina o Media e testo, e le immagini che il tema mostra a modo suo vanno gestiti nel tema, con imprinta_render_label()."
 
-#: src/Admin/SettingsPage.php:70
+#: src/Admin/SettingsPage.php:72
 msgid "Add the label to featured images"
 msgstr "Aggiungi l’etichetta alle immagini in evidenza"
 
-#: src/Admin/SettingsPage.php:71
+#: src/Admin/SettingsPage.php:73
 msgid "Themes often style featured images in their own way, and the element added around the image can change their layout: check your site after turning it on."
 msgstr "Spesso i temi danno uno stile proprio alle immagini in evidenza, e l’elemento aggiunto intorno all’immagine può cambiarne il layout: dopo l’attivazione, controlla il sito."
 
-#: src/Admin/SettingsPage.php:73
+#: src/Admin/SettingsPage.php:75
 msgid "Text for generated images"
 msgstr "Testo per le immagini generate"
 
-#: src/Admin/SettingsPage.php:74
+#: src/Admin/SettingsPage.php:76
 msgid "Text for edited images"
 msgstr "Testo per le immagini modificate"
 
-#: src/Admin/SettingsPage.php:79
+#: src/Admin/SettingsPage.php:81
 msgid "Load the minimal label style"
 msgstr "Carica lo stile minimo dell’etichetta"
 
-#: src/Admin/SettingsPage.php:80
+#: src/Admin/SettingsPage.php:82
 msgid "Turn it off to style the label in the theme."
 msgstr "Disattivalo per definire lo stile dell’etichetta nel tema."
 
-#: src/Admin/SettingsPage.php:83
+#: src/Admin/SettingsPage.php:88
+msgid "Label style"
+msgstr "Stile dell’etichetta"
+
+#: src/Admin/SettingsPage.php:90
+msgid "Dark"
+msgstr "Scuro"
+
+#: src/Admin/SettingsPage.php:91
+msgid "Light"
+msgstr "Chiaro"
+
+#: src/Admin/SettingsPage.php:93
+msgid "No effect when the minimal label style is off."
+msgstr "Nessun effetto quando lo stile minimo dell’etichetta è disattivato."
+
+#: src/Admin/SettingsPage.php:99
+msgid "Label size"
+msgstr "Dimensione dell’etichetta"
+
+#: src/Admin/SettingsPage.php:101
+msgid "Small"
+msgstr "Piccola"
+
+#: src/Admin/SettingsPage.php:102
+#: src/Admin/Wording.php:108
+msgid "Medium"
+msgstr "Media"
+
+#: src/Admin/SettingsPage.php:103
+msgid "Large"
+msgstr "Grande"
+
+#: src/Admin/SettingsPage.php:105
+msgid "Small is not recommended on large images: the label must stay clear and recognisable. No effect when the minimal label style is off."
+msgstr "Piccola è sconsigliata sulle immagini grandi: l’etichetta deve restare chiara e riconoscibile. Nessun effetto quando lo stile minimo dell’etichetta è disattivato."
+
+#: src/Admin/SettingsPage.php:108
 msgid "Marker writing"
 msgstr "Scrittura del marcatore"
 
-#: src/Admin/SettingsPage.php:89
+#: src/Admin/SettingsPage.php:114
 msgid "Write the AI marker into the image’s own files"
 msgstr "Scrivi il marcatore IA nei file dell’immagine stessa"
 
-#: src/Admin/SettingsPage.php:90
+#: src/Admin/SettingsPage.php:115
 msgid "Off: adding an AI marker creates a marked copy in the Media Library and never changes the image. On: it writes into the Original file, the -scaled file and every size. No backup is kept and it cannot be undone. Images with C2PA are never written."
 msgstr "Disattivata: aggiungere un marcatore IA crea una copia marcata nella Libreria media e non modifica mai l’immagine. Attivata: scrive nel file originale, nel file -scaled e in ogni dimensione. Non viene conservata alcuna copia di sicurezza e l’operazione non si può annullare. Le immagini con C2PA non vengono mai scritte."
 
-#: src/Admin/SettingsPage.php:93
+#: src/Admin/SettingsPage.php:118
 msgid "Uninstall"
 msgstr "Disinstallazione"
 
-#: src/Admin/SettingsPage.php:100
+#: src/Admin/SettingsPage.php:125
 msgid "Delete this site’s data when the plugin is deleted"
 msgstr "Elimina i dati di questo sito quando il plugin viene eliminato"
 
-#: src/Admin/SettingsPage.php:101
+#: src/Admin/SettingsPage.php:126
 msgid "Analyses, manual choices and settings of this site are removed. Off by default: deleting the plugin otherwise keeps them."
 msgstr "Vengono rimosse le analisi, le scelte manuali e le impostazioni di questo sito. Disattivata in modo predefinito: altrimenti, eliminando il plugin, i dati restano."
 
 #. translators: %s: the default label text.
-#: src/Admin/SettingsPage.php:148
+#: src/Admin/SettingsPage.php:196
 #, php-format
 msgid "Leave empty to use “%s”, translated into the site’s language."
 msgstr "Lascia vuoto per usare “%s”, tradotto nella lingua del sito."
@@ -1503,10 +1540,6 @@ msgstr "Watermark dichiarato nelle Content Credentials (solo informativo)"
 #: src/Admin/Wording.php:107
 msgid "High"
 msgstr "Alta"
-
-#: src/Admin/Wording.php:108
-msgid "Medium"
-msgstr "Media"
 
 #: src/Admin/Wording.php:109
 msgid "Low"
@@ -1745,12 +1778,12 @@ msgstr "La scansione è in esecuzione in un’altra finestra o da WP-CLI. Attend
 msgid "The scan is not in a state that allows this. Check Media > AI analysis."
 msgstr "La scansione non è in uno stato che lo consente. Controlla Media > Analisi IA."
 
-#: src/Frontend/Label.php:131
+#: src/Frontend/Label.php:134
 #, php-format
 msgid "Generated with %s"
 msgstr "Generata con %s"
 
-#: src/Frontend/Label.php:133
+#: src/Frontend/Label.php:136
 #, php-format
 msgid "Edited with %s"
 msgstr "Modificata con %s"

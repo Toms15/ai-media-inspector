@@ -79,10 +79,13 @@ final class Label {
 			return '';
 		}
 
-		$html = sprintf(
-			'<span%1$s class="imprinta-label imprinta-label--%2$s">%3$s</span>',
+		$settings = $this->settings->get();
+		$html     = sprintf(
+			'<span%1$s class="imprinta-label imprinta-label--%2$s imprinta-label--%3$s imprinta-label--%4$s">%5$s</span>',
 			'' === $element_id ? '' : ' id="' . esc_attr( $element_id ) . '"',
 			esc_attr( $status->value ),
+			esc_attr( $settings->label_style->value ),
+			esc_attr( $settings->label_size->value ),
 			esc_html( $text )
 		);
 
@@ -103,7 +106,7 @@ final class Label {
 		$html = apply_filters( 'imprinta_label_html', $html, $attachment_id, $status->value, $text );
 		$html = is_string( $html ) ? $html : '';
 
-		if ( '' !== $html && $this->settings->get()->minimal_css ) {
+		if ( '' !== $html && $settings->minimal_css ) {
 			wp_enqueue_style( self::STYLE, plugins_url( 'assets/css/label.css', PLUGIN_FILE ), array(), VERSION );
 		}
 

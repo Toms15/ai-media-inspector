@@ -223,6 +223,8 @@ Media > AI analysis > Settings, stored per site in the `imprinta_settings` optio
 | Text for generated images | Empty: "Generated with AI", translated |
 | Text for edited images | Empty: "Edited with AI", translated |
 | Load the minimal label style | On |
+| Label style: Dark or Light | Dark |
+| Label size: Small, Medium or Large | Medium |
 | Write the AI marker into the image's own files (see [Marker writing](#marker-writing)) | Off: a marked copy is created instead |
 | Delete this site's data when the plugin is deleted | Off |
 
@@ -230,12 +232,14 @@ With the label on images in content, an Image block's image and its link are wra
 
 Featured images have their own setting because themes often style them in their own way, and the wrapper can change their layout: check the site after turning it on. It covers `the_post_thumbnail()` and the Post Featured Image block. A theme that already prints `imprinta_render_label()` beside its featured image would show two labels: use one or the other.
 
-The minimal style (`assets/css/label.css`) loads only on pages that print a label. Turn it off to style these classes in the theme:
+The minimal style (`assets/css/label.css`) loads only on pages that print a label. It holds the label's style and size, which apply to every label of the site, `imprinta_render_label()` included. Small is not recommended on large images: the label must stay clear and recognisable. Turn the minimal style off to style these classes in the theme; the style and size settings then change only the classes:
 
 | Class | On |
 | --- | --- |
 | `imprinta-label` | The label (`<span>`) |
 | `imprinta-label--generated`, `imprinta-label--edited` | The label, by status |
+| `imprinta-label--dark`, `imprinta-label--light` | The label, by the style in the settings |
+| `imprinta-label--small`, `imprinta-label--medium`, `imprinta-label--large` | The label, by the size in the settings |
 | `imprinta-label-wrap` | The wrapper around an image and its label |
 
 ## PHP API

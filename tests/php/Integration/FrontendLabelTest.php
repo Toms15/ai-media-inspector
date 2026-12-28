@@ -29,12 +29,12 @@ use WP_UnitTestCase;
  */
 final class FrontendLabelTest extends WP_UnitTestCase {
 
-	private const LABEL = '<span class="imprinta-label imprinta-label--generated">Generated with AI</span>';
+	private const LABEL = '<span class="imprinta-label imprinta-label--generated imprinta-label--dark imprinta-label--medium">Generated with AI</span>';
 
 	/**
 	 * The Label an Image block adds: page text with an id that describes the image.
 	 */
-	private const BLOCK_LABEL = '<span id="(imprinta-label-\d+)" class="imprinta-label imprinta-label--generated">Generated with AI</span>';
+	private const BLOCK_LABEL = '<span id="(imprinta-label-\d+)" class="imprinta-label imprinta-label--generated imprinta-label--dark imprinta-label--medium">Generated with AI</span>';
 
 	/**
 	 * Captures the Label's id ahead of the image, so the image's
@@ -81,7 +81,7 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$this->assertSame( self::LABEL, imprinta_render_label( $generated ) );
 
 		$this->assertSame( 'edited', imprinta_get_status( $edited ), 'The Manual choice wins.' );
-		$this->assertSame( '<span class="imprinta-label imprinta-label--edited">Edited with AI</span>', imprinta_render_label( $edited ) );
+		$this->assertSame( '<span class="imprinta-label imprinta-label--edited imprinta-label--dark imprinta-label--medium">Edited with AI</span>', imprinta_render_label( $edited ) );
 
 		$none = array(
 			'review'      => $review,
@@ -109,7 +109,7 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		);
 
 		$this->assertSame( 'Made by AI & co', imprinta_get_label( $generated ) );
-		$this->assertSame( '<span class="imprinta-label imprinta-label--generated">Made by AI &amp; co</span>', imprinta_render_label( $generated ) );
+		$this->assertSame( '<span class="imprinta-label imprinta-label--generated imprinta-label--dark imprinta-label--medium">Made by AI &amp; co</span>', imprinta_render_label( $generated ) );
 		$this->assertSame( 'Retouched by AI', imprinta_get_label( $edited ) );
 
 		$filter = static fn( string $html, int $id, string $status, string $text ): string => "<em data-id=\"$id\" data-status=\"$status\">" . esc_html( $text ) . '</em>';
@@ -127,8 +127,18 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$this->assertTrue( wp_style_is( Label::STYLE ) );
 
 		wp_dequeue_style( Label::STYLE );
-		update_option( SettingsStore::OPTION, array( 'minimal_css' => false ) );
-		imprinta_render_label( $generated );
+		update_option(
+			SettingsStore::OPTION,
+			array(
+				'auto_label'  => true,
+				'minimal_css' => false,
+				'label_style' => 'light',
+				'label_size'  => 'large',
+			)
+		);
+		$classes = 'class="imprinta-label imprinta-label--generated imprinta-label--light imprinta-label--large"';
+		$this->assertStringContainsString( $classes, imprinta_render_label( $generated ), 'The classes stay for the theme.' );
+		$this->assertStringContainsString( $classes, do_blocks( $this->block( $generated, false, false ) ), 'The automatic Label follows the same settings.' );
 		$this->assertFalse( wp_style_is( Label::STYLE ) );
 	}
 
@@ -356,6 +366,8 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 			array(
 				'auto_label'     => '1',
 				'generated_text' => '<script>x</script>AI',
+				'label_style'    => 'light',
+				'label_size'     => 'huge',
 				'unexpected'     => 'kept out',
 			)
 		);
@@ -368,6 +380,8 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 				'delete_data'         => false,
 				'write_in_place'      => false,
 				'auto_label_featured' => false,
+				'label_style'         => 'light',
+				'label_size'          => 'medium',
 			),
 			get_option( SettingsStore::OPTION ),
 			'Saved as the form sends it: an unchecked box is off.'
@@ -387,6 +401,8 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'name="imprinta_settings[auto_label_featured]" value="1" aria-describedby="imprinta-auto-label-featured-description">', $html, 'Featured images have their own box, unchecked.' );
 		$this->assertStringContainsString( 'name="imprinta_settings[delete_data]" value="1" aria-describedby="imprinta-delete-data-description">', $html, 'Unchecked.' );
 		$this->assertStringContainsString( 'name="imprinta_settings[write_in_place]" value="1" aria-describedby="imprinta-write-in-place-description">', $html, 'Writing into the image’s own files is off by default.' );
+		$this->assertMatchesRegularExpression( '#<select id="imprinta-label-style" name="imprinta_settings\[label_style\]" aria-describedby="imprinta-label-style-description"><option value="dark">Dark</option><option value="light" selected=.selected.>Light</option></select><p [^>]*>No effect when the minimal label style is off#', $html );
+		$this->assertMatchesRegularExpression( '#<select id="imprinta-label-size" name="imprinta_settings\[label_size\]" [^>]*><option value="small">Small</option><option value="medium" selected=.selected.>Medium</option><option value="large">Large</option></select><p [^>]*>Small is not recommended on large images.*No effect when#', $html );
 		$this->assertStringContainsString( '<h2>Marker writing</h2>', $html );
 		$this->assertStringNotContainsStringIgnoringCase( 'compliance', $html );
 	}
