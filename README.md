@@ -279,7 +279,7 @@ To tie the label to its image for screen readers, as the automatic label does, w
 
 ### `imprinta_label_html` (filter)
 
-Filters the label's HTML. Return `''` to show no label. The result is printed as is: return escaped HTML. Where the plugin adds the label by itself, `$html` carries an `id` that ties the label to its image for screen readers: keep it, as the example does. A label rebuilt without it is still shown, but no longer tied to the image. A label rebuilt by the filter still follows the style and size settings as long as it keeps the class `imprinta-label`: the plugin adds the status, style and size classes it lacks. Without that class, the HTML stays exactly as returned.
+Filters the label's HTML. Return `''` to show no label. The result is printed as is: return escaped HTML. Where the plugin adds the label by itself, `$html` carries an `id` that ties the label to its image for screen readers: keep it, as the example does. A label rebuilt without it is still shown, but no longer tied to the image. A label rebuilt by the filter still follows the style and size settings as long as it keeps the class `imprinta-label`: the plugin adds the status, style or size class when the label has none of that kind. One the filter picks on purpose, such as `imprinta-label--light` on a dark site, is kept. Without `imprinta-label`, the HTML stays exactly as returned.
 
 | Parameter | Type | |
 | --- | --- | --- |

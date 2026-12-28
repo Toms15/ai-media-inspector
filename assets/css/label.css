@@ -12,8 +12,9 @@
 /*
  * Style. 55% keeps the text at 4.5:1 (WCAG AA) or more on any image: dark over white is 4.76:1,
  * light over black 4.74:1. Only the opacity guarantees it, not the blur: do not go below 55%.
- * A Label rebuilt by a filter gets the settings' classes back as long as it keeps the class
- * `imprinta-label`; that class alone, in HTML the plugin did not print, is dark and medium.
+ * A Label rebuilt by a filter gets the settings' style and size as long as it keeps the class
+ * `imprinta-label` and picks none of its own; that class alone, in HTML the plugin did not print,
+ * is dark and medium.
  */
 .imprinta-label,
 .imprinta-label--dark {

@@ -132,6 +132,14 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		remove_filter( 'imprinta_label_html', $filter );
 
 		$this->assertSame( '<p class="mine"><b data-x=1 class="imprinta-label imprinta-label--generated imprinta-label--light imprinta-label--large">AI</b></p>', $html );
+
+		update_option( SettingsStore::OPTION, array( 'label_size' => 'large' ) );
+		$filter = static fn(): string => '<b class="imprinta-label imprinta-label--light imprinta-label--small">AI</b>';
+		add_filter( 'imprinta_label_html', $filter );
+		$html   = imprinta_render_label( $this->image( Status::Generated ) );
+		remove_filter( 'imprinta_label_html', $filter );
+
+		$this->assertSame( '<b class="imprinta-label imprinta-label--light imprinta-label--small imprinta-label--generated">AI</b>', $html, 'The style and size the filter picked win over the settings.' );
 	}
 
 	public function test_the_minimal_stylesheet_loads_with_a_label_unless_turned_off(): void {

@@ -10,6 +10,9 @@ declare(strict_types=1);
 namespace Imprinta\Frontend;
 
 use Imprinta\Domain\EffectiveStatus;
+use Imprinta\Domain\LabelSize;
+use Imprinta\Domain\LabelStyle;
+use Imprinta\Domain\Settings;
 use Imprinta\Storage\AnalysisRepository;
 use Imprinta\Storage\SettingsStore;
 use WP_HTML_Tag_Processor;
@@ -98,8 +101,9 @@ final class Label {
 		 * to its image for screen readers: keep it, for example by changing
 		 * $html with `WP_HTML_Tag_Processor`; a Label rebuilt without it is
 		 * shown but not tied. The first element with the class
-		 * `imprinta-label` gets back the status, style and size classes it
-		 * lacks; HTML without that class stays as returned.
+		 * `imprinta-label` gets the status, style or size class when it has
+		 * none of that kind: one the callback picked on purpose is kept.
+		 * HTML without `imprinta-label` stays as returned.
 		 *
 		 * @param string $html          The Label's HTML, escaped, with an `id` where the plugin adds it by itself.
 		 * @param int    $attachment_id Attachment ID.
@@ -110,13 +114,7 @@ final class Label {
 		$html = is_string( $html ) ? $html : '';
 
 		if ( '' !== $html ) {
-			$tags = new WP_HTML_Tag_Processor( $html );
-			if ( $tags->next_tag( array( 'class_name' => 'imprinta-label' ) ) ) {
-				foreach ( array( $status->value, $settings->label_style->value, $settings->label_size->value ) as $modifier ) {
-					$tags->add_class( 'imprinta-label--' . $modifier );
-				}
-				$html = $tags->get_updated_html();
-			}
+			$html = self::with_classes( $html, $status, $settings );
 		}
 
 		if ( '' !== $html && $settings->minimal_css ) {
@@ -124,6 +122,38 @@ final class Label {
 		}
 
 		return $html;
+	}
+
+	/**
+	 * The filtered HTML, with the status, style and size classes its first
+	 * `imprinta-label` element has none of. A class of the same kind that the
+	 * filter picked is kept.
+	 *
+	 * @param string          $html     The filtered HTML.
+	 * @param EffectiveStatus $status   Effective status.
+	 * @param Settings        $settings The site's settings.
+	 */
+	private static function with_classes( string $html, EffectiveStatus $status, Settings $settings ): string {
+		$tags = new WP_HTML_Tag_Processor( $html );
+		if ( ! $tags->next_tag( array( 'class_name' => 'imprinta-label' ) ) ) {
+			return $html;
+		}
+
+		$kinds = array(
+			array( $status, array( EffectiveStatus::Generated, EffectiveStatus::Edited ) ),
+			array( $settings->label_style, LabelStyle::cases() ),
+			array( $settings->label_size, LabelSize::cases() ),
+		);
+		foreach ( $kinds as list( $wanted, $kind ) ) {
+			foreach ( $kind as $case ) {
+				if ( $tags->has_class( 'imprinta-label--' . $case->value ) ) {
+					continue 2;
+				}
+			}
+			$tags->add_class( 'imprinta-label--' . $wanted->value );
+		}
+
+		return $tags->get_updated_html();
 	}
 
 	/**

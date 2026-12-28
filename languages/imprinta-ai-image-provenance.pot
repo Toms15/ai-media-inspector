@@ -98,7 +98,7 @@ msgstr ""
 #: src/Admin/SettingsPage.php:75
 #: src/Admin/Wording.php:46
 #: src/Admin/Wording.php:75
-#: src/Frontend/Label.php:159
+#: src/Frontend/Label.php:189
 msgid "Generated with AI"
 msgstr ""
 
@@ -107,7 +107,7 @@ msgstr ""
 #: src/Admin/SettingsPage.php:76
 #: src/Admin/Wording.php:47
 #: src/Admin/Wording.php:76
-#: src/Frontend/Label.php:160
+#: src/Frontend/Label.php:190
 msgid "Edited with AI"
 msgstr ""
 
@@ -1776,12 +1776,12 @@ msgstr ""
 msgid "The scan is not in a state that allows this. Check Media > AI analysis."
 msgstr ""
 
-#: src/Frontend/Label.php:147
+#: src/Frontend/Label.php:177
 #, php-format
 msgid "Generated with %s"
 msgstr ""
 
-#: src/Frontend/Label.php:149
+#: src/Frontend/Label.php:179
 #, php-format
 msgid "Edited with %s"
 msgstr ""
