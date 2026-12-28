@@ -177,6 +177,40 @@ final class IptcXmpWriterTest extends TestCase {
 		$this->assertStringContainsString( 'AISystemUsed="DALL-E"', $out );
 	}
 
+	public function test_a_picture_index_before_the_xmp_is_refused_only_when_something_must_be_written(): void {
+		$index  = F::segment( 0xE2, "MPF\0" ); // Its content is not read: a broken index is protected too.
+		$bytes  = F::jpeg( $index, F::jpeg_xmp( F::xmp( null ) ) );
+		$source = F::file( $bytes );
+		try {
+			( new IptcXmpWriter() )->prepare( $source, dirname( $source ), IptcOrigin::Generated, null );
+			$this->fail( 'The index would no longer be right.' );
+		} catch ( WriteRefused $refusal ) {
+			$this->assertSame( Refusal::PictureIndex, $refusal->reason );
+		}
+		$this->assertSame( $bytes, file_get_contents( $source ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Test fixture.
+
+		$marked = F::jpeg( $index, F::jpeg_xmp( F::xmp( 'trainedAlgorithmicMedia' ) ) );
+		$this->assertFalse( self::mark( $marked, IptcOrigin::Generated, null ), 'Nothing to write is a success.' );
+	}
+
+	public function test_a_picture_index_after_the_xmp_or_without_one_still_finds_the_second_picture(): void {
+		$second = F::jpeg( F::segment( 0xFE, 'second picture' ) );
+		// A TIFF header, then an IFD with the version, the number of pictures and the place of their two entries.
+		$ifd   = "MM\0*" . pack( 'Nn', 8, 3 ) . pack( 'nnN', 0xB000, 7, 4 ) . '0100' . pack( 'nnNN', 0xB001, 4, 1, 2 ) . pack( 'nnNN', 0xB002, 7, 32, 50 ) . pack( 'N', 0 );
+		$index = static fn( int $first, int $offset ): string => F::segment( 0xE2, "MPF\0" . $ifd . pack( 'NNNnn', 0x20030000, $first, 0, 0, 0 ) . pack( 'NNNnn', 0, strlen( $second ), $offset, 0, 0 ) );
+
+		foreach ( array( F::jpeg_xmp( F::xmp( null ) ), '' ) as $xmp ) {
+			$first = strlen( F::jpeg( $xmp, $index( 0, 0 ) ) );
+			$start = 2 + strlen( $xmp ) + 8; // Offsets count from the TIFF header, after the marker, the length and the name.
+			$out   = self::mark( F::jpeg( $xmp, $index( $first, $first - $start ) ) . $second, IptcOrigin::Generated, null );
+
+			$this->assertIsString( $out );
+			$tiff   = (int) strpos( $out, "MPF\0" ) + 4;
+			$offset = (array) unpack( 'N', $out, $tiff + 50 + 16 + 8 );
+			$this->assertSame( $second, substr( $out, $tiff + $offset[1] ) );
+		}
+	}
+
 	public function test_a_different_value_is_refused_and_shown(): void {
 		$capture = F::jpeg( F::jpeg_xmp( F::xmp( 'digitalCapture' ) ) );
 		$refusal = self::refusal( $capture, IptcOrigin::Generated, null );

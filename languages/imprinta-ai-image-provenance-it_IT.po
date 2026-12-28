@@ -1852,30 +1852,34 @@ msgstr "Questo file %s ha Extended XMP, che il plugin non riscrive."
 msgid "This %s has more than one XMP packet, so it is unclear which one to change."
 msgstr "Questo file %s ha più di un pacchetto XMP, quindi non è chiaro quale modificare."
 
+#: src/Rest/AnalysisController.php:362
+msgid "This JPEG holds other pictures, such as a preview, with their index before the XMP metadata. Writing would make the index wrong, and other programs could no longer find them."
+msgstr "Questo JPEG contiene altre immagini, per esempio un’anteprima, con il loro indice prima dei metadati XMP. La scrittura renderebbe sbagliato l’indice e altri programmi potrebbero non trovarle più."
+
 #. translators: %s: image format, JPEG, PNG or WebP.
-#: src/Rest/AnalysisController.php:363
+#: src/Rest/AnalysisController.php:367
 #, php-format
 msgid "The XMP metadata of this %s is too large to rewrite safely."
 msgstr "I metadati XMP di questo file %s sono troppo grandi per riscriverli in sicurezza."
 
 #. translators: %s: image format, WebP.
-#: src/Rest/AnalysisController.php:368
+#: src/Rest/AnalysisController.php:372
 #, php-format
 msgid "The size stated inside this %s is not the one WordPress recorded for it, so it cannot be written safely."
 msgstr "Le dimensioni indicate all’interno di questo file %s non sono quelle registrate da WordPress, quindi non è possibile scriverlo in sicurezza."
 
 #. translators: %s: image format, JPEG, PNG or WebP.
-#: src/Rest/AnalysisController.php:373
+#: src/Rest/AnalysisController.php:377
 #, php-format
 msgid "This %s has a damaged structure or unreadable XMP metadata, so it cannot be written safely."
 msgstr "Questo file %s ha una struttura danneggiata o metadati XMP illeggibili, quindi non si può scrivere in sicurezza."
 
-#: src/Rest/AnalysisController.php:377
+#: src/Rest/AnalysisController.php:381
 msgid "The image files could not be read or saved."
 msgstr "Non è stato possibile leggere o salvare i file dell’immagine."
 
 #. translators: %s: file name of the image or of one of its sizes.
-#: src/Rest/AnalysisController.php:382
+#: src/Rest/AnalysisController.php:386
 #, php-format
 msgid "File: %s."
 msgstr "File: %s."
