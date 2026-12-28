@@ -12,6 +12,7 @@ namespace Imprinta\Frontend;
 use Imprinta\Domain\EffectiveStatus;
 use Imprinta\Storage\AnalysisRepository;
 use Imprinta\Storage\SettingsStore;
+use WP_HTML_Tag_Processor;
 
 use const Imprinta\PLUGIN_FILE;
 use const Imprinta\VERSION;
@@ -96,7 +97,9 @@ final class Label {
 		 * the Label by itself, the HTML carries an `id` that ties the Label
 		 * to its image for screen readers: keep it, for example by changing
 		 * $html with `WP_HTML_Tag_Processor`; a Label rebuilt without it is
-		 * shown but not tied.
+		 * shown but not tied. The first element with the class
+		 * `imprinta-label` gets back the status, style and size classes it
+		 * lacks; HTML without that class stays as returned.
 		 *
 		 * @param string $html          The Label's HTML, escaped, with an `id` where the plugin adds it by itself.
 		 * @param int    $attachment_id Attachment ID.
@@ -105,6 +108,16 @@ final class Label {
 		 */
 		$html = apply_filters( 'imprinta_label_html', $html, $attachment_id, $status->value, $text );
 		$html = is_string( $html ) ? $html : '';
+
+		if ( '' !== $html ) {
+			$tags = new WP_HTML_Tag_Processor( $html );
+			if ( $tags->next_tag( array( 'class_name' => 'imprinta-label' ) ) ) {
+				foreach ( array( $status->value, $settings->label_style->value, $settings->label_size->value ) as $modifier ) {
+					$tags->add_class( 'imprinta-label--' . $modifier );
+				}
+				$html = $tags->get_updated_html();
+			}
+		}
 
 		if ( '' !== $html && $settings->minimal_css ) {
 			wp_enqueue_style( self::STYLE, plugins_url( 'assets/css/label.css', PLUGIN_FILE ), array(), VERSION );

@@ -100,7 +100,7 @@ msgstr "Scegli un’origine"
 #: src/Admin/SettingsPage.php:75
 #: src/Admin/Wording.php:46
 #: src/Admin/Wording.php:75
-#: src/Frontend/Label.php:146
+#: src/Frontend/Label.php:159
 msgid "Generated with AI"
 msgstr "Generata con IA"
 
@@ -109,7 +109,7 @@ msgstr "Generata con IA"
 #: src/Admin/SettingsPage.php:76
 #: src/Admin/Wording.php:47
 #: src/Admin/Wording.php:76
-#: src/Frontend/Label.php:147
+#: src/Frontend/Label.php:160
 msgid "Edited with AI"
 msgstr "Modificata con IA"
 
@@ -1778,12 +1778,12 @@ msgstr "La scansione è in esecuzione in un’altra finestra o da WP-CLI. Attend
 msgid "The scan is not in a state that allows this. Check Media > AI analysis."
 msgstr "La scansione non è in uno stato che lo consente. Controlla Media > Analisi IA."
 
-#: src/Frontend/Label.php:134
+#: src/Frontend/Label.php:147
 #, php-format
 msgid "Generated with %s"
 msgstr "Generata con %s"
 
-#: src/Frontend/Label.php:136
+#: src/Frontend/Label.php:149
 #, php-format
 msgid "Edited with %s"
 msgstr "Modificata con %s"
