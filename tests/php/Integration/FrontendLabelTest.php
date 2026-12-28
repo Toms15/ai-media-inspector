@@ -292,6 +292,14 @@ final class FrontendLabelTest extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '#<span class="imprinta-label-wrap alignright"><picture><source srcset="x.webp"><img [^>]*></picture><span id=#', $html );
 	}
 
+	public function test_an_image_whose_only_class_is_an_alignment_keeps_no_class(): void {
+		$wrap = new LabelWrap( new Label( $this->repository, new SettingsStore() ) );
+		$html = (string) $wrap->inline( '<img class=" alignleft " src="https://example.com/x.jpg" alt=""/>', $this->image( Status::Generated ) );
+
+		$this->assertStringStartsWith( '<span class="imprinta-label-wrap alignleft"><img ', $html );
+		$this->assertDoesNotMatchRegularExpression( '#<img [^>]*class#', $html );
+	}
+
 	public function test_content_images_never_get_two_labels_and_other_blocks_none(): void {
 		$this->print_page( array( 'auto_label' => true ) );
 		$id    = $this->image( Status::Generated );
