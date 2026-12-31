@@ -7,6 +7,9 @@ Formerly AI Media Inspector.
 [![Licence: GPLv2 or later](https://img.shields.io/badge/licence-GPLv2%2B-blue.svg)](https://www.gnu.org/licenses/gpl-2.0.html)
 ![WordPress 6.6+](https://img.shields.io/badge/WordPress-6.6%2B-21759b.svg)
 ![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777bb4.svg)
+[![WordPress.org plugin version](https://img.shields.io/wordpress/plugin/v/imprinta-ai-image-provenance.svg)](https://wordpress.org/plugins/imprinta-ai-image-provenance/)
+[![WordPress.org active installs](https://img.shields.io/wordpress/plugin/installs/imprinta-ai-image-provenance.svg)](https://wordpress.org/plugins/imprinta-ai-image-provenance/)
+[![WordPress.org rating](https://img.shields.io/wordpress/plugin/rating/imprinta-ai-image-provenance.svg)](https://wordpress.org/plugins/imprinta-ai-image-provenance/)
 
 WordPress plugin that looks for AI-generation markers in image metadata (IPTC Digital Source Type and AI fields, C2PA manifests, the AIGC label, generation parameters, known generator names, AI mentions in free text), stores the result, shows it in the Media Library and can display a label on the frontend.
 
