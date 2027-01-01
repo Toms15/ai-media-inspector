@@ -1,0 +1,469 @@
+# Translation of Plugins - Imprinta – AI Image Provenance - Stable Readme (latest release) in Italian
+# This file is distributed under the same license as the Plugins - Imprinta – AI Image Provenance - Stable Readme (latest release) package.
+msgid ""
+msgstr ""
+"PO-Revision-Date: +0000\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Generator: GlotPress/4.1.0\n"
+"Language: it\n"
+"Project-Id-Version: Plugins - Imprinta – AI Image Provenance - Stable Readme (latest release)\n"
+
+#. Short description.
+#, gp-priority: high
+msgid "Finds AI-generation markers in image metadata, shows them in the Media Library and can label AI images on the frontend."
+msgstr "Trova i marcatori di generazione IA nei metadati delle immagini, li mostra nella Libreria media e può etichettare le immagini IA nel frontend."
+
+#. Plugin name.
+#, gp-priority: high
+msgid "Imprinta – AI Image Provenance"
+msgstr "Imprinta – AI Image Provenance"
+
+#. Found in faq paragraph.
+msgid "It stays, unless \"Delete this site's data when the plugin is deleted\" is on in Media &gt; AI analysis &gt; Settings. On a network, each site follows its own setting."
+msgstr "Restano, a meno che in Media &gt; Analisi IA &gt; Impostazioni non sia attiva l’opzione “Elimina i dati di questo sito quando il plugin viene eliminato”. In un network, ogni sito segue la propria impostazione."
+
+#. Found in faq paragraph.
+msgid "Use <code>imprinta_render_label( $attachment_id )</code>, which returns escaped HTML or an empty string. <code>imprinta_get_label()</code> returns the plain text and <code>imprinta_get_status()</code> the status code. The <code>imprinta_label_html</code> filter changes the HTML. To tie the label to its image for screen readers, wrap it in an element with a unique <code>id</code> and add that <code>id</code> to the image's <code>aria-describedby</code>, or to the link's when the image is inside one."
+msgstr "Usa <code>imprinta_render_label( $attachment_id )</code>, che restituisce HTML con escape oppure una stringa vuota. <code>imprinta_get_label()</code> restituisce il testo semplice e <code>imprinta_get_status()</code> il codice dello stato. Il filtro <code>imprinta_label_html</code> modifica l’HTML. Per collegare l’etichetta alla sua immagine per gli screen reader, racchiudila in un elemento con un <code>id</code> univoco e aggiungi quell’<code>id</code> all’attributo <code>aria-describedby</code> dell’immagine, oppure a quello del link quando l’immagine è al suo interno."
+
+#. Found in faq paragraph.
+msgid "C2PA records provenance, and cameras and editing tools sign images too. An AI Digital Source Type inside it gives \"Generated\" or \"Edited\"; the name of a known AI generator in it only asks for a review. The section says for C2PA, and for IPTC, whether it declares AI or is present without declaring it."
+msgstr "C2PA registra la provenienza, e anche le fotocamere e gli strumenti di editing firmano le immagini. Un Digital Source Type IA al suo interno dà “Generata” o “Modificata”; il nome di un generatore IA noto al suo interno chiede solo una verifica. La sezione indica, per C2PA e per IPTC, se dichiara l’IA o se è presente senza dichiararla."
+
+#. Found in faq paragraph.
+msgid "No. It helps you find and disclose AI-generated or AI-edited images; what to disclose, and how, remains your decision."
+msgstr "No. Ti aiuta a trovare e dichiarare le immagini generate o modificate con IA; che cosa dichiarare, e come, resta una tua decisione."
+
+#. Found in faq paragraph.
+msgid "The file holds a clue that is not enough to decide, such as an AI tool's name in a software field or \"AI generated\" in a caption. Look at the technical details, then declare the image with the manual choice."
+msgstr "Il file contiene un indizio che non basta per decidere, come il nome di uno strumento IA in un campo software o “AI generated” in una didascalia. Guarda i dettagli tecnici, poi dichiara l’immagine con la scelta manuale."
+
+#. Found in faq paragraph.
+msgid "With WP-CLI: <code>wp imprinta scan --scope=earlier-rules</code>, adding <code>--url</code> for each site of a network. A manual choice is never changed. Some images may go from \"No marker found\" to \"Generated with AI\" or \"Needs review\"; where the site shows labels, those now \"Generated with AI\" get one."
+msgstr "Con WP-CLI: <code>wp imprinta scan --scope=earlier-rules</code>, aggiungendo <code>--url</code> per ogni sito di un network. Una scelta manuale non viene mai modificata. Alcune immagini possono passare da “Nessun marcatore trovato” a “Generata con IA” o “Da verificare”; se il sito mostra le etichette, quelle ora “Generata con IA” ne ricevono una."
+
+#. Found in faq paragraph.
+msgid "Yes, if you want the new detection rules to apply to images you already have. They keep the status they had until then, and nothing is scanned automatically."
+msgstr "Sì, se vuoi che le nuove regole di rilevamento valgano per le immagini che hai già. Fino ad allora mantengono lo stato che avevano, e nulla viene scansionato automaticamente."
+
+#. Found in faq paragraph.
+msgid "Not necessarily. Many tools write no marker, and many sites, optimizers and social networks strip metadata. If you know AI was used, declare it with the manual choice."
+msgstr "Non necessariamente. Molti strumenti non scrivono alcun marcatore, e molti siti, ottimizzatori e social network rimuovono i metadati. Se sai che è stata usata l’IA, dichiaralo con la scelta manuale."
+
+#. Found in faq list item.
+msgid "Under \"Images to analyse\", check that \"Only images analysed with earlier detection rules\" is selected, and press Start scan."
+msgstr "In “Immagini da analizzare”, verifica che sia selezionato “Solo le immagini analizzate con regole di rilevamento precedenti” e premi Avvia scansione."
+
+#. Found in faq list item.
+msgid "Go to Media &gt; AI analysis. \"What needs attention\" says how many images were analysed with earlier detection rules, and its link selects them."
+msgstr "Vai in Media &gt; Analisi IA. “Che cosa richiede attenzione” indica quante immagini sono state analizzate con regole di rilevamento precedenti, e il suo link le seleziona."
+
+#. Found in faq header.
+msgid "What happens to the data when I delete the plugin?"
+msgstr "Che cosa succede ai dati quando elimino il plugin?"
+
+#. Found in faq header.
+msgid "How do I show the label in my theme?"
+msgstr "Come mostro l’etichetta nel mio tema?"
+
+#. Found in faq header.
+msgid "Why does an image with Content Credentials (C2PA) not show as AI?"
+msgstr "Perché un’immagine con Content Credentials (C2PA) non risulta IA?"
+
+#. Found in faq header.
+msgid "Does the plugin make my site compliant with the AI Act?"
+msgstr "Il plugin rende il mio sito conforme all’AI Act?"
+
+#. Found in faq header.
+msgid "An image \"Needs review\". What should I do?"
+msgstr "Un’immagine è “Da verificare”. Che cosa devo fare?"
+
+#. Found in faq header.
+msgid "I updated from 1.0.x. Do I have to scan my library again?"
+msgstr "Ho aggiornato dalla 1.0.x. Devo scansionare di nuovo la libreria?"
+
+#. Found in faq header.
+msgid "An image shows \"No marker found\". Is it not AI?"
+msgstr "Un’immagine mostra “Nessun marcatore trovato”. Vuol dire che non è IA?"
+
+#. Found in installation paragraph.
+msgid "On Bedrock, the plugin can be installed with Composer as <code>toms15/imprinta-ai-image-provenance</code> from its GitHub repository; that copy also carries an Italian translation, which WordPress 6.8 and later load (7.2 and later when network-activated)."
+msgstr "Su Bedrock, il plugin si può installare con Composer come <code>toms15/imprinta-ai-image-provenance</code> dal suo repository GitHub; quella copia include anche una traduzione italiana, che WordPress 6.8 e successivi caricano (7.2 e successivi quando è attivato sul network)."
+
+#. Found in installation list item.
+msgid "Optional: install <code>c2patool</code> on the server and define <code>IMPRINTA_C2PATOOL_PATH</code> to check C2PA signatures."
+msgstr "Facoltativo: installa <code>c2patool</code> sul server e definisci <code>IMPRINTA_C2PATOOL_PATH</code> per controllare le firme C2PA."
+
+#. Found in installation list item.
+msgid "Optional: in Media &gt; AI analysis &gt; Settings, turn on the label for images in content, for featured images or for both, and adjust its texts, style and size."
+msgstr "Facoltativo: in Media &gt; Analisi IA &gt; Impostazioni, attiva l’etichetta per le immagini nei contenuti, per le immagini in evidenza o per entrambe, e regolane testi, stile e dimensione."
+
+#. Found in installation list item.
+msgid "New uploads are analysed from then on. To analyse existing images, go to Media &gt; AI analysis and start a scan, or run <code>wp imprinta scan</code>."
+msgstr "Da quel momento i nuovi caricamenti vengono analizzati. Per analizzare le immagini esistenti, vai in Media &gt; Analisi IA e avvia una scansione, oppure esegui <code>wp imprinta scan</code>."
+
+#. Found in installation list item.
+msgid "Upload the plugin through Plugins &gt; Add New &gt; Upload Plugin, or into <code>wp-content/plugins/</code>, and activate it."
+msgstr "Carica il plugin da Plugin &gt; Aggiungi nuovo plugin &gt; Carica plugin, oppure in <code>wp-content/plugins/</code>, e attivalo."
+
+#. Found in description paragraph.
+msgid "The plugin sends nothing to any external service and never downloads files. Prompts found in images are not stored, only the fact that they are present. The analysis data is kept in hidden post meta and is not exposed by the public REST API."
+msgstr "Il plugin non invia nulla ad alcun servizio esterno e non scarica mai file. I prompt trovati nelle immagini non vengono salvati, solo il fatto che sono presenti. I dati dell’analisi sono conservati in post meta nascosti e non sono esposti dalla REST API pubblica."
+
+#. Found in description paragraph.
+msgid "Without it, every C2PA signature is shown as \"Not verified\". The optional verifier runs the official <code>c2patool</code> program on the server to check signatures."
+msgstr "Senza di esso, ogni firma C2PA risulta “Non verificata”. Il verificatore facoltativo esegue sul server il programma ufficiale <code>c2patool</code> per controllare le firme."
+
+#. Found in description paragraph.
+msgid "Formats: JPEG, PNG, WebP, AVIF and HEIC/HEIF. Only the metadata containers are read, the file is not changed by the analysis, and an error never blocks an upload."
+msgstr "Formati: JPEG, PNG, WebP, AVIF e HEIC/HEIF. Vengono letti solo i contenitori dei metadati, l’analisi non modifica il file e un errore non blocca mai un caricamento."
+
+#. Found in description paragraph.
+msgid "<strong>The plugin supports disclosure; it does not guarantee compliance</strong> with the EU AI Act or any other rule."
+msgstr "<strong>Il plugin supporta la dichiarazione; non garantisce la conformità</strong> all’AI Act dell’UE né ad alcun’altra norma."
+
+#. Found in description paragraph.
+msgid "<strong>\"No marker found\" does not mean \"not AI\".</strong> Metadata can be missing, stripped or never written. Only a person can declare an image not AI."
+msgstr "<strong>“Nessun marcatore trovato” non significa “non IA”.</strong> I metadati possono mancare, essere stati rimossi o non essere mai stati scritti. Solo una persona può dichiarare che un’immagine non è IA."
+
+#. Found in description paragraph.
+msgid "Imprinta – AI Image Provenance looks for AI-generation markers in image metadata, stores the result, shows it in the Media Library and can display a label on the frontend."
+msgstr "Imprinta – AI Image Provenance cerca i marcatori di generazione IA nei metadati delle immagini, salva il risultato, lo mostra nella Libreria media e può visualizzare un’etichetta nel frontend."
+
+#. Found in description list item.
+msgid "The label on classic-editor images and featured images was checked on Twenty Twenty-One and Twenty Twenty-Five, on core Image blocks on Twenty Twenty-Five only. Other themes may need a look, above all with the label on featured images. In an uncropped core Gallery, on a very short image the core caption already covers most of it, and the label sits over that area."
+msgstr "L’etichetta sulle immagini dell’editor classico e sulle immagini in evidenza è stata verificata su Twenty Twenty-One e Twenty Twenty-Five, quella sui blocchi Immagine del core solo su Twenty Twenty-Five. Altri temi potrebbero richiedere un controllo, soprattutto con l’etichetta sulle immagini in evidenza. In una Galleria del core non ritagliata, su un’immagine molto bassa la didascalia del core ne copre già la maggior parte, e l’etichetta si sovrappone a quell’area."
+
+#. Found in description list item.
+msgid "Marker writing works on JPEG, PNG and WebP only, not on AVIF or HEIC. Written into the image's own files, it cannot be undone. Extra files made by other plugins (WebP copies, CDN variants) are not written."
+msgstr "La scrittura del marcatore funziona solo su JPEG, PNG e WebP, non su AVIF o HEIC. Se scritta nei file stessi dell’immagine, non si può annullare. I file aggiuntivi creati da altri plugin (copie WebP, varianti CDN) non vengono scritti."
+
+#. Found in description list item.
+msgid "Files kept only on remote storage (such as S3) are not downloaded: they get an analysis error."
+msgstr "I file conservati solo su uno storage remoto (come S3) non vengono scaricati: ricevono un errore di analisi."
+
+#. Found in description list item.
+msgid "WPML is not integrated yet: each media duplicate is analysed on its own, and a manual choice does not carry over to the other duplicates."
+msgstr "WPML non è ancora integrato: ogni duplicato dei media viene analizzato per conto suo, e una scelta manuale non si estende agli altri duplicati."
+
+#. Found in description list item.
+msgid "CSS backgrounds, <code>[gallery]</code> shortcodes, blocks other than Image and Post Featured Image, and images a theme or plugin prints in its own way must be labelled by the theme, with <code>imprinta_render_label()</code>."
+msgstr "Gli sfondi CSS, gli shortcode <code>[gallery]</code>, i blocchi diversi da Immagine e Immagine in evidenza e le immagini che un tema o un plugin stampa a modo suo devono essere etichettati dal tema, con <code>imprinta_render_label()</code>."
+
+#. Found in description list item.
+msgid "A different image written over an AI image outside WordPress (by FTP, say) keeps the old AI status until a person changes it."
+msgstr "Un’immagine diversa scritta sopra un’immagine IA fuori da WordPress (via FTP, per esempio) mantiene il vecchio stato IA finché una persona non lo cambia."
+
+#. Found in description list item.
+msgid "Metadata removed before the upload, or before this plugin was installed, cannot be recovered unless the original file is still on the server. Another plugin may still run first on upload."
+msgstr "I metadati rimossi prima del caricamento, o prima dell’installazione di questo plugin, non si possono recuperare a meno che il file originale sia ancora sul server. Un altro plugin potrebbe comunque agire per primo al caricamento."
+
+#. Found in description list item.
+msgid "A C2PA manifest stored outside the file (a remote reference or a sidecar file) is never read."
+msgstr "Un manifest C2PA conservato fuori dal file (un riferimento remoto o un file sidecar) non viene mai letto."
+
+#. Found in description list item.
+msgid "Some AI tools write no name the plugin can read: an image can be \"Generated with AI\" with no AI tool listed."
+msgstr "Alcuni strumenti IA non scrivono alcun nome che il plugin possa leggere: un’immagine può essere “Generata con IA” senza alcuno strumento IA indicato."
+
+#. Found in description list item.
+msgid "Phrases in free text are looked for in English and Italian only (the filters can add others), and tool names that are ordinary words, such as Gemini or Runway, count only in software fields."
+msgstr "Le frasi nel testo libero vengono cercate solo in inglese e in italiano (i filtri possono aggiungerne altre), e i nomi di strumenti che sono parole comuni, come Gemini o Runway, contano solo nei campi software."
+
+#. Found in description list item.
+msgid "No visual detection: pixels are not examined, invisible watermarks (such as SynthID) are not detected (one that a C2PA manifest declares is only reported), and no external API is called."
+msgstr "Nessun rilevamento visivo: i pixel non vengono esaminati, le filigrane invisibili (come SynthID) non vengono rilevate (una dichiarata da un manifest C2PA viene solo riportata) e non viene chiamata alcuna API esterna."
+
+#. Found in description list item.
+msgid "The check runs right after the upload in a single WP-Cron event, so it depends on WP-Cron; a check WP-Cron never ran is picked up by the next Library scan."
+msgstr "Il controllo viene eseguito subito dopo il caricamento in un unico evento WP-Cron, quindi dipende da WP-Cron; un controllo che WP-Cron non ha mai eseguito viene ripreso dalla successiva scansione della libreria."
+
+#. Found in description list item.
+msgid "Tested with c2patool v0.29.1. The official Linux build runs only on x86_64 and needs glibc 2.38 or later. On any failure the signature stays \"Not verified\"."
+msgstr "Testato con c2patool v0.29.1. La build ufficiale per Linux funziona solo su x86_64 e richiede glibc 2.38 o successiva. In caso di qualsiasi errore la firma resta “Non verificata”."
+
+#. Found in description list item.
+msgid "It uses the plugin's own settings file, which turns off network hosts, remote manifest fetching, OCSP fetching and identity decoding: it is <strong>configured not to use the network</strong>."
+msgstr "Usa il file di impostazioni del plugin, che disattiva gli host di rete, il recupero di manifest remoti, il recupero OCSP e la decodifica dell’identità: è <strong>configurato per non usare la rete</strong>."
+
+#. Found in description list item.
+msgid "It starts the binary with PHP's <code>proc_open()</code>: with an argument array and <strong>no shell</strong>, a cleaned environment, a 10 second time limit and an 8 MiB output cap."
+msgstr "Avvia il binario con <code>proc_open()</code> di PHP: con un array di argomenti e <strong>senza shell</strong>, un ambiente ripulito, un limite di tempo di 10 secondi e un limite di output di 8 MiB."
+
+#. Found in description list item.
+msgid "The plugin <strong>neither bundles nor downloads</strong> the binary."
+msgstr "Il plugin <strong>non include né scarica</strong> il binario."
+
+#. Found in description list item.
+msgid "It is <strong>off by default</strong>. It runs only when the site owner installs <code>c2patool</code> themselves and defines <code>IMPRINTA_C2PATOOL_PATH</code> in <code>wp-config.php</code> with the binary's absolute path."
+msgstr "È <strong>disattivato per impostazione predefinita</strong>. Viene eseguito solo quando il proprietario del sito installa personalmente <code>c2patool</code> e definisce <code>IMPRINTA_C2PATOOL_PATH</code> in <code>wp-config.php</code> con il percorso assoluto del binario."
+
+#. Found in description list item.
+msgid "Single site and multisite, with settings per site."
+msgstr "Sito singolo e multisite, con impostazioni per ogni sito."
+
+#. Found in description list item.
+msgid "Configurable, translatable label texts, a dark or light label style and three label sizes. Translations come from translate.wordpress.org."
+msgstr "Testi dell’etichetta configurabili e traducibili, uno stile dell’etichetta scuro o chiaro e tre dimensioni dell’etichetta. Le traduzioni arrivano da translate.wordpress.org."
+
+#. Found in description list item.
+msgid "Filters for developers: <code>imprinta_known_generators</code>, <code>imprinta_ai_mention_names</code> and <code>imprinta_ai_mention_phrases</code> change the names and phrases looked for, <code>imprinta_label_html</code> the label."
+msgstr "Filtri per sviluppatori: <code>imprinta_known_generators</code>, <code>imprinta_ai_mention_names</code> e <code>imprinta_ai_mention_phrases</code> modificano i nomi e le frasi cercati, <code>imprinta_label_html</code> l’etichetta."
+
+#. Found in description list item.
+msgid "A frontend label for images generated or edited with AI, never for those that only need review: added to images in content (Image blocks and classic-editor images) and to featured images, with a setting for each, both off by default, or printed by the theme with <code>imprinta_render_label()</code>. A label the plugin adds is tied to its image for screen readers."
+msgstr "Un’etichetta nel frontend per le immagini generate o modificate con IA, mai per quelle che richiedono solo una verifica: aggiunta alle immagini nei contenuti (blocchi Immagine e immagini dell’editor classico) e alle immagini in evidenza, con un’impostazione per ciascuna, entrambe disattivate per impostazione predefinita, oppure stampata dal tema con <code>imprinta_render_label()</code>. Un’etichetta aggiunta dal plugin è collegata alla sua immagine per gli screen reader."
+
+#. Found in description list item.
+msgid "<code>wp imprinta scan</code> for WP-CLI, with <code>--scope</code> (<code>pending</code>, <code>errors</code>, <code>earlier-rules</code> or <code>all</code>), <code>--ids</code>, <code>--dry-run</code> and <code>--url</code> on a network."
+msgstr "<code>wp imprinta scan</code> per WP-CLI, con <code>--scope</code> (<code>pending</code>, <code>errors</code>, <code>earlier-rules</code> o <code>all</code>), <code>--ids</code>, <code>--dry-run</code> e <code>--url</code> in un network."
+
+#. Found in description list item.
+msgid "Media &gt; AI analysis &gt; How it works, for everyone who can upload media: what is read, what each marker leads to and what the plugin cannot tell."
+msgstr "Media &gt; Analisi IA &gt; Come funziona, per chiunque possa caricare media: che cosa viene letto, a che cosa porta ogni marcatore e che cosa il plugin non può stabilire."
+
+#. Found in description list item.
+msgid "Media &gt; AI analysis: what needs attention first (images to review, errors, never analysed, analysed with earlier detection rules), counts per status and per provenance metadata, the ten AI tools mentioned most in the metadata (a name does not prove the tool was used), and a resumable Library scan in batches, with pause, resume, cancel, a final report and a CSV export with the provenance metadata, AI tools and deciding signal of each image."
+msgstr "Media &gt; Analisi IA: che cosa richiede attenzione prima di tutto (immagini da verificare, errori, mai analizzate, analizzate con regole di rilevamento precedenti), i conteggi per stato e per metadati di provenienza, i dieci strumenti IA più menzionati nei metadati (un nome non prova che lo strumento sia stato usato) e una scansione della libreria a lotti che si può riprendere, con pausa, ripresa, annullamento, un report finale e un’esportazione CSV con i metadati di provenienza, gli strumenti IA e il segnale decisivo di ogni immagine."
+
+#. Found in description list item.
+msgid "A status column in the Media Library list view and, in both the list and the grid view, a filter by status and one by provenance metadata: IPTC and C2PA, IPTC only, C2PA only, neither, or to analyse again."
+msgstr "Una colonna di stato nella vista elenco della Libreria media e, sia nella vista elenco sia nella vista griglia, un filtro per stato e uno per metadati di provenienza: IPTC e C2PA, solo IPTC, solo C2PA, nessuno dei due, oppure da analizzare di nuovo."
+
+#. Found in description list item.
+msgid "A status icon over Media Library grid thumbnails for images generated (a star) or edited (a magic wand) with AI, also read by screen readers."
+msgstr "Un’icona di stato sulle miniature della griglia della Libreria media per le immagini generate (una stella) o modificate (una bacchetta magica) con IA, letta anche dagli screen reader."
+
+#. Found in description list item.
+msgid "Marker writing, on request: when a person knows an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG, PNG or WebP. By default it creates a marked copy and never changes the image; writing into the image's own files is an opt-in setting with no backup and no undo. It only adds, never removes or replaces a value, and never writes to a file with C2PA. It records a declaration; it does not certify provenance."
+msgstr "Scrittura del marcatore, su richiesta: quando una persona sa che un’immagine è stata generata o modificata con IA e il file non lo dice, il plugin può aggiungere l’IPTC Digital Source Type (e, facoltativamente, il sistema IA usato) a un JPEG, PNG o WebP. Per impostazione predefinita crea una copia marcata e non modifica mai l’immagine; la scrittura nei file stessi dell’immagine è un’impostazione da attivare, senza backup e senza annullamento. Aggiunge soltanto, non rimuove né sostituisce mai un valore, e non scrive mai in un file con C2PA. Registra una dichiarazione; non certifica la provenienza."
+
+#. Found in description list item.
+msgid "A manual choice (automatic, generated, edited, not AI) that always wins over the analysis and records who made it and when."
+msgstr "Una scelta manuale (automatica, generata, modificata, non IA) che prevale sempre sull’analisi e registra chi l’ha fatta e quando."
+
+#. Found in description list item.
+msgid "An \"AI analysis\" section in the media modal and on the attachment screen: status, what IPTC and C2PA each say (declares AI, present without declaring it, or not found), signature state, technical details with the deciding signal apart, \"Analyse again\"."
+msgstr "Una sezione “Analisi IA” nella finestra dei media e nella schermata dell’allegato: stato, che cosa dicono IPTC e C2PA (dichiara l’IA, presente senza dichiararla, o non trovato), stato della firma, dettagli tecnici con il segnale decisivo a parte, “Analizza di nuovo”."
+
+#. Found in description list item.
+msgid "When an optimizer later rewrites a file without its metadata, the AI status found before stays; if the image now points to another file with no marker, it is set to \"Needs review\". A real replacement is analysed as a new image."
+msgstr "Quando un ottimizzatore riscrive in seguito un file senza i suoi metadati, lo stato IA trovato prima resta; se l’immagine ora punta a un altro file senza marcatori, viene impostata su “Da verificare”. Una vera sostituzione viene analizzata come una nuova immagine."
+
+#. Found in description list item.
+msgid "Analysis of every new upload, on the original file before WordPress scales it. AI markers are also read before other plugins convert, resize or compress it."
+msgstr "Analisi di ogni nuovo caricamento, sul file originale prima che WordPress lo ridimensioni. I marcatori IA vengono letti anche prima che altri plugin lo convertano, ridimensionino o comprimano."
+
+#. Found in description list item.
+msgid "C2PA (Content Credentials) presence, shown as provenance information: a C2PA manifest alone is not a sign of AI, since cameras sign photos too. An invisible watermark that the manifest declares is listed in the technical details as information only."
+msgstr "Presenza di C2PA (Content Credentials), mostrata come informazione di provenienza: un manifest C2PA da solo non è un segno di IA, perché anche le fotocamere firmano le foto. Una filigrana invisibile dichiarata dal manifest è elencata nei dettagli tecnici solo come informazione."
+
+#. Found in description list item.
+msgid "AI tool names and phrases such as \"AI generated\", in English and Italian, in titles, descriptions, credits, instructions and comments: these only ask for a review too. The text around them is never stored."
+msgstr "Nomi di strumenti IA e frasi come “AI generated”, in inglese e in italiano, in titoli, descrizioni, crediti, istruzioni e commenti: anche questi chiedono solo una verifica. Il testo intorno non viene mai salvato."
+
+#. Found in description list item.
+msgid "Known AI generator names in software fields, such as Midjourney, Firefly, Gemini, OpenAI or FLUX, also in the software a C2PA manifest names: these only ask for a review, never confirm AI."
+msgstr "Nomi di generatori IA noti nei campi software, come Midjourney, Firefly, Gemini, OpenAI o FLUX, anche nel software indicato da un manifest C2PA: chiedono solo una verifica, non confermano mai l’IA."
+
+#. Found in description list item.
+msgid "The IPTC fields AI System Used and AI Prompt Information, when filled in: they say AI was used, not how, so they ask for a review."
+msgstr "I campi IPTC AI System Used e AI Prompt Information, se compilati: dicono che è stata usata l’IA, non come, quindi chiedono una verifica."
+
+#. Found in description list item.
+msgid "Generation parameters in PNG text (Stable Diffusion web UIs, ComfyUI, InvokeAI, NovelAI) and in EXIF (the same tools except InvokeAI), recognised by their structure: \"Generated\". The prompt itself is never stored."
+msgstr "Parametri di generazione nel testo PNG (interfacce web di Stable Diffusion, ComfyUI, InvokeAI, NovelAI) e in EXIF (gli stessi strumenti tranne InvokeAI), riconosciuti dalla loro struttura: “Generata”. Il prompt stesso non viene mai salvato."
+
+#. Found in description list item.
+msgid "AIGC label, the machine-readable label Chinese providers write (GB 45438-2025), in XMP, EXIF or PNG text: it gives \"Generated\" only when it states generated content with certainty, otherwise \"Needs review\"."
+msgstr "Etichetta AIGC, l’etichetta leggibile dalle macchine che scrivono i fornitori cinesi (GB 45438-2025), in XMP, EXIF o testo PNG: dà “Generata” solo quando dichiara con certezza un contenuto generato, altrimenti “Da verificare”."
+
+#. Found in description list item.
+msgid "IPTC Digital Source Type, in XMP or a C2PA manifest: \"trainedAlgorithmicMedia\" means generated, \"compositeWithTrainedAlgorithmicMedia\" and \"compositeSynthetic\" mean edited with AI, \"composite\" and \"virtualRecording\" need review. \"algorithmicMedia\" alone is not generative AI."
+msgstr "IPTC Digital Source Type, in XMP o in un manifest C2PA: “trainedAlgorithmicMedia” significa generata, “compositeWithTrainedAlgorithmicMedia” e “compositeSynthetic” significano modificata con IA, “composite” e “virtualRecording” richiedono una verifica. “algorithmicMedia” da solo non è IA generativa."
+
+#. Found in description header.
+msgid "Limits"
+msgstr "Limiti"
+
+#. Found in description header.
+msgid "Privacy"
+msgstr "Privacy"
+
+#. Found in description header.
+msgid "Optional signature verifier: an external program"
+msgstr "Verificatore facoltativo delle firme: un programma esterno"
+
+#. Found in description header.
+msgid "Features"
+msgstr "Funzionalità"
+
+#. Found in description header.
+msgid "What it reads"
+msgstr "Che cosa legge"
+
+#. Screenshot description.
+msgid "Media &gt; AI analysis &gt; How it works: what the plugin reads, what each marker leads to and what it cannot tell."
+msgstr "Media &gt; Analisi IA &gt; Come funziona: che cosa legge il plugin, a che cosa porta ogni marcatore e che cosa non può stabilire."
+
+#. Screenshot description.
+msgid "The frontend label on a core Image block, for an image generated with AI."
+msgstr "L’etichetta nel frontend su un blocco Immagine del core, per un’immagine generata con IA."
+
+#. Screenshot description.
+msgid "Media &gt; AI analysis: what needs attention, images by status and by provenance metadata, the AI tools mentioned in the metadata, and the final report of a Library scan. A name does not prove the tool was used."
+msgstr "Media &gt; Analisi IA: che cosa richiede attenzione, le immagini per stato e per metadati di provenienza, gli strumenti IA menzionati nei metadati e il report finale di una scansione della libreria. Un nome non prova che lo strumento sia stato usato."
+
+#. Screenshot description.
+msgid "The Media Library list view, with the \"AI analysis\" column, the status filter and the provenance metadata filter."
+msgstr "La vista elenco della Libreria media, con la colonna “Analisi IA”, il filtro per stato e il filtro per metadati di provenienza."
+
+#. Screenshot description.
+msgid "A manual choice for an image with no marker, with who made it and when. No scan overwrites it."
+msgstr "Una scelta manuale per un’immagine senza marcatori, con chi l’ha fatta e quando. Nessuna scansione la sovrascrive."
+
+#. Screenshot description.
+msgid "The \"AI analysis\" section in the media modal: status, what IPTC and C2PA each say, signature (not verified), and technical details with the deciding signal first."
+msgstr "La sezione “Analisi IA” nella finestra dei media: stato, che cosa dicono IPTC e C2PA, firma (non verificata) e dettagli tecnici con il segnale decisivo in cima."
+
+#. Screenshot description.
+msgid "Media Library grid: a star marks images generated with AI, a magic wand images edited with AI. Images without an icon may still be AI: \"No marker found\" does not mean \"not AI\"."
+msgstr "Griglia della Libreria media: una stella indica le immagini generate con IA, una bacchetta magica quelle modificate con IA. Le immagini senza icona potrebbero comunque essere IA: “Nessun marcatore trovato” non significa “non IA”."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "First release: metadata analysis on upload, Media Library section, column and filter, Library scan, WP-CLI command, frontend label, optional c2patool signature verifier, uninstall option."
+msgstr "Prima versione: analisi dei metadati al caricamento, sezione, colonna e filtro nella Libreria media, scansione della libreria, comando WP-CLI, etichetta nel frontend, verificatore facoltativo delle firme con c2patool, opzione di disinstallazione."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "When an optimizer later rewrites a file without its metadata, the AI status found before stays, and the technical details say the file changed. If the image now points to another file with no marker (after a conversion, say), it is set to \"Needs review\", and the technical details show the earlier result. A real replacement is still analysed as a new image."
+msgstr "Quando un ottimizzatore riscrive in seguito un file senza i suoi metadati, lo stato IA trovato prima resta, e i dettagli tecnici indicano che il file è cambiato. Se l’immagine ora punta a un altro file senza marcatori (dopo una conversione, per esempio), viene impostata su “Da verificare”, e i dettagli tecnici mostrano il risultato precedente. Una vera sostituzione viene ancora analizzata come una nuova immagine."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "AI markers in images that other plugins convert, resize or compress on upload are now read from the original file, before those plugins can strip them."
+msgstr "I marcatori IA nelle immagini che altri plugin convertono, ridimensionano o comprimono al caricamento ora vengono letti dal file originale, prima che quei plugin possano rimuoverli."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "The frontend label on Image blocks is now tied to its image, so screen readers announce it with the image. Themes can do the same with <code>imprinta_render_label()</code>."
+msgstr "L’etichetta nel frontend sui blocchi Immagine ora è collegata alla sua immagine, così gli screen reader la annunciano insieme all’immagine. I temi possono fare lo stesso con <code>imprinta_render_label()</code>."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "A status icon over Media Library grid thumbnails shows which images were generated or edited with AI, also to screen readers."
+msgstr "Un’icona di stato sulle miniature della griglia della Libreria media mostra quali immagini sono state generate o modificate con IA, anche agli screen reader."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "Marker writing, on request: when you know an image was generated or edited with AI and the file does not say so, the plugin can add the IPTC Digital Source Type (and, optionally, the AI system used) to a JPEG or PNG. It makes a marked copy by default; writing into the image's own files is an opt-in setting, with no backup and no undo."
+msgstr "Scrittura del marcatore, su richiesta: quando sai che un’immagine è stata generata o modificata con IA e il file non lo dice, il plugin può aggiungere l’IPTC Digital Source Type (e, facoltativamente, il sistema IA usato) a un JPEG o PNG. Per impostazione predefinita crea una copia marcata; la scrittura nei file stessi dell’immagine è un’impostazione da attivare, senza backup e senza annullamento."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "For developers: new filters <code>imprinta_ai_mention_names</code> and <code>imprinta_ai_mention_phrases</code>. In the list passed to <code>imprinta_known_generators</code>, <code>Firefly</code> replaces <code>Adobe Firefly</code> and still matches it: a site that removes <code>Adobe Firefly</code> from the list must now remove <code>Firefly</code>."
+msgstr "Per sviluppatori: nuovi filtri <code>imprinta_ai_mention_names</code> e <code>imprinta_ai_mention_phrases</code>. Nell’elenco passato a <code>imprinta_known_generators</code>, <code>Firefly</code> sostituisce <code>Adobe Firefly</code> e lo riconosce ancora: un sito che rimuove <code>Adobe Firefly</code> dall’elenco ora deve rimuovere <code>Firefly</code>."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "The admin JavaScript always loads from the domain of the page, also on a multisite whose sites have their own domains."
+msgstr "Il JavaScript dell’amministrazione si carica sempre dal dominio della pagina, anche in un multisite i cui siti hanno domini propri."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "The label can be added to more images. The setting for Image blocks now covers images in content, so it also labels images added with the classic editor: sites that already have it on will see those labels after the update. A new setting, off by default, labels featured images, on classic and block themes. As on Image blocks, the label is tied to its image for screen readers."
+msgstr "L’etichetta si può aggiungere a più immagini. L’impostazione per i blocchi Immagine ora copre le immagini nei contenuti, quindi etichetta anche le immagini aggiunte con l’editor classico: i siti che l’hanno già attiva vedranno quelle etichette dopo l’aggiornamento. Una nuova impostazione, disattivata per impostazione predefinita, etichetta le immagini in evidenza, sui temi classici e a blocchi. Come per i blocchi Immagine, l’etichetta è collegata alla sua immagine per gli screen reader."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "Marker writing also covers WebP, animated images included."
+msgstr "La scrittura del marcatore copre anche WebP, comprese le immagini animate."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "The CSV report has new last columns: IPTC, C2PA, signature, AI tool, deciding signal, confidence and Rules version."
+msgstr "Il report CSV ha nuove colonne finali: IPTC, C2PA, firma, strumento IA, segnale decisivo, affidabilità e versione delle regole."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "A scan scope for images analysed with earlier detection rules, on the page and in WP-CLI (<code>--scope=earlier-rules</code>)."
+msgstr "Un ambito di scansione per le immagini analizzate con regole di rilevamento precedenti, nella pagina e in WP-CLI (<code>--scope=earlier-rules</code>)."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "A \"How it works\" tab, for everyone who can upload media, explains what is read, what each marker leads to and what the plugin cannot tell."
+msgstr "Una scheda “Come funziona”, per chiunque possa caricare media, spiega che cosa viene letto, a che cosa porta ogni marcatore e che cosa il plugin non può stabilire."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "The ten AI tools mentioned in most images are listed. A software field that names both a company and its product counts as one tool, the product; <code>gpt-image</code> and <code>GPT-4o</code> are shown as OpenAI. A name does not prove the tool was used."
+msgstr "Vengono elencati i dieci strumenti IA menzionati nel maggior numero di immagini. Un campo software che nomina sia un’azienda sia il suo prodotto conta come un solo strumento, il prodotto; <code>gpt-image</code> e <code>GPT-4o</code> vengono mostrati come OpenAI. Un nome non prova che lo strumento sia stato usato."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "Images are counted by provenance metadata (IPTC and C2PA, IPTC only, C2PA only, neither), with a matching filter in the Media Library. The status and provenance filters work in both the list view and the grid view."
+msgstr "Le immagini vengono contate per metadati di provenienza (IPTC e C2PA, solo IPTC, solo C2PA, nessuno dei due), con un filtro corrispondente nella Libreria media. I filtri per stato e per provenienza funzionano sia nella vista elenco sia nella vista griglia."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "Media &gt; AI analysis opens with what needs attention: images to review, errors, never analysed, and analysed with earlier detection rules."
+msgstr "Media &gt; Analisi IA si apre con ciò che richiede attenzione: immagini da verificare, errori, mai analizzate e analizzate con regole di rilevamento precedenti."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "When a request from the admin cannot reach the server, the message is shown in the language of the admin, not in the browser's own words."
+msgstr "Quando una richiesta dall’amministrazione non riesce a raggiungere il server, il messaggio viene mostrato nella lingua dell’amministrazione, non con le parole del browser."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "The reason of an analysis error is shown in the language of the admin, no longer only in English."
+msgstr "Il motivo di un errore di analisi viene mostrato nella lingua dell’amministrazione, non più solo in inglese."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "In the media modal, the grey values in the technical details, such as the signal value and the SHA-256, are darker and easier to read (WCAG AA contrast)."
+msgstr "Nella finestra dei media, i valori grigi nei dettagli tecnici, come il valore del segnale e lo SHA-256, sono più scuri e più leggibili (contrasto WCAG AA)."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "The \"AI analysis\" section of an image says what IPTC and C2PA each declare, and the technical details keep the deciding signal apart from confirmations, other AI traces and other information."
+msgstr "La sezione “Analisi IA” di un’immagine dice che cosa dichiarano IPTC e C2PA, e i dettagli tecnici tengono il segnale decisivo separato da conferme, altre tracce di IA e altre informazioni."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "An invisible watermark declared in a C2PA manifest, such as Adobe TrustMark, is shown in the technical details as information only: it is not looked for in the pixels and never changes the status."
+msgstr "Una filigrana invisibile dichiarata in un manifest C2PA, come Adobe TrustMark, viene mostrata nei dettagli tecnici solo come informazione: non viene cercata nei pixel e non cambia mai lo stato."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "More known generator names in software fields: FLUX, Gemini, GPT-4o, gpt-image, Grok, Kling, OpenAI, Recraft, Runway, RunwayML, SD.Next and Seedream. The software named by the actions of a C2PA manifest is read too. They give \"Needs review\", never more."
+msgstr "Più nomi di generatori noti nei campi software: FLUX, Gemini, GPT-4o, gpt-image, Grok, Kling, OpenAI, Recraft, Runway, RunwayML, SD.Next e Seedream. Viene letto anche il software indicato dalle azioni di un manifest C2PA. Danno “Da verificare”, mai di più."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "AI tool names and phrases such as \"AI generated\", in English and Italian, in titles, descriptions, credits, instructions and comments give \"Needs review\"."
+msgstr "Nomi di strumenti IA e frasi come “AI generated”, in inglese e in italiano, in titoli, descrizioni, crediti, istruzioni e commenti danno “Da verificare”."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "The IPTC fields AI System Used and AI Prompt Information, when filled in, give \"Needs review\"."
+msgstr "I campi IPTC AI System Used e AI Prompt Information, se compilati, danno “Da verificare”."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "The AIGC label that Chinese providers write (GB 45438-2025) is read: \"Generated with AI\" when it says so with certainty, otherwise \"Needs review\"."
+msgstr "Viene letta l’etichetta AIGC che scrivono i fornitori cinesi (GB 45438-2025): “Generata con IA” quando lo dichiara con certezza, altrimenti “Da verificare”."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "Generation parameters are also read in EXIF (Stable Diffusion web UIs, ComfyUI, NovelAI) and in the PNG text of InvokeAI and NovelAI: \"Generated with AI\". The prompt is never stored."
+msgstr "I parametri di generazione vengono letti anche in EXIF (interfacce web di Stable Diffusion, ComfyUI, NovelAI) e nel testo PNG di InvokeAI e NovelAI: “Generata con IA”. Il prompt non viene mai salvato."
+
+#. Found in changelog list item.
+#, gp-priority: low
+msgid "New detection rules (Rules version 1.1): the plugin now recognises more images whose file declares AI outside the IPTC Digital Source Type and C2PA. <strong>Updating from 1.0.x:</strong> images already analysed keep their status until you scan them again, and nothing is scanned automatically. Go to Media &gt; AI analysis, choose \"Only images analysed with earlier detection rules\" and press Start scan, or run <code>wp imprinta scan --scope=earlier-rules</code>. Manual choices are not changed."
+msgstr "Nuove regole di rilevamento (versione delle regole 1.1): il plugin ora riconosce più immagini il cui file dichiara l’IA al di fuori dell’IPTC Digital Source Type e di C2PA. <strong>Aggiornamento dalla 1.0.x:</strong> le immagini già analizzate mantengono il loro stato finché non le scansioni di nuovo, e nulla viene scansionato automaticamente. Vai in Media &gt; Analisi IA, scegli “Solo le immagini analizzate con regole di rilevamento precedenti” e premi Avvia scansione, oppure esegui <code>wp imprinta scan --scope=earlier-rules</code>. Le scelte manuali non vengono modificate."
