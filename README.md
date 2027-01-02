@@ -460,6 +460,7 @@ add_action(
 - Escape everything you print: it is shown as is. Give each field a `<label>`, with an `id` that includes the attachment ID, and do not print a `<form>` or a `<script>`.
 - It runs for every image the media library loads, so keep it fast.
 - It runs again after "Save choice", "Analyse again" and a marker written to the image's own files, and the new HTML replaces the old one unless a field has unsaved changes. Those are REST requests, where `is_admin()` is false: add the hook there too, or the section keeps showing the earlier values of your fields. The plugin does not store the values: print what you saved yourself, if it should be shown.
+- Print the initial value of every field from PHP: a value that a script sets when the section appears counts as an unsaved change.
 - In your own scripts, listen on `document`, because the HTML is replaced, and use the `input` event: `change` is stopped inside the section, or the media modal would save and redraw it.
 
 ### `imprinta_loaded` (action)
