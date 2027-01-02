@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace Imprinta\Analysis;
 
-use Imprinta\Storage\AnalysisRepository;
 use Throwable;
 use WP_HTTP_Response;
 use WP_Post;
@@ -69,13 +68,9 @@ final class UploadHooks {
 	/**
 	 * Builds the hooks.
 	 *
-	 * @param Analyzer           $analyzer   Runs Analyses.
-	 * @param AnalysisRepository $repository Stored Analyses.
+	 * @param Analyzer $analyzer Runs Analyses.
 	 */
-	public function __construct(
-		private readonly Analyzer $analyzer,
-		private readonly AnalysisRepository $repository,
-	) {}
+	public function __construct( private readonly Analyzer $analyzer ) {}
 
 	/**
 	 * Adds the hooks.
@@ -352,7 +347,7 @@ final class UploadHooks {
 		if ( 'finalize' === $match['step'] ) {
 			self::safely( fn() => $this->analyzer->finalized( $attachment_id ) );
 		} elseif ( 'source_original' === $request->get_param( 'image_size' ) ) {
-			self::safely( fn() => $this->repository->mark_processed_only( $attachment_id ) );
+			self::safely( fn() => $this->analyzer->source_sideloaded( $attachment_id ) );
 		}
 
 		return $response;

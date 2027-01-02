@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use Imprinta\Frontend\Label;
+use Imprinta\Storage\AnalysisData;
 use Imprinta\Storage\AnalysisRepository;
 use Imprinta\Storage\ManualChoices;
 use Imprinta\Storage\SettingsStore;
@@ -25,6 +26,21 @@ if ( ! function_exists( 'imprinta_get_status' ) ) {
 	 */
 	function imprinta_get_status( int $id ): string {
 		return ( new Label( new AnalysisRepository(), new SettingsStore() ) )->status( $id )->value;
+	}
+}
+
+if ( ! function_exists( 'imprinta_get_analysis' ) ) {
+	/**
+	 * An image's stored analysis as plain data: statuses, Signals, Manual
+	 * choice, Write record and versions. The README documents every key. Null
+	 * when there is no analysis or it is not an image attachment. Reads only
+	 * what is stored, never the file. Escape every text on output.
+	 *
+	 * @param int $id Attachment ID.
+	 * @return array<string, mixed>|null
+	 */
+	function imprinta_get_analysis( int $id ): ?array {
+		return $id > 0 && wp_attachment_is_image( $id ) ? ( new AnalysisData( new AnalysisRepository() ) )->of( $id ) : null;
 	}
 }
 

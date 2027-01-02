@@ -31,4 +31,17 @@ final class ManualChoiceRecord {
 		public readonly ?int $user_id = null,
 		public readonly ?DateTimeImmutable $made_at = null,
 	) {}
+
+	/**
+	 * The record as other plugins receive it.
+	 *
+	 * @return array{choice: string, user_id: int|null, made_at: DateTimeImmutable|null}
+	 */
+	public function to_array(): array {
+		return array(
+			'choice'  => $this->choice->value,
+			'user_id' => $this->user_id,
+			'made_at' => $this->made_at,
+		);
+	}
 }

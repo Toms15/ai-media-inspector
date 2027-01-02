@@ -91,11 +91,8 @@ final class MarkerWriting {
 
 		if ( $outcome->written ) {
 			// A fresh read: the plugin's own writing is no Rewritten file.
-			$this->analyzer->analyse( $outcome->attachment_id, fresh: true );
-			$this->repository->save_write_record(
-				$outcome->attachment_id,
-				new WriteRecord( $origin, $mode, get_current_user_id(), new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $ai_system, $names_system )
-			);
+			$record = new WriteRecord( $origin, $mode, get_current_user_id(), new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $ai_system, $names_system );
+			$this->analyzer->analyse( $outcome->attachment_id, fresh: true, written: $record );
 		}
 
 		return $outcome;

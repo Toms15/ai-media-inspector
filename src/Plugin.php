@@ -72,7 +72,7 @@ final class Plugin {
 		$panel      = new AnalysisPanel( $repository, $settings );
 		$controller = new AnalysisController( $analyzer, $repository, new ManualChoices( $repository ), $panel, new MarkerWriting( $analyzer, $repository, $settings ) );
 
-		( new UploadHooks( $analyzer, $repository ) )->register();
+		( new UploadHooks( $analyzer ) )->register();
 		add_action( 'rest_api_init', array( $controller, 'register_routes' ) );
 
 		( new MediaFields( $panel ) )->register();

@@ -13,6 +13,7 @@ use Imprinta\Detection\SignatureVerifier;
 use Imprinta\Domain\Analysis;
 use Imprinta\Domain\C2paPresence;
 use Imprinta\Domain\SignatureState;
+use Imprinta\Storage\AnalysisData;
 use Imprinta\Storage\AnalysisRepository;
 use Closure;
 
@@ -140,13 +141,15 @@ final class SignaturePass {
 	 * Runs the pass now on the file at $path, which $analysis read, and
 	 * stores the Signature state unless another Analysis replaced $analysis
 	 * meanwhile. After MAX_ATTEMPTS that crashed, the pass fails without
-	 * running. Returns the Analysis as stored.
+	 * running. Returns the Analysis as stored. With $announce, other plugins
+	 * are told of a Signature state stored.
 	 *
 	 * @param int      $attachment_id Attachment ID.
 	 * @param Analysis $analysis      The stored Analysis to verify.
 	 * @param string   $path          Absolute path of the file it read.
+	 * @param bool     $announce      False when the caller tells other plugins itself, once for the Analysis and its check.
 	 */
-	public function verify( int $attachment_id, Analysis $analysis, string $path ): Analysis {
+	public function verify( int $attachment_id, Analysis $analysis, string $path, bool $announce = true ): Analysis {
 		if ( $analysis->file_changed ) {
 			$this->file_changed( $attachment_id, $analysis );
 			return $analysis;
@@ -179,8 +182,13 @@ final class SignaturePass {
 		}
 
 		$verified = new Analysis( $current->result->verified( $check ), $current->file, $current->fingerprint, $current->analysed_at, $current->processed_only );
+		$data     = new AnalysisData( $this->repository );
+		$earlier  = $announce ? $data->of( $attachment_id ) : null;
 		$this->repository->save_signature( $attachment_id, $verified->result );
 		$this->set( $attachment_id, self::DONE );
+		if ( $announce ) {
+			$data->announce( $attachment_id, $earlier );
+		}
 
 		return $verified;
 	}

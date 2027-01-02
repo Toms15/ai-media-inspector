@@ -127,7 +127,21 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $ai ) );
 		$this->assertFalse( $this->repository->find( $ai )?->is_provisional(), 'A marker found is final, convert_format or not.' );
 
+		$saves = array();
+		add_action(
+			'imprinta_analysis_saved',
+			static function ( mixed ...$args ) use ( &$saves ): void {
+				$saves[] = $args;
+			},
+			10,
+			3
+		);
 		$this->finalize( $plain, (array) wp_get_attachment_metadata( $plain ) );
+		$this->assertCount( 1, $saves, 'Other plugins are told that it became final.' );
+		[ $saved, $now, $earlier ] = $saves[0];
+		$this->assertSame( $plain, $saved );
+		$this->assertSame( array( false, 'no_marker' ), array( $now['provisional'], $now['effective_status'] ) );
+		$this->assertSame( array( true, 'provisional' ), array( $earlier['provisional'] ?? null, $earlier['effective_status'] ?? null ) );
 
 		$analysis = $this->repository->find( $plain );
 		$this->assertSame( Status::NoMarker, $analysis?->result->status );

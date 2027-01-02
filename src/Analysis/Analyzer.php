@@ -19,6 +19,8 @@ use Imprinta\Domain\SignatureState;
 use Imprinta\Domain\StaleAnalysis;
 use Imprinta\Domain\StandingResult;
 use Imprinta\Domain\Status;
+use Imprinta\Domain\WriteRecord;
+use Imprinta\Storage\AnalysisData;
 use Imprinta\Storage\AnalysisRepository;
 use Closure;
 use DateTimeImmutable;
@@ -33,6 +35,8 @@ defined( 'ABSPATH' ) || exit;
  * Picks the file to read (the Original file when WordPress knows it), reads
  * it only when it is a local file, and stores the result. Never writes to
  * the file, never downloads it, never throws (ADR 0004, ADR 0011).
+ *
+ * @phpstan-import-type Data from AnalysisData
  */
 final class Analyzer {
 
@@ -110,7 +114,8 @@ final class Analyzer {
 	 * relation to the earlier result told, and the result stored. The Signature verifier,
 	 * when configured, runs on it at once with $verify (Library scan, analyse
 	 * again), otherwise in a WP-Cron event after the request (upload, file
-	 * replaced), so the upload never waits for it (decision 4 in #1).
+	 * replaced), so the upload never waits for it (decision 4 in #1). Other
+	 * plugins are told last, once per attachment, when all of it is stored.
 	 *
 	 * @param int                       $attachment_id Attachment ID.
 	 * @param array<string, mixed>|null $metadata      Attachment metadata not saved yet (from a filter), or null to read the stored one.
@@ -119,8 +124,11 @@ final class Analyzer {
 	 * @param bool                      $verify        Whether to run the Signature verifier now rather than in WP-Cron.
 	 * @param bool                      $uploading     Whether an upload hook asks while the file is still being uploaded: an earlier result with a marker then stands.
 	 * @param bool                      $fresh         Whether to read the file as if never analysed, after the plugin itself wrote it (Marker writing, ADR 0018): the file is not a Rewritten file and does not count as changed, but an `error` still keeps an earlier result with an AI marker.
+	 * @param WriteRecord|null          $written       The Write record to store with the result, after a Marker writing.
 	 */
-	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false, bool $uploading = false, bool $fresh = false ): Analysis {
+	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false, bool $uploading = false, bool $fresh = false, ?WriteRecord $written = null ): Analysis {
+		$data     = new AnalysisData( $this->repository );
+		$earlier  = array( $attachment_id => $data->of( $attachment_id ) );
 		$stored   = $this->repository->find( $attachment_id )?->restored();
 		$previous = $fresh ? null : $stored; // A fresh read ignores it, but an error still never discards it.
 		$replaced = $upload ? null : $this->replacement( $attachment_id, $previous, $attached, $metadata );
@@ -161,25 +169,25 @@ final class Analyzer {
 		$analysis = StandingResult::decide( $stored, $relation, $file, $fingerprint, $processed, new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $read, $claim['read']?->result, $claim['changed'], $other );
 
 		$this->repository->save( $attachment_id, $analysis );
+		if ( null !== $written ) {
+			$this->repository->save_write_record( $attachment_id, $written );
+		}
+
+		if ( null !== $target && ( ( null !== $replaced && null === $other ) || $uploading ) ) {
+			$earlier += $this->share( $attachment_id, $analysis, $target['path'], null !== $replaced );
+		}
+
 		if ( null === $target ) {
 			$this->signatures?->clear( $attachment_id );
-
-			return $analysis;
+		} elseif ( $verify ) {
+			$analysis = $this->signatures?->verify( $attachment_id, $analysis, $target['path'], false ) ?? $analysis;
+		} else {
+			$this->signatures?->schedule( $attachment_id, $analysis );
 		}
 
-		if ( ( null !== $replaced && null === $other ) || $uploading ) {
-			$this->share( $attachment_id, $analysis, $target['path'], null !== $replaced );
+		foreach ( $earlier as $id => $before ) {
+			$data->announce( $id, $before );
 		}
-
-		if ( null === $this->signatures ) {
-			return $analysis;
-		}
-
-		if ( $verify ) {
-			return $this->signatures->verify( $attachment_id, $analysis, $target['path'] );
-		}
-
-		$this->signatures->schedule( $attachment_id, $analysis );
 
 		return $analysis;
 	}
@@ -195,8 +203,13 @@ final class Analyzer {
 	 * @param Analysis $analysis      Its Analysis, already stored.
 	 * @param string   $path          Absolute path of the file.
 	 * @param bool     $replaced      Whether the file has just been replaced; otherwise the upload goes on.
+	 * @return array<int, array<string, mixed>|null> What AnalysisData gave before for each attachment changed, by ID.
+	 *
+	 * @phpstan-return array<int, Data|null>
 	 */
-	private function share( int $attachment_id, Analysis $analysis, string $path, bool $replaced ): void {
+	private function share( int $attachment_id, Analysis $analysis, string $path, bool $replaced ): array {
+		$data    = new AnalysisData( $this->repository );
+		$earlier = array();
 		try {
 			if ( $replaced ) {
 				$this->uploads->shares( $attachment_id, $path, array_diff( $this->repository->sharing( self::relative( $path ) ), array( $attachment_id ) ) );
@@ -204,13 +217,17 @@ final class Analyzer {
 
 			foreach ( $this->uploads->sharing( $attachment_id ) as $id ) {
 				if ( $this->belongs( $id, $analysis, null, null ) ) {
+					$before = $data->of( $id );
 					$this->repository->save( $id, $analysis );
+					$earlier[ $id ] = $before;
 					$this->signatures?->schedule( $id, $analysis );
 				}
 			}
 		} catch ( Throwable ) {
-			return; // The others stay as they are.
+			return $earlier; // The others stay as they are.
 		}
+
+		return $earlier;
 	}
 
 	/**
@@ -583,9 +600,41 @@ final class Analyzer {
 	 */
 	public function queue_upload( int $attachment_id, bool $converted = false ): void {
 		if ( Status::NoMarker === $this->repository->find( $attachment_id )?->result->status ) {
-			$this->repository->mark_processed_only( $attachment_id );
 			$this->repository->set_awaits_source_image( $attachment_id, $converted );
+			$this->mark_provisional( $attachment_id, true );
 		}
+	}
+
+	/**
+	 * Marks the stored Analysis provisional because the browser sent the
+	 * source original (HEIC): the file read was a browser-made JPEG.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	public function source_sideloaded( int $attachment_id ): void {
+		$this->mark_provisional( $attachment_id, true );
+	}
+
+	/**
+	 * Marks the stored Analysis provisional or final with no new read, and
+	 * tells other plugins. Does nothing when it already is, or none is stored.
+	 *
+	 * @param int  $attachment_id Attachment ID.
+	 * @param bool $provisional   Whether it is provisional.
+	 */
+	private function mark_provisional( int $attachment_id, bool $provisional ): void {
+		$data    = new AnalysisData( $this->repository );
+		$earlier = $data->of( $attachment_id );
+		if ( null === $earlier || $provisional === $earlier['provisional'] ) {
+			return;
+		}
+
+		if ( $provisional ) {
+			$this->repository->mark_processed_only( $attachment_id );
+		} else {
+			$this->repository->mark_final( $attachment_id );
+		}
+		$data->announce( $attachment_id, $earlier );
 	}
 
 	/**
@@ -617,7 +666,7 @@ final class Analyzer {
 			return;
 		}
 
-		$this->repository->mark_final( $attachment_id );
+		$this->mark_provisional( $attachment_id, false );
 	}
 
 	/**
