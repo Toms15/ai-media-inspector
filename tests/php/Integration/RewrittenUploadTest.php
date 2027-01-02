@@ -35,6 +35,7 @@ use WP_UnitTestCase;
  */
 final class RewrittenUploadTest extends WP_UnitTestCase {
 
+	use RecordsSaves;
 	use UploadsImages;
 
 	private const GENERATED = 'trainedAlgorithmicMedia';
@@ -724,7 +725,11 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 		$this->forget( $copy );
 		$this->new_request();
 
+		$saves = $this->record_saves();
 		$this->replace_in_place( $copy, self::jpeg() );
+
+		$told = array_map( static fn( array $save ): array => array( $save[0], $save[1]['detected_status'], $save[2]['detected_status'] ?? null ), $saves->getArrayCopy() );
+		$this->assertSame( array( array( $copy, 'no_marker', null ), array( $id, 'no_marker', 'generated' ) ), $told, 'Each attachment is told once.' );
 
 		foreach ( array( $id, $copy ) as $each ) {
 			$this->assertSame( Status::NoMarker, $this->repository->detected_status( $each ) );
@@ -1257,7 +1262,7 @@ final class RewrittenUploadTest extends WP_UnitTestCase {
 			}
 		}
 
-		( new UploadHooks( $this->analyzer( $pass ), $this->repository ) )->register();
+		( new UploadHooks( $this->analyzer( $pass ) ) )->register();
 	}
 
 	/**

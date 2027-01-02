@@ -9,7 +9,6 @@ declare(strict_types=1);
 
 namespace Imprinta\Analysis;
 
-use Imprinta\Storage\AnalysisRepository;
 use Throwable;
 use WP_HTTP_Response;
 use WP_Post;
@@ -53,6 +52,20 @@ final class UploadHooks {
 	private const CLIENT_SIDE_ROUTE = '#^/wp/v2/media/(\d+)/(sideload|finalize)$#D';
 
 	/**
+	 * Route that creates an attachment.
+	 */
+	private const UPLOAD_ROUTE = '/wp/v2/media';
+
+	/**
+	 * The upload-queue request under way whose attachment is still to be
+	 * created: whether it sent `convert_format`, and the uploaded file once
+	 * known. Null when there is none.
+	 *
+	 * @var array{converted: bool, path: string}|null
+	 */
+	private ?array $queued = null;
+
+	/**
 	 * Client-side sideload requests under way.
 	 *
 	 * @var int
@@ -69,13 +82,9 @@ final class UploadHooks {
 	/**
 	 * Builds the hooks.
 	 *
-	 * @param Analyzer           $analyzer   Runs Analyses.
-	 * @param AnalysisRepository $repository Stored Analyses.
+	 * @param Analyzer $analyzer Runs Analyses.
 	 */
-	public function __construct(
-		private readonly Analyzer $analyzer,
-		private readonly AnalysisRepository $repository,
-	) {}
+	public function __construct( private readonly Analyzer $analyzer ) {}
 
 	/**
 	 * Adds the hooks.
@@ -172,6 +181,9 @@ final class UploadHooks {
 			self::safely(
 				function () use ( $upload ): void {
 					$path = self::path( $upload, 'file' );
+					if ( null !== $this->queued && '' === $this->queued['path'] ) {
+						$this->queued['path'] = $path;
+					}
 					$from = $this->analyzer->uploads->handling_ends( $path );
 					if ( null !== $from ) {
 						$this->analyzer->replaced( $from, $path );
@@ -186,7 +198,9 @@ final class UploadHooks {
 	/**
 	 * Notes a client-side request before it runs: a `/sideload` sends a
 	 * derivative, whose upload hooks are ignored, and `/finalize` ends the
-	 * upload, so what rewrites the file there is still part of it.
+	 * upload, so what rewrites the file there is still part of it. An upload
+	 * from the block editor's upload queue is noted too, so its first Analysis
+	 * is never stored, nor told to other plugins, as a final `no_marker`.
 	 *
 	 * @param WP_HTTP_Response|\WP_Error|mixed $response Response.
 	 * @param array<string, mixed>|mixed       $handler  Route handler.
@@ -200,6 +214,11 @@ final class UploadHooks {
 			++$this->sideloads;
 		} elseif ( null !== $match ) {
 			$this->analyzer->uploads->uploading( $match['id'] );
+		} elseif ( self::is_queue_upload( $request ) ) {
+			$this->queued = array(
+				'converted' => array_key_exists( 'convert_format', $request->get_body_params() ),
+				'path'      => '',
+			);
 		}
 
 		return $response;
@@ -232,7 +251,30 @@ final class UploadHooks {
 			return;
 		}
 
-		self::safely( fn() => $this->analyzer->analyse( $attachment_id, upload: true ) );
+		$converted = $this->queue_request_of( $attachment_id );
+		self::safely( fn() => $this->analyzer->analyse( $attachment_id, upload: true, converted: $converted ) );
+	}
+
+	/**
+	 * For the attachment of the upload-queue request under way, recognized by
+	 * its file, whether the request sent `convert_format`; null for any other,
+	 * such as one another plugin creates meanwhile, even on the same file.
+	 *
+	 * @param int $attachment_id New attachment.
+	 */
+	private function queue_request_of( int $attachment_id ): ?bool {
+		if (
+			null === $this->queued
+			|| '' === $this->queued['path']
+			|| wp_normalize_path( $this->queued['path'] ) !== wp_normalize_path( (string) get_attached_file( $attachment_id, true ) )
+		) {
+			return null;
+		}
+
+		$converted    = $this->queued['converted'];
+		$this->queued = null;
+
+		return $converted;
 	}
 
 	/**
@@ -299,8 +341,8 @@ final class UploadHooks {
 	}
 
 	/**
-	 * Marks provisional a queue upload with no marker, after `add_attachment`
-	 * has analysed it (the request is not reachable there). The block
+	 * Marks provisional a queue upload with no marker, if `add_attachment`
+	 * did not already (see queue_request_of()). The block
 	 * editor's upload-media queue always sends `generate_sub_sizes` in the
 	 * body (`false` for browser processing, `true` for a HEIC canvas JPEG);
 	 * the legacy media-utils upload never does, and the REST default does
@@ -317,9 +359,8 @@ final class UploadHooks {
 			return;
 		}
 
-		$body = $request->get_body_params();
-		if ( array_key_exists( 'generate_sub_sizes', $body ) ) {
-			self::safely( fn() => $this->analyzer->queue_upload( $attachment->ID, array_key_exists( 'convert_format', $body ) ) );
+		if ( self::is_queue_upload( $request ) ) {
+			self::safely( fn() => $this->analyzer->queue_upload( $attachment->ID, array_key_exists( 'convert_format', $request->get_body_params() ) ) );
 		}
 	}
 
@@ -335,6 +376,10 @@ final class UploadHooks {
 	 */
 	public function on_rest_response( $response, $handler, $request ) {
 		unset( $handler );
+		if ( self::is_queue_upload( $request ) ) {
+			$this->queued = null; // Also when the upload failed.
+		}
+
 		$match = self::client_side( $request );
 		if ( 'sideload' === ( $match['step'] ?? null ) ) {
 			$this->sideloads = max( 0, $this->sideloads - 1 );
@@ -352,10 +397,25 @@ final class UploadHooks {
 		if ( 'finalize' === $match['step'] ) {
 			self::safely( fn() => $this->analyzer->finalized( $attachment_id ) );
 		} elseif ( 'source_original' === $request->get_param( 'image_size' ) ) {
-			self::safely( fn() => $this->repository->mark_processed_only( $attachment_id ) );
+			self::safely( fn() => $this->analyzer->source_sideloaded( $attachment_id ) );
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Whether a request uploads a file from the block editor's upload queue
+	 * (ADR 0011): only the body tells, not the REST default.
+	 *
+	 * @param WP_REST_Request|mixed $request Request.
+	 *
+	 * @phpstan-assert-if-true =WP_REST_Request $request
+	 */
+	private static function is_queue_upload( $request ): bool {
+		return $request instanceof WP_REST_Request
+			&& 'POST' === $request->get_method()
+			&& self::UPLOAD_ROUTE === $request->get_route()
+			&& array_key_exists( 'generate_sub_sizes', $request->get_body_params() );
 	}
 
 	/**

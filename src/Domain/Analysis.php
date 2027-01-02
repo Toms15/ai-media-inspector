@@ -118,6 +118,14 @@ final class Analysis {
 	}
 
 	/**
+	 * This Analysis as a provisional one: the file read may be only a
+	 * processed version of the upload.
+	 */
+	public function provisional(): self {
+		return new self( $this->result, $this->file, $this->fingerprint, $this->analysed_at, true, $this->rewritten, $this->earlier_status, $this->file_changed, $this->held );
+	}
+
+	/**
 	 * Whether the whole upload was read, so what was not found can be called
 	 * absent: not when it is unsupported, in error, partly read or known only
 	 * in a processed version. ProvenanceFilter::Neither asks for it (ADR 0017).

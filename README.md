@@ -256,6 +256,39 @@ imprinta_get_status( int $id ): string
 The effective status code of an attachment (see [Statuses](#statuses)); `not_scanned` for anything that is not an image attachment.
 
 ```php
+imprinta_get_analysis( int $id ): ?array
+```
+
+The stored analysis of an image as plain data, or `null` when there is no analysis or `$id` is not an image attachment. It reads only what is stored: it never opens the file or starts an analysis.
+
+| Key | Type | |
+| --- | --- | --- |
+| `detected_status` | `string` | What the file says: `generated`, `edited`, `review`, `no_marker`, `unsupported` or `error` |
+| `effective_status` | `string` | As `imprinta_get_status()`: the manual choice when there is one, otherwise the detected status, with `provisional` for a provisional `no_marker` |
+| `provisional` | `bool` | Whether only a processed version of the upload was read, so the result is not final yet |
+| `error` | `string` or `null` | Why the analysis failed, in English, or what a partial read could not read |
+| `analysed_at` | `DateTimeImmutable` | When the analysis ran |
+| `signature_state` | `string` | C2PA signature: `unsigned` (no C2PA), `not_verified`, `valid`, `untrusted` or `invalid` |
+| `ingredient_failure` | `bool` | Whether the signature check failed only for a file the image was made from |
+| `signals` | `array` | A list of what was found, at most 32 entries, each with `kind`, `value`, `container`, `confidence` and `scope` (`string`) and `field` (`string`, or `null` unless `kind` is `ai_mention`) |
+| `manual_choice` | `array` | `choice` (`string`), `user_id` (`int` or `null`) and `made_at` (`DateTimeImmutable` or `null`); `auto` with two `null` when none was made |
+| `write_record` | `array` or `null` | The marker the plugin wrote into the file, if it did: `origin` (`generated` or `edited`), `mode` (`copy` or `original`), `user_id` (`int`), `made_at` (`DateTimeImmutable`), `ai_system` (`string` or `null`) and `names_system` (`bool`, whether the label names it) |
+| `versions` | `array` | `detector` (`string`), `rules` and `verifier` (`string` or `null`) |
+
+The values of `kind`, `container`, `confidence` and `scope` are codes, and a later version may add new ones, as it may add keys: ignore those you do not know. Some texts, such as a signal's `value`, come from the file: **escape them on output**. Prompts and raw metadata are never stored, so they are never here. Dates are in UTC.
+
+`no_marker` never means "not AI": only a manual choice can say `not_ai`.
+
+```php
+$analysis = imprinta_get_analysis( $id );
+if ( null !== $analysis && 'review' === $analysis['effective_status'] && ! $analysis['provisional'] ) {
+	foreach ( $analysis['signals'] as $signal ) {
+		echo esc_html( $signal['kind'] . ': ' . $signal['value'] );
+	}
+}
+```
+
+```php
 imprinta_get_label( int $id ): ?string
 ```
 
@@ -420,6 +453,40 @@ add_action(
 	6
 );
 ```
+
+### `imprinta_analysis_saved` (action)
+
+Fires after the analysis of an image is stored, or changes without a new read, once everything is stored:
+
+- after every analysis (upload, file replaced, scan, "Analyse again", marker writing), also when the result is the same as before. A signature check that runs as part of the analysis is included: the action fires once, after the check. A marked copy fires first as a new upload, with `write_record` `null`, then again with its `write_record`;
+- when the stored result changes without reading the file again: a signature checked later by WP-Cron, a result that becomes provisional or final while the block editor completes an upload;
+- for every other attachment that uses the same file, when that file is replaced: once per attachment.
+
+One upload can change the result more than once, for example when another plugin rewrites the file: each change fires the action, and the last one is what stands. Check `provisional` before acting on a result as final. A manual choice does not fire it: use [`imprinta_manual_choice_saved`](#imprinta_manual_choice_saved-action).
+
+| Parameter | Type | |
+| --- | --- | --- |
+| `$attachment_id` | `int` | Attachment ID |
+| `$analysis` | `array` | What is stored now, in the shape [`imprinta_get_analysis()`](#php-api) returns |
+| `$earlier` | `array` or `null` | What was stored before, in the same shape; `null` when there was no analysis |
+
+```php
+add_action(
+	'imprinta_analysis_saved',
+	static function ( int $attachment_id, array $analysis, ?array $earlier ): void {
+		$before = $earlier['detected_status'] ?? 'not_scanned';
+		if ( $before !== $analysis['detected_status'] ) {
+			error_log( "Image $attachment_id: $before to {$analysis['detected_status']}" );
+		}
+	},
+	10,
+	3
+);
+```
+
+During an upload it can fire before WordPress has saved the attachment's file and metadata: use the data passed, and keep the callback fast, because a scan runs it for every image. An exception in a callback is caught, so that it never stops an upload or a scan, and reported as a PHP warning when `WP_DEBUG` is on.
+
+If PHP stops during an analysis, the action may not fire for it, and the next one has the result already stored as `$earlier`. A plugin that keeps a history should compare `$analysis` with the last data it recorded, not only with `$earlier`.
 
 ### `imprinta_analysis_section` (action)
 
@@ -612,7 +679,7 @@ Deactivating the plugin deletes nothing.
 
 - PHPCS (WordPress Coding Standards adapted to PSR-4), PHPStan level 8 and Plugin Check.
 - **Unit suite** (no WordPress): the parsers, the XMP writer against hostile files (false lengths, DTD and entities, Extended XMP, multiple packets, the cap on compressed `iTXt`, C2PA), the PHP detector against the shared fixture corpus (`tests/corpus`: generated and edited via XMP and C2PA, a camera C2PA manifest without AI, generation parameters in PNG text and EXIF, AIGC labels, IPTC AI fields, AI mentions and negated ones, declared watermarks, no metadata, unsupported format, damaged files with false lengths, known generator only, software agents, ingredients, signature states), status derivation, staleness, the `c2patool` verifier against a fake executable, settings, CSV escaping.
-- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, the public function, filter and action of the manual choice, what other plugins add to the single-media section, REST permissions, Marker writing (copy, in place with rollback, refusals, permissions, label text), the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filters, the provenance counts, the AI tools summary, the frontend label on Image blocks, classic-editor images and featured images, per-site settings, uninstall, the Italian translation.
+- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, the public function, filter and action of the manual choice, the public analysis data and its action, what other plugins add to the single-media section, REST permissions, Marker writing (copy, in place with rollback, refusals, permissions, label text), the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filters, the provenance counts, the AI tools summary, the frontend label on Image blocks, classic-editor images and featured images, per-site settings, uninstall, the Italian translation.
 - **Playwright** (Chromium): the single-media section, also with a field added by another plugin, and the Library scan, by keyboard, and "What needs attention" refreshed when a scan ends, and the frontend label as the description of its image.
 
 **By hand only**, because the CI environment cannot provide them:

@@ -36,6 +36,7 @@ use WP_UnitTestCase;
  */
 final class SignaturePassTest extends WP_UnitTestCase {
 
+	use RecordsSaves;
 	use UploadsImages;
 
 	/**
@@ -95,13 +96,20 @@ final class SignaturePassTest extends WP_UnitTestCase {
 		$this->answer = new SignatureCheck( SignatureState::Untrusted, true, array( 'signingCredential.untrusted', 'claimSignature.mismatch' ), 'c2patool 0.29.1' );
 		$analyzer     = $this->analyzer();
 
-		( new UploadHooks( $analyzer, new AnalysisRepository() ) )->on_add_attachment( $id );
+		( new UploadHooks( $analyzer ) )->on_add_attachment( $id );
 
 		$this->assertSame( SignaturePass::PENDING, $this->pass()->state( $id )['state'] ?? null );
 		$this->assertNotFalse( wp_next_scheduled( SignaturePass::HOOK, array( $id ) ) );
 		$this->assertSame( 0, $this->calls, 'The upload never waits for the verifier.' );
 
+		$saves = $this->record_saves();
 		$analyzer->verify_signature( $id );
+		$analyzer->verify_signature( $id ); // Already done: nothing changes.
+
+		$this->assertCount( 1, $saves, 'Other plugins are told of the check.' );
+		[ , $now, $earlier ] = $saves->getArrayCopy()[0];
+		$this->assertSame( array( 'untrusted', true, 'c2patool 0.29.1' ), array( $now['signature_state'], $now['ingredient_failure'], $now['versions']['verifier'] ) );
+		$this->assertSame( 'not_verified', $earlier['signature_state'] ?? null );
 
 		$result = ( new AnalysisRepository() )->find( $id )?->result;
 		$this->assertSame( SignaturePass::DONE, $this->pass()->state( $id )['state'] ?? null );
@@ -196,7 +204,10 @@ final class SignaturePassTest extends WP_UnitTestCase {
 		$scanner = $this->scanner( $analyzer );
 		$this->assertSame( array( $pending, $running ), iterator_to_array( $scanner->planned( ScanScope::Pending ), false ) );
 
+		$saves = $this->record_saves();
 		$scanner->run_ids( array( $pending, $running, $fresh ), ScanScope::Pending, LibraryScanner::token() );
+		$told = array_map( static fn( array $save ): array => array( $save[0], $save[1]['signature_state'] ), $saves->getArrayCopy() );
+		$this->assertSame( array( array( $pending, 'invalid' ), array( $running, 'invalid' ) ), $told, 'The Analysis and its check are told once, together.' );
 
 		$this->assertSame( 2, $this->calls );
 		foreach ( array( $pending, $running ) as $id ) {

@@ -60,12 +60,7 @@ final class ManualChoices {
 			return self::invalid_context( ...$problem );
 		}
 
-		$record  = $this->repository->manual_choice( $attachment_id );
-		$earlier = array(
-			'choice'  => $record->choice->value,
-			'user_id' => $record->user_id,
-			'made_at' => $record->made_at,
-		);
+		$earlier = $this->repository->manual_choice( $attachment_id )->to_array();
 
 		/**
 		 * Filters whether a Manual choice may be saved. Runs before every save.
