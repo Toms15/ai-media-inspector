@@ -1,4 +1,4 @@
-# Copyright (C) 2026 Tommaso Costantini
+# Copyright (C) 2027 Tommaso Costantini
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
@@ -8,7 +8,7 @@ msgstr ""
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "MIME-Version: 1.0\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
-"POT-Creation-Date: 2026-12-28T09:31:25+00:00\n"
+"POT-Creation-Date: 2027-01-02T14:34:42+00:00\n"
 "Project-Id-Version: Imprinta – AI Image Provenance 1.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/imprinta-ai-image-provenance\n"
 "X-Domain: imprinta-ai-image-provenance\n"
@@ -1786,131 +1786,132 @@ msgstr ""
 msgid "Edited with %s"
 msgstr ""
 
-#: src/Rest/AnalysisController.php:151
+#: src/Rest/AnalysisController.php:159
 msgid "Sorry, you are not allowed to change the AI analysis of this media item."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:162
+#: src/Rest/AnalysisController.php:170
+#: src/Storage/ManualChoices.php:46
 msgid "Invalid media item ID."
 msgstr ""
 
 #. translators: %s: status of the media item after the analysis.
-#: src/Rest/AnalysisController.php:191
+#: src/Rest/AnalysisController.php:199
 #, php-format
 msgid "Analysis updated. Status: %s."
 msgstr ""
 
 #. translators: %s: status of the media item after the choice.
-#: src/Rest/AnalysisController.php:209
+#: src/Rest/AnalysisController.php:220
 #, php-format
 msgid "Manual choice saved. Status: %s."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:249
+#: src/Rest/AnalysisController.php:278
 msgid "Open the marked copy"
 msgstr ""
 
 #. translators: %d: maximum length in bytes.
-#: src/Rest/AnalysisController.php:279
+#: src/Rest/AnalysisController.php:308
 #, php-format
 msgid "The AI system name must be plain text on one line, at most %d bytes long (letters with accents count as two bytes or more). Nothing was changed."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:293
+#: src/Rest/AnalysisController.php:322
 msgid "The file already carries this Digital Source Type: nothing was written."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:297
+#: src/Rest/AnalysisController.php:326
 msgid "A marked copy was created in the Media Library. This image was not changed."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:298
+#: src/Rest/AnalysisController.php:327
 msgid "The Digital Source Type was written to this image’s files."
 msgstr ""
 
 #. translators: %s: comma-separated file names of image sizes.
-#: src/Rest/AnalysisController.php:302
+#: src/Rest/AnalysisController.php:331
 #, php-format
 msgid "These sizes do not carry it, because their format cannot be written or they could not be read: %s."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:318
+#: src/Rest/AnalysisController.php:347
 msgid "image"
 msgstr ""
 
-#: src/Rest/AnalysisController.php:320
+#: src/Rest/AnalysisController.php:349
 msgid "Nothing was changed."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:326
+#: src/Rest/AnalysisController.php:355
 msgid "This image is already detected as generated or edited with AI: there is nothing to add."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:331
+#: src/Rest/AnalysisController.php:360
 msgid "Writing is possible only on JPEG, PNG and WebP images."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:333
+#: src/Rest/AnalysisController.php:362
 #, php-format
 msgid "Writing is possible only on JPEG, PNG and WebP images, not on %s."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:337
+#: src/Rest/AnalysisController.php:366
 msgid "This image has C2PA provenance (an embedded manifest or a remote manifest reference). Writing would invalidate its signature, so it is never written."
 msgstr ""
 
 #. translators: %s: Digital Source Type found in the file.
-#: src/Rest/AnalysisController.php:342
+#: src/Rest/AnalysisController.php:371
 #, php-format
 msgid "The file already carries another Digital Source Type: %s. The plugin only adds and never replaces it."
 msgstr ""
 
 #. translators: %s: AI system name found in the file.
-#: src/Rest/AnalysisController.php:348
+#: src/Rest/AnalysisController.php:377
 #, php-format
 msgid "The file already names another AI system: %s. The field now shows it; write again with this name or leave the field empty."
 msgstr ""
 
 #. translators: %s: image format, JPEG, PNG or WebP.
-#: src/Rest/AnalysisController.php:353
+#: src/Rest/AnalysisController.php:382
 #, php-format
 msgid "This %s has Extended XMP, which the plugin does not rewrite."
 msgstr ""
 
 #. translators: %s: image format, JPEG, PNG or WebP.
-#: src/Rest/AnalysisController.php:358
+#: src/Rest/AnalysisController.php:387
 #, php-format
 msgid "This %s has more than one XMP packet, so it is unclear which one to change."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:362
+#: src/Rest/AnalysisController.php:391
 msgid "This JPEG holds other pictures, such as a preview, with their index before the XMP metadata. Writing would make the index wrong, and other programs could no longer find them."
 msgstr ""
 
 #. translators: %s: image format, JPEG, PNG or WebP.
-#: src/Rest/AnalysisController.php:367
+#: src/Rest/AnalysisController.php:396
 #, php-format
 msgid "The XMP metadata of this %s is too large to rewrite safely."
 msgstr ""
 
 #. translators: %s: image format, WebP.
-#: src/Rest/AnalysisController.php:372
+#: src/Rest/AnalysisController.php:401
 #, php-format
 msgid "The size stated inside this %s is not the one WordPress recorded for it, so it cannot be written safely."
 msgstr ""
 
 #. translators: %s: image format, JPEG, PNG or WebP.
-#: src/Rest/AnalysisController.php:377
+#: src/Rest/AnalysisController.php:406
 #, php-format
 msgid "This %s has a damaged structure or unreadable XMP metadata, so it cannot be written safely."
 msgstr ""
 
-#: src/Rest/AnalysisController.php:381
+#: src/Rest/AnalysisController.php:410
 msgid "The image files could not be read or saved."
 msgstr ""
 
 #. translators: %s: file name of the image or of one of its sizes.
-#: src/Rest/AnalysisController.php:386
+#: src/Rest/AnalysisController.php:415
 #, php-format
 msgid "File: %s."
 msgstr ""
@@ -1933,4 +1934,46 @@ msgstr ""
 
 #: src/Rest/ScanController.php:237
 msgid "The scan is not in a state that allows this. Reload the page."
+msgstr ""
+
+#: src/Storage/ManualChoices.php:51
+msgid "Invalid manual choice."
+msgstr ""
+
+#: src/Storage/ManualChoices.php:55
+msgid "A manual choice needs an existing user."
+msgstr ""
+
+#: src/Storage/ManualChoices.php:91
+msgid "Another plugin refused this manual choice."
+msgstr ""
+
+#. translators: %d: maximum number of values.
+#: src/Storage/ManualChoices.php:123
+#, php-format
+msgid "Too many details were sent with the manual choice: at most %d are allowed."
+msgstr ""
+
+#. translators: 1: name of a value sent with the manual choice, 2: maximum length in characters.
+#: src/Storage/ManualChoices.php:128
+#, php-format
+msgid "\"%1$s\" is not a valid name for a detail of the manual choice: use at most %2$d lowercase letters, digits, hyphens and underscores, starting with a letter."
+msgstr ""
+
+#. translators: %s: name of a value sent with the manual choice.
+#: src/Storage/ManualChoices.php:133
+#, php-format
+msgid "The detail \"%s\" must be a text, a number or true/false."
+msgstr ""
+
+#. translators: %s: name of a value sent with the manual choice.
+#: src/Storage/ManualChoices.php:135
+#, php-format
+msgid "The detail \"%s\" is not valid UTF-8 text."
+msgstr ""
+
+#. translators: 1: name of a value sent with the manual choice, 2: maximum length in bytes.
+#: src/Storage/ManualChoices.php:138
+#, php-format
+msgid "The detail \"%1$s\" is too long: at most %2$d bytes (letters with accents count as two bytes or more)."
 msgstr ""

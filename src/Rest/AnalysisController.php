@@ -21,6 +21,7 @@ use Imprinta\Metadata\Refusal;
 use Imprinta\Metadata\WriteOutcome;
 use Imprinta\Metadata\WriteRefused;
 use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\ManualChoices;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -45,12 +46,14 @@ final class AnalysisController {
 	 *
 	 * @param Analyzer           $analyzer   Runs Analyses.
 	 * @param AnalysisRepository $repository Stored Analyses and Manual choices.
+	 * @param ManualChoices      $choices    Records Manual choices.
 	 * @param AnalysisPanel      $panel      Renders the representation.
 	 * @param MarkerWriting      $writing    Marker writing.
 	 */
 	public function __construct(
 		private readonly Analyzer $analyzer,
 		private readonly AnalysisRepository $repository,
+		private readonly ManualChoices $choices,
 		private readonly AnalysisPanel $panel,
 		private readonly MarkerWriting $writing,
 	) {}
@@ -100,10 +103,15 @@ final class AnalysisController {
 				'permission_callback' => array( $this, 'can_edit' ),
 				'args'                => $id + array(
 					// No lenient sanitizer: the schema's allow-list validates and sanitizes it as sent.
-					'choice' => array(
+					'choice'  => array(
 						'type'     => 'string',
 						'enum'     => array_column( ManualChoice::cases(), 'value' ),
 						'required' => true,
+					),
+					// Values for other plugins; ManualChoices checks their shape.
+					'context' => array(
+						'type'    => 'object',
+						'default' => array(),
 					),
 				),
 			)
@@ -194,21 +202,42 @@ final class AnalysisController {
 	}
 
 	/**
-	 * Stores the Manual choice with the current user and date.
+	 * Stores the Manual choice with the current user and date. When another
+	 * plugin refuses it, nothing is stored and its error is the response.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 *
 	 * @phpstan-param WP_REST_Request<array<string, mixed>> $request
 	 */
-	public function set_manual_choice( WP_REST_Request $request ): WP_REST_Response {
+	public function set_manual_choice( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$attachment_id = self::id( $request );
-		$choice        = ManualChoice::from( (string) $request->get_param( 'choice' ) );
-		$this->repository->save_manual_choice( $attachment_id, $choice, get_current_user_id() );
+		$recorded      = $this->choices->record( $attachment_id, (string) $request->get_param( 'choice' ), get_current_user_id(), (array) $request->get_param( 'context' ) );
+		if ( is_wp_error( $recorded ) ) {
+			return self::with_status( $recorded );
+		}
 
 		/* translators: %s: status of the media item after the choice. */
 		$message = sprintf( __( 'Manual choice saved. Status: %s.', 'imprinta-ai-image-provenance' ), Wording::effective( $this->repository->effective_status( $attachment_id ) ) );
 
 		return new WP_REST_Response( $this->panel->data( $attachment_id, $message ) );
+	}
+
+	/**
+	 * The error with an HTTP error status: 422 when another plugin's refusal
+	 * carries none, or one outside 400-599 that the section's script could
+	 * take for success.
+	 *
+	 * @param WP_Error $error Error.
+	 */
+	private static function with_status( WP_Error $error ): WP_Error {
+		$data   = $error->get_error_data();
+		$data   = is_array( $data ) ? $data : array();
+		$status = $data['status'] ?? null;
+		if ( ! is_numeric( $status ) || (int) $status < 400 || (int) $status > 599 ) {
+			$error->add_data( array( 'status' => 422 ) + $data );
+		}
+
+		return $error;
 	}
 
 	/**

@@ -20,6 +20,7 @@ use Imprinta\Metadata\MarkerWriting;
 use Imprinta\Rest\AnalysisController;
 use Imprinta\Scan\LibraryScanner;
 use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\ManualChoices;
 use Imprinta\Storage\ScanJobStore;
 use Imprinta\Storage\ScanLock;
 use Imprinta\Storage\SettingsStore;
@@ -249,7 +250,7 @@ final class SignaturePassTest extends WP_UnitTestCase {
 			$this->assertSame( 1, $this->pass()->state( $id )['attempts'] ?? null );
 		};
 		$request->set_param( 'id', $id );
-		( new AnalysisController( $analyzer, $repository, new AnalysisPanel( $repository ), new MarkerWriting( $analyzer, $repository, new SettingsStore() ) ) )->rescan( $request );
+		( new AnalysisController( $analyzer, $repository, new ManualChoices( $repository ), new AnalysisPanel( $repository ), new MarkerWriting( $analyzer, $repository, new SettingsStore() ) ) )->rescan( $request );
 		$this->assertSame( 3, $this->calls );
 		$this->assertSame( SignaturePass::DONE, $this->pass()->state( $id )['state'] ?? null );
 		$this->assertSame( SignatureState::Untrusted, $repository->find( $id )?->result->signature_state );
