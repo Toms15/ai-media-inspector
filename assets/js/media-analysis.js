@@ -80,6 +80,14 @@ export function addedValues( root ) {
 }
 
 /**
+ * The value each added hidden field had before a script first changed it:
+ * setting the value of a hidden field also replaces its default.
+ *
+ * @type {WeakMap<HTMLInputElement, string>}
+ */
+const hiddenInitial = new WeakMap();
+
+/**
  * A copy of the added fields, each back to its initial value. Not the HTML
  * parsed again: that would drop a blank line at the start of a textarea.
  *
@@ -87,12 +95,16 @@ export function addedValues( root ) {
  * @return {HTMLElement} The copy, outside the page.
  */
 function initialCopy( added ) {
+	const fields = 'input, textarea, option';
+	const originals = added.querySelectorAll( fields );
 	const copy = added.cloneNode( true );
-	copy.querySelectorAll( 'input, textarea, option' ).forEach( ( field ) => {
+	copy.querySelectorAll( fields ).forEach( ( field, index ) => {
 		if ( field.matches( 'option' ) ) {
 			field.selected = field.defaultSelected;
 		} else if ( [ 'checkbox', 'radio' ].includes( field.type ) ) {
 			field.checked = field.defaultChecked;
+		} else if ( 'hidden' === field.type ) {
+			field.value = hiddenInitial.get( originals[ index ] ) ?? field.value;
 		} else if ( 'file' !== field.type ) {
 			field.value = field.defaultValue;
 		}
@@ -384,6 +396,27 @@ export async function write( section, confirm = window.confirm.bind( window ) ) 
 }
 
 /**
+ * After a change in an added field: says it is unsaved once, not at every
+ * key, and never over the refusal the person is answering. While a request
+ * runs, its end brings "Save choice" up to date.
+ *
+ * @param {HTMLElement} section Section element.
+ */
+function addedFieldChanged( section ) {
+	if ( 'true' === section.getAttribute( 'aria-busy' ) ) {
+		return;
+	}
+
+	const before = 'true' !== section.querySelector( '[data-imprinta-save]' ).getAttribute( 'aria-disabled' );
+	const pending = syncSave( section );
+	if ( pending !== before ) {
+		section.querySelector( '[data-imprinta-message]' ).textContent = pending
+			? section.querySelector( '[data-imprinta-choice]' ).dataset.imprintaUnsaved
+			: '';
+	}
+}
+
+/**
  * Wires the delegated listeners once.
  *
  * @param {Document} doc Document to listen on.
@@ -436,23 +469,28 @@ export function init( doc = document ) {
 		true
 	);
 
-	// An added field says it is unsaved once, not at every key, and never
-	// over the refusal the person is answering. While a request runs, its end
-	// brings "Save choice" up to date.
 	doc.addEventListener( 'input', ( event ) => {
 		const section = event.target.closest?.( '[data-imprinta-added]' )?.closest( SECTION );
-		if ( ! section || 'true' === section.getAttribute( 'aria-busy' ) ) {
-			return;
-		}
-
-		const before = 'true' !== section.querySelector( '[data-imprinta-save]' ).getAttribute( 'aria-disabled' );
-		const pending = syncSave( section );
-		if ( pending !== before ) {
-			section.querySelector( '[data-imprinta-message]' ).textContent = pending
-				? section.querySelector( '[data-imprinta-choice]' ).dataset.imprintaUnsaved
-				: '';
+		if ( section ) {
+			addedFieldChanged( section );
 		}
 	} );
+
+	// Only a script changes a hidden field, and no event says so: its `value`
+	// attribute does.
+	new MutationObserver( ( records ) => {
+		const sections = new Set();
+		records.forEach( ( { target, oldValue } ) => {
+			const section = target.matches( '[data-imprinta-added] input[type="hidden"][data-imprinta-context]' ) && target.closest( SECTION );
+			if ( section ) {
+				if ( ! hiddenInitial.has( target ) ) {
+					hiddenInitial.set( target, oldValue ?? '' );
+				}
+				sections.add( section );
+			}
+		} );
+		sections.forEach( addedFieldChanged );
+	} ).observe( doc, { subtree: true, attributeFilter: [ 'value' ], attributeOldValue: true } );
 
 	// Enter in an added field would submit the edit screen's form, which does
 	// not save the field: it presses "Save choice" instead, unless the field

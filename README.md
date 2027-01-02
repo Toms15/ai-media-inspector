@@ -453,7 +453,7 @@ add_action(
 | Any other, such as a text or a single select | A text, `''` when empty |
 | Disabled, file | Nothing |
 
-**What the person sees.** Changing a field makes "Save choice" available even when the choice stays the same: the choice is then recorded again, with the current user and date. Enter in an added `<input>` presses "Save choice"; a field with its own use for Enter, such as an autocomplete, keeps it by calling `preventDefault()` in a `keydown` listener on the field. A refusal, or a value the plugin does not accept, is announced in the section's live region, and the choice and the fields stay as they were.
+**What the person sees.** Changing a field, or a script setting a hidden one, makes "Save choice" available even when the choice stays the same: the choice is then recorded again, with the current user and date. Enter in an added `<input>` presses "Save choice"; a field with its own use for Enter, such as an autocomplete, keeps it by calling `preventDefault()` in a `keydown` listener on the field. A refusal, or a value the plugin does not accept, is announced in the section's live region, and the choice and the fields stay as they were.
 
 **What to know when writing the callback:**
 

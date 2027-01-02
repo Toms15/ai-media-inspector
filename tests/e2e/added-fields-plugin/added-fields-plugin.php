@@ -16,7 +16,7 @@ add_action(
 	static function ( int $id ): void {
 		printf(
 			'<label for="e2e-notes-%1$d">Notes</label> <textarea id="e2e-notes-%1$d" data-imprinta-context="e2e_notes">' . "\n\n" . 'After a blank line</textarea>
-			<label for="e2e-reason-%1$d">Reason</label> <input type="text" id="e2e-reason-%1$d" data-imprinta-context="e2e_reason" value="%2$s"> <p>Last reason: %2$s</p>',
+			<label for="e2e-reason-%1$d">Reason</label> <input type="text" id="e2e-reason-%1$d" data-imprinta-context="e2e_reason" value="%2$s"> <input type="hidden" data-imprinta-context="e2e_picked" value="1"> <p>Last reason: %2$s</p>',
 			(int) $id,
 			esc_attr( (string) get_post_meta( $id, '_imprinta_e2e_reason', true ) )
 		);

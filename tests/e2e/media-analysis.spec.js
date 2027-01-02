@@ -166,6 +166,19 @@ test.describe( 'with a field added by another plugin', () => {
 
 		await page.goto( `/wp-admin/post.php?post=${ id }&action=edit` );
 		await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
+
+		// A hidden field set by a picker's script, which fires no event, is a change like any other.
+		const picked = section.locator( '[data-imprinta-context="e2e_picked"]' );
+		await picked.evaluate( ( field ) => ( field.value = '2' ) );
+		await expect( message ).toHaveText( 'Not saved yet: press Save choice.' );
+		await expect( save ).not.toHaveAttribute( 'aria-disabled' );
+		await section.getByRole( 'button', { name: 'Analyse again' } ).click();
+		await expect( message ).toContainText( 'Analysis updated.' );
+		await expect( message ).toContainText( 'Not saved yet: press Save choice.' );
+		await expect( picked ).toHaveValue( '2' );
+		await picked.evaluate( ( field ) => ( field.value = '1' ) );
+		await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
+
 		await reason.fill( 'My own photo' );
 		await expect( message ).toHaveText( 'Not saved yet: press Save choice.' );
 		await section.getByRole( 'button', { name: 'Analyse again' } ).click();
