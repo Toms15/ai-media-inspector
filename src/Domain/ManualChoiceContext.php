@@ -29,39 +29,58 @@ final class ManualChoiceContext {
 	public const MAX_TEXT_BYTES = 8192;
 
 	/**
-	 * A key: a lowercase letter, then letters, digits, `_` and `-`, 64 characters in all.
+	 * Longest key, in characters, all ASCII.
 	 */
-	private const KEY = '/^[a-z][a-z0-9_-]{0,63}$/D';
+	public const MAX_KEY_LENGTH = 64;
 
 	/**
-	 * Whether the values have the accepted shape.
+	 * A key: a lowercase letter, then letters, digits, `_` and `-`.
+	 */
+	private const KEY = '/^[a-z][a-z0-9_-]*$/D';
+
+	/**
+	 * The first problem in the values, with the key it is in ('' when there
+	 * are too many values; an invalid key is cut and made valid UTF-8); null
+	 * when they have the accepted shape.
 	 *
 	 * @param array<array-key, mixed> $values Values by key.
+	 * @return array{ContextProblem, string}|null
 	 */
-	public static function accepts( array $values ): bool {
+	public static function problem( array $values ): ?array {
 		if ( count( $values ) > self::MAX_VALUES ) {
-			return false;
+			return array( ContextProblem::TooMany, '' );
 		}
 
 		foreach ( $values as $key => $value ) {
-			if ( 1 !== preg_match( self::KEY, (string) $key ) || ! self::accepts_value( $value ) ) {
-				return false;
+			$key = (string) $key;
+			if ( strlen( $key ) > self::MAX_KEY_LENGTH || 1 !== preg_match( self::KEY, $key ) ) {
+				return array( ContextProblem::Key, BoundedText::cut( $key, self::MAX_KEY_LENGTH ) );
+			}
+
+			$problem = self::value_problem( $value );
+			if ( null !== $problem ) {
+				return array( $problem, $key );
 			}
 		}
 
-		return true;
+		return null;
 	}
 
 	/**
-	 * Whether one value is a boolean, a finite number or a bounded UTF-8 text.
+	 * What is wrong with one value: only a boolean, a finite number or a
+	 * bounded UTF-8 text is accepted.
 	 *
 	 * @param mixed $value Value.
 	 */
-	private static function accepts_value( mixed $value ): bool {
+	private static function value_problem( mixed $value ): ?ContextProblem {
 		if ( is_string( $value ) ) {
-			return strlen( $value ) <= self::MAX_TEXT_BYTES && 1 === preg_match( '//u', $value );
+			if ( strlen( $value ) > self::MAX_TEXT_BYTES ) {
+				return ContextProblem::TooLong;
+			}
+
+			return 1 === preg_match( '//u', $value ) ? null : ContextProblem::Encoding;
 		}
 
-		return is_bool( $value ) || is_int( $value ) || ( is_float( $value ) && is_finite( $value ) );
+		return is_bool( $value ) || is_int( $value ) || ( is_float( $value ) && is_finite( $value ) ) ? null : ContextProblem::Type;
 	}
 }

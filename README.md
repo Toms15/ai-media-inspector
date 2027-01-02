@@ -289,7 +289,7 @@ Records a person's manual choice about an image, as "Save choice" does: `$choice
 | `imprinta_invalid_attachment` | `$id` is not an image attachment |
 | `imprinta_invalid_choice` | `$choice` is none of the four values |
 | `imprinta_invalid_user` | `$user_id` is not an existing user |
-| `imprinta_invalid_context` | `$context` does not have the shape below |
+| `imprinta_invalid_context` | `$context` does not have the shape below. The message says which value is wrong and why; its key is the `key` in the error's data, `''` when there are too many values |
 | `imprinta_manual_choice_refused`, or the code another plugin gives | Refused through [`imprinta_allow_manual_choice`](#imprinta_allow_manual_choice-filter) |
 
 **It does not check capabilities.** Check first that the user may edit the image, and call it only for a decision a person made: an automatic result must never be recorded as `not_ai`.
@@ -371,7 +371,7 @@ add_filter(
 
 ### `imprinta_allow_manual_choice` (filter)
 
-Runs before every save of a manual choice, from the admin or from `imprinta_set_manual_choice()`, and can refuse it. Return a `WP_Error` to refuse: nothing is stored, and the caller receives the error. In the admin its message is shown to the person, so write it for them; the HTTP status is the `status` in the error's data, or 422. Any value other than `true` refuses too, with a generic message. To leave the decision as it is, return `$allowed`, which may already be another plugin's refusal.
+Runs before every save of a manual choice, from the admin or from `imprinta_set_manual_choice()`, and can refuse it. Return a `WP_Error` to refuse: nothing is stored, and the caller receives the error. In the admin its message is shown to the person, so write it for them; the HTTP status is the `status` in the error's data when it is between 400 and 599, otherwise 422. Any value other than `true`, an empty `WP_Error` included, refuses too, with a generic message. To leave the decision as it is, return `$allowed`, which may already be another plugin's refusal.
 
 | Parameter | Type | |
 | --- | --- | --- |

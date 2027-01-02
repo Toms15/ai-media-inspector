@@ -184,24 +184,45 @@ final class ManualChoiceTest extends WP_UnitTestCase {
 		$this->assertSame( $admin, $this->repository->manual_choice( $this->image )->user_id );
 	}
 
-	public function test_the_rest_route_keeps_the_status_a_refusal_carries(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		add_filter(
-			'imprinta_allow_manual_choice',
-			static fn(): WP_Error => new WP_Error(
-				'my_plugin_locked',
-				'Locked.',
-				array(
-					'status' => 423,
-					'by'     => 'Ada',
-				)
-			)
+	public function test_an_invalid_context_error_names_the_key_and_why(): void {
+		$errors = array(
+			'"my_ids" must be'           => array( 'my_ids', array( 'my_ids' => array( 1 ) ) ),
+			'"my_reason" is too long'    => array( 'my_reason', array( 'my_reason' => str_repeat( 'x', 8193 ) ) ),
+			'"my_reason" is not valid'   => array( 'my_reason', array( 'my_reason' => "\xE9" ) ),
+			'"My reason" is not a valid' => array( 'My reason', array( 'My reason' => 'x' ) ),
+			'Too many details'           => array( '', array_fill_keys( array_map( static fn( int $n ): string => "k$n", range( 1, 21 ) ), 1 ) ),
 		);
 
-		$response = $this->post( array( 'choice' => 'edited' ) );
+		foreach ( $errors as $text => [ $key, $context ] ) {
+			$error = $this->assert_error( 'imprinta_invalid_context', imprinta_set_manual_choice( $this->image, 'edited', $this->user, $context ) );
+			$this->assertStringContainsString( $text, $error->get_error_message() );
+			$this->assertSame( $key, $error->get_error_data()['key'] );
+		}
+	}
 
-		$this->assertSame( 423, $response->get_status() );
-		$this->assertSame( 'Ada', $response->get_data()['data']['by'] );
+	public function test_the_rest_route_keeps_only_an_error_status_a_refusal_carries(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$status = null;
+		add_filter(
+			'imprinta_allow_manual_choice',
+			static function () use ( &$status ): WP_Error {
+				return new WP_Error(
+					'my_plugin_locked',
+					'Locked.',
+					array(
+						'status' => $status,
+						'by'     => 'Ada',
+					)
+				);
+			}
+		);
+
+		foreach ( array( array( 423, 423 ), array( '400', 400 ), array( 599, 599 ), array( 200, 422 ), array( 399, 422 ), array( 600, 422 ), array( 'locked', 422 ) ) as [ $status, $sent ] ) {
+			$response = $this->post( array( 'choice' => 'edited' ) );
+
+			$this->assertSame( $sent, $response->get_status(), "Status $status" );
+			$this->assertSame( array( $sent, 'Ada' ), array( (int) $response->get_data()['data']['status'], $response->get_data()['data']['by'] ) );
+		}
 	}
 
 	/**
@@ -218,15 +239,17 @@ final class ManualChoiceTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Asserts an error with this code and a message.
+	 * Asserts an error with this code and a message, and returns it.
 	 *
 	 * @param string $code   Error code.
 	 * @param mixed  $result What the function returned.
 	 */
-	private function assert_error( string $code, mixed $result ): void {
+	private function assert_error( string $code, mixed $result ): WP_Error {
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( $code, $result->get_error_code() );
 		$this->assertNotSame( '', $result->get_error_message() );
+
+		return $result;
 	}
 
 	/**

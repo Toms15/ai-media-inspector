@@ -11,6 +11,7 @@ namespace Imprinta\Storage;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Imprinta\Domain\ContextProblem;
 use Imprinta\Domain\ManualChoice;
 use Imprinta\Domain\ManualChoiceContext;
 use WP_Error;
@@ -54,8 +55,9 @@ final class ManualChoices {
 			return new WP_Error( 'imprinta_invalid_user', __( 'A manual choice needs an existing user.', 'imprinta-ai-image-provenance' ), array( 'status' => 400 ) );
 		}
 
-		if ( ! ManualChoiceContext::accepts( $context ) ) {
-			return new WP_Error( 'imprinta_invalid_context', __( 'The details sent with the manual choice are not valid.', 'imprinta-ai-image-provenance' ), array( 'status' => 400 ) );
+		$problem = ManualChoiceContext::problem( $context );
+		if ( null !== $problem ) {
+			return self::invalid_context( ...$problem );
 		}
 
 		$record  = $this->repository->manual_choice( $attachment_id );
@@ -70,8 +72,8 @@ final class ManualChoices {
 		 *
 		 * Return a WP_Error to refuse: nothing is stored and the caller, the
 		 * REST route included, receives it. Any other value but true, or an
-		 * empty WP_Error, refuses with a generic error. Return `$allowed` to leave the decision, and
-		 * an earlier callback's refusal, as it is.
+		 * empty WP_Error, refuses with a generic error. Return `$allowed` to
+		 * leave the decision, and an earlier callback's refusal, as it is.
 		 *
 		 * @param true|WP_Error        $allowed       True, or an earlier callback's refusal.
 		 * @param int                  $attachment_id Attachment ID.
@@ -106,5 +108,46 @@ final class ManualChoices {
 		do_action( 'imprinta_manual_choice_saved', $attachment_id, $declared->value, $earlier, $user_id, $made_at, $context );
 
 		return true;
+	}
+
+	/**
+	 * The error for a context that is not accepted: which value, and why.
+	 *
+	 * @param ContextProblem $problem What is wrong.
+	 * @param string         $key     Key of the value; '' when there are too many.
+	 */
+	private static function invalid_context( ContextProblem $problem, string $key ): WP_Error {
+		$message = match ( $problem ) {
+			ContextProblem::TooMany  => sprintf(
+				/* translators: %d: maximum number of values. */
+				__( 'Too many details were sent with the manual choice: at most %d are allowed.', 'imprinta-ai-image-provenance' ),
+				ManualChoiceContext::MAX_VALUES
+			),
+			ContextProblem::Key      => sprintf(
+				/* translators: 1: name of a value sent with the manual choice, 2: maximum length in characters. */
+				__( '"%1$s" is not a valid name for a detail of the manual choice: use at most %2$d lowercase letters, digits, hyphens and underscores, starting with a letter.', 'imprinta-ai-image-provenance' ),
+				$key,
+				ManualChoiceContext::MAX_KEY_LENGTH
+			),
+			/* translators: %s: name of a value sent with the manual choice. */
+			ContextProblem::Type     => sprintf( __( 'The detail "%s" must be a text, a number or true/false.', 'imprinta-ai-image-provenance' ), $key ),
+			/* translators: %s: name of a value sent with the manual choice. */
+			ContextProblem::Encoding => sprintf( __( 'The detail "%s" is not valid UTF-8 text.', 'imprinta-ai-image-provenance' ), $key ),
+			ContextProblem::TooLong  => sprintf(
+				/* translators: 1: name of a value sent with the manual choice, 2: maximum length in bytes. */
+				__( 'The detail "%1$s" is too long: at most %2$d bytes (letters with accents count as two bytes or more).', 'imprinta-ai-image-provenance' ),
+				$key,
+				ManualChoiceContext::MAX_TEXT_BYTES
+			),
+		};
+
+		return new WP_Error(
+			'imprinta_invalid_context',
+			$message,
+			array(
+				'status' => 400,
+				'key'    => $key,
+			)
+		);
 	}
 }

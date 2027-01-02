@@ -223,15 +223,18 @@ final class AnalysisController {
 	}
 
 	/**
-	 * The error with an HTTP status: 422 when another plugin's refusal
-	 * carries none, which WordPress would send as a server error.
+	 * The error with an HTTP error status: 422 when another plugin's refusal
+	 * carries none, or one outside 400-599 that the section's script could
+	 * take for success.
 	 *
 	 * @param WP_Error $error Error.
 	 */
 	private static function with_status( WP_Error $error ): WP_Error {
-		$data = $error->get_error_data();
-		if ( ! is_array( $data ) || ! isset( $data['status'] ) ) {
-			$error->add_data( array( 'status' => 422 ) + ( is_array( $data ) ? $data : array() ) );
+		$data   = $error->get_error_data();
+		$data   = is_array( $data ) ? $data : array();
+		$status = $data['status'] ?? null;
+		if ( ! is_numeric( $status ) || (int) $status < 400 || (int) $status > 599 ) {
+			$error->add_data( array( 'status' => 422 ) + $data );
 		}
 
 		return $error;
