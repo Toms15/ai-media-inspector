@@ -282,6 +282,10 @@ function storedItem( item, data ) {
 	if ( false === data.writable ) {
 		section.querySelector( '[data-imprinta-write]' )?.remove();
 	}
+	// As the server preselects it: the origin the choice names, or the empty option.
+	const origins = Array.from( section.querySelector( '[data-imprinta-origin]' )?.options ?? [] );
+	const origin = origins.find( ( option ) => option.value === data.manual_choice.choice )?.value ?? '';
+	origins.forEach( ( option ) => option.toggleAttribute( 'selected', option.value === origin ) );
 
 	// Parsing drops the first line break of these elements: write it twice.
 	body.querySelectorAll( 'textarea, pre' ).forEach( ( element ) => {

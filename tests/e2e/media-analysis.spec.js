@@ -239,7 +239,17 @@ test( 'media grid: status badge follows the effective status', async ( { page, r
 	await expect( badge ).toHaveAttribute( 'data-imprinta-grid-status', 'edited' );
 	await expect( thumbnail ).toHaveAccessibleDescription( 'Edited with AI' );
 
+	// The section drawn again proposes the origin of the stored choice, or none.
+	const origin = section.getByLabel( 'Origin' );
 	await thumbnail.click();
+	await expect( origin ).toHaveValue( 'edited' );
+	await section.getByLabel( 'Manual choice' ).selectOption( 'auto' );
+	await section.getByRole( 'button', { name: 'Save choice' } ).click();
+	await expect( section.getByRole( 'status' ) ).toHaveText( 'Manual choice saved. Status: No marker found.' );
+	await page.keyboard.press( 'Escape' );
+	await thumbnail.click();
+	await expect( origin.locator( 'option:checked' ) ).toHaveText( 'Choose an origin' );
+
 	await section.getByLabel( 'Manual choice' ).selectOption( 'not_ai' );
 	await section.getByRole( 'button', { name: 'Save choice' } ).click();
 	await expect( section.getByRole( 'status' ) ).toHaveText( 'Manual choice saved. Status: Not AI (declared by a person).' );
