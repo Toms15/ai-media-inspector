@@ -155,3 +155,36 @@ _Avoid_: Duplicate, clone
 **Write record**:
 Who did a Marker writing, when, which value and in which mode. Shown only in the admin, never on the frontend (ADR 0018).
 _Avoid_: Signature, certificate
+
+**Free plugin**:
+The plugin distributed on WordPress.org. Complete for one site: it detects Markers, records Manual choices, writes Markers and shows the Label. Nothing in it is locked, and none of its features ever moves to the Pro add-on (ADR 0022).
+_Avoid_: Lite, basic version
+
+**Pro add-on**:
+A separate paid plugin, for agencies looking after many sites, that extends the Free plugin with history and evidence, review workflow, client reports, multi-site operation and integrations. It works only while the Free plugin is installed and active, and never replaces it (ADR 0022).
+_Avoid_: Premium version, Pro plugin
+
+**History**:
+The Pro add-on's append-only record of everything that happened to an image's AI status: each Analysis and its result, each Manual choice with who, when, the earlier value and the Reason, each Marker writing. Entries are added, never edited from the interface (ADR 0022).
+_Avoid_: Log, audit log, changelog
+
+**Reason**:
+The text a person gives for a Manual choice, required by the Pro add-on when the site asks for it, above all for `not_ai`. It is part of the History.
+_Avoid_: Note, comment, justification
+
+**Review queue**:
+The Pro add-on's list of images waiting for a person's decision (Detected status `review`, or an Upload declaration answered "don't know"), each optionally assigned to a reviewer.
+_Avoid_: Inbox, to-do list
+
+**Upload declaration**:
+The Pro add-on's question to the person who uploaded an image without a `generated` or `edited` Detected status: generated with AI, edited with AI, not AI, or don't know. Any answer but "don't know" becomes a Manual choice with its Reason; "don't know" sends the image to the Review queue.
+_Avoid_: Upload form, self-certification
+
+**Client report**:
+A periodic summary of one site's images by status, the decisions taken in the period and by whom, what waits for review and how many AI images carry the Label, branded with the agency's name. It reports what was declared and decided; it never certifies compliance.
+_Avoid_: Compliance report, audit certificate
+
+**Policy profile**:
+An exportable set of the plugin's site settings (Label, Upload declaration, Reason, reports) that an agency applies to many sites at once.
+_Avoid_: Preset, template
+
