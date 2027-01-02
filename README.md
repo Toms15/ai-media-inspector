@@ -453,13 +453,13 @@ add_action(
 | Any other, such as a text or a single select | A text, `''` when empty |
 | Disabled, file | Nothing |
 
-**What the person sees.** Changing a field makes "Save choice" available even when the choice stays the same: the choice is then recorded again, with the current user and date. Enter in an added `<input>` presses "Save choice". A refusal, or a value the plugin does not accept, is announced in the section's live region, and the choice and the fields stay as they were.
+**What the person sees.** Changing a field makes "Save choice" available even when the choice stays the same: the choice is then recorded again, with the current user and date. Enter in an added `<input>` presses "Save choice"; a field with its own use for Enter, such as an autocomplete, keeps it by calling `preventDefault()` in a `keydown` listener on the field. A refusal, or a value the plugin does not accept, is announced in the section's live region, and the choice and the fields stay as they were.
 
 **What to know when writing the callback:**
 
 - Escape everything you print: it is shown as is. Give each field a `<label>`, with an `id` that includes the attachment ID, and do not print a `<form>` or a `<script>`.
 - It runs for every image the media library loads, so keep it fast.
-- It runs again after "Save choice", "Analyse again" and a marker written to the image's own files, and the new HTML replaces the old one unless a field has unsaved changes. Those are REST requests, where `is_admin()` is false: add the hook there too. The plugin does not store the values: print what you saved yourself, if it should be shown.
+- It runs again after "Save choice", "Analyse again" and a marker written to the image's own files, and the new HTML replaces the old one unless a field has unsaved changes. Those are REST requests, where `is_admin()` is false: add the hook there too, or the section keeps showing the earlier values of your fields. The plugin does not store the values: print what you saved yourself, if it should be shown.
 - In your own scripts, listen on `document`, because the HTML is replaced, and use the `input` event: `change` is stopped inside the section, or the media modal would save and redraw it.
 
 ### `imprinta_loaded` (action)

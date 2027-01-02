@@ -80,9 +80,31 @@ export function addedValues( root ) {
 }
 
 /**
+ * A copy of the added fields, each back to its initial value. Not the HTML
+ * parsed again: that would drop a blank line at the start of a textarea.
+ *
+ * @param {HTMLElement} added What other plugins added.
+ * @return {HTMLElement} The copy, outside the page.
+ */
+function initialCopy( added ) {
+	const copy = added.cloneNode( true );
+	copy.querySelectorAll( 'input, textarea, option' ).forEach( ( field ) => {
+		if ( field.matches( 'option' ) ) {
+			field.selected = field.defaultSelected;
+		} else if ( [ 'checkbox', 'radio' ].includes( field.type ) ) {
+			field.checked = field.defaultChecked;
+		} else if ( 'file' !== field.type ) {
+			field.value = field.defaultValue;
+		}
+	} );
+
+	return copy;
+}
+
+/**
  * Whether an added field differs from what was last saved or, before any
- * save, from what the server rendered: its HTML parsed again, which holds the
- * initial values and not the ones typed since.
+ * save, from what the server rendered: a copy with every field back to its
+ * initial value.
  *
  * @param {HTMLElement} section Section element.
  * @return {boolean} Whether there is something to send.
@@ -93,9 +115,7 @@ function addedChanged( section ) {
 		return false;
 	}
 
-	const saved =
-		added.dataset.imprintaSaved ??
-		JSON.stringify( addedValues( new DOMParser().parseFromString( added.innerHTML, 'text/html' ) ) );
+	const saved = added.dataset.imprintaSaved ?? JSON.stringify( addedValues( initialCopy( added ) ) );
 
 	return JSON.stringify( addedValues( added ) ) !== saved;
 }
@@ -199,6 +219,8 @@ export function update( section, data, sent ) {
  * so a grid thumbnail's status badge follows a saved Manual choice or a new
  * Analysis without a reload. Mirrors the fields the server adds to the
  * model: empty unless the status is "Generated with AI" or "Edited with AI".
+ * The media modal draws the section from the model each time it shows the
+ * image, so its HTML there is brought up to date too.
  *
  * @param {Object} data  Section data from the REST API.
  * @param {Object} [wp]  `window.wp`.
@@ -214,6 +236,49 @@ export function syncModel( data, wp = window.wp ) {
 		imprintaStatus: ai ? data.status : '',
 		imprintaStatusLabel: ai ? data.status_label : '',
 	} );
+
+	const compat = model.get( 'compat' );
+	if ( compat?.item ) {
+		// Silent: the section on screen is already up to date.
+		model.set( { compat: { ...compat, item: storedItem( compat.item, data ) } }, { silent: true } );
+	}
+}
+
+/**
+ * The modal's HTML for an image's extra fields, with the section as stored
+ * now: nothing of what is only typed on screen.
+ *
+ * @param {string} item HTML of the fields, every plugin's.
+ * @param {Object} data Section data from the REST API.
+ * @return {string} The same HTML, with the section up to date.
+ */
+function storedItem( item, data ) {
+	const { body } = new DOMParser().parseFromString( item, 'text/html' );
+	const section = body.querySelector( SECTION );
+	if ( ! section ) {
+		return item;
+	}
+
+	section.querySelector( '[data-imprinta-summary]' ).innerHTML = data.html;
+	const select = section.querySelector( '[data-imprinta-choice]' );
+	select.dataset.imprintaSaved = data.manual_choice.choice;
+	Array.from( select.options ).forEach( ( option ) => option.toggleAttribute( 'selected', option.value === data.manual_choice.choice ) );
+	const added = section.querySelector( '[data-imprinta-added]' );
+	if ( added && 'string' === typeof data.added_html ) {
+		added.innerHTML = data.added_html;
+	}
+	if ( false === data.writable ) {
+		section.querySelector( '[data-imprinta-write]' )?.remove();
+	}
+
+	// Parsing drops the first line break of these elements: write it twice.
+	body.querySelectorAll( 'textarea, pre' ).forEach( ( element ) => {
+		if ( element.textContent.startsWith( '\n' ) ) {
+			element.prepend( '\n' );
+		}
+	} );
+
+	return body.innerHTML;
 }
 
 /**
@@ -390,10 +455,11 @@ export function init( doc = document ) {
 	} );
 
 	// Enter in an added field would submit the edit screen's form, which does
-	// not save the field: it presses "Save choice" instead.
+	// not save the field: it presses "Save choice" instead, unless the field
+	// has used the key itself.
 	doc.addEventListener( 'keydown', ( event ) => {
 		const section = event.target.closest?.( '[data-imprinta-added] input[data-imprinta-context]' )?.closest( SECTION );
-		if ( section && 'Enter' === event.key && ! event.isComposing ) {
+		if ( section && 'Enter' === event.key && ! event.isComposing && ! event.defaultPrevented ) {
 			event.preventDefault();
 			section.querySelector( '[data-imprinta-save]' ).click();
 		}

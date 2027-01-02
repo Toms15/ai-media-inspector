@@ -133,6 +133,7 @@ test.describe( 'with a field added by another plugin', () => {
 		await page.keyboard.type( 'Not' );
 		await expect( choice ).toHaveValue( 'not_ai' );
 		await page.keyboard.press( 'Tab' );
+		await page.keyboard.press( 'Tab' );
 		await expect( reason ).toBeFocused();
 		await page.keyboard.press( 'Tab' );
 		await expect( save ).toBeFocused();
@@ -149,18 +150,33 @@ test.describe( 'with a field added by another plugin', () => {
 		await page.keyboard.press( 'Enter' );
 		await expect( message ).toHaveText( 'Manual choice saved. Status: Not AI (declared by a person).' );
 		await expect( section ).toContainText( 'Last reason: Shot on film' );
-		await expect( reason ).toHaveValue( '' );
+		await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
+
+		// The modal draws the section again from the library's data: it shows what was saved.
+		await page.keyboard.press( 'Escape' );
+		await expect( section ).toBeHidden();
+		await page.locator( `.attachment[data-id="${ id }"]` ).click();
+		await expect( choice ).toHaveValue( 'not_ai' );
+		await expect( reason ).toHaveValue( 'Shot on film' );
+		await expect( section.getByLabel( 'Notes' ) ).toHaveValue( '\nAfter a blank line' );
+		await expect( section ).toContainText( 'Not AI (declared by a person)' );
+		await choice.selectOption( 'auto' );
+		await choice.selectOption( 'not_ai' );
 		await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
 
 		await page.goto( `/wp-admin/post.php?post=${ id }&action=edit` );
 		await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
-		await reason.focus();
-		await page.keyboard.type( 'My own photo' );
+		await reason.fill( 'My own photo' );
 		await expect( message ).toHaveText( 'Not saved yet: press Save choice.' );
 		await section.getByRole( 'button', { name: 'Analyse again' } ).click();
 		await expect( message ).toContainText( 'Not saved yet: press Save choice.' );
 		await expect( reason ).toHaveValue( 'My own photo' );
 		await reason.focus();
+
+		// A field that uses Enter itself keeps it ("Working…" would show at once).
+		await reason.evaluate( ( field ) => field.addEventListener( 'keydown', ( event ) => event.preventDefault(), { once: true } ) );
+		await page.keyboard.press( 'Enter' );
+		expect( await message.textContent() ).toContain( 'Not saved yet: press Save choice.' );
 		await page.keyboard.press( 'Enter' );
 		await expect( message ).toHaveText( 'Manual choice saved. Status: Not AI (declared by a person).' );
 		await expect( section ).toContainText( 'Last reason: My own photo' );

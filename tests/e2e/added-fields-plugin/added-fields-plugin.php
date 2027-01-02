@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Imprinta e2e: added fields
- * Description: Adds a reason to the "AI analysis" section. Only for media-analysis.spec.js, which turns it on and off.
+ * Description: Adds notes and a saved reason to the "AI analysis" section. Only for media-analysis.spec.js, which turns it on and off.
  * Version: 1.0.0
  *
  * @package Imprinta
@@ -15,9 +15,10 @@ add_action(
 	'imprinta_analysis_section',
 	static function ( int $id ): void {
 		printf(
-			'<label for="e2e-reason-%1$d">Reason</label> <input type="text" id="e2e-reason-%1$d" data-imprinta-context="e2e_reason"> <p>Last reason: %2$s</p>',
+			'<label for="e2e-notes-%1$d">Notes</label> <textarea id="e2e-notes-%1$d" data-imprinta-context="e2e_notes">' . "\n\n" . 'After a blank line</textarea>
+			<label for="e2e-reason-%1$d">Reason</label> <input type="text" id="e2e-reason-%1$d" data-imprinta-context="e2e_reason" value="%2$s"> <p>Last reason: %2$s</p>',
 			(int) $id,
-			esc_html( (string) get_post_meta( $id, '_imprinta_e2e_reason', true ) )
+			esc_attr( (string) get_post_meta( $id, '_imprinta_e2e_reason', true ) )
 		);
 	}
 );
