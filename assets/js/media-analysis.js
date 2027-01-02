@@ -3,7 +3,8 @@
  * manual choice, through the plugin's REST API, without reloading the page.
  * The section may appear at any time (media modal), so events are delegated
  * to the document. The server renders every piece of HTML; this module only
- * swaps it in.
+ * swaps it in. Fields other plugins add (`imprinta_analysis_section`) are sent
+ * with the manual choice, as its context.
  */
 
 const SECTION = '[data-imprinta-analysis]';
@@ -42,31 +43,140 @@ export async function send( section, url, body = {} ) {
 }
 
 /**
- * Makes "Save choice" available only while the select differs from the
- * stored Manual choice. `aria-disabled`, not `disabled`, so focus stays on it.
+ * The values of the fields added by other plugins, by their key: booleans for
+ * checkboxes, numbers for number fields, texts for the rest. Left out: disabled
+ * fields, unchecked radios, empty numbers and files. The options chosen in a
+ * multiple select are joined with commas, because the server takes no lists.
+ *
+ * @param {ParentNode} root Where to look.
+ * @return {Object<string, string|number|boolean>} Context of the Manual choice.
+ */
+export function addedValues( root ) {
+	const values = [];
+	root.querySelectorAll( '[data-imprinta-context]' ).forEach( ( field ) => {
+		const key = field.dataset.imprintaContext;
+		if ( field.matches( ':disabled' ) || undefined === field.value || 'file' === field.type ) {
+			return;
+		}
+
+		if ( 'checkbox' === field.type ) {
+			values.push( [ key, field.checked ] );
+		} else if ( 'radio' === field.type ) {
+			if ( field.checked ) {
+				values.push( [ key, field.value ] );
+			}
+		} else if ( 'number' === field.type || 'range' === field.type ) {
+			if ( Number.isFinite( field.valueAsNumber ) ) {
+				values.push( [ key, field.valueAsNumber ] );
+			}
+		} else if ( 'select-multiple' === field.type ) {
+			values.push( [ key, Array.from( field.selectedOptions, ( option ) => option.value ).join( ',' ) ] );
+		} else {
+			values.push( [ key, String( field.value ) ] );
+		}
+	} );
+
+	return Object.fromEntries( values );
+}
+
+/**
+ * Whether an added field differs from what was last saved or, before any
+ * save, from what the server rendered: its HTML parsed again, which holds the
+ * initial values and not the ones typed since.
  *
  * @param {HTMLElement} section Section element.
+ * @return {boolean} Whether there is something to send.
  */
-export function syncSave( section ) {
-	const select = section.querySelector( '[data-imprinta-choice]' );
-	const save = section.querySelector( '[data-imprinta-save]' );
-	if ( select.value === select.dataset.imprintaSaved ) {
-		save.setAttribute( 'aria-disabled', 'true' );
-	} else {
-		save.removeAttribute( 'aria-disabled' );
+function addedChanged( section ) {
+	const added = section.querySelector( '[data-imprinta-added]' );
+	if ( ! added ) {
+		return false;
+	}
+
+	const saved =
+		added.dataset.imprintaSaved ??
+		JSON.stringify( addedValues( new DOMParser().parseFromString( added.innerHTML, 'text/html' ) ) );
+
+	return JSON.stringify( addedValues( added ) ) !== saved;
+}
+
+/**
+ * Shows what other plugins print now, unless a field holds something not
+ * saved yet. Focus stays on the same field, or goes to "Save choice" when
+ * that field is gone.
+ *
+ * @param {HTMLElement} section Section element.
+ * @param {string|null} html    New HTML; null when the server had none to give.
+ * @param {Object}      [sent]  Values just saved with the Manual choice.
+ */
+function updateAdded( section, html, sent ) {
+	const added = section.querySelector( '[data-imprinta-added]' );
+	if ( ! added ) {
+		return;
+	}
+
+	if ( sent ) {
+		added.dataset.imprintaSaved = JSON.stringify( sent );
+	}
+	if ( 'string' !== typeof html || addedChanged( section ) ) {
+		return;
+	}
+
+	const focused = added.contains( document.activeElement ) ? document.activeElement : null;
+	added.innerHTML = html;
+	delete added.dataset.imprintaSaved;
+	if ( focused ) {
+		const key = focused.dataset.imprintaContext;
+		const same = Array.from( added.querySelectorAll( '[data-imprinta-context]' ) ).find(
+			( field ) => field.dataset.imprintaContext === key && ! field.matches( ':disabled' )
+		);
+		( same ?? section.querySelector( '[data-imprinta-save]' ) ).focus();
 	}
 }
 
 /**
+ * Whether the select or an added field holds something not saved yet.
+ *
+ * @param {HTMLElement} section Section element.
+ * @return {boolean} Whether "Save choice" has something to save.
+ */
+function isPending( section ) {
+	const select = section.querySelector( '[data-imprinta-choice]' );
+
+	return select.value !== select.dataset.imprintaSaved || addedChanged( section );
+}
+
+/**
+ * Makes "Save choice" available only while the select differs from the
+ * stored Manual choice, or an added field was changed. `aria-disabled`, not
+ * `disabled`, so focus stays on it.
+ *
+ * @param {HTMLElement} section Section element.
+ * @return {boolean} Whether it is available.
+ */
+export function syncSave( section ) {
+	const save = section.querySelector( '[data-imprinta-save]' );
+	const pending = isPending( section );
+	if ( pending ) {
+		save.removeAttribute( 'aria-disabled' );
+	} else {
+		save.setAttribute( 'aria-disabled', 'true' );
+	}
+
+	return pending;
+}
+
+/**
  * Shows new data in the section, keeping the technical details open if they
- * were. A choice made but not saved survives the update: only "Save choice"
- * records a Manual choice.
+ * were. A choice made, or an added field filled in, but not saved survives
+ * the update: only "Save choice" records a Manual choice.
  *
  * @param {HTMLElement} section Section element.
  * @param {Object}      data    Section data from the REST API.
- * @return {boolean} Whether an unsaved choice is still pending.
+ * @param {Object}      [sent]  Values of the added fields just saved.
+ * @return {boolean} Whether something unsaved is still pending.
  */
-export function update( section, data ) {
+export function update( section, data, sent ) {
 	const summary = section.querySelector( '[data-imprinta-summary]' );
 	const open = summary.querySelector( '[data-imprinta-technical]' )?.open ?? false;
 	summary.innerHTML = data.html;
@@ -79,8 +189,9 @@ export function update( section, data ) {
 	const pending = select.value !== select.dataset.imprintaSaved ? select.value : null;
 	select.dataset.imprintaSaved = data.manual_choice.choice;
 	select.value = pending ?? data.manual_choice.choice;
+	updateAdded( section, data.added_html, sent );
 
-	return select.value !== select.dataset.imprintaSaved;
+	return isPending( section );
 }
 
 /**
@@ -126,7 +237,7 @@ export async function run( section, url, body ) {
 
 	try {
 		const data = await send( section, url, body );
-		const pending = update( section, data );
+		const pending = update( section, data, body?.context );
 		syncModel( data );
 		if ( false === data.writable ) {
 			section.querySelector( '[data-imprinta-write]' )?.remove();
@@ -229,13 +340,18 @@ export function init( doc = document ) {
 		} else if ( button.hasAttribute( 'data-imprinta-rescan' ) ) {
 			run( section, section.dataset.imprintaRescanUrl );
 		} else {
-			const choice = section.querySelector( '[data-imprinta-choice]' ).value;
-			run( section, section.dataset.imprintaChoiceUrl, { choice } );
+			const body = { choice: section.querySelector( '[data-imprinta-choice]' ).value };
+			const added = section.querySelector( '[data-imprinta-added]' );
+			if ( added ) {
+				body.context = addedValues( added );
+			}
+			run( section, section.dataset.imprintaChoiceUrl, body );
 		}
 	} );
 
 	// The media modal saves its compat fields on any change and re-renders
-	// them; the choice is saved only with its button, so stop it here. A
+	// them; the choice is saved only with its button, so stop it here (added
+	// fields too: their own scripts can listen to `input`). A
 	// changed choice is announced as unsaved: the edit screen's "Update"
 	// does not save it, and "Save choice" is available only then.
 	doc.addEventListener(
@@ -249,13 +365,39 @@ export function init( doc = document ) {
 			event.stopPropagation();
 			const select = event.target.closest( '[data-imprinta-choice]' );
 			if ( select ) {
-				section.querySelector( '[data-imprinta-message]' ).textContent =
-					select.value === select.dataset.imprintaSaved ? '' : select.dataset.imprintaUnsaved;
-				syncSave( section );
+				section.querySelector( '[data-imprinta-message]' ).textContent = syncSave( section ) ? select.dataset.imprintaUnsaved : '';
 			}
 		},
 		true
 	);
+
+	// An added field says it is unsaved once, not at every key, and never
+	// over the refusal the person is answering. While a request runs, its end
+	// brings "Save choice" up to date.
+	doc.addEventListener( 'input', ( event ) => {
+		const section = event.target.closest?.( '[data-imprinta-added]' )?.closest( SECTION );
+		if ( ! section || 'true' === section.getAttribute( 'aria-busy' ) ) {
+			return;
+		}
+
+		const before = 'true' !== section.querySelector( '[data-imprinta-save]' ).getAttribute( 'aria-disabled' );
+		const pending = syncSave( section );
+		if ( pending !== before ) {
+			section.querySelector( '[data-imprinta-message]' ).textContent = pending
+				? section.querySelector( '[data-imprinta-choice]' ).dataset.imprintaUnsaved
+				: '';
+		}
+	} );
+
+	// Enter in an added field would submit the edit screen's form, which does
+	// not save the field: it presses "Save choice" instead.
+	doc.addEventListener( 'keydown', ( event ) => {
+		const section = event.target.closest?.( '[data-imprinta-added] input[data-imprinta-context]' )?.closest( SECTION );
+		if ( section && 'Enter' === event.key && ! event.isComposing ) {
+			event.preventDefault();
+			section.querySelector( '[data-imprinta-save]' ).click();
+		}
+	} );
 }
 
 init();

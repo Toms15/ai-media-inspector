@@ -392,6 +392,29 @@ final class SingleMediaTest extends WP_UnitTestCase {
 		$this->assertSame( '', $this->section( $image ) );
 	}
 
+	public function test_other_plugins_add_content_between_the_choice_and_its_button(): void {
+		$id = $this->attachment();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		$this->assertStringContainsString( '</select> <button type="button" class="button" data-imprinta-save', $this->section( $id ), 'With nothing added, the section is unchanged.' );
+		$this->assertStringNotContainsString( 'data-imprinta-added', $this->section( $id ) );
+		$this->assertNull( $this->call( 'GET', $id, 'analysis' )->get_data()['added_html'] );
+
+		add_action(
+			'imprinta_analysis_section',
+			static function ( int $attachment_id ): void {
+				printf( '<input data-imprinta-context="my_reason"> Image %d: %s', (int) $attachment_id, esc_html( imprinta_get_status( $attachment_id ) ) );
+			}
+		);
+
+		$this->assertStringContainsString( '</select> <div class="imprinta-analysis__added" data-imprinta-added><input data-imprinta-context="my_reason"> Image ' . $id . ': error</div> <button type="button" class="button" data-imprinta-save', $this->section( $id ) );
+		$this->assertSame(
+			'<input data-imprinta-context="my_reason"> Image ' . $id . ': edited',
+			$this->call( 'POST', $id, 'manual-choice', array( 'choice' => 'edited' ) )->get_data()['added_html'],
+			'Rendered again after the save.'
+		);
+	}
+
 	public function test_list_filter_matches_the_effective_status(): void {
 		$generated = $this->attachment();
 		$declared  = $this->attachment();

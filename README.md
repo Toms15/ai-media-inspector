@@ -155,7 +155,7 @@ The **manual choice** (`auto`, `generated`, `edited`, `not_ai`) is stored apart 
 
 ### In the admin
 
-- **Single media item**: an "AI analysis" section in the Media Library modal and on the attachment edit screen, with the status, signal type, confidence, tool, creation date, one row for IPTC and one for C2PA (each says whether it declares AI, is present without declaring it, or was not found), signature state, analysed file, analysis date, any error, a "Technical details" disclosure, the manual choice and an "Analyse again" button. It updates without reloading the page. It needs `upload_files` and `edit_post` on the attachment.
+- **Single media item**: an "AI analysis" section in the Media Library modal and on the attachment edit screen, with the status, signal type, confidence, tool, creation date, one row for IPTC and one for C2PA (each says whether it declares AI, is present without declaring it, or was not found), signature state, analysed file, analysis date, any error, a "Technical details" disclosure, the manual choice and an "Analyse again" button. It updates without reloading the page. Other plugins can add fields and content to it ([`imprinta_analysis_section`](#imprinta_analysis_section-action)). It needs `upload_files` and `edit_post` on the attachment.
 - **Media Library grid view**: a status icon over the thumbnail of each image whose effective status is "Generated with AI" (a four-pointed star) or "Edited with AI" (a magic wand), read by screen readers with the thumbnail. It follows a manual choice without reloading the page. The toolbar has the same status and provenance filters as the list view, beside the type and date filters.
 - **Marker writing**: see [below](#marker-writing).
 - **Media Library list view**: an "AI analysis" column, a status filter and a provenance filter, which combine; the grid view has the same two filters, and each keeps the same images in both views. The provenance filter lists images with IPTC and C2PA, IPTC only, C2PA only or neither, those with C2PA online only (a subset), and those to analyse again because earlier detection rules read them. It says which metadata is there, not that it declares AI.
@@ -421,6 +421,47 @@ add_action(
 );
 ```
 
+### `imprinta_analysis_section` (action)
+
+Prints fields and read-only content in the "AI analysis" section of an image, in the media modal and on the attachment edit screen, between the manual choice and "Save choice". With nothing hooked, the section is unchanged.
+
+| Parameter | Type | |
+| --- | --- | --- |
+| `$attachment_id` | `int` | Attachment ID of an image the current user can edit |
+
+```php
+add_action(
+	'imprinta_analysis_section',
+	static function ( int $attachment_id ): void {
+		printf(
+			'<p><label for="my-plugin-reason-%1$d">%2$s</label> <input type="text" id="my-plugin-reason-%1$d" data-imprinta-context="my_plugin_reason" maxlength="500"></p>',
+			$attachment_id,
+			esc_html__( 'Reason', 'my-plugin' )
+		);
+	}
+);
+```
+
+**Fields.** "Save choice" sends the value of every form control that has a `data-imprinta-context` attribute, under that attribute's value, as the `$context` of [`imprinta_allow_manual_choice`](#imprinta_allow_manual_choice-filter) and [`imprinta_manual_choice_saved`](#imprinta_manual_choice_saved-action). The keys and limits are those of [`$context`](#php-api): `my_plugin_reason` is valid, `my_plugin[reason]` is not. Use each key once, except for the radio buttons of one group. Leave out the `name` attribute, which would also submit the field with the edit screen's form; only radio buttons need one, to form a group.
+
+| Control | Value sent |
+| --- | --- |
+| Checkbox | `true` or `false` |
+| Radio button | The `value` of the checked one; nothing when none is |
+| Number, range | A number; nothing when empty |
+| Multiple select | The chosen values in one text, separated by commas |
+| Any other, such as a text or a single select | A text, `''` when empty |
+| Disabled, file | Nothing |
+
+**What the person sees.** Changing a field makes "Save choice" available even when the choice stays the same: the choice is then recorded again, with the current user and date. Enter in an added `<input>` presses "Save choice". A refusal, or a value the plugin does not accept, is announced in the section's live region, and the choice and the fields stay as they were.
+
+**What to know when writing the callback:**
+
+- Escape everything you print: it is shown as is. Give each field a `<label>`, with an `id` that includes the attachment ID, and do not print a `<form>` or a `<script>`.
+- It runs for every image the media library loads, so keep it fast.
+- It runs again after "Save choice", "Analyse again" and a marker written to the image's own files, and the new HTML replaces the old one unless a field has unsaved changes. Those are REST requests, where `is_admin()` is false: add the hook there too. The plugin does not store the values: print what you saved yourself, if it should be shown.
+- In your own scripts, listen on `document`, because the HTML is replaced, and use the `input` event: `change` is stopped inside the section, or the media modal would save and redraw it.
+
 ### `imprinta_loaded` (action)
 
 Fires once the plugin has registered its hooks, on `plugins_loaded`.
@@ -570,8 +611,8 @@ Deactivating the plugin deletes nothing.
 
 - PHPCS (WordPress Coding Standards adapted to PSR-4), PHPStan level 8 and Plugin Check.
 - **Unit suite** (no WordPress): the parsers, the XMP writer against hostile files (false lengths, DTD and entities, Extended XMP, multiple packets, the cap on compressed `iTXt`, C2PA), the PHP detector against the shared fixture corpus (`tests/corpus`: generated and edited via XMP and C2PA, a camera C2PA manifest without AI, generation parameters in PNG text and EXIF, AIGC labels, IPTC AI fields, AI mentions and negated ones, declared watermarks, no metadata, unsupported format, damaged files with false lengths, known generator only, software agents, ingredients, signature states), status derivation, staleness, the `c2patool` verifier against a fake executable, settings, CSV escaping.
-- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, the public function, filter and action of the manual choice, REST permissions, Marker writing (copy, in place with rollback, refusals, permissions, label text), the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filters, the provenance counts, the AI tools summary, the frontend label on Image blocks, classic-editor images and featured images, per-site settings, uninstall, the Italian translation.
-- **Playwright** (Chromium): the single-media section and the Library scan, by keyboard, and "What needs attention" refreshed when a scan ends, and the frontend label as the description of its image.
+- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, the public function, filter and action of the manual choice, what other plugins add to the single-media section, REST permissions, Marker writing (copy, in place with rollback, refusals, permissions, label text), the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filters, the provenance counts, the AI tools summary, the frontend label on Image blocks, classic-editor images and featured images, per-site settings, uninstall, the Italian translation.
+- **Playwright** (Chromium): the single-media section, also with a field added by another plugin, and the Library scan, by keyboard, and "What needs attention" refreshed when a scan ends, and the frontend label as the description of its image.
 
 **By hand only**, because the CI environment cannot provide them:
 

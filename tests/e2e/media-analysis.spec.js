@@ -100,6 +100,90 @@ test( 'media modal: analyse again and set the manual choice by keyboard', async 
 	await expect( message ).toHaveText( 'Refused by the server.' );
 } );
 
+// A field another plugin adds: sent with the choice, in the modal and on the
+// edit screen. A refusal keeps the choice and the text, a changed field alone
+// can be saved, and Enter saves instead of submitting the edit form.
+test.describe( 'with a field added by another plugin', () => {
+	const plugin = ( request, status ) =>
+		request.post( '/?rest_route=/wp/v2/plugins/imprinta-e2e-added-fields/added-fields-plugin', {
+			headers: { 'X-WP-Nonce': nonce },
+			data: { status },
+		} );
+
+	test.beforeEach( async ( { request } ) => {
+		expect( ( await plugin( request, 'active' ) ).ok() ).toBeTruthy();
+	} );
+
+	test.afterEach( async ( { request } ) => {
+		expect( ( await plugin( request, 'inactive' ) ).ok() ).toBeTruthy();
+	} );
+
+	test( 'the field goes with the manual choice, by keyboard', async ( { page } ) => {
+		await page.goto( '/wp-admin/upload.php?mode=grid' );
+		await page.locator( `.attachment[data-id="${ id }"]` ).focus();
+		await page.keyboard.press( 'Enter' );
+
+		const section = page.locator( '[data-imprinta-analysis]' );
+		const message = section.getByRole( 'status' );
+		const choice = section.getByLabel( 'Manual choice' );
+		const reason = section.getByLabel( 'Reason' );
+		const save = section.getByRole( 'button', { name: 'Save choice' } );
+
+		await choice.focus();
+		await page.keyboard.type( 'Not' );
+		await expect( choice ).toHaveValue( 'not_ai' );
+		await page.keyboard.press( 'Tab' );
+		await expect( reason ).toBeFocused();
+		await page.keyboard.press( 'Tab' );
+		await expect( save ).toBeFocused();
+		await page.keyboard.press( 'Enter' );
+		await expect( message ).toHaveText( 'Say why this image is not AI.' );
+		await expect( choice ).toHaveValue( 'not_ai' );
+		await expect( save ).not.toHaveAttribute( 'aria-disabled' );
+
+		// The refusal stays readable while the person answers it.
+		await page.keyboard.press( 'Shift+Tab' );
+		await page.keyboard.type( 'Shot on film' );
+		await expect( message ).toHaveText( 'Say why this image is not AI.' );
+		await page.keyboard.press( 'Tab' );
+		await page.keyboard.press( 'Enter' );
+		await expect( message ).toHaveText( 'Manual choice saved. Status: Not AI (declared by a person).' );
+		await expect( section ).toContainText( 'Last reason: Shot on film' );
+		await expect( reason ).toHaveValue( '' );
+		await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
+
+		await page.goto( `/wp-admin/post.php?post=${ id }&action=edit` );
+		await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
+		await reason.focus();
+		await page.keyboard.type( 'My own photo' );
+		await expect( message ).toHaveText( 'Not saved yet: press Save choice.' );
+		await section.getByRole( 'button', { name: 'Analyse again' } ).click();
+		await expect( message ).toContainText( 'Not saved yet: press Save choice.' );
+		await expect( reason ).toHaveValue( 'My own photo' );
+		await reason.focus();
+		await page.keyboard.press( 'Enter' );
+		await expect( message ).toHaveText( 'Manual choice saved. Status: Not AI (declared by a person).' );
+		await expect( section ).toContainText( 'Last reason: My own photo' );
+		await expect( reason ).toBeFocused();
+		await expect( save ).toHaveAttribute( 'aria-disabled', 'true' );
+
+		// What each kind of control sends: no lists or empty numbers, which the server refuses.
+		const sent = await page.evaluate( async () => {
+			const { addedValues } = await import( document.querySelector( 'script[type="module"][src*="media-analysis.js"]' ).src );
+			const fields = document.createElement( 'div' );
+			fields.innerHTML = `
+				<input type="checkbox" data-imprinta-context="on" checked><input type="checkbox" data-imprinta-context="off">
+				<input type="radio" name="e2e" value="a" data-imprinta-context="radio"><input type="radio" name="e2e" value="b" data-imprinta-context="radio" checked>
+				<input type="number" value="1.5" data-imprinta-context="number"><input type="number" data-imprinta-context="empty_number">
+				<select multiple data-imprinta-context="many"><option selected>x</option><option>y</option><option selected>z</option></select>
+				<textarea data-imprinta-context="text"></textarea><input value="no" data-imprinta-context="disabled" disabled><input value="no">`;
+
+			return addedValues( fields );
+		} );
+		expect( sent ).toEqual( { on: true, off: false, radio: 'b', number: 1.5, many: 'x,z', text: '' } );
+	} );
+} );
+
 // The grid badge: a declared image is marked and described for screen
 // readers, the thumbnail still opens its details, and a saved choice
 // changes the badge without a reload.
