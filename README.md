@@ -488,6 +488,30 @@ During an upload it can fire before WordPress has saved the attachment's file an
 
 If PHP stops during an analysis, the action may not fire for it, and the next one has the result already stored as `$earlier`. A plugin that keeps a history should compare `$analysis` with the last data it recorded, not only with `$earlier`.
 
+### `imprinta_marker_written` (action)
+
+Fires after a [marker writing](#marker-writing) succeeds, in both modes, once the written image is analysed again and its write record is stored: `imprinta_get_analysis( $attachment_id )` already gives the new result. It does not fire after a refusal, or when the file already carried the values and nothing was written.
+
+| Parameter | Type | |
+| --- | --- | --- |
+| `$source_id` | `int` | Attachment the writing was asked for |
+| `$attachment_id` | `int` | Attachment written to: the new marked copy, or the same as `$source_id` when the marker goes into the image's own files |
+| `$write_record` | `array` | What was written, by whom and when: the `write_record` that [`imprinta_get_analysis()`](#php-api) returns for `$attachment_id` |
+
+```php
+add_action(
+	'imprinta_marker_written',
+	static function ( int $source_id, int $attachment_id, array $write_record ): void {
+		$target = 'copy' === $write_record['mode'] ? "its marked copy $attachment_id" : 'its own files';
+		error_log( "Image $source_id: {$write_record['origin']} written to $target by user {$write_record['user_id']}" );
+	},
+	10,
+	3
+);
+```
+
+[`imprinta_analysis_saved`](#imprinta_analysis_saved-action) fires first, for `$attachment_id`. An exception in a callback is caught, because the files are already written, and reported as a PHP warning when `WP_DEBUG` is on.
+
 ### `imprinta_analysis_section` (action)
 
 Prints fields and read-only content in the "AI analysis" section of an image, in the media modal and on the attachment edit screen, between the manual choice and "Save choice". With nothing hooked, the section is unchanged.

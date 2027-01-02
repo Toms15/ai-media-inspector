@@ -19,7 +19,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The public shape of what is stored about an image, documented in the
  * README: what `imprinta_get_analysis()` returns and what the
- * `imprinta_analysis_saved` action passes. Only bounded, stored values: no
+ * `imprinta_analysis_saved` action passes; its Write record is also what
+ * `imprinta_marker_written` passes. Only bounded, stored values: no
  * prompt and no raw metadata. Adding a key is safe; renaming or removing one
  * breaks other plugins.
  *
@@ -64,6 +65,7 @@ final class AnalysisData {
 
 		$result = $analysis->result;
 		$choice = $this->repository->manual_choice( $attachment_id );
+		$record = $this->repository->write_record( $attachment_id );
 
 		return array(
 			'detected_status'    => $result->status->value,
@@ -75,7 +77,7 @@ final class AnalysisData {
 			'ingredient_failure' => $result->ingredient_failure,
 			'signals'            => array_map( self::signal( ... ), array_values( $result->signals ) ),
 			'manual_choice'      => $choice->to_array(),
-			'write_record'       => self::written( $this->repository->write_record( $attachment_id ) ),
+			'write_record'       => null === $record ? null : self::written( $record ),
 			'versions'           => array(
 				'detector' => $result->detector_version,
 				'rules'    => $result->rules_version,
@@ -117,6 +119,33 @@ final class AnalysisData {
 	}
 
 	/**
+	 * Tells other plugins that a Marker writing succeeded. Call it last, once
+	 * the marked attachment is analysed and its Write record stored. A callback
+	 * that throws never makes a writing that was done look refused: it is
+	 * reported as in announce().
+	 *
+	 * @param int         $source_id     Attachment the writing was asked for.
+	 * @param int         $attachment_id Attachment written to.
+	 * @param WriteRecord $record        Its Write record.
+	 */
+	public static function announce_writing( int $source_id, int $attachment_id, WriteRecord $record ): void {
+		try {
+			/**
+			 * Fires after a marker is written at a person's request, once the
+			 * marked attachment is analysed again and its Write record stored.
+			 * Never fires on a refusal or when nothing was written.
+			 *
+			 * @param int                  $source_id     Attachment the writing was asked for.
+			 * @param int                  $attachment_id Attachment written to: the new marked copy, or $source_id itself.
+			 * @param array<string, mixed> $write_record  The `write_record` of `imprinta_get_analysis()` for $attachment_id.
+			 */
+			do_action( 'imprinta_marker_written', $source_id, $attachment_id, self::written( $record ) );
+		} catch ( Throwable $error ) {
+			wp_trigger_error( 'imprinta_marker_written', 'A callback failed: ' . $error->getMessage(), E_USER_WARNING );
+		}
+	}
+
+	/**
 	 * A Signal as plain data.
 	 *
 	 * @param Signal $signal Signal.
@@ -136,11 +165,11 @@ final class AnalysisData {
 	/**
 	 * A Write record as plain data, with the keys of the Manual choice record.
 	 *
-	 * @param WriteRecord|null $record Write record.
-	 * @return array{origin: string, mode: string, user_id: int, made_at: \DateTimeImmutable, ai_system: string|null, names_system: bool}|null
+	 * @param WriteRecord $record Write record.
+	 * @return array{origin: string, mode: string, user_id: int, made_at: \DateTimeImmutable, ai_system: string|null, names_system: bool}
 	 */
-	private static function written( ?WriteRecord $record ): ?array {
-		return null === $record ? null : array(
+	private static function written( WriteRecord $record ): array {
+		return array(
 			'origin'       => $record->origin->value,
 			'mode'         => $record->mode->value,
 			'user_id'      => $record->user_id,

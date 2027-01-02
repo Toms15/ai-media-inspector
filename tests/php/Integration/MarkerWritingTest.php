@@ -20,6 +20,7 @@ use Imprinta\Storage\AnalysisRepository;
 use Imprinta\Storage\SettingsStore;
 use Imprinta\Tests\Fixtures\C2paFixtures as C;
 use Imprinta\Tests\Fixtures\FixtureFactory as F;
+use ArrayObject;
 use DateTimeImmutable;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -87,8 +88,9 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		);
 		update_post_meta( $source, '_wp_attachment_image_alt', 'Alt text' );
 		$this->repository->save_manual_choice( $source, ManualChoice::Edited, 1 );
-		$files  = $this->files( $source );
-		$hashes = array_map( 'md5_file', $files );
+		$files    = $this->files( $source );
+		$hashes   = array_map( 'md5_file', $files );
+		$writings = $this->record_writings();
 
 		$response = $this->write(
 			$source,
@@ -118,6 +120,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->assertNotNull( $record );
 		$this->assertSame( array( IptcOrigin::Edited, WriteMode::Copy, get_current_user_id(), 'Firefly', false ), array( $record->origin, $record->mode, $record->user_id, $record->ai_system, $record->names_system ) );
 		$this->assertNull( $this->repository->write_record( $source ) );
+		$this->assert_told_once( $writings, $source, $copy );
 
 		// Every file of the copy carries the marker, or the message names it.
 		$message = (string) $response->get_data()['message'];
@@ -187,7 +190,8 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$id = $this->upload( 'own.' . $type, self::image( $type ) );
 		$this->repository->save_manual_choice( $id, ManualChoice::Generated, 1 );
 		$this->assertStringContainsString( 'data-imprinta-confirm=', ( new AnalysisPanel( $this->repository ) )->render( $id ), 'Writing in place is confirmed first.' );
-		$saves = $this->record_saves();
+		$saves    = $this->record_saves();
+		$writings = $this->record_writings();
 
 		$response = $this->write(
 			$id,
@@ -205,6 +209,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->assertSame( ManualChoice::Generated, $this->repository->manual_choice( $id )->choice, 'Writing never changes the Manual choice.' );
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ), (string) wp_json_encode( get_post_meta( $id ) ) );
 		$this->assertSame( WriteMode::Original, $this->repository->write_record( $id )?->mode );
+		$this->assert_told_once( $writings, $id, $id );
 		$this->assertCount( 1, $saves );
 		[ $saved, $now, $earlier ] = $saves->getArrayCopy()[0];
 		$this->assertSame( $id, $saved );
@@ -226,6 +231,33 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->assertSame( 409, $this->write( $id, array( 'origin' => 'generated' ) )->get_status(), 'Not offered again once the file says it.' );
 	}
 
+	public function test_nobody_is_told_when_nothing_was_written(): void {
+		$told = did_action( 'imprinta_marker_written' );
+		foreach ( array( false, true ) as $in_place ) {
+			update_option( SettingsStore::OPTION, array( 'write_in_place' => $in_place ) + ( new Settings() )->to_option() );
+			$id = $this->upload( 'carries.jpg', F::jpeg( F::jpeg_xmp( F::xmp( 'trainedAlgorithmicMedia' ) ) ) );
+			// A stored result older than the marker in the file: the form is still offered.
+			$this->repository->save( $id, new Analysis( new DetectionResult( Status::NoMarker, array(), null, null, C2paPresence::None, SignatureState::Unsigned, '0.1.0' ), 'x.jpg', null, new DateTimeImmutable() ) );
+
+			$response = $this->write( $id, array( 'origin' => 'generated' ) );
+			$this->assertSame( 200, $response->get_status() );
+			$this->assertStringContainsString( 'nothing was written', (string) $response->get_data()['message'] );
+		}
+		$this->assertSame( $told, did_action( 'imprinta_marker_written' ) );
+	}
+
+	public function test_a_callback_that_throws_does_not_make_the_writing_look_refused(): void {
+		add_filter( 'wp_trigger_error_trigger_error', '__return_false' );
+		add_action(
+			'imprinta_marker_written',
+			static function (): void {
+				throw new \InvalidArgumentException( 'Broken plugin' ); // The route answers this one with a refusal.
+			}
+		);
+
+		$this->assertSame( 201, $this->write( $this->upload( 'broken.jpg', F::jpeg() ), array( 'origin' => 'generated' ) )->get_status() );
+	}
+
 	public function test_a_failure_on_one_file_restores_every_file(): void {
 		update_option( SettingsStore::OPTION, array( 'write_in_place' => true ) + ( new Settings() )->to_option() );
 		$id    = $this->upload( 'rollback.jpg', self::image( 'jpeg' ) );
@@ -233,8 +265,10 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$last  = (string) end( $files );
 		file_put_contents( $last, F::jpeg( F::jpeg_xmp( F::xmp( null ) ), F::jpeg_xmp( F::xmp( null ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- An ambiguous size file.
 		$hashes = array_map( 'md5_file', $files );
+		$told   = did_action( 'imprinta_marker_written' );
 
 		$response = $this->write( $id, array( 'origin' => 'edited' ) );
+		$this->assertSame( $told, did_action( 'imprinta_marker_written' ), 'Nobody is told of a refusal.' );
 		$this->assertSame( 422, $response->get_status() );
 		$this->assertStringContainsString( 'This JPEG has more than one XMP packet', $this->error( $response )->get_error_message() );
 		$this->assertSame( $hashes, array_map( 'md5_file', $files ) );
@@ -259,6 +293,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 	}
 
 	public function test_refusals_change_nothing_and_say_why(): void {
+		$told    = did_action( 'imprinta_marker_written' );
 		$capture = $this->upload( 'capture.jpg', F::jpeg( F::jpeg_xmp( F::xmp( 'digitalCapture' ) ) ) );
 		$error   = $this->error( $this->write( $capture, array( 'origin' => 'generated' ) ) );
 		$this->assertSame( 409, $error->get_error_data()['status'] );
@@ -328,6 +363,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 			),
 			'No copy was made.'
 		);
+		$this->assertSame( $told, did_action( 'imprinta_marker_written' ), 'Nobody is told of a refusal.' );
 		foreach ( array( $capture, $named, $c2pa, $avif ) as $id ) {
 			$this->assertNull( $this->repository->write_record( $id ) );
 		}
@@ -407,6 +443,55 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->repository->save_manual_choice( $named, ManualChoice::NotAi, 1 );
 		$this->assertNull( imprinta_get_label( $named ), 'The name never makes a Label appear.' );
 		$this->assertSame( '', imprinta_render_label( $named ) );
+	}
+
+	/**
+	 * Records every `imprinta_marker_written` from now on: what was passed, and
+	 * the Write record the public function returned at that moment.
+	 *
+	 * @return ArrayObject<int, array{int, int, array<string, mixed>, mixed}>
+	 */
+	private function record_writings(): ArrayObject {
+		/**
+		 * What was recorded.
+		 *
+		 * @var ArrayObject<int, array{int, int, array<string, mixed>, mixed}> $writings
+		 */
+		$writings = new ArrayObject();
+		add_action(
+			'imprinta_marker_written',
+			/**
+			 * Records one call.
+			 *
+			 * @param int                  $source Source attachment.
+			 * @param int                  $marked Attachment written to.
+			 * @param array<string, mixed> $record Write record.
+			 */
+			static function ( int $source, int $marked, array $record ) use ( $writings ): void {
+				$writings->append( array( $source, $marked, $record, imprinta_get_analysis( $marked )['write_record'] ?? null ) );
+			},
+			10,
+			3
+		);
+
+		return $writings;
+	}
+
+	/**
+	 * Other plugins were told of one writing, with the Write record already stored.
+	 *
+	 * @param ArrayObject $writings What record_writings() recorded.
+	 * @param int         $source   Source attachment.
+	 * @param int         $marked   Attachment written to.
+	 *
+	 * @phpstan-param ArrayObject<int, array{int, int, array<string, mixed>, mixed}> $writings
+	 */
+	private function assert_told_once( ArrayObject $writings, int $source, int $marked ): void {
+		$this->assertCount( 1, $writings );
+		[ $from, $to, $record, $stored ] = $writings->getArrayCopy()[0];
+		$this->assertSame( array( $source, $marked ), array( $from, $to ) );
+		$this->assertIsArray( $stored, 'Stored before other plugins are told.' );
+		$this->assertEquals( $stored, $record );
 	}
 
 	/**

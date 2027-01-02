@@ -15,6 +15,7 @@ use Imprinta\Domain\C2paPresence;
 use Imprinta\Domain\IptcOrigin;
 use Imprinta\Domain\WriteMode;
 use Imprinta\Domain\WriteRecord;
+use Imprinta\Storage\AnalysisData;
 use Imprinta\Storage\AnalysisRepository;
 use Imprinta\Storage\SettingsStore;
 use DateTimeImmutable;
@@ -29,7 +30,8 @@ defined( 'ABSPATH' ) || exit;
  * 0018): by default on a Marked copy made from the Original file, or, when
  * the site turned it on, on the attachment's own files as one transaction.
  * Every refusal leaves every file as it was. Afterwards the marked
- * attachment is analysed again and gets a Write record.
+ * attachment is analysed again, gets a Write record, and other plugins are
+ * told.
  */
 final class MarkerWriting {
 
@@ -91,8 +93,11 @@ final class MarkerWriting {
 
 		if ( $outcome->written ) {
 			// A fresh read: the plugin's own writing is no Rewritten file.
-			$record = new WriteRecord( $origin, $mode, get_current_user_id(), new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $ai_system, $names_system );
+			// Whole seconds, as stored: the action and the record say the same time.
+			$made_at = new DateTimeImmutable( gmdate( DATE_ATOM ), new DateTimeZone( 'UTC' ) );
+			$record  = new WriteRecord( $origin, $mode, get_current_user_id(), $made_at, $ai_system, $names_system );
 			$this->analyzer->analyse( $outcome->attachment_id, fresh: true, written: $record );
+			AnalysisData::announce_writing( $attachment_id, $outcome->attachment_id, $record );
 		}
 
 		return $outcome;
