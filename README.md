@@ -278,6 +278,33 @@ echo '</div>';
 
 To tie the label to its image for screen readers, as the automatic label does, wrap `imprinta_render_label()` in an element with a unique `id` and add that `id` to the `aria-describedby` of the image (for example through the `$attr` argument of `wp_get_attachment_image()`), or of the link when the image is inside one; the label stays visible page text.
 
+```php
+imprinta_set_manual_choice( int $id, string $choice, int $user_id, array $context = array() ): true|WP_Error
+```
+
+Records a person's manual choice about an image, as "Save choice" does: `$choice` is `generated`, `edited`, `not_ai` or `auto` (back to the detected status), `$user_id` the person who declares it. Returns `true`, or a `WP_Error` and stores nothing:
+
+| Error code | When |
+| --- | --- |
+| `imprinta_invalid_attachment` | `$id` is not an image attachment |
+| `imprinta_invalid_choice` | `$choice` is none of the four values |
+| `imprinta_invalid_user` | `$user_id` is not an existing user |
+| `imprinta_invalid_context` | `$context` does not have the shape below |
+| `imprinta_manual_choice_refused`, or the code another plugin gives | Refused through [`imprinta_allow_manual_choice`](#imprinta_allow_manual_choice-filter) |
+
+**It does not check capabilities.** Check first that the user may edit the image, and call it only for a decision a person made: an automatic result must never be recorded as `not_ai`.
+
+`$context` carries optional values to the filter and the action below, such as a reason typed by the person. The plugin checks their shape and never stores them: at most 20 values, each a boolean, a finite number or a UTF-8 text of up to 8192 bytes, under a key of up to 64 lowercase letters, digits, `_` and `-` that starts with a letter. No nested arrays. Prefix your keys, because every plugin shares the same context.
+
+```php
+if ( user_can( $user_id, 'edit_post', $id ) ) {
+	$result = imprinta_set_manual_choice( $id, 'not_ai', $user_id, array( 'my_plugin_reason' => $reason ) );
+	if ( is_wp_error( $result ) ) {
+		$message = $result->get_error_message(); // Escape it on output.
+	}
+}
+```
+
 ## Hooks and filters
 
 ### `imprinta_label_html` (filter)
@@ -339,6 +366,58 @@ add_filter(
 
 		return $phrases;
 	}
+);
+```
+
+### `imprinta_allow_manual_choice` (filter)
+
+Runs before every save of a manual choice, from the admin or from `imprinta_set_manual_choice()`, and can refuse it. Return a `WP_Error` to refuse: nothing is stored, and the caller receives the error. In the admin its message is shown to the person, so write it for them; the HTTP status is the `status` in the error's data, or 422. Any value other than `true` refuses too, with a generic message. To leave the decision as it is, return `$allowed`, which may already be another plugin's refusal.
+
+| Parameter | Type | |
+| --- | --- | --- |
+| `$allowed` | `true` or `WP_Error` | `true`, or an earlier callback's refusal |
+| `$attachment_id` | `int` | Attachment ID |
+| `$choice` | `string` | The new choice: `auto`, `generated`, `edited` or `not_ai` |
+| `$earlier` | `array` | The record it would replace: `choice` (`string`), `user_id` (`int` or `null`) and `made_at` (`DateTimeImmutable` or `null`). `auto` with two `null` when none was made |
+| `$user_id` | `int` | Who declares it |
+| `$context` | `array` | The values sent with the choice, **not sanitized**: sanitize them before storing and escape them on output |
+
+```php
+add_filter(
+	'imprinta_allow_manual_choice',
+	static function ( $allowed, int $attachment_id, string $choice, array $earlier, int $user_id, array $context ) {
+		if ( true === $allowed && 'not_ai' === $choice && '' === trim( (string) ( $context['my_plugin_reason'] ?? '' ) ) ) {
+			return new WP_Error( 'my_plugin_reason_missing', __( 'Say why this image is not AI.', 'my-plugin' ), array( 'status' => 400 ) );
+		}
+
+		return $allowed;
+	},
+	10,
+	6
+);
+```
+
+### `imprinta_manual_choice_saved` (action)
+
+Fires after a manual choice is saved, also when it repeats the earlier one. It does not fire after a refusal.
+
+| Parameter | Type | |
+| --- | --- | --- |
+| `$attachment_id` | `int` | Attachment ID |
+| `$choice` | `string` | The new choice |
+| `$earlier` | `array` | The record it replaced, as in the filter |
+| `$user_id` | `int` | Who declared it |
+| `$made_at` | `DateTimeImmutable` | When, in UTC |
+| `$context` | `array` | The values sent with the choice, **not sanitized**, as in the filter |
+
+```php
+add_action(
+	'imprinta_manual_choice_saved',
+	static function ( int $attachment_id, string $choice, array $earlier, int $user_id, DateTimeImmutable $made_at, array $context ): void {
+		error_log( "Image $attachment_id: {$earlier['choice']} to $choice by user $user_id at " . $made_at->format( DATE_ATOM ) );
+	},
+	10,
+	6
 );
 ```
 
@@ -491,7 +570,7 @@ Deactivating the plugin deletes nothing.
 
 - PHPCS (WordPress Coding Standards adapted to PSR-4), PHPStan level 8 and Plugin Check.
 - **Unit suite** (no WordPress): the parsers, the XMP writer against hostile files (false lengths, DTD and entities, Extended XMP, multiple packets, the cap on compressed `iTXt`, C2PA), the PHP detector against the shared fixture corpus (`tests/corpus`: generated and edited via XMP and C2PA, a camera C2PA manifest without AI, generation parameters in PNG text and EXIF, AIGC labels, IPTC AI fields, AI mentions and negated ones, declared watermarks, no metadata, unsupported format, damaged files with false lengths, known generator only, software agents, ingredients, signature states), status derivation, staleness, the `c2patool` verifier against a fake executable, settings, CSV escaping.
-- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, REST permissions, Marker writing (copy, in place with rollback, refusals, permissions, label text), the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filters, the provenance counts, the AI tools summary, the frontend label on Image blocks, classic-editor images and featured images, per-site settings, uninstall, the Italian translation.
+- **Integration suite**, on a single site and on a network: the upload flow and its hooks, stale analyses after a file replacement, the manual choice kept after a new analysis, the public function, filter and action of the manual choice, REST permissions, Marker writing (copy, in place with rollback, refusals, permissions, label text), the signature pass on WP-Cron, the Library scan (cursor, lock, pause and resume, one bad file), WP-CLI, the Media Library column and filters, the provenance counts, the AI tools summary, the frontend label on Image blocks, classic-editor images and featured images, per-site settings, uninstall, the Italian translation.
 - **Playwright** (Chromium): the single-media section and the Library scan, by keyboard, and "What needs attention" refreshed when a scan ends, and the frontend label as the description of its image.
 
 **By hand only**, because the CI environment cannot provide them:

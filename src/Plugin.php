@@ -31,6 +31,7 @@ use Imprinta\Rest\AnalysisController;
 use Imprinta\Rest\ScanController;
 use Imprinta\Scan\LibraryScanner;
 use Imprinta\Storage\AnalysisRepository;
+use Imprinta\Storage\ManualChoices;
 use Imprinta\Storage\SettingsStore;
 
 defined( 'ABSPATH' ) || exit;
@@ -69,7 +70,7 @@ final class Plugin {
 		$analyzer   = Analyzer::create();
 		$settings   = new SettingsStore();
 		$panel      = new AnalysisPanel( $repository, $settings );
-		$controller = new AnalysisController( $analyzer, $repository, $panel, new MarkerWriting( $analyzer, $repository, $settings ) );
+		$controller = new AnalysisController( $analyzer, $repository, new ManualChoices( $repository ), $panel, new MarkerWriting( $analyzer, $repository, $settings ) );
 
 		( new UploadHooks( $analyzer, $repository ) )->register();
 		add_action( 'rest_api_init', array( $controller, 'register_routes' ) );
