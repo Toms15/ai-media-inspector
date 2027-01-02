@@ -64,10 +64,11 @@ final class AnalysisPanel {
 	}
 
 	/**
-	 * The whole section: read-only summary, manual choice, "Analyse again",
-	 * the Marker writing form when it is offered, a live region for the
-	 * results of every action, and a link to the How it works tab. "Save choice" starts unavailable
-	 * (`aria-disabled`): the select shows the stored choice.
+	 * The whole section: read-only summary, manual choice, what other plugins
+	 * add, "Analyse again", the Marker writing form when it is offered, a live
+	 * region for the results of every action, and a link to the How it works
+	 * tab. "Save choice" starts unavailable (`aria-disabled`): the select
+	 * shows the stored choice.
 	 *
 	 * @param int $attachment_id Attachment ID.
 	 */
@@ -75,6 +76,7 @@ final class AnalysisPanel {
 		$choice = $this->repository->manual_choice( $attachment_id )->choice;
 		$select = 'imprinta-choice-' . $attachment_id;
 		$base   = AnalysisController::NAMESPACE . '/attachments/' . $attachment_id;
+		$added  = self::added( $attachment_id );
 
 		$options = '';
 		foreach ( ManualChoice::cases() as $case ) {
@@ -92,6 +94,7 @@ final class AnalysisPanel {
 				. '<div class="imprinta-analysis__actions">'
 				. '<label for="%7$s">%8$s</label> '
 				. '<select id="%7$s" data-imprinta-choice data-imprinta-saved="%12$s" data-imprinta-unsaved="%13$s">%9$s</select> '
+				. '%17$s'
 				. '<button type="button" class="button" data-imprinta-save aria-disabled="true">%10$s</button> '
 				. '<button type="button" class="button" data-imprinta-rescan>%11$s</button>'
 				. '</div>'
@@ -114,8 +117,43 @@ final class AnalysisPanel {
 			esc_attr__( 'Not saved yet: press Save choice.', 'imprinta-ai-image-provenance' ),
 			$this->writing( $attachment_id, $choice, $base ),
 			esc_url( AdminPage::url( AdminPage::TAB_HOW_IT_WORKS ) ),
-			esc_html__( 'How the analysis works', 'imprinta-ai-image-provenance' )
+			esc_html__( 'How the analysis works', 'imprinta-ai-image-provenance' ),
+			null === $added ? '' : '<div class="imprinta-analysis__added" data-imprinta-added>' . $added . '</div> '
 		);
+	}
+
+	/**
+	 * What other plugins add to the section, as they print it; null when none
+	 * is hooked, and then the section has no place for it.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 */
+	private static function added( int $attachment_id ): ?string {
+		if ( ! has_action( 'imprinta_analysis_section' ) ) {
+			return null;
+		}
+
+		ob_start();
+		try {
+			/**
+			 * Prints fields and read-only content in the "AI analysis" section,
+			 * between the Manual choice and "Save choice".
+			 *
+			 * The value of each form control with a `data-imprinta-context`
+			 * attribute is sent under that key in the `$context` of
+			 * `imprinta_allow_manual_choice` and `imprinta_manual_choice_saved`.
+			 * Fires for every image the media library lists, and in the REST
+			 * requests that update the section: hook it there too, not only
+			 * when `is_admin()`. Escape everything printed.
+			 *
+			 * @param int $attachment_id Attachment ID of an image the user can edit.
+			 */
+			do_action( 'imprinta_analysis_section', $attachment_id );
+		} finally {
+			$html = (string) ob_get_clean();
+		}
+
+		return $html;
 	}
 
 	/**
@@ -178,8 +216,8 @@ final class AnalysisPanel {
 	}
 
 	/**
-	 * The REST representation: codes for scripts, the read-only HTML, and a
-	 * message for the live region.
+	 * The REST representation: codes for scripts, the read-only HTML, what
+	 * other plugins add (null when none does), and a message for the live region.
 	 *
 	 * @param int    $attachment_id Attachment ID.
 	 * @param string $message       What to announce, if anything.
@@ -205,6 +243,7 @@ final class AnalysisPanel {
 			'analysed_at'     => $analysis?->analysed_at->format( DATE_ATOM ),
 			'writable'        => IptcOrigin::offered_for( $analysis?->result->status ?? Status::NotScanned ),
 			'html'            => $this->summary( $attachment_id ),
+			'added_html'      => self::added( $attachment_id ),
 			'message'         => $message,
 		);
 	}

@@ -101,6 +101,22 @@
 	gap: 0.5em;
 }
 
+/* What other plugins add: a line of its own between the choice and its button. */
+.imprinta-analysis__added {
+	flex: 0 0 100%;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.imprinta-analysis__added:empty {
+	display: none;
+}
+
+.imprinta-analysis__added :is(input, textarea, select) {
+	box-sizing: border-box;
+	max-width: 100%;
+}
+
 /* Unavailable: dashed border and muted text, not colour alone. */
 .imprinta-analysis button[aria-disabled="true"] {
 	border-style: dashed;
@@ -114,6 +130,7 @@
 
 .imprinta-analysis summary:focus-visible,
 .imprinta-analysis select:focus-visible,
+.imprinta-analysis__added :is(input, textarea, a):focus-visible,
 .imprinta-analysis button:focus-visible {
 	outline: 2px solid #2271b1;
 	outline-offset: 2px;
