@@ -20,6 +20,7 @@ use const Imprinta\VERSION;
  */
 final class AnalysisDataTest extends WP_UnitTestCase {
 
+	use RecordsSaves;
 	use UploadsImages;
 
 	public function tear_down(): void {
@@ -72,7 +73,16 @@ final class AnalysisDataTest extends WP_UnitTestCase {
 		imprinta_set_manual_choice( $id, 'not_ai', $user );
 		$data = imprinta_get_analysis( $id );
 		$this->assertSame( array( 'generated', 'not_ai' ), array( $data['detected_status'] ?? null, $data['effective_status'] ?? null ) );
-		$this->assertSame( array( 'not_ai', $user ), array( $data['manual_choice']['choice'] ?? null, $data['manual_choice']['user_id'] ?? null ) );
+		$made = ( new AnalysisRepository() )->manual_choice( $id )->made_at;
+		$this->assertNotNull( $made );
+		$this->assertEquals(
+			array(
+				'choice'  => 'not_ai',
+				'user_id' => $user,
+				'made_at' => $made,
+			),
+			$data['manual_choice'] ?? null
+		);
 	}
 
 	public function test_the_function_returns_null_without_an_analysis_or_an_image(): void {

@@ -22,6 +22,8 @@ use WP_UnitTestCase;
  */
 final class UploadAnalysisTest extends WP_UnitTestCase {
 
+	use RecordsSaves;
+
 	/**
 	 * Stored Analyses.
 	 *
@@ -111,8 +113,21 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 	}
 
 	public function test_queue_upload_with_no_marker_is_provisional_until_finalize_without_source_image(): void {
+		$saves = $this->record_saves();
+		// Another plugin adds an attachment of its own on the same file.
+		$extra = 0;
+		$add   = static function ( int $id ) use ( &$extra, &$add ): void {
+			remove_action( 'add_attachment', $add );
+			$extra = wp_insert_attachment( array( 'post_mime_type' => 'image/jpeg' ), (string) get_attached_file( $id ) );
+		};
+		add_action( 'add_attachment', $add );
 		$plain = $this->rest_upload( 'client.jpg', self::jpeg( null ), array( 'generate_sub_sizes' => 'false' ) );
-		$ai    = $this->rest_upload(
+		$told  = $saves->getArrayCopy();
+		$this->assertSame( array( $plain, $extra ), array_column( $told, 0 ), 'One call for each attachment.' );
+		$this->assertSame( array( true, 'provisional', null ), array( $told[0][1]['provisional'], $told[0][1]['effective_status'], $told[0][2] ), 'Never announced as a final no_marker.' );
+		$this->assertFalse( $told[1][1]['provisional'], 'Only the attachment of the request waits for /finalize.' );
+
+		$ai = $this->rest_upload(
 			'client-ai.jpg',
 			self::jpeg( 'trainedAlgorithmicMedia' ),
 			array(
@@ -127,18 +142,10 @@ final class UploadAnalysisTest extends WP_UnitTestCase {
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $ai ) );
 		$this->assertFalse( $this->repository->find( $ai )?->is_provisional(), 'A marker found is final, convert_format or not.' );
 
-		$saves = array();
-		add_action(
-			'imprinta_analysis_saved',
-			static function ( mixed ...$args ) use ( &$saves ): void {
-				$saves[] = $args;
-			},
-			10,
-			3
-		);
+		$saves = $this->record_saves();
 		$this->finalize( $plain, (array) wp_get_attachment_metadata( $plain ) );
 		$this->assertCount( 1, $saves, 'Other plugins are told that it became final.' );
-		[ $saved, $now, $earlier ] = $saves[0];
+		[ $saved, $now, $earlier ] = $saves->getArrayCopy()[0];
 		$this->assertSame( $plain, $saved );
 		$this->assertSame( array( false, 'no_marker' ), array( $now['provisional'], $now['effective_status'] ) );
 		$this->assertSame( array( true, 'provisional' ), array( $earlier['provisional'] ?? null, $earlier['effective_status'] ?? null ) );

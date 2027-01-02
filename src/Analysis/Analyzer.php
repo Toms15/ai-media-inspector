@@ -125,8 +125,9 @@ final class Analyzer {
 	 * @param bool                      $uploading     Whether an upload hook asks while the file is still being uploaded: an earlier result with a marker then stands.
 	 * @param bool                      $fresh         Whether to read the file as if never analysed, after the plugin itself wrote it (Marker writing, ADR 0018): the file is not a Rewritten file and does not count as changed, but an `error` still keeps an earlier result with an AI marker.
 	 * @param WriteRecord|null          $written       The Write record to store with the result, after a Marker writing.
+	 * @param bool|null                 $converted     For an upload from the block editor's upload queue, whether the request sent `convert_format`: with no marker it is provisional from the start, as in queue_upload(). Null for any other.
 	 */
-	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false, bool $uploading = false, bool $fresh = false, ?WriteRecord $written = null ): Analysis {
+	public function analyse( int $attachment_id, ?array $metadata = null, ?string $attached = null, bool $upload = false, bool $verify = false, bool $uploading = false, bool $fresh = false, ?WriteRecord $written = null, ?bool $converted = null ): Analysis {
 		$data     = new AnalysisData( $this->repository );
 		$earlier  = array( $attachment_id => $data->of( $attachment_id ) );
 		$stored   = $this->repository->find( $attachment_id )?->restored();
@@ -167,8 +168,13 @@ final class Analyzer {
 		}
 
 		$analysis = StandingResult::decide( $stored, $relation, $file, $fingerprint, $processed, new DateTimeImmutable( 'now', new DateTimeZone( 'UTC' ) ), $read, $claim['read']?->result, $claim['changed'], $other );
+		$queued   = null !== $converted && Status::NoMarker === $analysis->result->status;
+		$analysis = $queued ? $analysis->provisional() : $analysis;
 
 		$this->repository->save( $attachment_id, $analysis );
+		if ( $queued ) {
+			$this->repository->set_awaits_source_image( $attachment_id, $converted );
+		}
 		if ( null !== $written ) {
 			$this->repository->save_write_record( $attachment_id, $written );
 		}
@@ -593,7 +599,9 @@ final class Analyzer {
 	 * of a HEIC, named like any other upload, and only `/finalize` tells.
 	 * A HEIC-derived upload (`convert_format` sent) waits for `source_image`
 	 * itself, since `/finalize` also runs when the HEIC sideload failed.
-	 * An upload with a marker stays final (ADR 0011).
+	 * An upload with a marker stays final (ADR 0011). Usually analyse() has
+	 * already done it, before other plugins were told; this covers an upload
+	 * whose file was not recognized on `add_attachment`.
 	 *
 	 * @param int  $attachment_id Attachment ID.
 	 * @param bool $converted     Whether the request sent `convert_format`.

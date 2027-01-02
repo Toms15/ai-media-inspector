@@ -35,6 +35,7 @@ use WP_UnitTestCase;
  */
 final class RewrittenUploadTest extends WP_UnitTestCase {
 
+	use RecordsSaves;
 	use UploadsImages;
 
 	private const GENERATED = 'trainedAlgorithmicMedia';

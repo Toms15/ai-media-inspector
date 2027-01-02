@@ -30,6 +30,8 @@ use WP_UnitTestCase;
  */
 final class MarkerWritingTest extends WP_UnitTestCase {
 
+	use RecordsSaves;
+
 	/**
 	 * Stored Analyses.
 	 *
@@ -185,15 +187,7 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$id = $this->upload( 'own.' . $type, self::image( $type ) );
 		$this->repository->save_manual_choice( $id, ManualChoice::Generated, 1 );
 		$this->assertStringContainsString( 'data-imprinta-confirm=', ( new AnalysisPanel( $this->repository ) )->render( $id ), 'Writing in place is confirmed first.' );
-		$saves = array();
-		add_action(
-			'imprinta_analysis_saved',
-			static function ( mixed ...$args ) use ( &$saves ): void {
-				$saves[] = $args;
-			},
-			10,
-			3
-		);
+		$saves = $this->record_saves();
 
 		$response = $this->write(
 			$id,
@@ -212,8 +206,22 @@ final class MarkerWritingTest extends WP_UnitTestCase {
 		$this->assertSame( Status::Generated, $this->repository->detected_status( $id ), (string) wp_json_encode( get_post_meta( $id ) ) );
 		$this->assertSame( WriteMode::Original, $this->repository->write_record( $id )?->mode );
 		$this->assertCount( 1, $saves );
-		$this->assertSame( array( $id, 'original', 'Midjourney', true ), array( $saves[0][0], $saves[0][1]['write_record']['mode'], $saves[0][1]['write_record']['ai_system'], $saves[0][1]['write_record']['names_system'] ), 'The Write record is stored before other plugins are told.' );
-		$this->assertNull( $saves[0][2]['write_record'] );
+		[ $saved, $now, $earlier ] = $saves->getArrayCopy()[0];
+		$this->assertSame( $id, $saved );
+		$this->assertEquals(
+			array(
+				'origin'       => 'generated',
+				'mode'         => 'original',
+				'user_id'      => get_current_user_id(),
+				'made_at'      => $this->repository->write_record( $id )?->at,
+				'ai_system'    => 'Midjourney',
+				'names_system' => true,
+			),
+			$now['write_record'],
+			'The Write record is stored before other plugins are told.'
+		);
+		$this->assertIsArray( $earlier );
+		$this->assertNull( $earlier['write_record'] );
 		$this->assertSame( '', get_post_meta( $id, AnalysisCodec::FILE_CHANGED, true ), 'A fresh read: the plugin’s own writing is no Rewritten file.' );
 		$this->assertSame( 409, $this->write( $id, array( 'origin' => 'generated' ) )->get_status(), 'Not offered again once the file says it.' );
 	}

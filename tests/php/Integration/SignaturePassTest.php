@@ -36,6 +36,7 @@ use WP_UnitTestCase;
  */
 final class SignaturePassTest extends WP_UnitTestCase {
 
+	use RecordsSaves;
 	use UploadsImages;
 
 	/**

@@ -456,9 +456,9 @@ add_action(
 
 ### `imprinta_analysis_saved` (action)
 
-Fires when the stored analysis of an image has changed, after everything is stored:
+Fires after the analysis of an image is stored, or changes without a new read, once everything is stored:
 
-- after every analysis (upload, file replaced, scan, "Analyse again", marker writing), also when the result is the same as before. A signature check that runs as part of the analysis is included: the action fires once, after the check;
+- after every analysis (upload, file replaced, scan, "Analyse again", marker writing), also when the result is the same as before. A signature check that runs as part of the analysis is included: the action fires once, after the check. A marked copy fires first as a new upload, with `write_record` `null`, then again with its `write_record`;
 - when the stored result changes without reading the file again: a signature checked later by WP-Cron, a result that becomes provisional or final while the block editor completes an upload;
 - for every other attachment that uses the same file, when that file is replaced: once per attachment.
 
@@ -485,6 +485,8 @@ add_action(
 ```
 
 During an upload it can fire before WordPress has saved the attachment's file and metadata: use the data passed, and keep the callback fast, because a scan runs it for every image. An exception in a callback is caught, so that it never stops an upload or a scan, and reported as a PHP warning when `WP_DEBUG` is on.
+
+If PHP stops during an analysis, the action may not fire for it, and the next one has the result already stored as `$earlier`. A plugin that keeps a history should compare `$analysis` with the last data it recorded, not only with `$earlier`.
 
 ### `imprinta_analysis_section` (action)
 
